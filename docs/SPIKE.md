@@ -35,7 +35,7 @@ the EDRAM wall the existing port hit, we stop.
 | Intro / arena VP6 videos correct | looks clean | | | | EA Sports intro frame captured at 45 s had no block corruption. One frame isn't proof: watch the whole video. Existing port: corrupt (decoder arithmetic bug) |
 | Menu fonts correct, every launch | 1 of 1 | 1 of 1 | | | Title screen text correct on both boots checked so far. Existing port: random glyph garbage |
 | In-match 3D scene renders | yes, with bugs | | | | Rink and players draw on the fast path. Bugs: player models sometimes flash and vanish for a moment. Existing port: black on fbo/rtv |
-| Net transparency, jersey numbers, equipment colours | equipment wrong | | | | Goalie pads and gloves green/black, one glove missing; skaters' gloves, helmets and faces black. Likely GPU readback (next test). Net and numbers not checked yet. Existing port needed fixes for each |
+| Net transparency, jersey numbers, equipment colours | equipment fixed by readback | | | | Goalie pads and gloves green/black, one glove missing; skaters' gloves, helmets and faces black. Likely GPU readback (next test). Net and numbers not checked yet. Existing port needed fixes for each |
 | Avg fps / median ms / p99 ms | | | | | From `summary.txt` |
 | Hitches >1.5x median (%) | | | | | Target: under 1% |
 | In-game frame counter vs PresentMon | | | | | Existing port: 30 internal vs about 90 presented |
@@ -142,3 +142,165 @@ Tested with a controller on `rtv` (D3D12 host render targets, RTX 4080).
   only during shutdown.
 - **Frame pacing:** not measured yet. PresentMon needs admin rights; `run-spike.ps1` now asks
   for them with one Windows prompt when the terminal isn't elevated.
+
+### 2026-12-05: unattended runs (tools)
+
+Built while the PC was busy with other tests, then run once it was free (results in the next
+entry).
+
+- **`scripts\autoplay.ps1`** plays the game without a controller. The keyboard acts as pad 1
+  (`--hid.mnk_mode=true`). Every one of the 25 `hid.keybind_*` bindings is set to a letter or
+  numpad key so none clash with the SDK defaults. A route file lists the steps
+  (`wait`, `press`, `hold`, `shot`, `shots`), and the script saves window screenshots into the
+  capture folder. It refuses to start if `nhllegacy.exe` is already running, and stops if the log
+  says a key name didn't parse. The game window must stay in front, so nobody can use the PC
+  during a run.
+- **Routes** in `scripts\routes\`: `boot-to-title.txt`, `explore-menus.txt` (maps the main menu
+  with a screenshot per move) and `match.txt` (launch to live play, about 5 minutes).
+- **`scripts\contact-sheet.ps1`** tiles one capture folder's screenshots into a single image;
+  **`scripts\compare-shots.ps1`** puts the same screenshot (optionally cropped) from several
+  runs side by side.
+- **`scripts\run-matrix.ps1`** runs a route once per config and writes an index of the captures.
+  - `scripts\matrix\match-bugs.psd1`: readback modes and other GPU settings against the
+    equipment textures and the flashing players.
+  - `scripts\matrix\memory.psd1`: the title memory cap (no cap, 512 MB, and 480 MB with a smaller
+    shim heap).
+- **Found in the SDK** (headers, DLL strings, symbols):
+  - `gpu.xenos.readback_resolve` modes from the symbols: disabled, fast, some, full.
+    `gpu.xenos.readback_memexport` is on/off, with a `_fast` variant.
+  - Other candidates: `gpu.xenos.direct_host_resolve` (resolves straight from host render
+    targets to shared memory), `gpu.d3d12.use_fuzzy_alpha_epsilon` (alpha-test flicker on
+    NVIDIA), `gpu.xenos.occlusion_query_enable`, and the texture cache limits.
+  - `ui.fullscreen` is on by default; windowed runs need `--ui.fullscreen=false`.
+  - Saves and profiles go to `app.user_root`, `{app.root}/user` by default: currently a `user`
+    folder next to the exe. M1 moves it to a per-user folder.
+  - Menu sound distortion: `apu.max_queued_frames` (default 8, range 4–64) and
+    `runtime.ffmpeg_verbose` (logs the XMA decoder) are the first things to try. This needs
+    someone listening; screenshots can't judge it.
+  - Title memory: the budget counts title virtual and physical memory, but not the SDK's system
+    heap. The early boots fail in `BaseHeap::AllocFixed` while a thread is created about a second
+    in. The game's allocation sizes are computed at run time, so only a measured boot will show
+    what goes over 480 MB.
+
+### 2026-12-05: first unattended matches
+
+- **Route to a match, no controller:** Start, A (autosave notice), A (PLAY), A on PLAY NOW, Select
+  Teams and Select Jerseys, A on Advance to Gameplay, then Start on Starting Lineups once loading
+  ends. The menus drop presses while they load (PLAY NOW ignored several presses up to about
+  110 s after launch), so the route repeats A every 4 s; an extra A only ever advances. Start is
+  pressed once, since in play it pauses. Default teams: Canadiens at Hurricanes.
+- **Equipment colours: fixed by `--gpu.xenos.readback_resolve=full`** (also `fast`). In the
+  opening faceoff, helmets and gloves become team-coloured (Carolina red, Montreal white helmets
+  and blue gloves) instead of black with green blotches. `readback_memexport` alone,
+  `direct_host_resolve=false`, `snorm16_render_target_full_range`, occlusion queries, fuzzy alpha
+  and the render-to-texture cache limit change nothing. Still to check against Xenia Canary or a
+  console capture: the exact helmet colours, the goalies, and the frame-rate cost of `full` vs
+  `fast` (the readback runs looked slightly behind at the faceoff).
+  Comparison: `captures\compare-04-skip-01-crop.png`.
+- **Flashing players:** can't be judged from still screenshots; needs a video or a person watching.
+- **Crashes in live play, 3 of 10 runs**, 3.5 to 4.5 minutes in, in different guest threads and
+  with different settings (`resolve-fast`, `no-direct-resolve`, `rt-memory`), so not caused by a
+  GPU setting:
+  - `sub_826FD068` called a null callback (guest address 0). The function bumps a 64-bit state
+    word with `ldarx`/`stdcx.`, calls the callback stored at +8 of the same object, then clears it.
+    The slot was already 0, which suggests two threads ran the same job.
+  - `sub_827009C8` (same area of the game) read unmapped guest address `0x00740800`.
+  - `sub_8321F7B8` read through a null pointer (guest `0x1C`).
+- The user's own match on 2026-12-04 didn't crash, so these may need several minutes of live play
+  to show up.
+
+### 2026-12-05: stability matrix (thread settings)
+
+`scripts\matrix\stability.psd1`: the match route four times each, all with
+`readback_resolve=full`. Index: `captures\20261205-120636-matrix-stability.md`. Each run gets
+about 75 s of live play (it starts about 222 s after launch, and the route stops the game at
+298 s).
+
+| Config | Crashed | When (after launch) |
+|---|---|---|
+| defaults (affinities and priorities ignored) | 0 of 4 | |
+| `ignore_thread_affinities=false` | 2 of 4 | 4:45, 4:53 |
+| also `ignore_thread_priorities=false` | 3 of 4 | 4:01, 4:05, 4:50 |
+
+- **Honouring the game's threading makes it worse, not better.** Together with the match-bugs
+  runs, the defaults crashed 3 times in 14 runs.
+- **The crashes repeat in the same two functions:**
+  - `sub_827009C8`, 3 more times (affinity-3, affinity-4, affinity-priority-3). The reads were
+    from guest `0x000C0001` and `0x7D8802A6`, and one was a write to `0x8217E1CC`, which is inside
+    the game image.
+  - `sub_826FD068` called guest address 0 again (affinity-priority-4).
+  - Also `sub_82884DA0`, a read of guest `0x3E6` (affinity-priority-1). Its stack includes
+    `sub_8321CF10` and `sub_8321D0A8`, near the earlier `sub_8321F7B8` crash.
+- **`sub_827009C8` is a lock-free free-list pop.** It takes the head with `lwarx`, loads the next
+  pointer from the head node, writes it back as the head with `stwcx.`, then clears the node's
+  next field.
+  - `0x7D8802A6` is the PowerPC instruction `mflr r12`. A "next" pointer in the list held code,
+    so the list was corrupted before the crash.
+- **Probable cause: the recompiler's `stwcx.` can't detect ABA.**
+  - The generated code turns `stwcx.` into a compare-exchange on the value. It succeeds whenever
+    the head still holds the value `lwarx` read.
+  - On the 360, a store by another thread clears the reservation, even if it writes the same
+    value back. That makes ABA impossible on the console, so the game's lock-free lists don't
+    guard against it.
+  - Example: thread A reads head X with next Y. Thread B pops X, pops Y, then pushes X back.
+    A's compare-exchange still succeeds and sets the head to Y, which B now owns.
+  - The `mfmsr`/`mtmsrd` interrupt-disable around the sequence doesn't help. In
+    `generated\default\nhllegacy_pch.h`, `REX_ENTER_GLOBAL_LOCK` only clears an MSR bit and
+    `REX_LEAVE_GLOBAL_LOCK` does nothing.
+  - This fits honouring affinities making crashes more frequent: threads pinned to the same core
+    get preempted between `lwarx` and `stwcx.` more often, so the window opens more.
+  - The `ldarx`/`stdcx.` state word in `sub_826FD068` is likely the same problem.
+  - The generated code has 802 reserved loads (`lwarx` and `ldarx`).
+- **Fix to try:**
+  - Override the free-list pop (`sub_827009C8`) and its matching push with host code that holds a
+    lock per list head.
+  - Or emulate reservations properly in the SDK, for example with a store-version counter per
+    reservation granule.
+  - Check first how the SDK lets a project override a generated function, and find the push side.
+- To measure it, the route needs more live play. The current 75 s window hides crashes that would
+  come later.
+
+### 2026-12-05: free-list lock (fix for the live-play crashes)
+
+- **The fix:** `src\nhllegacy_hooks.cpp` replaces the game's free-list functions:
+  - `sub_827009A8` push, `sub_827009C8` pop and `sub_82700A10` take-all.
+  - Each takes a host lock per list head, from a table of 64, while still updating the head
+    atomically.
+  - Generated functions are weak symbols, so `REX_HOOK_RAW(sub_...)` replaces them. The original
+    stays callable as `__imp__sub_...`.
+  - `--nhllegacy.freelist_lock=false` turns the fix off. The log prints
+    `nhllegacy: free-list lock on/off` on first use.
+  - Project settings need `REX_SETTINGS().Register(owner)`, otherwise the command line reports
+    "unknown setting".
+- **Why these three:**
+  - `sub_826FD068` finishes a job, clears its callback slot and pushes the job object back onto
+    this list (`bl 0x827009a8`). A pop that hands one job object to two owners explains both crash
+    sites.
+  - Only one pop in the game loads inside a reservation (`lwzx` between `lwarx` and `stwcx.`), so
+    nothing else inlines it.
+  - The 64-bit compare-and-swap loops (`sub_826FE700`, `sub_826FE778`, `sub_826FD068`) keep a
+    counter in the high word, so ABA doesn't affect them.
+- **Matrix** `scripts\matrix\freelist.psd1`, route `match-long.txt`:
+  - "stress" honours affinities and priorities, which crashed 3 of 4 short matches without the
+    fix.
+  - Index: `captures\20261205-132052-matrix-freelist.md`.
+
+| Config | Runs | Crashed |
+|---|---|---|
+| stress, lock on | 3 | 0 |
+| stress, lock off | 2 | 1, at 10:14 after launch: the write to `0x8217E1CC` in the original pop again |
+| defaults, lock on | 2 | 0 |
+
+- **How much play that is:** the long route has a flaw. At the first intermission (about shot 11),
+  its A and X presses wander through the intermission menu into Instant Replay. So each run had
+  about 5 to 6 minutes of live play, not 11. That's still about five times the earlier 75 s.
+- **Reading it:**
+  - Without the lock, the crashes so far are 9 in roughly 40 minutes of live play, about one every
+    4 to 5 minutes. With the lock: 0 in roughly 30 minutes (18 of them under stress).
+  - At the unlocked rate, 0 crashes would happen by chance about 1 time in 1000 overall, and about
+    1 in 150 for the stress runs alone.
+  - Strong evidence the lock fixes it, not proof. A full match with the lock is the next check.
+- **Route to-do:** after the first period, get back to play from the intermission menu (try Start,
+  or find "Resume" or "Continue"), so a run can play a whole match.
+- `autoplay.ps1` now reads the log before each step and stops the run at the first crash report.
+  A crashed game keeps its window open, so earlier runs kept taking screenshots of it.

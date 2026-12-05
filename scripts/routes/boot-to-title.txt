@@ -1,0 +1,10 @@
+# Boot to the title screen and check it draws. About 60 s on an RTX 4080.
+# Use: .\scripts\autoplay.ps1 -StepsFile scripts\routes\boot-to-title.txt -Label boot
+wait 15
+shot 15s-language-or-logos
+wait 15
+shot 30s
+wait 15
+shot 45s-intro-video
+wait 20
+shot 65s-title

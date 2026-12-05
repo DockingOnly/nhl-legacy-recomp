@@ -1,0 +1,30 @@
+# Maps the front end: Press Start, accept the autosave notice, open PLAY, then a screenshot after
+# each move down its list. The screenshots are used to write match.txt.
+# Use: .\scripts\autoplay.ps1 -StepsFile scripts\routes\explore-menus.txt -Label explore
+wait 65
+press start
+wait 8
+# Autosave notice: A = Okay.
+press a
+wait 8
+shot 00-main-menu
+press a
+wait 6
+shot 01-play
+press down
+wait 2
+shot 02-down1
+press down
+wait 2
+shot 03-down2
+press down
+wait 2
+shot 04-down3
+press down
+wait 2
+shot 05-down4
+press up 4
+wait 2
+press a
+wait 8
+shot 06-first-item

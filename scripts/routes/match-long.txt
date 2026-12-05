@@ -1,0 +1,289 @@
+# match.txt, then about 10 more minutes of live play (24 cycles of about 25 s), to measure
+# crashes that come after match.txt's 75 s of play. autoplay.ps1 stops the run at the first crash
+# report in the log. A passes or skips any break in play; Start isn't pressed, since it pauses.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 02-lineups
+press start
+wait 6
+shot 03-after-start
+press a
+wait 4
+shot 04-skip-01
+press a
+wait 4
+shot 04-skip-02
+press a
+wait 4
+shot 04-skip-03
+press a
+wait 4
+shot 04-skip-04
+press a
+wait 4
+shot 04-skip-05
+press a
+wait 4
+shot 04-skip-06
+press a
+wait 4
+shot 04-skip-07
+press a
+wait 4
+shot 04-skip-08
+hold lup 2
+hold lright 2
+shots 05-play 8 4
+hold ldown 2
+hold lleft 2
+shots 06-play 8 4
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-01
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-02
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-03
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-04
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-05
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-06
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-07
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-08
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-09
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-10
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-11
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-12
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-13
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-14
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-15
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-16
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-17
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-18
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-19
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-20
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-21
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-22
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-23
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shot 07-long-24

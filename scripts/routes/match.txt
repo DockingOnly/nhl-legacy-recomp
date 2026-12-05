@@ -1,0 +1,77 @@
+# Play Now with the default teams (Canadiens at Hurricanes), from launch to live play.
+# Mapped 2026-12-05 from explore runs: Start, A (autosave notice), A (PLAY), then A on
+# PLAY NOW, Select Teams, Select Jerseys and Advance to Gameplay. Menus drop presses while
+# they load, and an extra A only advances, so A repeats every 4 s. The game then loads behind
+# Starting Lineups, which waits for Start. Start is pressed once (in play it pauses); A skips
+# the intro cut-scenes and is harmless once play starts.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 02-lineups
+press start
+wait 6
+shot 03-after-start
+press a
+wait 4
+shot 04-skip-01
+press a
+wait 4
+shot 04-skip-02
+press a
+wait 4
+shot 04-skip-03
+press a
+wait 4
+shot 04-skip-04
+press a
+wait 4
+shot 04-skip-05
+press a
+wait 4
+shot 04-skip-06
+press a
+wait 4
+shot 04-skip-07
+press a
+wait 4
+shot 04-skip-08
+# Live play: skate around so players cross the camera, with screenshots for the equipment.
+hold lup 2
+hold lright 2
+shots 05-play 8 4
+hold ldown 2
+hold lleft 2
+shots 06-play 8 4
