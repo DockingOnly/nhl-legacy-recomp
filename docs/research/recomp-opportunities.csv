@@ -1,0 +1,259 @@
+﻿Rank,Opportunity,Game,Platform,Demand (1-5),Field gap (0-1),Effort,Legal risk,Official PC release,Projects in catalog,Best existing project,Best repo,Last activity,Fragmented field,Sports,Notes
+1,90,Super Mario Galaxy 2,Wii,5,1,Med,,No,0,— none —,,,,,"No project at all. Galaxy 1's only port (Nebula, 688★) is still in beta, so this is wide open. Same engine as Galaxy 1, so Nebula's work shows the way."
+2,76,Yoshi's Island,SNES,4,1,Low,,No,3,"Super Mario World 2: Yoshi's Island (15★, v0.2.4)",mpolizel/SMW2Recomp,2026-12-04,Yes,,"Three small SNES recomps, best 15★ at v0.2. Super FX 2 chip makes it harder than a normal SNES game, which is likely why nobody has nailed it."
+3,75,NCAA Football 14,Xbox 360,5,1,High,,No,0,— none —,,,,Yes,"No project; the only NCAA football entry is a 3★ NCAA 06 Xbox recomp. Enormous, long-running fan demand. Xbox 360, so XenonRecomp-style tooling. EA is less aggressive than Nintendo."
+4,70,Advance Wars,GBA,4,1,Low,,No,0,— none —,,,,,"Nothing for any game in the series (GBA, DS). GBA is low effort."
+5,70,Super Mario Kart,SNES,4,1,Low,,No,1,"Super Mario Kart Recomp (6★, v0.2.1)",mpolizel/SMKSNESRecomp,2026-12-04,,,One 6★ SNES recomp at v0.2. Low effort (DSP-1 chip aside).
+6,70,Super Mario RPG (SNES),SNES,4,1,Low,,No,1,"SuperMarioRPGSNESRecomp (24★, v0.0.5)",mstan/SuperMarioRPGRecomp,2026-12-03,,,"SNES recomp at 24★, v0.0.5; Switch remake recomp at 53★. SA-1 chip."
+7,69,Metroid Prime (GC original),GameCube,5,0.77,Med,,No,1,"PrimedGun 2.0 (38★, v2.0.0-beta.9)",iChris4/MetroidPrimePortVR,2026-11-28,,,"Only a 38★ GameCube beta; the 383★ project targets the Switch Remaster instead. The GC original (and Prime 2, see below) are open."
+8,69,Mario Kart: Double Dash!!,GameCube,5,0.71,Med,,No,3,"MKDD-NX: Mario Kart: Double Dash!! (51★, v2.0.8)",digdat0/mkdd-nx,2026-12-03,Yes,,"Three projects, best 51★; the GameCube entries look like repackaged builds. No real native port of a top-5 Nintendo racer."
+9,65,Mario Party 1-3,N64,4,0.86,Low,,No,3,"Mario Party: Recompiled (52★, v0.2.51)",n64hub/mario-party-recomp,2026-12-04,Yes,,"Three N64 projects, best 52★ at v0.2. N64Recomp tooling makes these low effort."
+10,63,Pikmin 2,GameCube,4,1,Med,,No,0,— none —,,,,,"Nothing. Pikmin 1 (Open Nectar, 337★) shows the GC path. Pikmin 2 is the fan favourite of the series."
+11,63,Metroid Prime 2: Echoes,GameCube,4,1,Med,,No,0,— none —,,,,,Nothing. Pair with a proper GC Prime 1 port for a trilogy play.
+12,63,Wii Sports / Resort,Wii,4,1,Med,,No,0,— none —,,,,Yes,"Nothing. Motion controls need a gyro/mouse scheme, but it's one of the best-selling games ever."
+13,63,ESPN NFL 2K5,Xbox,4,1,Med,,No,0,— none —,,,,Yes,"Nothing. Cult-classic football game, still played on modded Xbox/PS2. Xbox = medium effort and fits your sports lane."
+14,63,NCAA Football (PS2/Xbox era),Xbox,4,1,Med,,No,1,"NCAA Football 06 XBE Recomp (3★, v0.2.0-beta)",maddog847/NCAA-Football-06-XBERecomp,2026-10-24,,Yes,One 3★ Xbox recomp of NCAA 06. NCAA 2005-06 on Xbox is a medium-effort path to the same audience as NCAA 14.
+15,59,WWF No Mercy,N64,4,0.84,Low,,No,1,"No Mercy Recomp (58★, v0.3.2)",jessetbh/WWFNoMercyRecomp,2026-11-24,,Yes,One 58★ N64 recomp at v0.3. Still the most-loved wrestling game; N64 = low effort.
+16,58,God of War II,PS2,5,0.77,High,,No,2,"God of War II Recomp (HD) (117★, no release)",,2026-11-01,,,"PS3 HD recomps at 117★ and 42★, both v0.1. The PS2 original is untouched; GoW 1 (PS2) already has a 299★ native port, a model to follow."
+17,58,Banjo-Tooie,N64,4,0.77,Low,,No,4,"Banjo-Tooie Port (115★, v0.1.0-alpha.5)",some-scurvy-dog/banjo-tooie-scurvy-dog-port,2026-11-29,Yes,,"Four projects, best 115★ alpha; crashes from missing functions and Terrydactyland FPS issues. Banjo-Kazooie: Recompiled (2.2k★) proves the demand."
+18,55,Metal Gear Solid 4,PS3,5,1,Very high,,No,0,— none —,,,,,"No project. PS3 recomp is the hardest tier (Cell SPUs), so huge payoff, huge effort. Check whether Konami has announced an official PC release before starting."
+19,54,Skyward Sword,Wii,4,0.86,Med,,No,2,"Skyward Recomp (52★, v0.8.6)",Ramasanjaya22/SkywardRecomp,2026-12-02,,,Switch HD recomp at 52★; the Wii original is untouched.
+20,53,Paper Mario: TTYD (GC),GameCube,5,0.59,Med,,No,1,"Paper Cut (196★, v0.6.0)",LLCOOLT/paper-cut,2026-11-28,,,"Paper Cut, 196★ v0.6.0, 28 open issues including crashes when a battle starts."
+21,53,Super Smash Bros. Brawl,Wii,5,0.54,Med,,No,3,"Brawl Recompiled (252★, v0.5.3)",josiahg2502-glitch/BrawlRecompiled,2026-10-31,Yes,,"Brawl Recompiled 252★ v0.5.3, 41 open issues. The competitive community lives on Project+/Dolphin, so you'd need netplay to win them over."
+22,52,Animal Crossing: New Leaf,3DS,4,1,High,,No,0,— none —,,,,,Nothing. The GC game and New Horizons are covered; New Leaf (best-selling 3DS game in Japan) isn't.
+23,52,Pikmin 3,Wii U,4,1,High,,No,0,— none —,,,,,"Nothing (Wii U, also Switch Deluxe)."
+24,52,Rock Band 2/3,Xbox 360,4,1,High,,No,0,— none —,,,,,"Only Beatles (27★) and Green Day (6★) editions exist. Needs instrument and DLC support, but the music-game crowd is huge."
+25,52,Metal Gear Solid: Peace Walker,PSP,4,1,High,,No,0,— none —,,,,,Nothing. PSP recomp tooling is maturing (several PSP entries exist). Check for an official PC release first.
+26,52,Fire Emblem Awakening,3DS,4,1,High,,No,1,"ExaltDS (24★, v0.1.6)",teton-dev/ExaltDS,2026-12-03,,,One 24★ 3DS recomp at v0.1.6.
+27,52,Mario Kart DS,DS,4,0.83,Med,,No,2,"mkds-android (61★, v0.52)",RonyxDumb/mkds-android,2026-12-01,,,Only an Android-focused build (61★).
+28,50,Super Mario World,SNES,5,0.5,Low,,No,4,"Super Mario World (snesrev) (655★, v0.1)",snesrev/smw,2024-01-22,,,"The best port (snesrev, 655★) hasn't been pushed since January 2024; the others are small. Low effort."
+29,50,Mario Party 4-7,GameCube,4,0.74,Med,,No,3,"Party Board (94★, v0.21.1)",zeranemesis/Marioparty4,2026-11-10,Yes,,"Three projects, best 94★. GC."
+30,50,New Super Mario Bros. (DS),DS,4,0.8,Med,,No,1,"NSMB DS Vanilla+ (33★, vnative-v1.7)",xcoffeetommyx/NSMB-DS-VanillaPlus-Releases,2026-10-26,,,
+31,49,Donkey Kong Country 2,SNES,4,0.65,Low,,No,3,"DKC2Recomp (207★, v0.0.8)",elliotttate/DKC2Recomp,2026-09-13,Yes,,"Three projects, best 207★ at v0.0.8."
+32,48,SSX 3,Xbox,4,0.7,Med,,No,4,"SSX3-recomp (117★, v0.2.8)",koenhendriks/SSX3-recomp,2026-12-02,Yes,Yes,"Four projects, best 117★ v0.2.8."
+33,46,Super Metroid,SNES,5,0.42,Low,,No,4,"Super Metroid Launcher (218★, v1.0.1)",RadzPrower/Super-Metroid-Launcher,2026-10-23,Yes,,
+34,45,Pokémon FireRed/LeafGreen,GBA,5,1,Low,Very high (Pokémon),No,0,— none —,,,,,"Nothing, but expect a fast takedown. Pokémon carries the highest legal risk of anything here."
+35,45,NBA Street Vol. 2,PS2,4,0.86,High,,No,1,"Streetball Revival (51★, v0.1.9-beta)",luckvj/streetball-revival,2026-12-04,,Yes,"One 51★ beta; V3 at 40★. Your sports lane; PS2/Xbox/GC versions exist, so take the Xbox or GC route."
+36,44,EarthBound,SNES,4,0.64,Low,,No,2,"Phase Distorter (160★, v0.5)",TheRunaway5/Phase-Distorter,2026-10-19,,,
+37,44,Kirby 64,N64,3,1,Low,,No,0,— none —,,,,,
+38,44,Super Punch-Out!!,SNES,3,1,Low,,No,0,— none —,,,,Yes,
+39,44,Golden Sun: The Lost Age,GBA,3,1,Low,,No,0,— none —,,,,,
+40,44,Kirby Super Star,SNES,3,1,Low,,No,1,"Kirby Super Star (5★, v0.1.7)",mpolizel/KSSSNESRecomp,2026-12-04,,,
+41,44,Mario Golf (N64),N64,3,1,Low,,No,1,"Mario Golf Recomp (10★, v0.1.79)",n64hub/mario-golf-recomp,2026-12-02,,Yes,One 10★ recomp at v0.1.79.
+42,44,NBA Hangtime,N64,3,1,Low,,No,1,"HangtimeRecomp (11★, v0.1.1)",8bitninja64/HangtimeRecomp,2026-10-20,,Yes,"One 11★ N64 recomp at v0.1. Your lane, and close to NBA Jam."
+43,44,WarioWare (GBA),GBA,3,1,Low,,No,1,"WarioWare: Twisted! Recomp (31★, v0.0.2)",mstan/WarioWareTwistedRecomp,2026-12-04,,,
+44,44,Mario Tennis (N64),N64,3,1,Low,,No,1,"Mario Tennis: Recompiled (22★, v0.3.2)",Ieatzcrayonz/MarioTennisRecomp,2026-11-21,,Yes,
+45,44,San Francisco Rush 2049,N64,3,1,Low,,No,2,"San Francisco Rush 2049: Recompiled (22★, v0.1.82)",n64hub/rush-2049-recomp,2026-12-03,,Yes,
+46,43,Gears of War 3,Xbox 360,4,0.75,High,,No,4,"Gears of War 3 Recomp (89★, v0.3.1)",Flippage/gears-of-war-3-recomp,2026-10-30,Yes,,"Four projects, best 89★ v0.3. Gears 2 is at 206★. Never on PC."
+47,43,Donkey Kong Country,SNES,4,0.57,Low,,No,3,"DKC1 Recomp (314★, v0.0.17)",elliotttate/DKC1Recomp,2026-09-19,Yes,,
+48,43,Mega Man Legends,PS1,3,1,Med,,No,3,"Mega Man Legends Recompiled (20★, v0.3.8)",alexbeavs-ps1-ports/mega-man-legends-recomp,2026-11-15,Yes,,
+49,42,Fire Emblem (GBA),GBA,3,0.95,Low,,No,2,"Fire Emblem: The Sacred Stones Recomp (33★, v0.1.20)",Lordingard/SacredStonesRecomp,2026-10-17,,,
+50,41,F-Zero GX,GameCube,4,0.65,Med,,No,1,"F-ZERO GLINUX (145★, v0.9.5)",Mabec-games/F-ZERO-GLINUX,2026-11-27,,,One 145★ Linux-first build at v0.9.5.
+51,40,Pokémon Black/White (1&2),DS,5,1,Med,Very high (Pokémon),No,0,— none —,,,,,One 150★ project (Eidos) at v0.2. Pokémon legal risk.
+52,40,Pokémon HeartGold/SoulSilver,DS,5,0.9,Med,Very high (Pokémon),No,3,"SoulSilver Recomp (147★, v0.4.2)",ClickingMaster/ssrecomp,2026-11-05,Yes,,
+53,40,Pokémon Red/Blue/Yellow,GBC,5,0.9,Low,Very high (Pokémon),No,1,"Pokemon Yellow (0★, v1.0.1)",Damprelli/YellowBall,2026-12-01,,,
+54,40,SmackDown! Here Comes the Pain,PS2,4,0.77,High,,No,1,"HCTP Recompiled (80★, v0.3.7)",BigDaddyJRich/hctp-recomp,2026-11-25,,Yes,One 80★ PS2 recomp at v0.3.7.
+55,40,Mario & Luigi: Bowser's Inside Story,DS,3,1,Med,,No,0,— none —,,,,,
+56,40,Professor Layton (DS),DS,3,1,Med,,No,0,— none —,,,,,
+57,40,Mario Golf: Toadstool Tour,GameCube,3,1,Med,,No,0,— none —,,,,Yes,Nothing.
+58,40,Mario Superstar Baseball,GameCube,3,1,Med,,No,0,— none —,,,,Yes,Nothing.
+59,40,Star Fox Adventures,GameCube,3,1,Med,,No,0,— none —,,,,,
+60,40,Viewtiful Joe,GameCube,3,1,Med,,No,0,— none —,,,,,
+61,40,Muramasa,Wii,3,1,Med,,No,0,— none —,,,,,
+62,40,GoldenEye 007 (Wii),Wii,3,1,Med,,No,0,— none —,,,,,
+63,40,NFL Street,Xbox,3,1,Med,,No,0,— none —,,,,Yes,
+64,40,Digimon World,PS1,3,1,Med,,No,1,"Digimon World Recomp (6★, v0.7.0)",Lordsouth/psx-recomp-port,2026-11-15,,,
+65,40,MK Deception/Armageddon,Xbox,3,1,Med,,No,1,"Mortal Kombat: Armageddon (13★, v0.2.1)",Masterllgod/mortal-kombat-armageddon-port-nativo,2026-10-27,,,
+66,40,MechAssault,Xbox,3,1,Med,,No,2,"MechAssault 2 PC (21★, v0.1.0)",LegendaryXP/Mechassault2-recomp,2026-10-25,,,
+67,40,Mario & Luigi: Superstar Saga,GBA,3,0.9,Low,,No,1,"SuperSaga (11★, v1.7.1)",sweatyeggs69/SuperSaga,2026-11-26,,,
+68,39,NFL Blitz (N64/arcade),GameCube,3,0.9,Med,,No,3,"NFL Blitz 2003 PC (8★, v1.1.1)",8bitninja64/NFLBlitz2003-PC,2026-11-14,Yes,Yes,"Three projects, all under 10★. Your lane."
+69,38,God of War (PS2),PS2,5,0.51,High,,No,2,"God of War Native PC (299★, v0.6.1)",Vnnc1/gow-native-pc,2026-11-29,,,
+70,38,Halo 5: Guardians,Xbox One,4,1,Very high,,No,0,— none —,,,,,"Nothing, but Xbox One recomp tooling barely exists. Very high effort."
+71,38,LittleBigPlanet 1/2,PS3,4,1,Very high,,No,0,— none —,,,,,"Nothing (only LBP3 on PS4, 128★). Servers are gone, so a native port with user levels would be loved. PS3 = very high effort."
+72,38,Vagrant Story,PS1,3,0.96,Med,,No,2,"Vagrant Story Recompiled (32★, v0.1.11)",riotashley81-jpg/vagrantstory_recomp,2026-11-03,,,
+73,38,Metroid: Zero Mission,GBA,3,0.86,Low,,No,2,"MetroZero (24★, v1.6.1)",sweatyeggs69/MetroZero,2026-11-26,,,
+74,37,SSX Tricky,Xbox,4,0.59,Med,,No,1,"OpenTricky (198★, v0.1.6)",GiZcesi/OpenTricky,2026-11-13,,Yes,
+75,37,New Super Mario Bros. Wii,Wii,4,0.54,Med,,No,3,"NSMB Wii Recompiled (263★, v0.5.0)",WitherBlitz/NSMB-Wii-Recompilation,2026-11-29,Yes,,
+76,37,Midnight Club 3,Xbox,3,0.86,Med,,No,3,"Midnight Club 3 Android (52★, v0.2.0)",Masterllgod/midnight-club-3-dub-edition-remix-port-nativo,2026-10-26,Yes,,
+77,37,Metroid Fusion,GBA,3,0.85,Low,,No,2,"MetroFuse (26★, v1.10.1)",sweatyeggs69/MetroFuse,2026-11-26,,,
+78,36,Skate / Skate 2,Xbox 360,4,0.63,High,,No,4,"Skate 2 Rust Port (164★, v0.3.6)",skate6743/skate2-rust-port,2026-11-23,Yes,Yes,
+79,36,Conker's Bad Fur Day,N64,4,0.48,Low,,No,5,"Conker's Bad Fur Day: Recompiled (357★, v0.1.7)",sciaschi/CBFD-Recompiled,2026-11-19,Yes,,"Five projects, best 357★ at v0.1.7."
+80,36,Mother 3,GBA,4,0.51,Low,,No,1,"Mother 3 Recomp (138★, v1.0.8)",josiahg2502-glitch/Mother3Recomp,2026-10-28,,,
+81,36,NHL Hitz Pro,Xbox,3,0.9,Med,,No,1,"NHL Hitz Pro Recomp (8★, v1.1.2)",dalves408/nhlhitzpro-recomp,2026-12-04,,Yes,"8★, same dev as Hitz 20-03. Your lane."
+82,36,NHL Hitz 20-03,Xbox,3,0.9,Med,,No,1,"NHL Hitz 20-03 Recomp (9★, v1.0.3)",dalves408/nhlhitz2003recomp,2026-11-05,,Yes,"9★, single-dev mass-port. Your lane."
+83,36,Punch-Out!! (Wii),Wii,3,0.9,Med,,No,2,"Punch-Drunk: Punch-Out (Wii) Recomp (14★, v1.1.0)",Mr-Shizzy/Punch-Drunk,2026-11-27,,Yes,
+84,36,1080° Snowboarding,N64,3,0.81,Low,,No,1,"1080° Snowboarding: Recompiled (32★, v1.2.4)",thebradshaw/1080-Snowboarding-decomp,2026-12-03,,Yes,
+85,35,Spider-Man 2 (console),Xbox,3,0.88,Med,,No,2,"Spider-Man 2 Recomp (66★, no release)",SirSymo/SM2-Recomp,,,,
+86,34,Pokémon X/Y,3DS,5,1,High,Very high (Pokémon),No,0,— none —,,,,,Nothing. Pokémon legal risk.
+87,34,MLB The Show,Switch,4,0.82,High,Elevated (recent Sony),No,1,"Fastball: MLB The Show 26 for PC (62★, v0.2.1)",sam110411/fastball,2026-11-26,,Yes,
+88,34,Splatoon 3,Switch,4,1,High,High (current Nintendo),No,0,— none —,,,,,
+89,34,Fire Emblem: Three Houses,Switch,4,1,High,High (current Nintendo),No,1,"FE3H Recomp (5★, v0.2.9)",git.onerag90.de/recomps/fe3h-recomp,2026-11-26,,,
+90,34,Mario Party Superstars,Switch,4,1,High,High (current Nintendo),No,2,"MPS Recomp (17★, v0.2.4)",sumeriangod/mpsrecomp,2026-12-04,,,
+91,33,Jet Set Radio Future,Xbox,4,0.49,Med,,No,3,"JSRF Unleashed (336★, v0.6.10)",JuMatt/JetSetRadioFuture-Unleashed,2026-11-13,Yes,,"Three projects, best 336★ v0.6.10."
+92,33,Tomodachi Life (3DS),3DS,3,1,High,,No,0,— none —,,,,,
+93,33,Bravely Default,3DS,3,1,High,,No,0,— none —,,,,,
+94,33,Super Mario Maker (Wii U),Wii U,3,1,High,,No,0,— none —,,,,,
+95,33,SOCOM II,PS2,3,1,High,,No,0,— none —,,,,,
+96,33,Battlefield: Bad Company,Xbox 360,3,1,High,,No,1,"Bad Company Recomp (33★, no release)",crabinacrabic/BadCompanyRecomp,2026-10-15,,,
+97,32,Super Smash Bros. Melee,GameCube,5,0.36,Med,,No,3,"melee-pc (623★, v0.4.2)",999sian/melee-pc,2026-10-21,,,
+98,32,Pokémon Diamond/Pearl/Platinum,DS,5,0.81,Med,Very high (Pokémon),No,1,"Lake Trio (32★, v2.5.1-B)",Royal2-4/Lake-Trio,2026-11-19,,,
+99,32,TimeSplitters 2,PS2,4,0.57,High,,No,3,"TimeSplitters 2 Native PC Port (105★, v1.5.0)",Destinity13/TimeSplitters-2-Native-Recomp-Windows-Linux-SteamDeck,2026-12-04,Yes,,
+100,32,Tekken 3,PS1,4,0.47,Med,,No,3,"Tekken 3 Expanded (173★, v1.5.1)",omarma/tekken3-expanded,2026-11-14,Yes,,
+101,32,Kirby Air Ride,GameCube,3,0.81,Med,,No,1,"Kirby Air Ride: Recompiled (31★, v1.3.1)",sonsegajp/Kirby-Air-Ride-Recompiled,2026-11-03,,,
+102,31,The Wind Waker (GC),GameCube,5,0.34,Med,,No,1,"BlueWake (706★, v0.13.0)",chrissotraidis/bluewake,2026-12-01,,,
+103,31,Gears of War 2,Xbox 360,4,0.58,High,,No,2,"Gears of War 2 PC Port (206★, v0.4.13)",santiquiroz/gears-of-war-2-pc-port,2026-12-03,,,
+104,31,Splatoon 2,Switch,4,0.9,High,High (current Nintendo),No,1,"Sploon2recomp (15★, v1.0.5)",bangmcpe3321/sp2recomp,2026-12-04,,,
+105,31,Ape Escape,PS1,3,0.71,Med,,No,3,"ApeEscapeRecomp (111★, v0.5.11)",mstan/ApeEscapeRecomp,2026-11-22,Yes,,
+106,31,Star Fox (SNES),SNES,3,0.7,Low,,No,1,"Star Fox Enhanced (161★, v0.0.8.8.3)",kandowontu2/starfox-enhanced,2026-11-01,,,
+107,30,Pokémon Sword/Shield,Switch,5,0.9,High,Very high (Pokémon),No,1,"SwSh Recomp (17★, v1.0.1)",voerasdotcom/swsh-recomp,2026-11-14,,,
+108,30,Dark Cloud 2,PS2,3,0.9,High,,No,1,"Chronicle Two (61★, no release)",TheMoonPeople/ChronicleTwo,,,,
+109,30,Luigi's Mansion: Dark Moon,3DS,3,0.9,High,,No,1,"Luigi's Mansion 2 Recompiled (17★, v1.0.6)",Okxmir/luigis-mansion-2-recompiled,2026-11-14,,,
+110,30,Guitar Hero: Warriors of Rock,Xbox 360,3,0.84,High,,No,4,"Guitar Hero: Warriors of Rock Recomp (57★, v1.1.0)",ronniecloud/re-wor,2026-03-03,Yes,,
+111,30,Crimson Skies: High Road,Xbox,3,0.7,Med,,No,3,"Crimson Skies High Road to Revenge (54★, v1.18.1)",nacholuver1/Crimson-Skies-High-Road-To-Revenge-Repo,2026-11-27,Yes,,
+112,29,Super Smash Bros. Ultimate,Switch,5,0.61,High,High (current Nintendo),No,4,"OpenSmash Ultimate (645★, vruntime-6de107)",OpenSmash-Ultimate/ssbu-recomp,2026-10-21,,,
+113,29,GoldenEye 007 (N64),N64,5,0.27,Low,,No,5,"Project Midas (466★, v1.0.2b)",murkantor/Project-Midas,2026-10-23,Yes,,
+114,29,Mario Kart 7,3DS,4,0.55,High,,No,1,"Mario Kart 7 Recompiled (113★, v1.1.3)",nvd123-YT/MK7Recomp,2026-12-04,,,
+115,29,Wave Race 64,N64,3,0.61,Low,,No,5,"Wave Race 64: Recompiled (182★, v0.4.0-macos.3)",elliotttate/wave-race-64-recomp,2026-09-07,Yes,Yes,
+116,28,Ratchet & Clank (PS2 trilogy),PS2,4,0.5,High,,No,7,"rac-rs (308★, v0.5.1)",AsobiCodes/rac-rs,2026-11-11,Yes,,
+117,28,GTA: Liberty City Stories,PSP,4,0.5,High,,No,5,"LCS Recomp (320★, v0.1.6)",elmasas/lcs-recomp,2026-10-07,Yes,,
+118,28,Xenogears,PS1,4,0.41,Med,,No,6,"Weltall (237★, v1.0.5)",Roman215/Weltall,2026-12-02,Yes,,
+119,28,Diddy Kong Racing,N64,4,0.37,Low,,No,3,"DKR-R (279★, vVersion1.0.17)",ThatGuyMcd/DKR-R,2026-11-28,Yes,,
+120,28,Twisted Metal: Black,PS2,3,0.85,High,,No,1,"TMB_Recomp (54★, v0.8.1)",TheBozos/TMB_Recomp,2026-12-03,,,
+121,28,Fight Night Round 3,Xbox 360,3,0.86,High,,No,2,"Fight Night Round 3 Recomp (24★, v1.0.5)",djultra64/Fight-Night-Round-3-Recomp,2026-11-02,,Yes,
+122,28,Parasite Eve,PS1,3,0.65,Med,,No,6,"Parasite Eve HD Remaster (206★, no release)",faligame/Parasite-Eve-HD-Remaster,,Yes,,
+123,28,Metroid Prime 3: Corruption,Wii,3,0.7,Med,,No,1,"Metroid Prime 3: Corruption PC (114★, v0.1.8)",bonllavier/Corruption_3-PC,2026-11-27,,,
+124,28,Burnout 2,Xbox,3,0.71,Med,,No,1,"Burnout 2: Point of Impact — Static Recompilation (53★, v1.16.0)",timftw21/burnout2-recompilation,2026-12-01,,,
+125,27,Pokémon Scarlet/Violet,Switch,5,0.8,High,Very high (Pokémon),No,2,"PokiNative (71★, v0.4.7)",privacymatters42069-del/PokiNative,2026-12-04,,,
+126,27,Syphon Filter,PS1,3,0.63,Med,,No,4,"Syphon Filter PC (162★, v0.2.0-beta.4)",Madxbio97/SF-pc-port,2026-11-18,Yes,,
+127,27,Golden Sun,GBA,3,0.62,Low,,No,1,"GSRecomp (177★, v0.9.3)",Shmargus/GSRecomp,2026-12-01,,,
+128,26,Mario Kart 8 Deluxe,Switch,5,0.48,High,High (current Nintendo),No,3,"MK8-online (345★, v0.6.5)",Vnnc1/MK8-online,2026-12-02,Yes,,
+129,26,A Link Between Worlds,3DS,4,0.5,High,,No,2,"A Link Between Worlds PC Port (315★, v0.2.27)",spacestate1/albw-native,2026-12-04,,,
+130,26,Sly Cooper trilogy,PS2,4,0.45,High,,No,4,"Project Cane (412★, vdecompilation)",theclub654/ProjectCane,2026-10-21,Yes,,
+131,26,Gran Turismo 1/2,PS1,4,0.41,Med,,No,2,"Gran Turismo 2 PC, VR & Browser (229★, v1.1.1)",dubrovskiy-yevhen-stakelogic/gt-2-pc,2026-12-03,,,
+132,26,Monster Hunter Freedom Unite,PSP,3,0.71,High,,No,4,"MHForever (111★, v0.13.2)",Mango77x/MHForever,2026-11-29,Yes,,
+133,26,Phantom Hourglass / Spirit Tracks,DS,3,0.66,Med,,No,2,"Phantom Hourglass Recomp (144★, v0.4.7)",dguillot-gh/phantom-hourglass-recomp,2026-12-02,,,
+134,26,Monster Hunter Tri,Wii,3,0.66,Med,,No,2,"OceanTri Recomp (66★, v1.6.5)",Kiridor123/Project-Moga,2026-11-23,,,
+135,26,Jet Force Gemini,N64,3,0.59,Low,,No,2,"Jet Force Gemini Recomp (96★, v1.5.1)",TK22-26/JetForceGemini-Recomp,2026-11-29,,,
+136,25,Super Mario 3D Land,3DS,4,0.47,High,,No,1,"Super Mario 3D Land Recompiled (171★, v1.1.10)",Okxmir/super-mario-3d-land-recompiled,2026-11-28,,,
+137,25,Kid Icarus: Uprising,3DS,3,0.69,High,,No,3,"Kid Icarus: Uprising Recompiled (122★, v0.3.6)",Angle-Brackets/UprisingRecompiled,2026-12-04,Yes,,
+138,24,Luigi's Mansion 3,Switch,4,0.69,High,High (current Nintendo),No,1,"Hotel Luigi (119★, v0.2.24)",Zexyen/Hotel-Luigi,2026-12-04,,,
+139,24,Kirby and the Forgotten Land,Switch 2,4,0.7,High,High (current Nintendo),No,2,"Inhale (115★, v0.8.2)",mario-ttide/Inhale,2026-12-04,,,
+140,24,Def Jam: Fight for NY,Xbox,4,0.36,Med,,No,3,"Def Jam FFNY Recomp (298★, v1.3.1)",vyanhursky/DefJamFFNY-recomp,2026-12-04,Yes,,
+141,24,Perfect Dark,N64,4,0.34,Low,,No,5,"Perfect Dark Port (2129★, vci-dev-build)",perfect-dark-pc-port/perfect_dark,2024-05-14,,,
+142,24,Heavenly Sword,PS3,3,1,Very high,,No,0,— none —,,,,,
+143,24,MotorStorm,PS3,3,1,Very high,,No,0,— none —,,,,,
+144,24,Donkey Kong Country Returns,Switch,3,0.72,High,,No,1,"Country-Box (49★, v1.0.5)",zWalt01/Country-Box,2026-11-14,,,
+145,24,Kirby's Return to Dream Land,Wii,3,0.6,Med,,No,2,"Kirby Wii Recomp (190★, vkirby)",ExpansionPak/ModernGekko,2026-07-22,,,
+146,23,Pokémon Ruby/Sapphire/Emerald,GBA,5,0.51,Low,Very high (Pokémon),No,1,"Bravely Emerald (138★, v1.0.3)",marcoscodas/bravely-emerald,2026-11-29,,,
+147,23,Pokémon Sun/Moon/Ultra,3DS,4,1,High,Very high (Pokémon),No,0,— none —,,,,,
+148,23,Pokémon ORAS,3DS,4,1,High,Very high (Pokémon),No,0,— none —,,,,,
+149,23,Super Mario 3D World + Bowser's Fury,Switch,4,0.62,High,High (current Nintendo),No,3,"Super3D (170★, v0.4.1)",vfjoo888/Super3D,2026-12-03,Yes,,
+150,23,Dissidia Final Fantasy,PSP,3,0.7,High,,No,1,"Dissidia012-PC (117★, v0.9.1)",VCKing101/Dissidia012-pc,2026-11-30,,,
+151,23,F-Zero (SNES),SNES,3,0.53,Low,,No,2,"FZeroSNESRecomp (128★, v2.1.2)",RetroPortingToolKit/F-ZeroForever,2026-11-25,,,
+152,23,Excitebike 64,N64,2,1,Low,,No,0,— none —,,,,Yes,
+153,23,Ready 2 Rumble Boxing,N64,2,1,Low,,No,0,— none —,,,,Yes,
+154,22,Xenoblade Chronicles (1),Switch,4,0.4,High,,No,3,"Monado (248★, v20.0.0)",Ivanprestef2/Monado-Reborn,2026-11-27,Yes,,
+155,22,Halo 2 (original Xbox),Xbox,4,0.77,Med,,Yes,2,"Halo 2 Decomp (114★, no release)",kirklandsig/halo2-decompiled,,,,
+156,22,Burnout 3: Takedown,Xbox,4,0.35,Med,,No,4,"Takedawn (681★, v0.3.1)",xenophobentx/takedawn,2026-11-06,,,"Takedawn 682★ but v0.3.1 with 76 open issues (rendering bugs, damage-model bugs)."
+157,22,Pikmin,GameCube,4,0.34,Med,,No,1,"Open Nectar (337★, v1.4)",SSunnKing/Open-Nectar---Pikmin-Native-PC-Mobile-Port,2026-11-30,,,
+158,22,Pikmin 4,Switch,3,1,High,High (current Nintendo),No,0,— none —,,,,,
+159,22,Ring Fit Adventure,Switch,3,1,High,High (current Nintendo),No,0,— none —,,,,,
+160,22,Mario Strikers: Battle League,Switch,3,1,High,High (current Nintendo),No,1,"Strikers Recomp (17★, v0.2.3)",MTG9T4/strikers-recomp,2026-11-26,,Yes,
+161,22,Dragon Quest VIII,PS2,3,0.65,High,,No,2,"DQ8 Recompiled (150★, v469d3cf)",Sinan-Karakaya/DQ8-Recompiled,2026-11-25,,,
+162,22,Crackdown,Xbox 360,3,0.65,High,,No,2,"Crackdown Recompiled (151★, v0.6.2)",saulob/crackdown-xbox360-recompiled,2026-10-25,,,
+163,22,Eternal Darkness,GameCube,3,0.56,Med,,No,1,"Eternal Darkness Recomp (228★, v0.9.6)",griches/EternalDarknessRecomp,2026-10-24,,,
+164,21,Animal Crossing: New Horizons,Switch,5,0.42,High,High (current Nintendo),No,2,"ACNHRecomp (463★, v0.12.1)",Nycolazs/ProjectDodo,2026-12-01,,,
+165,21,Monster Hunter 4 Ultimate,3DS,3,0.63,High,,No,2,"Monster Hunter 4 Ultimate (168★, v0.1.7)",CompaLarios18/MH4UltimateDC,2026-11-03,,,
+166,21,Project Gotham Racing 2,Xbox,3,0.52,Med,,No,1,"PGR2 Recomp (135★, v1.6.4)",hk21x/pgr2-recomp,2026-11-21,,,
+167,21,Sega Soccer Slam,GameCube,2,1,Med,,No,0,— none —,,,,Yes,
+168,20,A Link to the Past,SNES,5,0.2,Low,,No,9,"Zelda3 (5046★, v0.3)",snesrev/zelda3,2023-08-17,,,
+169,20,Gran Turismo 7,PS4,4,0.67,Very high,Elevated (recent Sony),No,1,"RyGT7 (135★, vgt7-2026-11-16)",RyGT-Team/rygt7,2026-11-17,,,
+170,20,Luigi's Mansion (GC),GameCube,4,0.31,Med,,No,2,"Luigi's Mansion Recomp (389★, v1.1.7)",rob646464/luigis-mansion-recompiled,2026-12-02,,,
+171,20,Forza Motorsport 2-4,Xbox 360,3,0.56,High,,No,6,"Forza Motorsport 4 Recompiled (232★, v0.3.11)",0herculabs/hl360-forza4,2026-11-10,Yes,,
+172,20,Asura's Wrath,Xbox 360,3,0.61,High,,No,2,"Asura's Wrath Recompiled (178★, v0.4.6)",PauloUbirajara/asuras-wrath-recomp,2026-12-04,,,
+173,20,Harvest Moon 64,N64,3,0.46,Low,,No,2,"Harvest Moon 64 Recomp (184★, v1.2.2)",HarvestMoon64Recomp/HarvestMoon64Recomp,2026-09-25,,,
+174,19,Pokémon Gold/Silver/Crystal,GBC,5,0.42,Low,Very high (Pokémon),No,1,"Gen2Recomped (483★, v0.8.62)",UNDERdecoded/Gen2Recomped,2026-11-30,,,
+175,19,Crash Team Racing (original),PS1,4,0.28,Med,,No,3,"CTR Native (453★, vbeta-7.1)",CTR-tools/ctr-native,2026-07-07,Yes,,
+176,19,God Hand,PS2,3,0.52,High,,No,3,"God Hand: Rearmed (282★, v0.6.9.6)",God-Hand-Rearmed/God-Hand-Rearmed,2026-11-24,Yes,,
+177,19,Midnight Club: Los Angeles,Xbox 360,3,0.52,High,,No,5,"mcla-recomp (283★, v0.3.18)",RenanQueiroz/mcla-recomp,2026-12-02,Yes,,
+178,19,Conker: Live & Reloaded,Xbox,3,0.44,Med,,No,5,"Conker: Recomped & Reloaded (204★, v1.4.3)",Mabec-games/Conker-Recomped-and-Reloaded,2026-11-16,Yes,,
+179,18,Super Mario Sunshine,GameCube,5,0.2,Med,,No,3,"SMS Launcher (659★, v1.2.0)",chasem-dev/sms-launcher,2026-11-22,,,
+180,18,Silent Hill (PS1),PS1,4,0.28,Med,,No,2,"Silent Hill Decomp (947★, vcrossplatform-)",SlickAmogus/sh1pc,2026-09-04,,,
+181,18,Splatoon (Wii U),Wii U,3,0.54,High,,No,1,"SplatPC (119★, v1.0.11)",PC-PORTERS/SplatPC-Splatoon-Native-PC-Port,2026-11-24,,,
+182,18,Mortal Kombat: Shaolin Monks,Xbox,3,0.45,Med,,No,2,"OpenShao (403★, v0.6.0)",OAleex/OpenShao,2026-11-21,,,
+183,17,Mario Kart Wii,Wii,5,0.19,Med,,No,4,"Mario Kart WiiCompiled (1510★, v0.9.6)",patchzyy/Wiicompiled,2026-12-02,,,
+184,17,Super Mario Galaxy,Wii,5,0.19,Med,,No,1,"Nebula (688★, v2.0.0-beta.1)",keepvaibin/nebula,2026-11-23,,,
+185,17,Super Smash Bros. (N64),N64,4,0.24,Low,,No,2,"BattleShip (550★, v1.6)",JRickey/BattleShip,2026-08-12,,,
+186,17,Fight Night Champion,Xbox 360,3,0.52,High,,No,1,"FNC Reborn (136★, v1.0)",whompay/FNCReborn,2026-10-07,,Yes,
+187,17,Pokémon Mystery Dungeon,DS,3,0.98,Med,Very high (Pokémon),No,2,"SkyRecompiled (29★, v0.2.3)",DarthMDev/pmd-sky-recomp,2026-11-12,,,
+188,17,Super Paper Mario,Wii,3,0.43,Med,,No,1,"New Super Paper Bros (216★, v1.0.8)",josiahg2502-glitch/NewSuperPaperBros,2026-11-01,,,
+189,17,Soulcalibur II,GameCube,3,0.44,Med,,No,2,"Ring Out (202★, v2.0.2)",jackpoison-prog/RingOut,2026-12-02,,,
+190,17,The Minish Cap,GBA,3,0.38,Low,,No,3,"Project Picori (571★, v0.9.6)",999sian/tmc,2026-10-20,,,
+191,17,Panzer Dragoon Orta,Xbox,2,0.76,Med,,No,3,"Orta Recomp (87★, v0.1.17)",wootbeer/ortarecomp,2026-12-03,Yes,,
+192,17,Mystical Ninja Goemon,N64,2,0.7,Low,,No,6,"Goemon64 Recomp (346★, v0.2.0-dev)",klorfmorf/Goemon64Recomp,2026-01-31,Yes,,
+193,16,Gran Turismo 5/6,PS3,4,0.38,Very high,,No,5,"Gran Turismo 6 PC (274★, v1.1.3)",Mabec-games/Gran-Turismo-6-PC,2026-11-09,Yes,,
+194,16,Super Mario Maker 2,Switch,4,0.49,High,High (current Nintendo),No,2,"SMM2 Recomp (328★, v0.7.16)",smm2recomp/smm2recomp,2026-11-17,,,
+195,16,Dragon Ball Z: Budokai Tenkaichi 3,PS2,4,0.31,High,,No,4,"Tenkaichi 3 Decomp (812★, v0.1.39.6)",z3xox/Tenkaichi3Decomp,2026-11-03,,,
+196,16,GTA: Vice City Stories,PS2,4,0.31,High,,No,5,"Grand Theft Auto Vice City Stories (823★, v0.3.0)",gothamor/gta-vcs-recomp,2026-11-14,,,
+197,16,Metroid Prime Remastered,Switch,4,0.46,High,High (current Nintendo),No,1,"PrimeRecomp (383★, v0.2.0)",gminustwo/primerecomp,2026-12-03,,,
+198,16,Donkey Kong 64,N64,4,0.22,Low,,No,4,"Donkey Kong 64: Recompiled (600★, v1.0.3)",Rainchus/Donkey-Kong-64-Recompiled,2026-09-30,,,
+199,16,Paper Mario (N64),N64,4,0.22,Low,,No,2,"PaperBoat (591★, v1.0.3)",HarbourMasters/PaperBoat,2026-10-11,,,
+200,16,Resistance trilogy,PS3,3,0.64,Very high,,No,5,"Resistance: Fall of Man Recomp (158★, v0.3.1-beta)",miroslavdanutalexandru-alt/Resistance-Fall-of-Man-Recomp,2026-11-24,Yes,,
+201,16,Resident Evil Outbreak,PS2,3,0.49,High,,No,2,"RE: Outbreak (160★, v1.0.20)",Ninjacornix/reo,2026-11-04,,,
+202,16,Mario Strikers Charged,Wii,3,0.4,Med,,No,1,"Recharged (243★, v1.2.2)",previouslevelgames/recharged,2026-12-04,,Yes,
+203,16,Blast Corps,N64,2,0.64,Low,,No,3,"Blast Corps: Recompiled (74★, v1.1.1)",SlaveOfIDO/blastcorps-recomp,2026-10-29,Yes,,
+204,15,Mercenaries,PS2,3,0.42,High,,No,3,"Mercenaries Recompiled (224★, v1.1.1)",KraftMacAndChee/Mercenaries-Recompiled,2026-10-06,Yes,,
+205,15,God of War: Chains/Ghost (PSP),PSP,3,0.41,High,,No,3,"God of War PSP (233★, v1.6.0)",DrummingBird1/gow-psp-recomp,2026-11-13,Yes,,
+206,15,MediEvil,PS1,3,0.35,Med,,No,5,"MediEvil Recomp (315★, v1.0.4)",BlackLabelHQ/MediEvilRecomp,2026-11-14,Yes,,
+207,15,Pokémon Stadium,N64,3,0.7,Low,Very high (Pokémon),No,3,"SS Anne (118★, v0.4.7-beta)",mstan/PokemonStadiumRecomp,2026-08-15,Yes,,
+208,15,F-Zero X,N64,3,0.34,Low,,No,2,"G-Diffuser (340★, v1.2.3)",Zorkats/G-Diffuser,2026-11-04,,,
+209,14,Demon's Souls (PS3),PS3,4,0.36,Very high,,No,2,"Soulbrandt (653★, v0.2.1)",JonathanDC64/Soulbrandt,2026-11-28,,,
+210,14,Metroid Dread,Switch,4,0.41,High,High (current Nintendo),No,2,"Metroid Dread Recomp (505★, v0.6.1)",yozander2009-stack/Metroid-Dread-Recomp,2026-12-04,,,
+211,14,Legend of Dragoon,PS1,4,0.22,Med,,No,2,"Severed Chains (603★, vrelease-3.0.0)",Legend-of-Dragoon-Modding/Severed-Chains,2026-10-17,,,
+212,14,Killzone 2/3,PS3,3,0.59,Very high,,No,2,"Project Helghast (201★, v0.1.12)",undecuple/project-helghast,2026-12-03,,,
+213,14,Ratchet Future series,PS3,3,0.57,Very high,,No,2,"RACiT (218★, v0.9.3)",HighDrexler/RACiT,2026-11-01,,,
+214,14,Star Wars Rogue Leader,GameCube,3,0.36,Med,,No,1,"Red Two (302★, v1.5)",gminustwo/red_two,2026-12-04,,,
+215,13,Super Mario 64,N64,5,0.13,Low,,No,3,"Ghostship (960★, v3.0.0)",HarbourMasters/Ghostship,2026-09-07,,,
+216,13,Forza Horizon (1),Xbox 360,4,0.25,High,,No,3,"Pinyon Shift (1114★, v0.9.5)",arcanite24/pinyon-shift,2026-11-20,,,
+217,13,Pokémon Legends: Arceus,Switch,4,0.5,High,Very high (Pokémon),No,5,"Arceuszada (145★, v1.2.2)",CarlosExabyte/Arceuszada,2026-11-28,Yes,,
+218,13,Tekken 5,PS3,3,0.53,Very high,,No,1,"T5DR Online (126★, v1.2.3)",TheWishin/T5DROnline,2026-11-12,,,
+219,13,Project Gotham Racing 4,Xbox 360,3,0.37,High,,No,3,"PGR4 Recomp (292★, v2.0.2)",beatrixzy/PGR4-Recomp,2026-11-23,Yes,,
+220,13,Super Mario Strikers,GameCube,3,0.28,Med,,No,3,"Strikers (441★, v2.0.0)",new-coke/strikers,2026-11-09,Yes,Yes,
+221,12,Demon's Souls (PS5),PS5,4,0.37,Very high,Elevated (recent Sony),No,2,"Regaliant (592★, v0.1.10)",SulphurS16/Regaliant,2026-12-02,,,
+222,12,Super Mario Bros. Wonder,Switch,4,0.35,High,High (current Nintendo),No,1,"SuperWonders (317★, v1.0.0)",vfjoo888/SuperWonders,2026-12-02,,,
+223,12,Ico,PS2,3,0.37,High,,No,1,"ICO PC (608★, v0.12.0)",nathanialf/ico-pc,2026-12-03,,,
+224,12,Twisted Metal 2,PS1,3,0.66,Med,,Yes,1,"OpenTM2 (67★, v1.1.9)",Tokatta007/OpenTM2,2026-12-04,,,
+225,11,Black,Xbox,3,0.26,Med,,No,6,"BLACK XBE Recomp (1029★, v3)",TGP482/BLACK-XBERecomp,2026-10-29,,,
+226,11,Mario Golf: Super Rush,Switch,2,1,High,High (current Nintendo),No,0,— none —,,,,Yes,
+227,10,Gran Turismo 3/4,PS2,4,0.19,High,,No,6,"GT4 Recomp (693★, v1.2.5)",moesuito/gt4-staticrecomp,2026-10-26,,,
+228,10,Xenoblade Chronicles 2/3,Switch,3,0.44,High,High (current Nintendo),No,4,"XC2 Recomp (432★, v0.1.15)",AksharDP/xc2-recomp,2026-12-02,Yes,,
+229,10,Pokémon Colosseum / XD,GameCube,3,0.57,Med,Very high (Pokémon),No,2,"Colosseum Launcher (225★, v0.6.1)",chasem-dev/orre-launcher,2026-11-25,,,
+230,10,Pokémon Snap,N64,3,0.51,Low,Very high (Pokémon),No,1,"Snap 64 Recomp (144★, v1.1.9)",JackandBeans/Snap64Recomp,2026-11-30,,,
+231,9,Mario Kart 64,N64,5,0.09,Low,,No,4,"SpaghettiKart (2522★, v1.0.0)",HarbourMasters/SpaghettiKart,2026-02-25,,,
+232,9,inFAMOUS 1/2,PS3,4,0.24,Very high,,No,5,"inFAMOUS Reborn (550★, v1.1)",whompay/inFAMOUSreborn,2026-10-22,,,
+233,9,Fable II,Xbox 360,4,0.18,High,,No,4,"Fable 2 Recomp (750★, v1.6.1)",himdo/Fable-2-Recomp,2026-11-15,,,
+234,9,Gravity Rush 1/2,PS4,3,0.44,Very high,Elevated (recent Sony),No,5,"Gravity Rush Remastered Native PC Port (429★, v0.1.15)",LucaPazienza/gravityrush_pc,2026-11-06,Yes,,
+235,8,Super Mario Odyssey,Switch,5,0.16,High,High (current Nintendo),No,6,"Super Odyssey PC Recomp (818★, v1.2.2)",Simon3Sarkis/super-odyssey-pc-recomp,2026-12-04,,,
+236,8,Star Fox 64,N64,4,0.12,Low,,No,3,"Starship (2163★, v2.0.0)",HarbourMasters/Starship,2025-05-25,,,
+237,7,Castlevania: Symphony of the Night,PS1,5,0.08,Med,,No,5,"Symphony Recomp (1206★, v1.3.0p)",BlackLabelHQ/SymphonyRecomp,2026-12-04,,,
+238,6,Breath of the Wild,Switch,5,0.12,High,High (current Nintendo),No,4,"Savage Wind Recomp (5616★, vnightly)",Revivedx/SavageWindRecomp,2026-12-04,,,
+239,6,Donkey Kong Bananza,Switch 2,4,0.18,High,High (current Nintendo),No,2,"Donkey Kong Bananza PC Recomp (1591★, v0.5.7)",Lucas-blip-png/dkb-pc-recomp,2026-12-02,,,
+240,5,Uncharted 1-3,PS3,5,0.09,Very high,,No,7,"uncharted_pc (2424★, v0.3.16)",Supermedo/uncharted_pc,2026-11-28,,,
+241,5,Majora's Mask,N64,5,0.05,Low,,No,5,"Zelda 64: Recompiled (7791★, v1.2.2)",Zelda64Recomp/Zelda64Recomp,2025-08-27,,,
+242,5,Driveclub,PS4,3,0.24,Very high,Elevated (recent Sony),No,2,"Driveclub Recomp (1157★, v0.4.2)",OverkillLabs3/driveclub-recomp,2026-11-09,,,
+243,4,Shadow of the Colossus,PS4,4,0.12,Very high,,No,2,"Shadow of the Colossus PC (2148★, v0.79.1)",AjncSystem/ShadowOfTheColossus-PC,2026-12-03,,,
+244,4,Mario Kart World,Switch 2,4,0.13,High,High (current Nintendo),No,2,"MKW Recomp (2042★, v0.1.23)",adriadam10/mkw-recomp,2026-12-04,,,
+245,4,The Last Guardian,PS4,3,0.21,Very high,Elevated (recent Sony),No,3,"The Last Guardian PC (625★, v2026.11.14-ee3)",HayatoG/tlg_pc,2026-11-14,,,
+246,4,Blue Dragon,Xbox 360,3,0.13,High,,No,2,"re:Blue (953★, v1.4.0)",zolaware/reblue,2026-11-29,,,
+247,4,Lost Odyssey,Xbox 360,3,0.1,High,,No,1,"Lost Odyssey Recomp (1082★, v1.2.0)",freefrank/LostOdysseyRecomp,2026-11-25,,,
+248,2,Tears of the Kingdom,Switch,5,0.05,High,High (current Nintendo),No,5,"TotK Recomp (8790★, v0.5.1)",valentderah/totk-pc-recomp,2026-11-27,,,
+249,2,Jak & Daxter trilogy,PS2,4,0.05,High,,No,2,"OpenGOAL (3681★, v0.3.9)",open-goal/jak-project,2026-10-15,,,
+250,2,Sonic Unleashed,Xbox 360,4,0.05,High,,No,2,"Unleashed Recompiled (5454★, v1.0.3)",hedge-dev/UnleashedRecomp,2025-04-03,,,
+251,2,Astro Bot,PS5,4,0.05,Very high,Elevated (recent Sony),No,2,"AstroHybrid (1401★, v1.2.35)",imnotsharingmyname/pcportastrobot,2026-12-04,,,
+252,2,Animal Crossing (GC),GameCube,4,0.02,Med,,No,3,"Animal Crossing PC Port (1623★, v1.0.0)",flyngmt/Nookery,2026-11-02,,,
+253,1,inFAMOUS Second Son,PS4,3,0.07,Very high,Elevated (recent Sony),No,4,"inFAMOUS Second Son PC (1312★, v1.0)",HayatoG/iss_pc,2026-10-22,,,
+254,0,Ocarina of Time,N64,5,0,Low,,No,4,"Ship of Harkinian (6214★, v9.3.1)",HarbourMasters/Shipwright,2026-10-18,,,
+255,0,Twilight Princess,GameCube,5,0,Med,,No,2,"Dusklight (6623★, v2.0.3)",TwilitRealm/dusklight,2026-09-30,,,
+256,0,Bloodborne,PS4,5,0,Very high,Elevated (recent Sony),No,10,"Bloodborne PC (5840★, vwindows-v1.9.8)",Supermedo/bloodborne_pc,2026-11-13,,,
+257,0,Banjo-Kazooie,N64,4,0,Low,,No,5,"Banjo: Recompiled (2164★, v1.0.2)",BanjoRecomp/BanjoRecomp,2026-07-31,,,
+258,0,Skate 3,Xbox 360,4,0,High,,No,3,"Skate 3 Recomp (1861★, v2.1.0)",mchughalex/skate3recomp,2026-12-02,,Yes,

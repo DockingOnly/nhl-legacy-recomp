@@ -1,0 +1,43 @@
+# Game files: bring your own copy, never commit
+/game/
+*.iso
+*.xex
+*.xexp
+basefile.exe
+
+# Recompiler output (regenerated locally by nhllegacy_codegen)
+/generated/
+
+# Build output
+/build/
+/out/
+bin/
+obj/
+
+# Spike captures (frame-time CSVs, logs, RenderDoc captures)
+/captures/
+*.log
+*.dmp
+*.rdc
+
+# Disassembler databases (Ghidra / IDA)
+*.gpr
+*.rep/
+*.lock
+*.lock~
+*.i64
+*.idb
+
+# Editors / OS
+.vs/
+.vscode/
+*.user
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
+
+# Setup output
+setup.log

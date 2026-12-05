@@ -1,0 +1,7 @@
+# Function boundaries the recompiler's analysis gets wrong, included from nhllegacy_manifest.toml.
+# Each entry declares a function's start address and size in bytes.
+
+[functions]
+# Analysis started a false function at 0x82A8CC38 (nothing calls it) and gave it this function's
+# tail, so branches to 0x82A8CD50..0x82A8CFE8 had no labels. Real end: 0x82A8CFF0.
+"0x82A8BEF8" = { size = 0x10F8 }
