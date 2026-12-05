@@ -134,7 +134,7 @@ try {
         Invoke-Native "Building ($Preset)" {
             if ($KeepGoing) { cmake --build --preset $Preset -- -k 0 } else { cmake --build --preset $Preset }
         }
-        Write-Host "Done. Run .\scripts\run-spike.ps1 -Preset $Preset" -ForegroundColor Green
+        Write-Host "Done. Run .\scripts\run-session.ps1 -Preset $Preset" -ForegroundColor Green
     }
 } finally {
     Pop-Location

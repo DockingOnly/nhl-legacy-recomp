@@ -4,9 +4,10 @@ A native PC port of **NHL Legacy** (Xbox 360, EA Sports), built by statically re
 game's PowerPC code to C++ with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). No
 emulator runs while you play.
 
-> **Status: spike.** We're checking whether the game boots, renders a full match and holds a
-> smooth frame rate on a current ReXGlue SDK before committing to the full port. See
-> [docs/SPIKE.md](docs/SPIKE.md). The plan from there to 1.0 is in [ROADMAP.md](ROADMAP.md).
+> **Status: M1 (Playable) in progress.** The game boots, and a match plays on the fast D3D12
+> render path with correct equipment colours and no live-play crashes in testing so far. Full
+> games, a remaining render bug (flashing players) and frame pacing are next. The plan to 1.0 is
+> in [ROADMAP.md](ROADMAP.md), and progress is in [docs/LOG.md](docs/LOG.md).
 
 **No game files are included, now or ever.** You need your own disc of NHL Legacy and must dump
 it yourself. This project isn't affiliated with or endorsed by Electronic Arts, the NHL, the NHLPA
@@ -36,11 +37,14 @@ Requirements:
 # 1. Unpack your disc image into game/extracted, create the ReXGlue project and build it
 .\scripts\setup.ps1 -Iso "E:\PC Port Game Files\NHL Legacy Edition (USA, Europe) (En,Fr,De,Sv,Fi,Ru,Cs).iso" -SdkDir "E:\Dev\rexglue-sdk-0.13\win-amd64"
 
-# 2. Run a spike session with frame-time logging
-.\scripts\run-spike.ps1 -RtPath rtv
+# 2. Play, with frame-time logging
+.\scripts\run-session.ps1
+
+# Or run the build directly; the game sets the defaults it needs itself
+.\out\build\win-amd64\RelWithDebInfo\nhllegacy.exe "--game_data_root=$PWD\game\extracted"
 ```
 
-`Get-Help .\scripts\setup.ps1 -Detailed` (and the same for `run-spike.ps1`) lists all options. The `game/` folder and everything
+`Get-Help .\scripts\setup.ps1 -Detailed` (and the same for the other scripts) lists all options. The `game/` folder and everything
 the recompiler generates are ignored by Git.
 
 ## Layout
@@ -48,9 +52,15 @@ the recompiler generates are ignored by Git.
 | Path | What |
 |---|---|
 | `scripts/setup.ps1` | Extracts the disc, runs `rexglue init` (first time only), codegen and build |
-| `scripts/run-spike.ps1` | Launches the build with a chosen render-target path and logs per-frame timings |
-| `ROADMAP.md` | Milestones from the spike to 1.0, with the PC features and how each is tested |
-| `docs/SPIKE.md` | Spike checklist, measurements and the go/no-go criteria |
+| `scripts/run-session.ps1` | Launches the build with a chosen render-target path and logs per-frame timings |
+| `scripts/autoplay.ps1`, `scripts/routes/` | Plays the game unattended: keyboard-as-pad routes from launch to a match, with screenshots; stops at a crash |
+| `scripts/run-matrix.ps1`, `scripts/matrix/` | Runs a route under several settings and writes a results table |
+| `scripts/contact-sheet.ps1`, `scripts/compare-shots.ps1` | Tile a run's screenshots, or the same screenshot across runs |
+| `src/nhllegacy_settings.cpp` | The project's settings (`--nhllegacy.*`) and the SDK defaults the game needs |
+| `src/nhllegacy_hooks.cpp` | Host replacements for recompiled functions (the free-list lock) |
+| `ROADMAP.md` | Milestones to 1.0, with the PC features and how each is tested |
+| `docs/LOG.md` | Development log: findings, fixes and what's open |
+| `docs/SPIKE.md` | The M0 spike: checklist, measurements, the go decision and its log |
 | `docs/TOOLS.md` | Tooling for Xbox 360 recomp work: what's installed and what's missing |
 | `docs/research/` | The research behind picking this project (opportunity list, sports deep-dive, NHL Legacy plan) |
 | `nhllegacy_manifest.toml`, `CMakeLists.txt`, `CMakePresets.json`, `src/` | The ReXGlue project, created by `rexglue init` |

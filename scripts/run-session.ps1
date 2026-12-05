@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Runs one spike session and summarizes its frame pacing.
+  Runs one play session and summarizes its frame pacing.
 
 .DESCRIPTION
   Starts the build with a chosen render-target path, saves its log in
@@ -13,25 +13,25 @@
   Performance Log Users group). Without it, use -NoPresentMon and only the log is kept.
 
   Render-target paths (ReXGlue/Xenia names):
-    any - let the backend choose
+    default - the game's default (rtv, set in src\nhllegacy_settings.cpp)
     fbo - Vulkan host framebuffers (fast, the path we want to be correct)
     fsi - Vulkan fragment shader interlock (accurate, slow, needs GPU support)
     rtv - D3D12 host render targets (fast)
     rov - D3D12 rasterizer-ordered views (accurate, slow)
   On Windows the SDK picks D3D12 when it's available, so rtv/rov are the paths that apply there.
 
-  Always passed: --runtime.title_memory_mb=0. With the SDK's default 480 MB budget the game runs
-  out of memory about a second after boot (a thread fails to start) and hangs.
+  The game sets the defaults it needs itself (no title memory cap, GPU readback, rtv), so
+  only the data folder and the options chosen here are passed.
 
 .EXAMPLE
-  .\scripts\run-spike.ps1 -RtPath rtv -Label match-rtv
+  .\scripts\run-session.ps1 -RtPath rtv -Label match-rtv
 
 .EXAMPLE
-  .\scripts\run-spike.ps1 -RtPath rov -NoVsync -Extra '--gpu.xenos.native_2x_msaa=true'
+  .\scripts\run-session.ps1 -RtPath rov -NoVsync -Extra '--gpu.xenos.native_2x_msaa=true'
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('any', 'fbo', 'fsi', 'rtv', 'rov')][string]$RtPath = 'any',
+    [ValidateSet('default', 'fbo', 'fsi', 'rtv', 'rov')][string]$RtPath = 'default',
     [string]$Preset = 'win-amd64-relwithdebinfo',
     [switch]$NoVsync,
     [string]$Label,
@@ -54,7 +54,7 @@ $dir = Join-Path $Root ("captures\{0:yyyyMMdd-HHmmss}-{1}" -f (Get-Date), $Label
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $csv = Join-Path $dir 'presentmon.csv'
 
-$gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')", '--runtime.title_memory_mb=0')
+$gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')")
 # Only the loaded backend registers its settings, so pass the one that matches the path.
 if ($RtPath -in 'rtv', 'rov') { $gameArgs += "--gpu.d3d12.render_target_path=$RtPath" }
 elseif ($RtPath -in 'fbo', 'fsi') { $gameArgs += "--gpu.vulkan.render_target_path=$RtPath" }

@@ -1,5 +1,16 @@
 # Spike: can NHL Legacy run well on a current ReXGlue SDK?
 
+> **Closed 2026-12-05: Go.** A full exhibition match and the tutorial play on the fast `rtv`
+> path, with fixable bugs:
+> - **Equipment colours:** fixed with GPU readback.
+> - **Live-play crashes:** traced to the recompiler's `stwcx.` and fixed with a free-list lock.
+> - **Flashing players:** still open.
+>
+> Frame pacing isn't measured yet; it moves to M3. Work continues under M1 in
+> [ROADMAP.md](../ROADMAP.md), and the log continues in [LOG.md](LOG.md). This file stays as the
+> record of M0. Since then, `run-spike.ps1` was renamed `run-session.ps1`, and the flags it lists
+> as required are now the game's defaults.
+
 **Time box:** 2–4 days. **Question:** does the game boot, render a full match correctly on a
 *fast* render-target path, and hold smooth frame pacing? If yes, we build the full port. If we hit
 the EDRAM wall the existing port hit, we stop.
@@ -52,6 +63,10 @@ GPU and driver used: NVIDIA GeForce RTX 4080, D3D12 (4K window). Driver version:
   fell into, and it needs a plan for the 720p 2×MSAA scene the game draws as two 640-wide tiles
   before going further.
 - **No-go** if it doesn't reach a match after the time box.
+
+**Answer: Go.** The match renders on `rtv` and its bugs were the fixable kind. The second
+condition, a visible cause for the pacing problem, is not checked yet. With rendering correct on
+the fast path, it was judged an M3 question, not a blocker.
 
 ## Known from the existing port (facts, not code)
 

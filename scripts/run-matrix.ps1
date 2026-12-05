@@ -17,7 +17,8 @@ param(
     [string]$Route,
     # Run only these configs, by name.
     [string[]]$Only,
-    [ValidateSet('rtv', 'rov')][string]$RtPath = 'rtv',
+    # Omit for the game's default (rtv).
+    [ValidateSet('rtv', 'rov')][string]$RtPath,
     # Seconds between runs, so the GPU driver and the last process have time to let go.
     [int]$Gap = 5
 )
@@ -38,7 +39,7 @@ if (-not $configs) { throw 'No configs to run.' }
 $set = [IO.Path]::GetFileNameWithoutExtension($Matrix)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $index = Join-Path $Root "captures\$stamp-matrix-$set.md"
-$rows = @("# Matrix $set, $stamp", '', "Route: ``$(Split-Path -Leaf $Route)``, render path ``$RtPath``", '',
+$rows = @("# Matrix $set, $stamp", '', "Route: ``$(Split-Path -Leaf $Route)``, render path ``$(if ($RtPath) { $RtPath } else { 'default (rtv)' })``", '',
     '| Config | Bug | Flags | Result | Captures |', '|---|---|---|---|---|')
 
 foreach ($c in $configs) {
@@ -47,7 +48,8 @@ foreach ($c in $configs) {
     $before = Get-Date
     $result = 'ok'
     try {
-        $runArgs = @{ StepsFile = $Route; Label = $label; RtPath = $RtPath; Extra = @($c.Extra) }
+        $runArgs = @{ StepsFile = $Route; Label = $label; Extra = @($c.Extra) }
+        if ($RtPath) { $runArgs.RtPath = $RtPath }
         if ($c.ContainsKey('TitleMemoryMb')) { $runArgs.TitleMemoryMb = $c.TitleMemoryMb }
         & (Join-Path $PSScriptRoot 'autoplay.ps1') @runArgs
     } catch {

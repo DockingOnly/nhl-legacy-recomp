@@ -21,18 +21,30 @@ players are missing, and that's the bar we set:
 | Out-of-date rosters | A 2026-27 roster update and a roster loader | M5 |
 | No license, so nobody else can build on it | MIT-licensed, documented, reproducible build | M0 onward |
 
-## M0: Spike (2–4 days)
+## M0: Spike (2–4 days), done 2026-12-05: Go
 
-Can the game boot on ReXGlue SDK 0.13 and reach a match on a fast render path? Details and the
-measurement sheet are in [docs/SPIKE.md](docs/SPIKE.md).
+Can the game boot on ReXGlue SDK 0.13 and reach a match on a fast render path? Yes. Details and
+the measurement sheet are in [docs/SPIKE.md](docs/SPIKE.md).
 
 - Unpack the disc, recompile with SDK 0.13, build.
 - Boot to the menus, play a match, try each render path, measure frame pacing.
 - **Done when:** the go/no-go in SPIKE.md is answered and written down.
 
-## M1: Playable (2–3 weeks)
+## M1: Playable (2–3 weeks), in progress
 
 A full game of hockey on the fast path, from launch to the final whistle.
+
+**Status** (details in [docs/LOG.md](docs/LOG.md)):
+- [x] Match renders on `rtv`, launch to live play, controller or scripted.
+- [x] Equipment colours: GPU readback (`readback_resolve=full`), on by default.
+- [x] Live-play crashes: the recompiled free-list pop could hand one job to two threads (ABA).
+      A free-list lock is on by default.
+- [x] Runs with no command-line flags (title defaults in `src/nhllegacy_settings.cpp`).
+- [x] Tutorial plays past step 1 (tester report).
+- [ ] Five full games in a row with no crash (needs a route through the intermissions).
+- [ ] Flashing player models.
+- [ ] Net, jersey numbers and goalies checked against Xenia Canary.
+- [ ] Saves in a per-user folder.
 
 - Missed functions and recompiler warnings resolved (function list in the manifest, as needed).
 - The 720p 2×MSAA scene the game draws as two 640-wide halves renders correctly on `rtv`
@@ -166,5 +178,5 @@ and pleasant to use, not to build them from nothing.
 
 ## Rough timeline
 
-About 14–18 weeks of part-time work from the spike to 1.0. M3 (smooth) can start alongside M2
+About 14–18 weeks of part-time work from the spike to 1.0 (spike done 2026-12-05). M3 (smooth) can start alongside M2
 once M1 is in, and the Linux work can run alongside M4.

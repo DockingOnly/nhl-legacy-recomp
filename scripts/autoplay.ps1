@@ -23,13 +23,14 @@ param(
     [string[]]$Steps = @(),
     [string]$StepsFile,
     [string]$Label = 'autoplay',
-    [ValidateSet('rtv', 'rov')][string]$RtPath = 'rtv',
+    # D3D12 render-target path; omit for the game's default (rtv, set in src\nhllegacy_settings.cpp).
+    [ValidateSet('rtv', 'rov')][string]$RtPath,
     [string]$Preset = 'win-amd64-relwithdebinfo',
     [int]$Width = 1280,
     [int]$Height = 720,
     [string[]]$Extra = @(),
-    # runtime.title_memory_mb: 0 removes the cap (the SDK default of 480 hangs the game at boot).
-    [int]$TitleMemoryMb = 0,
+    # runtime.title_memory_mb; -1 uses the game's default (0, no cap: the SDK's 480 hangs at boot).
+    [int]$TitleMemoryMb = -1,
     # Kill the game this many seconds after the last step (0 = leave it running).
     [int]$KillAfter = 3
 )
@@ -101,9 +102,10 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $dir = Join-Path $Root "captures\$stamp-$Label"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
-$gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')", "--runtime.title_memory_mb=$TitleMemoryMb",
-    "--gpu.d3d12.render_target_path=$RtPath", '--hid.mnk_mode=true',
+$gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')", '--hid.mnk_mode=true',
     "--ui.fullscreen=false", "--ui.window_width=$Width", "--ui.window_height=$Height")
+if ($TitleMemoryMb -ge 0) { $gameArgs += "--runtime.title_memory_mb=$TitleMemoryMb" }
+if ($RtPath) { $gameArgs += "--gpu.d3d12.render_target_path=$RtPath" }
 foreach ($b in $Buttons.Values) { $gameArgs += "--hid.keybind_$($b[0])=$($b[1])" }
 $gameArgs += $Extra
 $quoted = $gameArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }

@@ -8,35 +8,8 @@
 
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
-#include <rex/setting.h>
-#include <rex/settings_registry.h>
 
-// Game settings, passed as --nhllegacy.<name>=<value>.
-namespace {
-
-class NhlLegacySettings final : public rex::SettingOwner {
- public:
-  NhlLegacySettings() : SettingOwner("nhllegacy") {}
-  REX_SETTING(bool, freelist_lock, true,
-              "Lock the game's lock-free free-lists so a pop can't take a node twice (ABA)");
-};
-
-// An owner's settings are known only once it registers; values given earlier (the command line)
-// wait in the registry and apply then. Registered after construction, so the members exist.
-NhlLegacySettings& RegisteredSettings() {
-  static NhlLegacySettings settings;
-  static const bool registered = [] {
-    auto result = REX_SETTINGS().Register(settings);
-    return static_cast<bool>(result);
-  }();
-  (void)registered;
-  return settings;
-}
-
-// Registers at startup, before the command line is applied.
-[[maybe_unused]] NhlLegacySettings& g_settings = RegisteredSettings();
-
-}  // namespace
+#include "nhllegacy_settings.h"
 
 // ---------------------------------------------------------------------------------------------
 // The game's lock-free free-list (sub_827009A8 push, sub_827009C8 pop, sub_82700A10 take all).
@@ -68,7 +41,7 @@ std::mutex& FreeListLock(u32 head) {
 bool FreeListLockEnabled() {
   // Read once: changing it while lists are in use would mix locked and unlocked pops.
   static const bool enabled = [] {
-    const bool on = g_settings.freelist_lock.Get();
+    const bool on = nhllegacy::GetSettings().freelist_lock.Get();
     REXLOG_INFO("nhllegacy: free-list lock {}", on ? "on" : "off");
     return on;
   }();

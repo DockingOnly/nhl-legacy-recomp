@@ -16,7 +16,7 @@ endif ()
 rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(NHLLEGACY_HOST_SOURCES src/nhllegacy_hooks.cpp)
+set(NHLLEGACY_HOST_SOURCES src/nhllegacy_hooks.cpp src/nhllegacy_settings.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(nhllegacy_common OBJECT ${NHLLEGACY_HOST_SOURCES})
