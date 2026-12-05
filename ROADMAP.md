@@ -45,7 +45,7 @@ A full game of hockey on the fast path, from launch to the final whistle.
   defaults only; see docs/LOG.md).
 - [ ] Flashing player models.
 - [ ] Net, jersey numbers and goalies checked against Xenia Canary.
-- [ ] Saves in a per-user folder.
+- [x] Saves in a per-user folder (`%APPDATA%\NHLLegacyRecomp`; 2026-12-05).
 
 - Missed functions and recompiler warnings resolved (function list in the manifest, as needed).
 - The 720p 2×MSAA scene the game draws as two 640-wide halves renders correctly on `rtv`

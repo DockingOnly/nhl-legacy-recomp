@@ -57,3 +57,19 @@ The spike closed with a Go. The work now follows M1 (Playable) in [ROADMAP.md](.
 - **Route end:** the game's length varies (it ended between the route's 34th and 38th A cycles),
   so the route can't count presses to the end. It needs a step that waits for a screen, or a
   fixed exit (cursor down to EXIT, then A) checked from both the menu and the dialog.
+
+## 2026-12-05: saves in a per-user folder
+
+- **Where:** `app.user_root` now defaults (title layer, `src/nhllegacy_settings.cpp`) to
+  `%APPDATA%\NHLLegacyRecomp` on Windows (the SDK's `GetUserConfigFolder`), Application Support
+  on macOS, and `~/.local/share/NHLLegacyRecomp` (XDG data home) elsewhere. The player's config
+  file and command line still override it.
+- **Shader cache:** `app.cache_root` is `{app.root}/cache`, next to the exe. Caches are per
+  machine and rebuildable, so they stay out of the roaming profile.
+- **Old saves:** on the first run, if the per-user folder doesn't exist yet, the contents of
+  `<exe>/user` are copied there (and `<exe>/user/cache` to `<exe>/cache`). The old folder is
+  left as it was and can be deleted by hand.
+- **Checked:** a boot logged the copy and wrote the shader cache to `<exe>/cache`. Then, with
+  `<exe>/user` renamed away, a run to the PLAY menu loaded the profile and autosaved
+  BUILDYOURAI into `%APPDATA%\NHLLegacyRecomp`; no `<exe>/user` was created.
+  (The `no mount covers 'cache:'` errors in the log were there before this change.)
