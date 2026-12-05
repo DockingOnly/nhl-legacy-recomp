@@ -41,7 +41,8 @@ A full game of hockey on the fast path, from launch to the final whistle.
       A free-list lock is on by default.
 - [x] Runs with no command-line flags (title defaults in `src/nhllegacy_settings.cpp`).
 - [x] Tutorial plays past step 1 (tester report).
-- [ ] Five full games in a row with no crash (needs a route through the intermissions).
+- [x] Five full games in a row with no crash (2026-12-05, `scripts/matrix/full-game.psd1`,
+  defaults only; see docs/LOG.md).
 - [ ] Flashing player models.
 - [ ] Net, jersey numbers and goalies checked against Xenia Canary.
 - [ ] Saves in a per-user folder.

@@ -15,7 +15,7 @@ The spike closed with a Go. The work now follows M1 (Playable) in [ROADMAP.md](.
 
   The player's config file, the environment and the command line still override these. Checked:
   a boot with only `--game_data_root` and window options reaches the title screen, and the log
-  shows `free-list lock on`. Not checked yet: the readback default in a match.
+  shows `free-list lock on`. The readback default was then used in the five full games below.
 - **Settings:** the SDK only knows a project setting once its owner is registered with
   `SettingsRegistry::Register`. Its docs say to do that in `OnConfigure`, which runs before the
   config file, environment and command line apply.
@@ -26,9 +26,6 @@ The spike closed with a Go. The work now follows M1 (Playable) in [ROADMAP.md](.
 
 ### Open for M1
 
-- **Full matches:** `match-long.txt` drifts into Instant Replay at the first intermission. It
-  needs a way back to play, then a route for a whole game. M1 is done after five full games in a
-  row with no crash.
 - **Flashing players:** needs a video or a person watching, then a cause.
 - **Checks still to do:** net transparency, jersey numbers, goalie pads, and helmet colours
   against Xenia Canary screenshots.
@@ -38,3 +35,25 @@ The spike closed with a Go. The work now follows M1 (Playable) in [ROADMAP.md](.
 - **Other atomics:** the game has 802 `lwarx`/`ldarx` sites. Only one free-list pop was ABA-prone
   by its pattern, but the same class of bug could hide in other lock-free code. If new crashes
   appear in live play, check there first.
+
+## 2026-12-05: five full games, no crash
+
+- **Route:** `scripts/routes/match-full.txt` follows `match.txt` into play, then presses only A
+  every 5 s. The AI plays both teams. A resumes each intermission because the intermission menu's
+  cursor starts on RESUME GAME (stick input had drifted it into Instant Replay).
+- **Result:** `scripts/matrix/full-game.psd1` ran five games back to back on the defaults (no flags
+  but `--game_data_root`). All five reached the final whistle and the end-of-game summary, with no
+  crash report and no `Call to invalid` in any log. Scores (MTL-CAR): 0-1, 0-5, 0-2, 0-2, 0-3.
+  Index: `captures/20261205-155541-matrix-full-game.md` (game 5 is missing from it because the
+  matrix was stopped during its post-game screens, after its game had ended).
+  With full-game-1 earlier that day, six full games without a crash.
+- **Post-game screens:** not a hang, as first thought. After the game the menu starts on REMATCH;
+  A opens "Rematch Game?" with the cursor on No, and A on No closes it again, back to the menu on
+  REMATCH. The route's trailing A presses toggled between the two for the rest of the run.
+  Up and down move the dialog's cursor; B, X, Y and Start do nothing there.
+
+### Open
+
+- **Route end:** the game's length varies (it ended between the route's 34th and 38th A cycles),
+  so the route can't count presses to the end. It needs a step that waits for a screen, or a
+  fixed exit (cursor down to EXIT, then A) checked from both the menu and the dialog.
