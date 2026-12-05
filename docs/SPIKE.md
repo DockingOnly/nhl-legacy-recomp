@@ -31,15 +31,15 @@ the EDRAM wall the existing port hit, we stop.
 
 | Check | rtv | rov | fbo | fsi | Notes |
 |---|---|---|---|---|---|
-| Boots to menus | title screen | title screen | | | Language select, EA Sports intro, title screen, 60 s from launch. Menus past Press Start need a controller |
+| Boots to menus | yes | title screen | | | Language select, EA Sports intro, title screen in 60 s; main menu and match reached with a controller |
 | Intro / arena VP6 videos correct | looks clean | | | | EA Sports intro frame captured at 45 s had no block corruption. One frame isn't proof: watch the whole video. Existing port: corrupt (decoder arithmetic bug) |
 | Menu fonts correct, every launch | 1 of 1 | 1 of 1 | | | Title screen text correct on both boots checked so far. Existing port: random glyph garbage |
-| In-match 3D scene renders | | | | | Existing port: black on fbo/rtv |
-| Net transparency, jersey numbers, equipment colours | | | | | Existing port needed fixes for each |
+| In-match 3D scene renders | yes, with bugs | | | | Rink and players draw on the fast path. Bugs: player models sometimes flash and vanish for a moment. Existing port: black on fbo/rtv |
+| Net transparency, jersey numbers, equipment colours | equipment wrong | | | | Goalie pads and gloves green/black, one glove missing; skaters' gloves, helmets and faces black. Likely GPU readback (next test). Net and numbers not checked yet. Existing port needed fixes for each |
 | Avg fps / median ms / p99 ms | | | | | From `summary.txt` |
 | Hitches >1.5x median (%) | | | | | Target: under 1% |
 | In-game frame counter vs PresentMon | | | | | Existing port: 30 internal vs about 90 presented |
-| Tutorial past step 1 | | | | | |
+| Tutorial past step 1 | plays | | | | Tester: "tutorial seems to be playing fine". Existing port crashes after step 1 |
 
 GPU and driver used: NVIDIA GeForce RTX 4080, D3D12 (4K window). Driver version: ________
 
@@ -80,7 +80,7 @@ describe the problems to expect:
   big will be slow to compile and may be a script interpreter or a giant state machine.
 - **SDK 0.13 differences found on the way** (scripts updated):
   - One multi-config configure preset (`win-amd64`) with build presets per configuration
-    (`win-amd64-relwithdebinfo`); the exe is in `outuild\win-amd64\RelWithDebInfo\`.
+    (`win-amd64-relwithdebinfo`); the exe is in `out\build\win-amd64\RelWithDebInfo\`.
   - Settings are namespaced and set as `--scope.name=value`, e.g.
     `--gpu.d3d12.render_target_path=rtv`, `--gpu.vulkan.render_target_path=fbo`. Old names
     still work through an alias table.
@@ -115,3 +115,30 @@ describe the problems to expect:
 
 **Next, needs someone at a controller:** Press Start, reach the main menu, play an exhibition
 match on `rtv`, then the tutorial, and fill in the table above.
+
+### 2026-12-04: first match and tutorial (milestone: M0 answer is "go")
+
+Tested with a controller on `rtv` (D3D12 host render targets, RTX 4080).
+
+- **The match renders on the fast path.** Rink, players and goalies draw on `rtv`, which is where
+  the existing port shows a black rink. That was the main question of the spike, so the answer is
+  **go**: the bugs left look like the fixable kind (wrong colours, missing textures), not the
+  EDRAM wall.
+- **The tutorial plays** past the point where the existing port crashes.
+- **Bugs seen** (capture `20261204-204151-match-rtv`):
+  - Goalie pads and gloves show green and black textures; each goalie is missing a glove texture.
+  - Skaters' gloves, helmets and faces are black.
+  - Player models sometimes flash and vanish briefly.
+  - Menu sound effects are distorted.
+- **Tried, didn't help:** `--gpu.xenos.allow_invalid_fetch_constants=true` and
+  `--gpu.xenos.occlusion_query_enable=true` (capture `20261204-205737-tutorial-rtv`). Pads,
+  helmets and faces stayed black. The occlusion query setting may still matter for the flashing
+  models, which weren't checked on that run.
+- **Next suspect:** the game builds team-coloured equipment textures on the GPU and reads them back,
+  which the existing port's notes also say. SDK 0.13 has `gpu.xenos.readback_resolve`
+  (modes, including `full`) and `gpu.xenos.readback_memexport` (on/off). Test both.
+- **Log:** nothing new and serious. The game looks for some loose files under `D:\rendering\`
+  (helmets, chinstraps, referee) before it reads the archives, and one GPU packet error appears
+  only during shutdown.
+- **Frame pacing:** not measured yet. PresentMon needs admin rights; `run-spike.ps1` now asks
+  for them with one Windows prompt when the terminal isn't elevated.

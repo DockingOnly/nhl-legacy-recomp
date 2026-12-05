@@ -55,10 +55,9 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $csv = Join-Path $dir 'presentmon.csv'
 
 $gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')", '--runtime.title_memory_mb=0')
-if ($RtPath -ne 'any') {
-    # Each backend ignores the other's setting.
-    $gameArgs += "--gpu.d3d12.render_target_path=$RtPath", "--gpu.vulkan.render_target_path=$RtPath"
-}
+# Only the loaded backend registers its settings, so pass the one that matches the path.
+if ($RtPath -in 'rtv', 'rov') { $gameArgs += "--gpu.d3d12.render_target_path=$RtPath" }
+elseif ($RtPath -in 'fbo', 'fsi') { $gameArgs += "--gpu.vulkan.render_target_path=$RtPath" }
 if ($NoVsync) { $gameArgs += '--gpu.vsync=false' }
 $gameArgs += $Extra
 
@@ -70,10 +69,20 @@ if (-not $NoPresentMon) {
     if (-not (Test-Path $PresentMon)) { throw "PresentMon not found: $PresentMon (use -PresentMon or -NoPresentMon)." }
     $pmArgs = @('--process_name', 'nhllegacy.exe', '--output_file', "`"$csv`"", '--v1_metrics',
         '--terminate_on_proc_exit', '--stop_existing_session', '--no_console_stats')
-    $pm = Start-Process -FilePath $PresentMon -ArgumentList $pmArgs -PassThru -WindowStyle Hidden `
-        -RedirectStandardError (Join-Path $dir 'presentmon.err.txt')
-    Start-Sleep -Seconds 1
-    if ($pm.HasExited) {
+    $elevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $elevated) {
+        # PresentMon relaunches itself elevated; Windows asks you to allow it.
+        Write-Host 'PresentMon needs admin rights: approve the Windows prompt to record frame times.' -ForegroundColor Yellow
+        $pmArgs += '--restart_as_admin'
+        Start-Process -FilePath $PresentMon -ArgumentList $pmArgs -WindowStyle Hidden
+        Start-Sleep -Seconds 3
+    } else {
+        $pm = Start-Process -FilePath $PresentMon -ArgumentList $pmArgs -PassThru -WindowStyle Hidden `
+            -RedirectStandardError (Join-Path $dir 'presentmon.err.txt')
+        Start-Sleep -Seconds 1
+    }
+    if ($pm -and $pm.HasExited) {
         Write-Warning "PresentMon stopped at once (exit $($pm.ExitCode)); it usually needs an elevated shell. See presentmon.err.txt."
         $pm = $null
     }
@@ -85,6 +94,10 @@ $p = Start-Process -FilePath $exe -ArgumentList $quoted -WorkingDirectory (Split
     -RedirectStandardOutput (Join-Path $dir 'nhllegacy.log') -RedirectStandardError (Join-Path $dir 'stderr.txt')
 Write-Host "Exited with code $($p.ExitCode). Captures in $dir"
 if ($pm) { $pm.WaitForExit(10000) | Out-Null; if (-not $pm.HasExited) { Stop-Process -Id $pm.Id -Force } }
+elseif (-not $NoPresentMon) {
+    # The elevated PresentMon stops by itself when the game exits; give it time to close the CSV.
+    for ($i = 0; $i -lt 20 -and (Get-Process -Name 'PresentMon-*' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+}
 
 # --- Frame-time summary ---------------------------------------------------------------------
 if (-not (Test-Path $csv)) { Write-Warning 'No PresentMon CSV was written.'; return }
