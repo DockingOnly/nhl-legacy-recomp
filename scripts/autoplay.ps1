@@ -13,6 +13,8 @@
     hold <button> <seconds>   hold a pad button
     shot <name>               save <capture dir>\<name>.png
     shots <name> <n> <secs>   save n screenshots, one every <secs> seconds (<name>-01.png ...)
+    record <name> <secs> [fps] record the window to <name>.mp4 with ffmpeg (default 60 fps) in the
+                              background; the next steps run while it records
 
 .EXAMPLE
   .\scripts\autoplay.ps1 -Label boot -Steps 'wait 40','shot title','press start','wait 5','shot menu'
@@ -136,6 +138,22 @@ function Press([string]$name, [double]$holdSec = 0.25) {
     $h = Window; if (-not [AutoWin]::Focus($h)) { Log "warning: couldn't bring the game to the front" }
     [AutoWin]::Down([byte]$b[2]); Start-Sleep -Milliseconds ([int]($holdSec * 1000)); [AutoWin]::Up([byte]$b[2])
 }
+# Window video through ffmpeg's ddagrab (Desktop Duplication, so it sees the flip-model swap
+# chain). Assumes the window is on the primary monitor. Near-lossless so single-frame glitches
+# survive the encode.
+$script:recorders = @()
+function Record([string]$name, [double]$secs, [int]$fps = 60) {
+    $h = Window; [void][AutoWin]::Focus($h)
+    $r = [AutoWin]::ClientArea($h)
+    $w = $r[2] - ($r[2] % 2); $hgt = $r[3] - ($r[3] % 2)
+    $src = "ddagrab=output_idx=0:framerate=${fps}:offset_x=$($r[0]):offset_y=$($r[1]):video_size=${w}x${hgt},hwdownload,format=bgra"
+    $out = Join-Path $dir "$name.mp4"
+    $ffArgs = @('-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', $src, '-t', $secs,
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '10', '-pix_fmt', 'yuv444p', "`"$out`"")
+    $script:recorders += Start-Process -FilePath ffmpeg -ArgumentList $ffArgs -PassThru -WindowStyle Hidden `
+        -RedirectStandardError (Join-Path $dir "$name.ffmpeg.txt")
+}
+
 function Shot([string]$name) {
     $h = Window; [void][AutoWin]::Focus($h)
     $r = [AutoWin]::ClientArea($h); if ($r[2] -le 0 -or $r[3] -le 0) { Log "warning: no client area for $name"; return }
@@ -176,6 +194,7 @@ try {
             }
             'hold' { Press $w[1] ([double]$w[2]) }
             'shot' { Shot $w[1] }
+            'record' { Record $w[1] ([double]$w[2]) $(if ($w.Count -gt 3) { [int]$w[3] } else { 60 }) }
             'shots' {
                 for ($i = 1; $i -le [int]$w[2]; $i++) { Shot ('{0}-{1:00}' -f $w[1], $i); Start-Sleep -Milliseconds ([int]([double]$w[3] * 1000)) }
             }
@@ -184,6 +203,7 @@ try {
     }
     if ($KillAfter -gt 0) { Start-Sleep -Seconds $KillAfter }
 } finally {
+    foreach ($r in $script:recorders) { if (-not $r.WaitForExit(15000)) { Stop-Process -Id $r.Id -Force } }
     $p.Refresh()
     if ($KillAfter -gt 0 -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force; Log 'stopped the game' }
     elseif ($p.HasExited) { Log "game exited with code $($p.ExitCode)" }

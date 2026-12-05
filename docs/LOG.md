@@ -73,3 +73,23 @@ The spike closed with a Go. The work now follows M1 (Playable) in [ROADMAP.md](.
   `<exe>/user` renamed away, a run to the PLAY menu loaded the profile and autosaved
   BUILDYOURAI into `%APPDATA%\NHLLegacyRecomp`; no `<exe>/user` was created.
   (The `no mount covers 'cache:'` errors in the log were there before this change.)
+
+## 2026-12-05: controller session, render checks
+
+A tester played Play Now with a controller on the defaults (capture
+`captures/20261205-183846-flash-controller`).
+
+- **Flashing players:** none seen. The spike saw them in `20261204-204151-match-rtv`, before
+  `readback_resolve=full` and the free-list lock. Whether one of those fixed it isn't known; if
+  it comes back, the record step below can catch it on video.
+- **Looks right:** the net is a see-through mesh, jersey numbers show and are correct, goalie
+  pads and gloves are correct, and helmet colours are correct.
+- **Still to do:** a side-by-side with Xenia Canary screenshots of the same scenes (M1's
+  done-when). This was a by-eye check.
+- **Log:** no crash, clean exit. On closing the window, a guest thread was still running after
+  2 s and the GPU logged `indirect buffer failed to execute a packet` twice. This happens only on
+  shutdown (scripted runs are killed, so they never get there). Minor; look at it if quitting ever
+  hangs or crashes.
+- **Tooling:** `autoplay.ps1` has a `record <name> <secs> [fps]` step that records the window with
+  ffmpeg's `ddagrab` while later steps run. Its first run failed on the space in the capture
+  path (fixed); it hasn't produced a video yet.

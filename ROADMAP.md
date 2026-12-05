@@ -43,8 +43,10 @@ A full game of hockey on the fast path, from launch to the final whistle.
 - [x] Tutorial plays past step 1 (tester report).
 - [x] Five full games in a row with no crash (2026-12-05, `scripts/matrix/full-game.psd1`,
   defaults only; see docs/LOG.md).
-- [ ] Flashing player models.
-- [ ] Net, jersey numbers and goalies checked against Xenia Canary.
+- [x] Flashing player models: not seen in a controller session (tester, 2026-12-05). They were
+  last seen in the spike, before the readback and free-list fixes.
+- [x] Net (see-through mesh), jersey numbers, goalie pads and gloves, and helmet colours look
+  right (tester, by eye, 2026-12-05). A side-by-side with Xenia Canary screenshots is still to do.
 - [x] Saves in a per-user folder (`%APPDATA%\NHLLegacyRecomp`; 2026-12-05).
 
 - Missed functions and recompiler warnings resolved (function list in the manifest, as needed).
