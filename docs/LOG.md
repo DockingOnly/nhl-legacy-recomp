@@ -93,3 +93,26 @@ A tester played Play Now with a controller on the defaults (capture
 - **Tooling:** `autoplay.ps1` has a `record <name> <secs> [fps]` step that records the window with
   ffmpeg's `ddagrab` while later steps run. Its first run failed on the space in the capture
   path (fixed); it hasn't produced a video yet.
+
+## 2026-12-05: M1 closed
+
+- **Xenia Canary reference:** a tester played Play Now (MTL at CAR) in Canary while
+  `scripts/capture-window.ps1` screenshotted its window every 3 s
+  (`captures/20261205-185003-canary-reference`). Side-by-sides in
+  `captures/20261205-canary-vs-recomp`:
+  - Faceoff close-up and goalie close-up: Canary draws helmets, gloves and goalie pads black;
+    the recomp draws them in team colours. Canary's config has `readback_resolve = "none"` by
+    default, the same readback the recomp turned on, so Canary isn't a reference for equipment.
+  - Net: a see-through mesh in both. One recomp shot has the green goal-judge light lit behind
+    the net; that shot is at a stoppage (no scoreboard), and the light is off in live play.
+- **Vulkan `fbo`** (`--gpu.driver=vulkan --gpu.vulkan.render_target_path=fbo`, first try,
+  `captures/20261205-185616-vulkan-fbo2`): menus, lineups and the match all render, no crash.
+  Bug: the ice is flat white, with no arena-light reflections and no player shadows (see
+  `6-rtv-vs-fbo.png`). Equipment colours and the net are fine. Nothing Vulkan-specific in the log
+  (the invalid texture fetch constant warnings appear on `rtv` too). Moved to M2.
+- **`record` step works:** 40 s of live play, 1280x720, 2400 frames at 60 fps
+  (`06-play.mp4` in the Vulkan capture).
+- **Passing `-Extra` with more than one flag:** `pwsh -File` joins the array into one argument.
+  Use `pwsh -Command "& ./scripts/autoplay.ps1 ... -Extra 'a','b'"`.
+- **M1 done:** five full games on `rtv` with no crash, render checks passed by a tester and
+  against Canary, saves in a per-user folder.

@@ -30,7 +30,7 @@ the measurement sheet are in [docs/SPIKE.md](docs/SPIKE.md).
 - Boot to the menus, play a match, try each render path, measure frame pacing.
 - **Done when:** the go/no-go in SPIKE.md is answered and written down.
 
-## M1: Playable (2–3 weeks), in progress
+## M1: Playable (2–3 weeks), done 2026-12-05
 
 A full game of hockey on the fast path, from launch to the final whistle.
 
@@ -46,8 +46,11 @@ A full game of hockey on the fast path, from launch to the final whistle.
 - [x] Flashing player models: not seen in a controller session (tester, 2026-12-05). They were
   last seen in the spike, before the readback and free-list fixes.
 - [x] Net (see-through mesh), jersey numbers, goalie pads and gloves, and helmet colours look
-  right (tester, by eye, 2026-12-05). A side-by-side with Xenia Canary screenshots is still to do.
+  right (tester, by eye, 2026-12-05). Side-by-side with Xenia Canary: the recomp matches it, and
+  beats it on equipment colours (Canary has readback off by default).
 - [x] Saves in a per-user folder (`%APPDATA%\NHLLegacyRecomp`; 2026-12-05).
+- Carried to M2: on Vulkan `fbo` the match runs, but the ice is flat white with no light
+  reflections or player shadows. M1's done-when is `rtv` only.
 
 - Missed functions and recompiler warnings resolved (function list in the manifest, as needed).
 - The 720p 2×MSAA scene the game draws as two 640-wide halves renders correctly on `rtv`
@@ -67,6 +70,8 @@ Everything the game shows and plays is right, in every offline mode.
 - **VP6 video:** find the arithmetic bug in the recompiled decoder by comparing its output frame
   by frame with Xenia. Fix the root cause (and send it to ReXGlue if it's in the recompiler), with
   no external video player.
+- **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
+  `rtv`). Needed for Linux and the Steam Deck.
 - **Fonts:** find the race behind random glyphs. 50 cold launches in a script, zero bad menus.
 - **Audio:** XMA music, crowd and commentary in sync and without crackle; volume levels match
   the console.
