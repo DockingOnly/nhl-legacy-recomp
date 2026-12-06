@@ -1,0 +1,12 @@
+# Text files use LF in the repo and in working copies on every OS, whatever core.autocrlf says,
+# so files written by different tools don't end up with mixed line endings.
+* text=auto eol=lf
+
+# Binary files: never touch them.
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.y4m binary
+*.vp6 binary
+*.rdc binary
+*.dmp binary
