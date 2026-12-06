@@ -192,3 +192,32 @@ A tester played Play Now with a controller on the defaults (capture
   384x192; 1646-2493 frames): find the modes that play them.
 - Alpha planes (`AL0K`/`AL0F`) aren't in the dumps; find where player A decodes them.
 - Player B: find what plays through it.
+
+## 2026-12-05: Font check for cold launches
+
+The existing port draws random glyph garbage in the menus on some launches. M2 asks for 50 cold
+launches with no bad menu.
+
+- **Route** `scripts/routes/fonts.txt`: language select, title, autosave notice, main menu and
+  PLAY menu, two screenshots of each 1 s apart. About 95 s per launch; `scripts/matrix/fonts.psd1`
+  repeats it 50 times on the defaults.
+- **Check** `scripts/font-check.py <matrix index .md>`: no hand-made reference. The reference is
+  the per-pixel median of all launches. What changes between a launch's two shots is animation:
+  blocks that move in at least 10% of launches are masked for all, and each launch also skips its
+  own moving blocks. A launch fails a screen if an unmasked 8x8 block is off by more than 12 in
+  both shots. Bad glyphs come from the font texture and stay for the whole launch, so they show in
+  both shots and aren't masked. Output: `report.md`, reference and mask images, and a
+  reference | launch | diff sheet per failure.
+- **Seen while tuning:** the main menu's left column sometimes cycles to a news panel (injuries,
+  standings); a union-of-motion mask then hid the whole menu, hence the 10% vote. The featured
+  match on the main and PLAY menus changes between days (MTL-CAR this morning, BOS-MTL tonight).
+  Something still moves the game window at about 17 s and 92 s into every launch; autoplay
+  moves it back.
+- **Trial** (3 launches, `captures/20261205-200234-matrix-fonts.md`): all clean, worst unmasked
+  block 6.7, at most 9% of a screen masked (the title's PRESS START, the scrolling description
+  and EATRAX ticker). A planted fault (the glyphs of QUICK MODES scrambled in one launch's PLAY
+  menu) fails that launch with 22 blocks, worst 54.
+
+### Next
+
+- The 50-launch run (about 90 minutes; the game needs the screen), then font-check.

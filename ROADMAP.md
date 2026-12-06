@@ -74,7 +74,9 @@ Everything the game shows and plays is right, in every offline mode.
       clip; 2026-12-05): every frame within 5 of ffmpeg, no bad 8x8 block. Left: the other
       arena clips and long videos, the alpha planes, and the second player (not seen yet).
 - [ ] Vulkan `fbo` ice.
-- [ ] Fonts: 50 cold launches.
+- [ ] Fonts: 50 cold launches. `scripts/matrix/fonts.psd1` boots to the PLAY menu 50 times
+      (about 90 minutes) and `scripts/font-check.py` compares each launch's five text screens with
+      the others. A 3-launch trial is clean (2026-12-05); the 50-launch run is next.
 - [ ] Audio.
 - [ ] All offline modes.
 - [ ] Test suite.

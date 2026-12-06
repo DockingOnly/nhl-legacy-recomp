@@ -1,0 +1,17 @@
+# Font check: boot to the PLAY menu, two screenshots of every screen with text, 1 s apart.
+# scripts/font-check.py treats what changes between the pair as animation, and compares the
+# rest with the other launches. About 95 s per launch.
+# Use: .\scripts\run-matrix.ps1 -Matrix scripts\matrix\fonts.psd1
+wait 15
+shots 1-language 2 1
+wait 48
+shots 2-title 2 1
+press start
+wait 8
+shots 3-autosave 2 1
+press a
+wait 8
+shots 4-main-menu 2 1
+press a
+wait 8
+shots 5-play-menu 2 1
