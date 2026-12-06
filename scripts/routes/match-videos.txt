@@ -1,0 +1,48 @@
+# Play Now to puck drop without skipping anything, so the pre-game presentation and its
+# videos (arena and scoreboard clips, transitions) play in full. For VP6 checks:
+#   autoplay.ps1 -StepsFile scripts/routes/match-videos.txt -Extra '--nhllegacy.vp6_dump_dir=<dir>'
+# Follows match.txt to Starting Lineups, presses Start, then only waits and screenshots.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 02-lineups
+press start
+wait 6
+shot 03-after-start
+shots 04-intro 20 6
+press a
+wait 6
+shots 05-play 10 6

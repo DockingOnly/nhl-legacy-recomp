@@ -116,3 +116,79 @@ A tester played Play Now with a controller on the defaults (capture
   Use `pwsh -Command "& ./scripts/autoplay.ps1 ... -Extra 'a','b'"`.
 - **M1 done:** five full games on `rtv` with no crash, render checks passed by a tester and
   against Canary, saves in a per-user folder.
+
+## 2026-12-05: M2 started, video triage
+
+- **Branch:** `m2-correct`.
+- **EA Sports intro is clean.** A boot recorded at 30 fps (`captures/20261205-191255-m2-intro-video5`,
+  `boot.mp4`) shows the legal screen, the EA Sports intro (about 43–48 s), then the title. Checked
+  at 10 fps, and every frame around the biggest frame-to-frame jumps (ffmpeg scene scores) at
+  full rate: all the jumps are the video's own camera cuts, with no block corruption. The existing
+  port's intro is corrupt, so either SDK 0.13's recompiler no longer has the bug or it shows up
+  only in other videos.
+- **The game's videos:** 40 EA VP6 streams (`MVhd` chunks, audio as `SCxl` chunks, some with a
+  separate `ALhd` alpha stream), found by scanning the archives:
+  - `cacheboot.big`: the EA Sports intro, 1280x720, 365 frames.
+  - `cachemovie.big` (`fe/movies/ntsc`, `rendering/transition`): `transition_eas.vp6`,
+    `transition_replayout.vp6`, `replaywipe.vp6`, `matchupintronhl_marker.vp6`;
+    1280x720 and 1024x512, 27–259 frames, with alpha.
+  - `nocache.big`: 30 clips of 1024x512, mostly 300 frames (probably the arena and
+    scoreboard videos), plus long ones: 1280x720, 896x496 and 384x192, 1646–2493 frames.
+  ffmpeg's `vp6` decoder reads the streams (pulled out with a scratch script, not committed),
+  so it can be the reference: hash every frame the game decodes and compare with ffmpeg's.
+- **`autoplay.ps1` record fix:** in three runs the game window was moved 10–20 s after it opened
+  (to a different place each time; not the game's code), and the recording kept the old region,
+  so most of the video showed other windows. Autoplay now pins the window where it opened (moves
+  it back during waits and logs it), the record step logs its region, and shots warn if the
+  window has moved since a recording started.
+
+### Next
+
+- VP6: find the game's decoder output and dump per-frame hashes, then play through the
+  transitions, a matchup intro and the arena clips.
+- Fonts: the 50-cold-launch script (about an hour, and the game needs the screen).
+
+## 2026-12-05: VP6 frame checks against ffmpeg
+
+- **Two players.** Player A (open `sub_8278AD30`, close `sub_8278AE10`) plays everything seen so
+  far. Its decoder hands each finished frame to `sub_8278AE90(frame number, frame, width,
+  height)`, as On2's bordered YV12 (48-pixel border, chroma 24), stored bottom-up. Player B
+  (`sub_8278B730` open, `sub_8278BB48` per chunk) has a decoder with scalar C IDCTs
+  (`sub_82899350`, `sub_82898660`, picked from a 65-entry table by coefficient count in
+  `sub_827CA538`, On2's function-table setup). It didn't run in the boot or in a match.
+- **Not bit-exact with ffmpeg, by design.** Player A's decoder does its IDCT in VMX floats
+  (`sub_827C2848`: int to float, `vmulfp`, truncate, `vsraw`), because VMX has no 32-bit integer
+  multiply. Products above 2^24 round, so frames differ from ffmpeg's integer IDCT by 1-3 on a
+  small share of pixels, keyframes included. The recompiled float ops match VMX here:
+  `vcfpsxws` truncates (SDK `ConvertSaturate`), and SSE multiplies round like `vmulfp`. The
+  recompiler emits `vmaddfp` as multiply then add (two roundings, where VMX rounds once), but in
+  this decoder it is only used by the bilinear motion filter on bytes times small fractions, which
+  are exact either way. Worth remembering if another VMX path shows +/-1 errors.
+- **Tools.** `--nhllegacy.vp6_dump_dir=<dir>` (`src/nhllegacy_vp6.cpp`) writes each movie as
+  `aNNN-WxH.y4m` (frame numbers in `FRAME Xn=` headers). `scripts/vp6-check.py <dir>` pulls the
+  40 streams out of the archives once (into `out/vp6-streams`), finds each dump's stream by its
+  first frame, decodes it with ffmpeg and fails any frame with an 8x8 luma (4x4 chroma) block
+  off by more than 8. A planted 16x16 garbage block in one frame is caught.
+  `scripts/routes/match-videos.txt` goes to puck drop without skipping the pre-game show.
+- **Results** (`out/vp6-dumps/match2/report.md`; boot plus `match-videos.txt`, MTL home):
+
+  | Stream | What | Frames | Max diff | Worst Y PSNR |
+  |---|---|---|---|---|
+  | `cacheboot-141a630` | EA Sports intro, 1280x720 | 365 of 365 | 4 | 64.9 dB |
+  | `cachemovie-6a0` | transition, 1280x720 | 259 of 259 | 5 | 61.4 dB |
+  | `cachemovie-87f940` | wipe with alpha, 1024x512 | 50 of 50 | 2 | 71.0 dB |
+  | `cachemovie-99bf10` | wipe with alpha, 1024x512 (match.txt run) | 27 of 27 | 2 | 73.0 dB |
+  | `nocache-6300ae20` | Centre Bell scoreboard clip, played 4 times, cut short each time | 196-288 of 300 | 3 | 68.6 dB |
+
+  No bad blocks anywhere. The corrupt videos of the existing port don't happen on SDK 0.13.
+- **Seen on the way:** when the game cuts a movie short, player A can deliver one more frame after
+  the close; it's a correct frame (the dump starts mid-stream, which the checker handles). In
+  some screenshots of the run the Claude app window was on top of the game; frame dumps read
+  guest memory and aren't affected, but screenshots are.
+
+### Still open for VP6
+
+- The other 29 arena clips (one per arena, presumably) and the long videos (1280x720, 896x496,
+  384x192; 1646-2493 frames): find the modes that play them.
+- Alpha planes (`AL0K`/`AL0F`) aren't in the dumps; find where player A decodes them.
+- Player B: find what plays through it.

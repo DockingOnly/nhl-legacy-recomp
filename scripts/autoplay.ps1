@@ -76,6 +76,8 @@ public static class AutoWin {
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -95,6 +97,11 @@ public static class AutoWin {
     public static int[] ClientArea(IntPtr h) {
         RECT r; GetClientRect(h, out r); POINT p = new POINT(); ClientToScreen(h, ref p);
         return new int[] { p.X, p.Y, r.R - r.L, r.B - r.T };
+    }
+    // Move the window so its client area's top-left corner is at (x, y); size and z-order kept.
+    public static void MoveClientTo(IntPtr h, int x, int y) {
+        RECT w; GetWindowRect(h, out w); int[] c = ClientArea(h);
+        SetWindowPos(h, IntPtr.Zero, w.L + x - c[0], w.T + y - c[1], 0, 0, 0x1 | 0x4 | 0x10); // NOSIZE NOZORDER NOACTIVATE
     }
 }
 '@
@@ -127,11 +134,30 @@ function Window {
                 $bad = Select-String -Path (Join-Path $dir 'nhllegacy.log') -Pattern 'names no input', 'no key named' -SimpleMatch
                 if ($bad) { throw "A key binding didn't parse, see nhllegacy.log: $($bad[0].Line)" }
             }
+            Hold-Window $p.MainWindowHandle
             return $p.MainWindowHandle
         }
         Start-Sleep -Milliseconds 200
     }
     throw 'No game window.'
+}
+# The window gets moved a few seconds after it opens (not by the game's code: the place differs
+# every run), and ddagrab's recording region is fixed, so keep the window where it first opened.
+$script:pin = $null
+function Hold-Window([IntPtr]$h) {
+    $r = [AutoWin]::ClientArea($h)
+    if (-not $script:pin) { $script:pin = $r[0], $r[1]; return }
+    if ($r[0] -ne $script:pin[0] -or $r[1] -ne $script:pin[1]) {
+        [AutoWin]::MoveClientTo($h, $script:pin[0], $script:pin[1])
+        Log "window was moved to $($r[0]),$($r[1]); moved it back to $($script:pin -join ',')"
+    }
+}
+function Wait([double]$secs) {
+    $end = (Get-Date).AddSeconds($secs)
+    while ((Get-Date) -lt $end) {
+        $p.Refresh(); if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) { Hold-Window $p.MainWindowHandle }
+        Start-Sleep -Milliseconds ([int][math]::Max(0, [math]::Min(250, ($end - (Get-Date)).TotalMilliseconds)))
+    }
 }
 function Press([string]$name, [double]$holdSec = 0.25) {
     $b = $Buttons[$name]; if (-not $b) { throw "Unknown button '$name'." }
@@ -145,6 +171,8 @@ $script:recorders = @()
 function Record([string]$name, [double]$secs, [int]$fps = 60) {
     $h = Window; [void][AutoWin]::Focus($h)
     $r = [AutoWin]::ClientArea($h)
+    $script:recordRect = $r -join ','
+    Log "recording window area x,y,w,h = $script:recordRect"
     $w = $r[2] - ($r[2] % 2); $hgt = $r[3] - ($r[3] % 2)
     $src = "ddagrab=output_idx=0:framerate=${fps}:offset_x=$($r[0]):offset_y=$($r[1]):video_size=${w}x${hgt},hwdownload,format=bgra"
     $out = Join-Path $dir "$name.mp4"
@@ -157,6 +185,10 @@ function Record([string]$name, [double]$secs, [int]$fps = 60) {
 function Shot([string]$name) {
     $h = Window; [void][AutoWin]::Focus($h)
     $r = [AutoWin]::ClientArea($h); if ($r[2] -le 0 -or $r[3] -le 0) { Log "warning: no client area for $name"; return }
+    # A recording's region is fixed when it starts, so say if the window has moved since.
+    if ($script:recordRect -and ($r -join ',') -ne $script:recordRect) {
+        Log "warning: window area is now $($r -join ','), recording region was $script:recordRect"
+    }
     $bmp = [System.Drawing.Bitmap]::new($r[2], $r[3])
     try {
         $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -187,7 +219,7 @@ try {
         Assert-NotCrashed
         Log $s
         switch ($w[0]) {
-            'wait' { Start-Sleep -Milliseconds ([int]([double]$w[1] * 1000)) }
+            'wait' { Wait ([double]$w[1]) }
             'press' {
                 $n = if ($w.Count -gt 2) { [int]$w[2] } else { 1 }
                 for ($i = 0; $i -lt $n; $i++) { Press $w[1]; Start-Sleep -Milliseconds 350 }

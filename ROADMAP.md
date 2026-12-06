@@ -67,6 +67,18 @@ A full game of hockey on the fast path, from launch to the final whistle.
 
 Everything the game shows and plays is right, in every offline mode.
 
+**Status** (started 2026-12-05 on branch `m2-correct`; details in [docs/LOG.md](docs/LOG.md)):
+- [ ] VP6 video: no corruption on this build. `--nhllegacy.vp6_dump_dir` dumps every frame the
+      game decodes and `scripts/vp6-check.py` compares them with ffmpeg block by block. Six
+      different streams checked so far (boot intro, two transitions, two alpha wipes, an arena
+      clip; 2026-12-05): every frame within 5 of ffmpeg, no bad 8x8 block. Left: the other
+      arena clips and long videos, the alpha planes, and the second player (not seen yet).
+- [ ] Vulkan `fbo` ice.
+- [ ] Fonts: 50 cold launches.
+- [ ] Audio.
+- [ ] All offline modes.
+- [ ] Test suite.
+
 - **VP6 video:** find the arithmetic bug in the recompiled decoder by comparing its output frame
   by frame with Xenia. Fix the root cause (and send it to ReXGlue if it's in the recompiler), with
   no external video player.

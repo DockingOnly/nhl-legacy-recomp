@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <string>
+
 #include <rex/result.h>
 #include <rex/setting.h>
 #include <rex/settings_registry.h>
@@ -15,6 +17,9 @@ class Settings final : public rex::SettingOwner {
   Settings() : SettingOwner("nhllegacy") {}
   REX_SETTING(bool, freelist_lock, true,
               "Lock the game's lock-free free-lists so a pop can't take a node twice (ABA)");
+  REX_SETTING(std::string, vp6_dump_dir, "",
+              "Write every VP6 movie frame the game decodes to <dir> as .y4m files, for "
+              "scripts/vp6-check.py (empty: off)");
 };
 
 /** The project's settings. Registered by ConfigureSettings. */
