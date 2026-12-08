@@ -11,7 +11,12 @@ screen:
   neither mask hides them.
 - Reference: the per-pixel median of every launch's shots.
 - A launch fails the screen if any unmasked block is off from the reference by more than
-  --limit on average (0-255, worst colour channel) in both of its shots.
+  --limit on average (0-255, worst colour channel) in both of its shots, unless another launch
+  shows the same there (within --limit). Garbage glyphs are random and don't repeat, but some UI
+  varies between launches and then stays put: the PLAY menu's description opens on page 1/2 in
+  some launches and 2/2 in others. Those blocks are listed as alternate states, with a sheet each.
+- Don't mix window shots and background (frontbuffer) shots in one check: they differ by about 4
+  everywhere (the presenter's gamma).
 
 The main and PLAY menus show a featured match whose teams can change between days (seen:
 MTL-CAR, BOS-MTL); a run that crosses midnight may fail every launch on one side of it.
@@ -67,6 +72,25 @@ def dilate(m):
     return out
 
 
+def matched_elsewhere(d, i1, i2, bad, have, pairs, limit):
+    """The bad blocks of launch d that some other launch shows too (within limit, any shot pair).
+    Only the area around the bad blocks is compared."""
+    seen = np.zeros_like(bad)
+    if not bad.any():
+        return seen
+    ys, xs = np.nonzero(bad)
+    by, bx = slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)
+    py, px = slice(by.start * B, by.stop * B), slice(bx.start * B, bx.stop * B)
+    want = bad[by, bx]
+    for e, (j1, j2) in zip(have, pairs):
+        if e == d:
+            continue
+        near = np.minimum.reduce([block_mean(np.abs(x[py, px] - y[py, px]))
+                                  for x in (i1, i2) for y in (j1, j2)])
+        seen[by, bx] |= want & (near <= limit)
+    return seen
+
+
 def sheet(ref, img, bad, path):
     diff = np.clip(np.abs(img - ref).max(axis=2) * 4, 0, 255).astype(np.uint8)
     h, w = ref.shape[:2]
@@ -103,6 +127,7 @@ def main():
 
     failed = {}  # dir -> list of reasons
     rows = []
+    alternates = []  # blocks off from the reference that another launch shows too
     for s in screens:
         pairs, moving, have = [], [], []
         for d in dirs:
@@ -134,9 +159,15 @@ def main():
             blocks = np.minimum(b1, b2)
             img = i1 if b1.sum() <= b2.sum() else i2
             blocks[mask | dilate(own)] = 0
+            bad = blocks > a.limit
+            seen = matched_elsewhere(d, i1, i2, bad, have, pairs, a.limit)
+            if seen.any():
+                alternates.append(f'- {s}, `{label[d]}`: {int(seen.sum())} block(s)')
+                sheet(ref, img, seen, os.path.join(out, f'{s}-ALT-{label[d]}.png'))
+                bad &= ~seen
+                blocks[seen] = 0
             worst = float(blocks.max())
             worst_all = max(worst_all, worst)
-            bad = blocks > a.limit
             if bad.any():
                 n = int(bad.sum())
                 failed.setdefault(d, []).append(f'{s}: {n} block(s), worst {worst:.0f}')
@@ -152,6 +183,10 @@ def main():
            '| Screen | Launches | Masked as animation | Worst unmasked block | Failed |', '|---|---|---|---|---|', *rows, '']
     if failed:
         rep += ['## Failures', ''] + [f'- `{label[d]}`: {"; ".join(r)}' for d, r in failed.items()] + ['']
+    if alternates:
+        rep += ['## Alternate states', '',
+                'Off from the reference, but another launch shows the same, so not failed (see `*-ALT-*.png`):',
+                ''] + alternates + ['']
     rep += ['Check `*-mask.png` by eye: darkened blocks are masked, and no menu text should be dark.', '']
     open(os.path.join(out, 'report.md'), 'w', encoding='utf-8').write('\n'.join(rep))
     print('\n'.join(rep))

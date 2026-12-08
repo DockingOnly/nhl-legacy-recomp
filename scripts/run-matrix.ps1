@@ -4,12 +4,15 @@
 
 .DESCRIPTION
   Each config is a separate game launch, one at a time. The PC can't be used during the runs,
-  since autoplay.ps1 needs the game window in front.
+  since autoplay.ps1 needs the game window in front, unless -Background is given (the game runs
+  the route itself with its window minimized; see autoplay.ps1).
 
 .EXAMPLE
   .\scripts\run-matrix.ps1 -Matrix scripts\matrix\match-bugs.psd1
 .EXAMPLE
   .\scripts\run-matrix.ps1 -Matrix scripts\matrix\match-bugs.psd1 -Only base,resolve-full
+.EXAMPLE
+  .\scripts\run-matrix.ps1 -Matrix scripts\matrix\fonts.psd1 -Background
 #>
 param(
     [Parameter(Mandatory)][string]$Matrix,
@@ -20,7 +23,9 @@ param(
     # Omit for the game's default (rtv).
     [ValidateSet('rtv', 'rov')][string]$RtPath,
     # Seconds between runs, so the GPU driver and the last process have time to let go.
-    [int]$Gap = 5
+    [int]$Gap = 5,
+    # Runs in the background (autoplay.ps1 -Background), so the PC stays usable.
+    [switch]$Background
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -39,7 +44,7 @@ if (-not $configs) { throw 'No configs to run.' }
 $set = [IO.Path]::GetFileNameWithoutExtension($Matrix)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $index = Join-Path $Root "captures\$stamp-matrix-$set.md"
-$rows = @("# Matrix $set, $stamp", '', "Route: ``$(Split-Path -Leaf $Route)``, render path ``$(if ($RtPath) { $RtPath } else { 'default (rtv)' })``", '',
+$rows = @("# Matrix $set, $stamp", '', "Route: ``$(Split-Path -Leaf $Route)``, render path ``$(if ($RtPath) { $RtPath } else { 'default (rtv)' })``$(if ($Background) { ', background (frontbuffer shots)' })", '',
     '| Config | Bug | Flags | Result | Captures |', '|---|---|---|---|---|')
 
 foreach ($c in $configs) {
@@ -50,6 +55,7 @@ foreach ($c in $configs) {
     try {
         $runArgs = @{ StepsFile = $Route; Label = $label; Extra = @($c.Extra) }
         if ($RtPath) { $runArgs.RtPath = $RtPath }
+        if ($Background) { $runArgs.Background = $true }
         if ($c.ContainsKey('TitleMemoryMb')) { $runArgs.TitleMemoryMb = $c.TitleMemoryMb }
         & (Join-Path $PSScriptRoot 'autoplay.ps1') @runArgs
     } catch {

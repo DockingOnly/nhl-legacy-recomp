@@ -220,4 +220,70 @@ launches with no bad menu.
 
 ### Next
 
-- The 50-launch run (about 90 minutes; the game needs the screen), then font-check.
+- The 50-launch run (about 90 minutes; the game needs the screen), then font-check. It can now
+  run in the background: see the next entry.
+
+## 2026-12-07: Runs without the screen
+
+Every scripted run used to take over the PC: `autoplay.ps1` typed keys into the focused window
+and screenshotted the desktop. `autoplay.ps1 -Background` (and `run-matrix.ps1 -Background`)
+now has the game run the route itself (`src/nhllegacy_autoplay.cpp`):
+
+- **Pad:** an input driver named `autoplay` in a module the app registers itself
+  (`OnRegisterModules`), selected with `--hid.drivers=autoplay`. A driver's pad reaches the title
+  without window focus (only the keyboard-as-pad mode needs focus). The route sets its state.
+- **Shots:** the app defines `__imp__VdSwap`, which the game calls instead of the SDK's (a
+  consumer's definition of a kernel entry wins at link time), keeps the fetch constant from r4,
+  and calls the SDK's VdSwap from `rex::kernel::GetExports(kXboxkrnl)`. A shot reads the
+  frontbuffer from guest memory, where the GPU writes resolves back (readback_resolve=full, the
+  default). The fetch constant's address is virtual, not physical: `FCF31000`, 1280x720
+  `k_8_8_8_8`, tiled, no endian swap, swizzle BGR1. Shots are copied until two copies 5 ms apart
+  match; every shot so far matched at once.
+- **Route:** `--nhllegacy.autoplay_dir=<capture dir>` runs `steps.txt` from the title launch:
+  the same steps as autoplay (wait, press, hold, shot, shots; not record). The game writes
+  `steps.log` ("done" or "failed: ..." last) and `.bmp` shots, which autoplay turns into `.png`.
+  The window is minimized 0.5 s after it opens (`SW_SHOWMINNOACTIVE`), and the sound is muted
+  (`--apu.mute=true`).
+- **Checks:** the fonts route, background, five times (a test, a 16-shot PLAY menu run, and 3
+  launches through `run-matrix`): every press landed and every screen matched the window runs.
+  Timing is the same minimized (title at 65 s, route done at 99 s). Against a window shot of the
+  language screen the mean difference is 3.7 (the presenter's gamma), so don't mix the two kinds
+  of shot in one comparison.
+- **Font check, alternate states:** the PLAY menu's description opens on page 1/2 in some launches
+  and 2/2 in others, and stays there (a shot every second for 16 s showed no change). The 3
+  window-shot launches all had 2/2; one of the 3 background launches had 1/2 and failed (8
+  blocks, worst 78). `font-check.py` now excuses blocks that another launch shows too, and lists
+  them as alternate states with an `ALT` sheet; garbage glyphs are random and won't repeat. The 3
+  background launches plus the test launch: 4 of 4 clean. The planted fault (QUICK MODES
+  scrambled) still fails: 36 blocks, worst 58.
+- **Not checked:** whether the window takes keyboard focus in the half second before it
+  minimizes.
+
+## 2026-12-07: 50 cold launches, no bad glyph
+
+- **Run:** `run-matrix.ps1 -Matrix scripts\matrix\fonts.psd1 -Background`, 21:36 to 23:00, with
+  the PC in use. Indexes `captures/20261207-213649-matrix-fonts.md` (launches 15 to 18 failed to
+  start, see below) and `captures/20261207-230017-matrix-fonts.md` (those four again).
+- **Result** (`captures/20261207-230741-font-check/report.md`): 50 of 50 launches clean.
+
+  | Screen | Masked as animation | Worst unmasked block |
+  |---|---|---|
+  | Language select | 0% | 0.0 |
+  | Title | 3% | 1.8 |
+  | Autosave notice | 3% | 0.0 |
+  | Main menu | 7% | 6.0 |
+  | PLAY menu | 12% | 2.6 |
+
+  The masks cover only moving parts (description text, ticker, the animated shield and banner,
+  PRESS START), never menu items. 15 launches opened the PLAY menu description on page 1/2 (the
+  rest on 2/2), reported as alternate states. The existing port's random glyphs don't show on
+  SDK 0.13, like its VP6 corruption; there was no race to find.
+- **Killed game lingering:** launch 14's game took over 20 s to exit after autoplay killed it,
+  so launches 15 to 18 (started 5 s apart) found it still running and refused to start.
+  `autoplay.ps1` now waits for a killed game to exit (and logs how long it took: 0.1 to 0.2 s in
+  every run since), and waits up to a minute for a lingering copy before refusing.
+
+### Next
+
+- M2: the rest of VP6 (other arena clips, long videos, alpha planes, player B), Vulkan `fbo` ice,
+  audio, all offline modes, test suite.

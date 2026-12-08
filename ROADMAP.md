@@ -74,12 +74,16 @@ Everything the game shows and plays is right, in every offline mode.
       clip; 2026-12-05): every frame within 5 of ffmpeg, no bad 8x8 block. Left: the other
       arena clips and long videos, the alpha planes, and the second player (not seen yet).
 - [ ] Vulkan `fbo` ice.
-- [ ] Fonts: 50 cold launches. `scripts/matrix/fonts.psd1` boots to the PLAY menu 50 times
-      (about 90 minutes) and `scripts/font-check.py` compares each launch's five text screens with
-      the others. A 3-launch trial is clean (2026-12-05); the 50-launch run is next.
+- [x] Fonts: 50 cold launches, 50 clean (2026-12-07). `scripts/matrix/fonts.psd1` boots to the
+      PLAY menu 50 times (`run-matrix.ps1 -Background`, about 90 minutes) and
+      `scripts/font-check.py` compares each launch's five text screens with the others. No
+      garbage glyph on any screen: the existing port's glyph race doesn't show on SDK 0.13, like
+      its VP6 corruption.
 - [ ] Audio.
 - [ ] All offline modes.
-- [ ] Test suite.
+- [ ] Test suite. Groundwork: `autoplay.ps1 -Background` runs a route without the screen (the
+      game drives its own pad and saves its frontbuffer; 2026-12-07), so tests can run while the
+      PC is in use.
 
 - **VP6 video:** find the arithmetic bug in the recompiled decoder by comparing its output frame
   by frame with Xenia. Fix the root cause (and send it to ReXGlue if it's in the recompiler), with

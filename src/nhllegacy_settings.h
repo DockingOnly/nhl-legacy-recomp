@@ -20,6 +20,10 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(std::string, vp6_dump_dir, "",
               "Write every VP6 movie frame the game decodes to <dir> as .y4m files, for "
               "scripts/vp6-check.py (empty: off)");
+  REX_SETTING(std::string, autoplay_dir, "",
+              "Run the route in <dir>/steps.txt with a scripted pad, writing screenshots and "
+              "steps.log to <dir>; needs --hid.drivers=autoplay (empty: off). For "
+              "scripts/autoplay.ps1 -Background");
 };
 
 /** The project's settings. Registered by ConfigureSettings. */

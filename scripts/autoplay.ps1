@@ -6,6 +6,11 @@
   The keyboard acts as pad 1 (hid.mnk_mode) with fixed key bindings, so a run needs no controller.
   The game window must stay in front while the script runs: don't use the PC during a run.
 
+  With -Background the game runs the steps itself (src/nhllegacy_autoplay.cpp): the pad is an
+  input driver inside the game, screenshots are read from the game's frontbuffer in guest memory,
+  and the window is minimized with the sound muted, so the PC stays usable. Shots are the game's
+  1280x720 frame (not the window), and record isn't available.
+
   Steps are strings, run in order:
     wait <seconds>            wait
     press <button> [count]    tap a pad input: a b x y start back guide, up down left right (d-pad),
@@ -20,6 +25,8 @@
   .\scripts\autoplay.ps1 -Label boot -Steps 'wait 40','shot title','press start','wait 5','shot menu'
 .EXAMPLE
   .\scripts\autoplay.ps1 -StepsFile scripts\routes\match.txt -Extra '--gpu.xenos.readback_resolve=full'
+.EXAMPLE
+  .\scripts\autoplay.ps1 -StepsFile scripts\routes\fonts.txt -Background
 #>
 param(
     [string[]]$Steps = @(),
@@ -34,7 +41,9 @@ param(
     # runtime.title_memory_mb; -1 uses the game's default (0, no cap: the SDK's 480 hangs at boot).
     [int]$TitleMemoryMb = -1,
     # Kill the game this many seconds after the last step (0 = leave it running).
-    [int]$KillAfter = 3
+    [int]$KillAfter = 3,
+    # The game runs the steps itself with its window minimized; the PC stays usable.
+    [switch]$Background
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -45,6 +54,10 @@ if (-not (Test-Path $exe)) { throw "Game not built: $exe" }
 if ($StepsFile) { $Steps += Get-Content $StepsFile | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' } }
 $Steps = @($Steps | ForEach-Object { $_ -split '[;,]' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if (-not $Steps) { throw 'No steps given (-Steps or -StepsFile).' }
+if ($Background) {
+    $rec = @($Steps | Where-Object { $_ -match '^record\b' })
+    if ($rec) { throw "record needs the screen; run without -Background ($($rec[0]))." }
+}
 
 # Pad input -> (hid.keybind_* name, key name for the setting, Windows virtual-key code).
 # All 25 bindings are set so none of the SDK defaults can clash with these keys. Arrow keys are
@@ -62,7 +75,10 @@ $Buttons = [ordered]@{
     rleft  = @('rstick_left', 'Numpad4', 0x64); rright = @('rstick_right', 'Numpad6', 0x66); rs = @('rstick_press', 'Tab', 0x09)
 }
 
-# Never run alongside another copy of the game (another test may be using the machine).
+# Never run alongside another copy of the game (another test may be using the machine). A copy
+# that was just killed can take a while to go (seen: over 20 s), so give it a minute first.
+$other = @(Get-Process -Name nhllegacy -ErrorAction SilentlyContinue)
+if ($other) { $other | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue }
 if (Get-Process -Name nhllegacy -ErrorAction SilentlyContinue) { throw 'nhllegacy.exe is already running; not starting a second copy.' }
 
 Add-Type -AssemblyName System.Drawing
@@ -80,6 +96,7 @@ public static class AutoWin {
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
+    public static void Minimize(IntPtr h) { ShowWindow(h, 7); } // SW_SHOWMINNOACTIVE
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
     public static void Init() { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
@@ -111,11 +128,16 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $dir = Join-Path $Root "captures\$stamp-$Label"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
-$gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')", '--hid.mnk_mode=true',
+$gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')",
     "--ui.fullscreen=false", "--ui.window_width=$Width", "--ui.window_height=$Height")
 if ($TitleMemoryMb -ge 0) { $gameArgs += "--runtime.title_memory_mb=$TitleMemoryMb" }
 if ($RtPath) { $gameArgs += "--gpu.d3d12.render_target_path=$RtPath" }
-foreach ($b in $Buttons.Values) { $gameArgs += "--hid.keybind_$($b[0])=$($b[1])" }
+if ($Background) {
+    $gameArgs += '--hid.drivers=autoplay', "--nhllegacy.autoplay_dir=$dir", '--apu.mute=true'
+} else {
+    $gameArgs += '--hid.mnk_mode=true'
+    foreach ($b in $Buttons.Values) { $gameArgs += "--hid.keybind_$($b[0])=$($b[1])" }
+}
 $gameArgs += $Extra
 $quoted = $gameArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }
 "$exe $($gameArgs -join ' ')" | Set-Content (Join-Path $dir 'command.txt')
@@ -124,7 +146,9 @@ $Steps | Set-Content (Join-Path $dir 'steps.txt')
 $p = Start-Process -FilePath $exe -ArgumentList $quoted -WorkingDirectory (Split-Path $exe) -PassThru `
     -RedirectStandardOutput (Join-Path $dir 'nhllegacy.log') -RedirectStandardError (Join-Path $dir 'stderr.txt')
 $t0 = Get-Date
-function Log($msg) { $line = '{0,7:0.0}s {1}' -f ((Get-Date) - $t0).TotalSeconds, $msg; Write-Host $line; Add-Content (Join-Path $dir 'steps.log') $line }
+# In -Background runs the game writes steps.log, so this script's own lines go to autoplay.log.
+$logName = if ($Background) { 'autoplay.log' } else { 'steps.log' }
+function Log($msg) { $line = '{0,7:0.0}s {1}' -f ((Get-Date) - $t0).TotalSeconds, $msg; Write-Host $line; Add-Content (Join-Path $dir $logName) $line }
 function Window {
     for ($i = 0; $i -lt 100; $i++) {
         $p.Refresh(); if ($p.HasExited) { throw "Game exited (code $($p.ExitCode))." }
@@ -213,31 +237,88 @@ function Assert-NotCrashed {
     if ($m.Success) { throw "Game crashed: $($m.Value.Trim())" }
 }
 
-try {
-    foreach ($s in $Steps) {
-        $w = -split $s
+# -Background: the game runs the steps and writes steps.log. Show its lines, minimize the window
+# once it opens, and stop on "done", "failed: ...", a crash, an exit, or the time budget.
+function Read-Lines([string]$path) {
+    if (-not (Test-Path $path)) { return @() }
+    $fs = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    try { return @([System.IO.StreamReader]::new($fs).ReadToEnd() -split "`r?`n" | Where-Object { $_ }) } finally { $fs.Dispose() }
+}
+function Step-Seconds([string]$s) {
+    $w = -split $s
+    switch ($w[0]) {
+        'wait' { [double]$w[1] }
+        'press' { 0.6 * $(if ($w.Count -gt 2) { [int]$w[2] } else { 1 }) }
+        'hold' { [double]$w[2] }
+        'shots' { [int]$w[2] * ([double]$w[3] + 0.2) }
+        default { 0.2 }
+    }
+}
+function Run-Background {
+    $budget = [int](($Steps | ForEach-Object { Step-Seconds $_ } | Measure-Object -Sum).Sum + 120)
+    $deadline = $t0.AddSeconds($budget)
+    $shown = 0; $minimized = $false
+    while ($true) {
+        $p.Refresh()
+        if (-not $minimized -and -not $p.HasExited -and $p.MainWindowHandle -ne 0) {
+            [AutoWin]::Minimize($p.MainWindowHandle); $minimized = $true; Log 'window minimized'
+        }
         Assert-NotCrashed
-        Log $s
-        switch ($w[0]) {
-            'wait' { Wait ([double]$w[1]) }
-            'press' {
-                $n = if ($w.Count -gt 2) { [int]$w[2] } else { 1 }
-                for ($i = 0; $i -lt $n; $i++) { Press $w[1]; Start-Sleep -Milliseconds 350 }
+        $lines = Read-Lines (Join-Path $dir 'steps.log')
+        for (; $shown -lt $lines.Count; $shown++) { Write-Host $lines[$shown] }
+        $last = if ($lines) { $lines[-1] } else { '' }
+        if ($last -match '^\s*[\d.]+s done$') { return }
+        if ($last -match 'failed: (.*)$') { throw "Route failed: $($Matches[1])" }
+        if ($p.HasExited) { throw "Game exited (code $($p.ExitCode))." }
+        if ((Get-Date) -gt $deadline) { throw "The route didn't finish in $budget s." }
+        Start-Sleep -Milliseconds 500
+    }
+}
+# The game writes shots as .bmp; keep .png like the foreground runs.
+function Convert-Shots {
+    foreach ($f in Get-ChildItem $dir -Filter *.bmp) {
+        $img = [System.Drawing.Image]::FromFile($f.FullName)
+        try { $img.Save([IO.Path]::ChangeExtension($f.FullName, '.png'), [System.Drawing.Imaging.ImageFormat]::Png) } finally { $img.Dispose() }
+        Remove-Item $f.FullName
+    }
+}
+
+try {
+    if ($Background) {
+        Run-Background
+    } else {
+        foreach ($s in $Steps) {
+            $w = -split $s
+            Assert-NotCrashed
+            Log $s
+            switch ($w[0]) {
+                'wait' { Wait ([double]$w[1]) }
+                'press' {
+                    $n = if ($w.Count -gt 2) { [int]$w[2] } else { 1 }
+                    for ($i = 0; $i -lt $n; $i++) { Press $w[1]; Start-Sleep -Milliseconds 350 }
+                }
+                'hold' { Press $w[1] ([double]$w[2]) }
+                'shot' { Shot $w[1] }
+                'record' { Record $w[1] ([double]$w[2]) $(if ($w.Count -gt 3) { [int]$w[3] } else { 60 }) }
+                'shots' {
+                    for ($i = 1; $i -le [int]$w[2]; $i++) { Shot ('{0}-{1:00}' -f $w[1], $i); Start-Sleep -Milliseconds ([int]([double]$w[3] * 1000)) }
+                }
+                default { throw "Unknown step '$s'." }
             }
-            'hold' { Press $w[1] ([double]$w[2]) }
-            'shot' { Shot $w[1] }
-            'record' { Record $w[1] ([double]$w[2]) $(if ($w.Count -gt 3) { [int]$w[3] } else { 60 }) }
-            'shots' {
-                for ($i = 1; $i -le [int]$w[2]; $i++) { Shot ('{0}-{1:00}' -f $w[1], $i); Start-Sleep -Milliseconds ([int]([double]$w[3] * 1000)) }
-            }
-            default { throw "Unknown step '$s'." }
         }
     }
     if ($KillAfter -gt 0) { Start-Sleep -Seconds $KillAfter }
 } finally {
     foreach ($r in $script:recorders) { if (-not $r.WaitForExit(15000)) { Stop-Process -Id $r.Id -Force } }
     $p.Refresh()
-    if ($KillAfter -gt 0 -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force; Log 'stopped the game' }
+    if ($KillAfter -gt 0 -and -not $p.HasExited) {
+        # The process can linger after the kill (GPU teardown); the next run must not see it.
+        $killed = Get-Date
+        Stop-Process -Id $p.Id -Force
+        $gone = $p.WaitForExit(120000)
+        Log ('stopped the game ({0} after {1:0.0} s)' -f $(if ($gone) { 'exited' } else { 'still there' }), ((Get-Date) - $killed).TotalSeconds)
+    }
     elseif ($p.HasExited) { Log "game exited with code $($p.ExitCode)" }
+    if ($Background) { Convert-Shots }
     Write-Host "Captures in $dir"
 }
