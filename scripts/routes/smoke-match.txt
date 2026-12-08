@@ -1,0 +1,58 @@
+# Smoke test: Play Now with the default teams (the day's featured match), from launch to live play, with a few shots to
+# compare against reference images (scripts/smoke.ps1, tests/smoke.json). The same presses as
+# match.txt (see there for why A repeats), with fewer shots. About 4 minutes.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+wait 10
+shots 1-lineups 2 1
+press start
+wait 6
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+# Live play: the AI and the camera move, and a whistle or penalty cuts to replays and close-ups,
+# so these are checked loosely (cell colours), and the series passes if any shot looks like the
+# reference. 24 s of shots so that a stoppage can't fill the whole series.
+shots 2-play 8 3

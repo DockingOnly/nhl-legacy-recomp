@@ -287,3 +287,76 @@ now has the game run the route itself (`src/nhllegacy_autoplay.cpp`):
 
 - M2: the rest of VP6 (other arena clips, long videos, alpha planes, player B), Vulkan `fbo` ice,
   audio, all offline modes, test suite.
+
+## 2026-12-08: Smoke tests
+
+M2 asks for scripted boot and match smoke tests, with screenshots compared against reference
+images, run on every change. `scripts/smoke.ps1` runs them in the background
+(`autoplay.ps1 -Background`), so the PC stays usable; about 7 minutes in all.
+
+- **Tests** (`tests/smoke.json`):
+  - `boot`: the fonts route to the PLAY menu, two shots of each of five screens, compared in
+    8x8 blocks (limit 12, as in font-check).
+  - `match`: `scripts/routes/smoke-match.txt`, Play Now to live play: the lineups screen and
+    8 shots of play 3 s apart, compared loosely (16x9 cells, each within the colour range of the
+    reference runs plus 12; fail if over 10% are out in every shot of the series). Also fails a
+    blank picture (luma spread under half the reference's) or a frozen game (no change between
+    shots).
+  - Either test also fails if the route doesn't finish, the game crashes or exits.
+- **References** are local, in `tests/reference/<test>/` (game imagery, ignored by git):
+  `smoke.ps1 -Reference` runs a test 3 times and `shot-check.py build` makes the median, the
+  masks and the cell ranges. Boot's came from the 53 background launches of 2026-12-07; match's
+  from 3 new runs. Rebuild them after a change that is meant to alter a screen.
+- **What's masked** (exact shots): blocks that animate within a run in at least 10% of the
+  runs, blocks where at least 10% of the runs differ from the median (the PLAY menu description
+  opening on page 1/2 or 2/2), and hand-set rectangles in `smoke.json` for what changes between
+  days: the featured match box on the main and PLAY menus. A run's own moving blocks are
+  excused only where some reference run moved too (the EATRAX ticker cycled in one launch), so a
+  flickering glitch in a still part still fails. Check `*-mask.png`: no menu item is masked.
+- **Things that vary and broke the first tries:**
+  - Play Now's teams are the day's featured match (MTL at CAR on 2026-12-05, BOS at MTL now), so
+    the lineups screen is a loose shot. A 2026-12-05 lineups screen still passes (6% of cells
+    out).
+  - Stoppages: a whistle or penalty cuts live play to replays, close-ups and a wipe. In one
+    test run a penalty filled a whole 12 s series and it failed (11% of cells out). Live play is
+    now one 24 s series that passes if any shot looks like play, and building a reference drops
+    shots unlike most of the others (17 of 24 kept: two of the three reference runs had a
+    stoppage).
+- **Planted faults** all fail: a menu item scrambled (the same in both shots: 27 blocks, worst
+  60; different in each: 29 blocks), a black autosave screen, a blank lineups screen (76% of
+  cells out, flat), the rink drawn black (84% out), a frozen game.
+- **Result:** `captures/20261207-235441-smoke.md`, both pass. Boot's worst unmasked block is 1.8;
+  match 0% of cells out.
+
+## 2026-12-08: The white frame at a stoppage
+
+One smoke-test run caught a solid white frame at a penalty (`captures/20261207-233621-smoke-match`,
+`3-play-03.png`): about 235 everywhere, with the scene underneath just visible (820 pixels off
+by 1-2, tracing the scoreboard and the rink markings). So it's a white layer over a drawn scene,
+not a blank render target.
+
+- **The movies flash to white.** All four `cachemovie.big` transitions have white frames in
+  ffmpeg's decode (luma 255): the alpha wipes end on them (`87f940` frames 42-49, `99bf10`
+  frames 18-26) and the 1280x720 transition `6a0` has some near its start.
+- **Alpha planes decoded:** the wipes' `ALhd`/`AL0K`/`AL0F` chunks are a VP6 stream of their own;
+  renamed to `MVhd`/`MV0K`/`MV0F` (scratch script), ffmpeg decodes them. At the white frames both
+  wipes are colour 255 and alpha 255 (min 249): the movie asks for opaque pure white.
+- **Two paths, two ranges.** The EA intro on screen is shot = 1.04 x movie luma - 1.5 (full
+  range), and in the pre-game skips the transition `6a0` lands at exactly its own levels in
+  frontbuffer shots (flat 64 as 64, flat 255 as 255; `captures/20261208-000413-wipe-recomp`
+  s0-14, s0-15). The alpha wipe's 255 shows as 235 = 16 + 219 x 255/255: that draw path squeezes
+  video into TV range (16-235).
+- **Canary can't settle it by screen capture** (tester session with a controller, whole screen
+  recorded at 60 fps, 2026-12-08). Canary's main transition goes black, one in-between frame,
+  then white at 255, and every flat white it showed was 255. But its window is brighter than the
+  recomp's frontbuffer: Canary = 1.05 x frontbuffer + 13, fitted on the lineups screen
+  (correlation 0.90), so a frontbuffer 235 would show as about 261 and clip to 255, the same as
+  255. And no stoppage happened, so the replay wipe never played. Canary is also broken in ways
+  the recomp isn't (black helmets, gloves and pads with readback off; the goalie stick glitches).
+- **Open, parked:** whether the alpha wipe's TV-range squeeze is the game's own shader or a recomp
+  bug. Invisible on a 1-2 frame flash (it would also lift the wipe's blacks to 16). Settling it
+  needs guest-side values from both: a RenderDoc capture of the wipe draw in the recomp (its
+  pixel shader and constants), or Canary's frontbuffer rather than its window.
+- **Canary by script** needs `--hid=winkey --keyboard_mode=1` (its keyboard pad is off by
+  default) and a signed-in profile (with none it stops at its own Sign In dialog, which pad keys
+  don't reach).

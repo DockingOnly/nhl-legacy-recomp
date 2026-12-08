@@ -41,3 +41,6 @@ __pycache__/
 
 # Setup output
 setup.log
+
+# Smoke-test reference images (game imagery): build locally with scripts/smoke.ps1 -Reference
+/tests/reference/

@@ -1,0 +1,39 @@
+{
+  "_comment": [
+    "Smoke tests for scripts/smoke.ps1 and scripts/shot-check.py. Each test is one background",
+    "launch (autoplay.ps1 -Background) of its route, and each listed shot (<name>.png, or a series",
+    "<name>-01.png ...) is compared with reference images in tests/reference/<test>/.",
+    "mode exact: 8x8 blocks against the median of the reference runs, except blocks that move or",
+    "differ between reference runs. coarse: 16x9 cell colours within the range of the reference",
+    "runs, for scenes that move too much to compare block by block (live play); moving: true also",
+    "fails a series whose frames are all the same (a frozen game).",
+    "ignore: x, y, width, height in 1280x720 shot pixels, plus why, for what changes between days."
+  ],
+  "tests": [
+    {
+      "name": "boot",
+      "route": "scripts/routes/fonts.txt",
+      "shots": {
+        "1-language": { "mode": "exact" },
+        "2-title": { "mode": "exact" },
+        "3-autosave": { "mode": "exact" },
+        "4-main-menu": {
+          "mode": "exact",
+          "ignore": [[624, 200, 376, 216, "featured match: teams and date change between days"]]
+        },
+        "5-play-menu": {
+          "mode": "exact",
+          "ignore": [[624, 200, 376, 216, "featured match: teams and date change between days"]]
+        }
+      }
+    },
+    {
+      "name": "match",
+      "route": "scripts/routes/smoke-match.txt",
+      "shots": {
+        "1-lineups": { "mode": "coarse", "_why": "the teams follow the featured match, which changes between days" },
+        "2-play": { "mode": "coarse", "moving": true }
+      }
+    }
+  ]
+}

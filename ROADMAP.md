@@ -81,9 +81,12 @@ Everything the game shows and plays is right, in every offline mode.
       its VP6 corruption.
 - [ ] Audio.
 - [ ] All offline modes.
-- [ ] Test suite. Groundwork: `autoplay.ps1 -Background` runs a route without the screen (the
-      game drives its own pad and saves its frontbuffer; 2026-12-07), so tests can run while the
-      PC is in use.
+- [x] Test suite (2026-12-08): `scripts/smoke.ps1` runs two background tests, about 7 minutes,
+      with the PC in use: boot to the PLAY menu (five screens compared block by block) and Play
+      Now to live play (lineups and 24 s of play compared loosely, failing on a blank, black or
+      frozen picture). Shots are checked against local reference images (`tests/reference/`,
+      not in git) by `scripts/shot-check.py`; planted faults (scrambled menu text, a black
+      screen, a black rink, a frozen game) all fail. Run it after every build.
 
 - **VP6 video:** find the arithmetic bug in the recompiled decoder by comparing its output frame
   by frame with Xenia. Fix the root cause (and send it to ReXGlue if it's in the recompiler), with
