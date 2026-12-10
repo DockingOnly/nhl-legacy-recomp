@@ -68,11 +68,17 @@ A full game of hockey on the fast path, from launch to the final whistle.
 Everything the game shows and plays is right, in every offline mode.
 
 **Status** (started 2026-12-05 on branch `m2-correct`; details in [docs/LOG.md](docs/LOG.md)):
-- [ ] VP6 video: no corruption on this build. `--nhllegacy.vp6_dump_dir` dumps every frame the
-      game decodes and `scripts/vp6-check.py` compares them with ffmpeg block by block. Six
-      different streams checked so far (boot intro, two transitions, two alpha wipes, an arena
-      clip; 2026-12-05): every frame within 5 of ffmpeg, no bad 8x8 block. Left: the other
-      arena clips and long videos, the alpha planes, and the second player (not seen yet).
+- [x] VP6 video (2026-12-10): all 49 movies, and the alpha planes of the 39 that have them,
+      match ffmpeg frame by frame. `--nhllegacy.vp6_dump_dir` dumps every frame the game decodes
+      (players A and C), `scripts/vp6-check.py` compares them block by block, and the movies the
+      offline game never reaches (attract, New Features, sizzle, rivalry, scenario demo) play in
+      place of the boot logo (`scripts/vp6-replace.ps1`). Within 5 of ffmpeg everywhere, except
+      the float IDCT's drift in one chroma block of the attract video (max 10, explained in the
+      log). The third decoder (player B) never opens offline.
+- [ ] Loading-screen crash (found 2026-12-10): A on the Play Now loading screen, MTL at NYR, read
+      a null result from a request that finished with none. `--nhllegacy.load_poll_fix` (on)
+      reports it as failed, which the game already handles: 8 of 8 runs clean. Left: compare
+      with the console in Canary.
 - [ ] Vulkan `fbo` ice.
 - [x] Fonts: 50 cold launches, 50 clean (2026-12-07). `scripts/matrix/fonts.psd1` boots to the
       PLAY menu 50 times (`run-matrix.ps1 -Background`, about 90 minutes) and
@@ -88,9 +94,11 @@ Everything the game shows and plays is right, in every offline mode.
       not in git) by `scripts/shot-check.py`; planted faults (scrambled menu text, a black
       screen, a black rink, a frozen game) all fail. Run it after every build.
 
-- **VP6 video:** find the arithmetic bug in the recompiled decoder by comparing its output frame
-  by frame with Xenia. Fix the root cause (and send it to ReXGlue if it's in the recompiler), with
-  no external video player.
+- **VP6 video:** every movie the game can play offline decodes without corruption, checked frame
+  by frame against ffmpeg (the existing port's corrupt videos). Any bug found is fixed at its
+  root (and sent to ReXGlue if it's in the recompiler), with no external video player. Small
+  differences (up to about 5) are expected: the game's decoder does its IDCT in VMX floats, so it
+  isn't bit-exact with ffmpeg, on the console either.
 - **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
   `rtv`). Needed for Linux and the Steam Deck.
 - **Fonts:** find the race behind random glyphs. 50 cold launches in a script, zero bad menus.

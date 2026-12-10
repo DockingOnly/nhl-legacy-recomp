@@ -1,0 +1,36 @@
+# CUSTOMIZE > EA SPORTS MEDIA HUB: its items, looking for New Features (newfeatures.vp6). The
+# main menu shows no New Features item (isNewFeaturesMenuItemHidden). Shot after each move; the
+# first item is opened and left to play for 60 s.
+#   autoplay.ps1 -StepsFile scripts\routes\explore-mediahub.txt -Background -Extra '--nhllegacy.vp6_dump_dir=<dir>'
+wait 65
+press start
+wait 8
+press a
+wait 10
+press down 2
+wait 3
+press a
+wait 6
+press down 2
+wait 2
+shot 00-media-hub-item
+press a
+wait 8
+shot 01-media-hub
+press down
+wait 2
+shot 02-d1
+press down
+wait 2
+shot 03-d2
+press down
+wait 2
+shot 04-d3
+press down
+wait 2
+shot 05-d4
+press up 4
+wait 2
+press a
+wait 10
+shots 06-first-item 6 10

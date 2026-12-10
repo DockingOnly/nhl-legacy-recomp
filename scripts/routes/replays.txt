@@ -1,0 +1,45 @@
+# Play Now with no presses after Starting Lineups: the pre-game plays in full and the pad's team
+# stands still in live play, so the AI scores and the game cuts to replays (replaywipe.vp6,
+# transition_replayin.vp6 and transition_ReplayOut.vp6). For VP6 checks, with
+# --nhllegacy.vp6_dump_dir. About 10 minutes.
+#   autoplay.ps1 -StepsFile scripts\routes\replays.txt -Background -Extra '--nhllegacy.vp6_dump_dir=<dir>'
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 02-lineups
+press start
+shots 03-pregame 6 20
+shots 04-play 24 15

@@ -4,7 +4,12 @@
 
 #include <array>
 #include <atomic>
+#include <format>
+#include <functional>
+#include <string>
 #include <mutex>
+#include <thread>
+#include <unordered_map>
 
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
@@ -109,4 +114,84 @@ REX_HOOK_RAW(sub_82700A10) {
   const u32 head = ctx.r3.u32;
   std::lock_guard lock(FreeListLock(head));
   ctx.r3.u64 = __builtin_bswap32(GuestAtomicU32(base, head).exchange(0u));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Load crash diagnostics (2026-12-10).
+//
+// Pressing A on the Play Now loading screen about 5.5 s into the load crashes MTL at NYR every
+// time: sub_8366D088 reads field 56 of a null handle. Its caller passes &handle (object + 116),
+// and sub_83697368(r5 = owner, r6 = request, r7 = &handle) polls the request through its vtable
+// (+28 = status):
+//   status 0      -> +12 is called, returns 0 (pending)
+//   status 4      -> handle = +40(), then +16(); returns 1 (done)
+//   status 6      -> returns 1 (done) without touching the handle
+//   status 7      -> frees *handle (sub_836961a0), returns 2 (failed)
+// So a poller that first sees a request at status 6 returns "done" with a null handle. Every
+// crash logged so far had status 6, no result (+88 = 0) and no poll that ever took one: the
+// request was closed without a result. The caller (sub_82E5D148) handles 2 as a failed item
+// (state -1, sub_82E5CEA8, request released), the same path sub_8366D088 takes when it can't
+// wrap a result, so with --nhllegacy.load_poll_fix (on by default) "done with a null handle" is
+// reported as failed instead of crashing. The hook also logs this poll's results per request
+// and handle as they change (--nhllegacy.load_poll_log), and always warns on the null case.
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+std::mutex g_poll_mutex;
+std::unordered_map<u64, u32> g_poll_last;  // (request << 32 | &handle) -> last result
+// request -> (&handle, owner, caller) of the poll that took its result (status 4). Always kept:
+// it costs a lookup only when a handle goes from null to set.
+struct PollTaker {
+  u32 handle_addr, owner, caller;
+};
+std::unordered_map<u32, PollTaker> g_poll_taker;
+
+}  // namespace
+
+REX_HOOK_RAW(sub_83697368) {
+  static const bool log_all = nhllegacy::GetSettings().load_poll_log.Get();
+  static const bool fix = nhllegacy::GetSettings().load_poll_fix.Get();
+  const u32 owner = ctx.r5.u32, request = ctx.r6.u32, handle_addr = ctx.r7.u32;
+  const u32 caller = static_cast<u32>(ctx.lr);
+  const u32 before = handle_addr ? static_cast<u32>(REX_LOAD_U32(handle_addr)) : 0;
+  __imp__sub_83697368(ctx, base);
+  const u32 result = ctx.r3.u32;
+  const u32 after = handle_addr ? static_cast<u32>(REX_LOAD_U32(handle_addr)) : 0;
+  const bool null_done = result == 1 && after == 0;
+  if (before == 0 && after != 0) {
+    std::lock_guard lock(g_poll_mutex);
+    g_poll_taker[request] = {handle_addr, owner, caller};
+  }
+  if (!log_all && !null_done) return;
+  const u32 vtable = request ? static_cast<u32>(REX_LOAD_U32(request)) : 0;
+  const auto thread = std::hash<std::thread::id>{}(std::this_thread::get_id()) & 0xFFFF;
+  std::lock_guard lock(g_poll_mutex);
+  if (null_done) {
+    // Status (+72) and result (+88) of the request; who took the result, if anyone did.
+    const auto taker = g_poll_taker.find(request);
+    REXLOG_WARN("nhllegacy: load poll done with a null handle: request={:08X} vtable={:08X} "
+                "status={} result={:08X} owner={:08X} &handle={:08X} caller={:08X} thread={:04X}; "
+                "taken by {}",
+                request, vtable, static_cast<u32>(REX_LOAD_U32(request + 72)),
+                static_cast<u32>(REX_LOAD_U32(request + 88)), owner, handle_addr, caller, thread,
+                taker == g_poll_taker.end()
+                    ? std::string("nobody seen")
+                    : std::format("&handle={:08X} owner={:08X} caller={:08X} (now {:08X})",
+                                  taker->second.handle_addr, taker->second.owner,
+                                  taker->second.caller,
+                                  static_cast<u32>(REX_LOAD_U32(taker->second.handle_addr))));
+    if (fix) {
+      REXLOG_WARN("nhllegacy: load poll fix: reporting the request as failed (2)");
+      ctx.r3.u64 = 2;
+    }
+    return;
+  }
+  const u64 key = static_cast<u64>(request) << 32 | handle_addr;
+  auto [it, inserted] = g_poll_last.try_emplace(key, result);
+  if (inserted || it->second != result || before != after) {
+    it->second = result;
+    REXLOG_INFO("nhllegacy: load poll request={:08X} vtable={:08X} owner={:08X} &handle={:08X} "
+                "handle {:08X}->{:08X} result={} caller={:08X} thread={:04X}",
+                request, vtable, owner, handle_addr, before, after, result, caller, thread);
+  }
 }

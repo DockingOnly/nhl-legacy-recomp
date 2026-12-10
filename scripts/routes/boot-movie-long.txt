@@ -1,0 +1,3 @@
+# boot-movie.txt for the long movies (attract is ~140 MB): no presses.
+wait 240
+shot after

@@ -1,0 +1,4 @@
+# Sit through the boot movie: with --nhllegacy.vp6_replace=EAlogo=<path> the game plays <path>
+# where the EA logo goes, for the VP6 check (scripts/vp6-replace.ps1). No presses.
+wait 75
+shot after

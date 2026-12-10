@@ -360,3 +360,139 @@ not a blank render target.
 - **Canary by script** needs `--hid=winkey --keyboard_mode=1` (its keyboard pad is off by
   default) and a signed-in profile (with none it stops at its own Sign In dialog, which pad keys
   don't reach).
+
+## 2026-12-09/10: Every VP6 movie, and a loading-screen crash
+
+### The movies, by name
+
+- **49 movies, not 39.** The archives are EA `EB` v3 (big-endian: file count at +4, offset shift
+  at +10, name table offset/size at +12/+16, name length at +20; 16-byte entries from 0x30:
+  offset >> shift, 0, size, hash; names in entry order). `vp6-check.py` now copies each movie out
+  by its table entry and names it (`nocache-6300ae20-environment_15_half.vp6`). The old scan for
+  `MVhd` chunks ran a movie into the next when the first had no audio end chunk, so 10 movies
+  could never be matched. Three pairs are byte-identical (attract eng/fre, sizzle eng/fre,
+  rivalryintro = scenariodemo).
+- **Names for the 2026-12-05 table:** `6a0` is `matchupintronhl_marker`, `87f940`
+  `transition_eas`, `99bf10` `transition_replayout`; `71d7d0` is `replaywipe` (unchecked).
+- **What plays what** (from the decrypted image and the UI scripts):
+  - The game image, read out of a running game's guest memory (the XEX is encrypted and LZX
+    compressed, and the SDK has no unpacker): `rendering/movies/environment_%i_%s.vp6`,
+    `fe/movies/ntsc/attract_eng.vp6` (CBootflow), the two transitions.
+  - The UI is EA APT data in `BIGF` containers, RefPack compressed (`10 FB`). The main menu
+    auto-plays `attract` through the ad manager when the global setting
+    `MAIN_MENU_SHOW_ATTRACT_VIDEO` is set (uicontrolhandlers); a long-used profile never plays it
+    (4 minutes idle at the title: nothing). New Features is a main menu item
+    (`NewFeaturesMoviePlayer`, `/newFeatures.vp6`). `sizzle`, `rivalryintro` and `scenariodemo`
+    aren't named anywhere offline; the scenario screen asks the ad manager (online) for its video.
+  - Arena clips: `sub_83625348(player, message)`, message halfword `0x8000 | id << 1 | half`.
+    The id is the home team's: 0-4 Anaheim to Carolina, 10 Detroit, 11 Edmonton, 15 Montreal,
+    16 Nashville; past Philadelphia it isn't plain alphabetical order (Pittsburgh 23, San Jose
+    25), and 31 is a team's. No team played 5, 8, 9, 19, 21, 22, 24, 26, 32 or 514, or a `_full`.
+- **Movies the game never reaches offline** are played in place of the boot logo:
+  `sub_8277B600(manager, request)` is the one entry for every movie (the pre-game and replays
+  through `sub_83678578`, the front end and boot through `sub_825B3278`), the path is at
+  request +0, and `sub_82777A00` copies it before the call returns. `--nhllegacy.vp6_replace=
+  <text>=<path>` (test only) swaps the first path containing `<text>`; `scripts/vp6-replace.ps1`
+  runs one launch per movie with `EAlogo=<path>`. Real paths: `fe/movies/ntsc/<name>.vp6` for
+  the front end ones (`fe/movies/ntsc/EAlogo.vp6`, `replayWipe.vp6`), `rendering/transition/`
+  and `rendering/movies/` for the in-game ones.
+- **First launch on an empty profile** (`firstrun.txt`, `--app.user_root=<empty dir>`):
+  language, title, an autosave notice, then a welcome questionnaire (what kind of player,
+  gameplay style, controls, favourite team, interactive tutorial yes/no) before the main menu.
+  The attract video didn't play there either. The main menu has no New Features item
+  (`isNewFeaturesMenuItemHidden`); CUSTOMIZE > EA SPORTS MEDIA HUB lists My Highlights, EA Sports
+  Trax, Custom Music and its tutorial, no movie.
+
+### Alpha: a third player
+
+- Player A decodes only a movie's video chunks (its decode calls carry exactly the `MV0K`/`MV0F`
+  payload sizes). The alpha chunks (`AL0K`/`AL0F`) go to a third player with the same decoder:
+  **player C**, vtable just before player A's (open `sub_8278A978`, close `sub_8278AA58`,
+  decode `sub_8278AB50`, frame-ready `sub_8278AAD8`, same arguments and frame layout as A's).
+  It's opened for every movie with an `ALhd` chunk: 39 of the 49 (every transition, the replay
+  wipe, every arena clip).
+- ffmpeg skips alpha chunks. `vp6-check.py` now also writes each movie's alpha chunks alone,
+  renamed `MV*`, as `<name>.alpha.vp6`, which ffmpeg decodes as a plain VP6 movie; player C's
+  dumps (`c<n>-<w>x<h>.y4m`) match those. The alpha is the Y plane: the game leaves the alpha
+  buffer's U and V as they were (ffmpeg's are flat 128), so only Y is compared.
+- The alphas are real masks (0-255; mean 90-185), except `replaywipe` and
+  `environment_1_half`, which are solid 255. `transition_replayin`: Y within 1 on all 45
+  frames.
+- **Alpha sweep** (`scripts/vp6-replace.ps1`, one launch per movie with `ealogo` replaced,
+  `out/vp6-dumps/alpha-20261210/summary.md`): the other 38 movies with alpha, each played to the
+  end: 35 arena clips, `transition_eas`, `transition_replayout`, `replaywipe`. Every video (A)
+  and alpha (C) dump matches its own stream on every frame: alpha max 1-5, no bad block. With
+  `transition_replayin`, all 39 alpha planes pass.
+- Player B: 69 dump runs on 2026-12-09/10, every movie played, and it never opened.
+
+### The arena sweep
+
+- `scripts/vp6-arenas.ps1`: Play Now once per home team with dumps on, `vp6-check` per launch,
+  dumps deleted when they pass. Select Teams opens on the day's featured match with the pad on
+  one side (home on 2026-12-09, MTL at DET; away on 2026-12-10, MTL at DET): right twice moves it
+  home, down steps the home team. Menus drop presses now and then (three launches landed on the
+  wrong team or left the pad in the middle), so the last clips are forced with
+  `--nhllegacy.vp6_environment=<id>_<half|full>` (test only: rewrites the arena clip message).
+- **Result** (`out/vp6-dumps/arenas-20261210/summary.md`): 22 arena clips checked (0-4, 6, 7,
+  10-14, 16-18, 20, 23, 25, 27-29, 31; not 15: that launch landed on another team), each
+  played 4-7 times, plus both intros in every launch. Every
+  movie passes: max difference 3-5, no bad block.
+- **Forced clips** (`out/vp6-dumps/envs-20261210/summary.md`): 5, 8, 9, 19, 21, 22, 24, 26,
+  32, 514 (half) and 0-2 (full), 4-7 plays each: all pass. `1_full` and `2_full` first failed
+  because the checker picked the stream by the first frame alone, and the `_full` clips share
+  their first two frames exactly (`1_full` matched `0_full`). It now matches on the first 30
+  frames. A dump that's closed before its first frame (one `2_full` play) is reported as empty
+  and skipped.
+
+### Every movie
+
+| Movies | How | Result |
+|---|---|---|
+| ealogo, matchupintro | every launch | pass (max 4-5) |
+| 35 of the 36 arena clips | Play Now, by team or forced | pass (max 2-5) |
+| environment_15_half | `vp6_replace` (alpha sweep) | pass (max 3) |
+| transition_eas, transition_replayout | replays in live play | pass (max 2) |
+| replaywipe, transition_replayin | `vp6_replace` | pass (max 2) |
+| newfeatures, sizzle eng/fre, rivalryintro, scenariodemo | `vp6_replace` | pass (max 3-5) |
+| attract eng/fre | `vp6_replace`, 2493 frames | drift: one 8x8 block over the limit, see below |
+
+- The sizzle and rivalry/scenario runs stopped at 1052 of their 1646-2493 frames (the route
+  waits 75 s); every frame played matched.
+- **attract** (byte-identical eng/fre): all 2493 frames played and match, except one V block
+  (chroma, rows 112-119, x 320-327) in frames 2259-2467, max 9-10. From the last keyframe (2204)
+  that block's error grows 1, 2, 3, 5, 6, 8 frame by frame, holds at 10 while the area stays
+  still, and drops to 0-1 at 2468 when it's coded again. That's the float IDCT's rounding added
+  up through 64 inter frames, not a decode fault: it has the longest keyframe gap of any movie
+  here. The 8-pixel limit stays; this one is explained instead.
+
+### A crash: A on the loading screen, MTL at NYR
+
+- Pressing A about 5.5 s into the Play Now load, Montreal at the NY Rangers, crashes every time
+  (5 of 5): with or without dumps, on the last commit's build too. The presses at 1-4 s don't.
+  The same presses every 0.5 s through the whole load don't crash Detroit at home (pad on either
+  side), and the sweep pressed A every 0.5 s through every other team's load: no crash.
+- **Symptom 1** (4 runs): guest read of 0x38 in `sub_8366D088`, called from `sub_82E5D148`.
+  `sub_83697368(owner, request, &handle)` polls an async request (vtable `822DBEC4`; status at
+  +72, read through vtable +28; result at +88): status 4 stores the result in the handle and returns 1, status 6 returns 1 without
+  touching it, 7 returns 2. A poller that first sees status 6 gets "done" with a null handle, and
+  `sub_8366D088` reads its field 56.
+- **Symptom 2** (1 run, with `--nhllegacy.load_poll_log=true`, which logs 1549 poll changes and
+  shifts the timing): the game's own fatal-error path (`DbgBreakPoint` after its printf
+  formatter) on a job-system worker thread (guest thread 7, last in `sub_826FED18`), on the same
+  press.
+- **Cause, as far as the logs go:** every crash had the same shape: one of three requests owned
+  by the loading screen (`822DBEC4` requests at `BD355920/980/9E0`) reaches status 6 with no
+  result (+88 = 0), and no poll ever took a result from it. Status 6 is set by vtable +16
+  (`sub_83696010`, which also releases the request's job at +92), so it looks cancelled. It
+  happens 5.5 s into the load **with or without presses** (same second in a no-press run); the
+  press only decides whether anything then reads the null handle. The caller
+  (`sub_82E5D148`) already handles 2 as a failed item: state -1, `sub_82E5CEA8`, request
+  released, the same path `sub_8366D088` takes when it can't wrap a result.
+- **Fix** (`--nhllegacy.load_poll_fix`, on by default): the poll hook reports "done with a null
+  handle" as 2 (failed) instead of 1, with a warning. 8 of 8 runs of the crashing presses got
+  through to the pre-game (the fix fired in 7 of them, 1 or 2 requests a run); a with-presses
+  run and a no-press run both reach live play and look normal, and the no-press run hits the
+  same case too.
+- **Still open:** whether the console cancels the same requests (then it never reads the null
+  handle, or reads it as failed) or the cancel is a recomp timing difference. A Canary run of
+  the same presses needs the screen.
