@@ -38,6 +38,9 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, load_poll_log, false,
               "Log every change in the game's async request polls (sub_83697368), to study the "
               "loading-screen crash; the null-handle case is always logged");
+  REX_SETTING(bool, game_print_log, true,
+              "Copy the game's own printf output (sub_83076D88) to the log, such as its "
+              "out-of-memory messages");
 };
 
 /** The project's settings. Registered by ConfigureSettings. */

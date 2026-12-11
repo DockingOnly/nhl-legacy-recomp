@@ -4,6 +4,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstring>
 #include <format>
 #include <functional>
 #include <string>
@@ -194,4 +195,80 @@ REX_HOOK_RAW(sub_83697368) {
                 "handle {:08X}->{:08X} result={} caller={:08X} thread={:04X}",
                 request, vtable, owner, handle_addr, before, after, result, caller, thread);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The game's printf (sub_83076D88, the C runtime's, writing to stdout). The retail game still
+// calls it on fatal errors, e.g. the video allocator's (sub_828A10C8) "XenonVideoAllocator memory
+// allocation failed, size %d, type %s" before it breaks, but the output goes nowhere. This copies
+// each message to the log. Only integer and string conversions are formatted; arguments are the
+// varargs in r4-r10 (one register each, doubles included).
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+std::string GuestString(u8* base, u32 address, size_t limit = 512) {
+  std::string s;
+  if (!address) return "(null)";
+  for (size_t i = 0; i < limit; ++i) {
+    const char c = static_cast<char>(REX_LOAD_U8(address + static_cast<u32>(i)));
+    if (!c) break;
+    s += c;
+  }
+  return s;
+}
+
+std::string FormatGuestPrintf(PPCContext& ctx, u8* base, const std::string& fmt) {
+  const u64 args[] = {ctx.r4.u64, ctx.r5.u64, ctx.r6.u64, ctx.r7.u64,
+                      ctx.r8.u64, ctx.r9.u64, ctx.r10.u64};
+  size_t next = 0;
+  auto arg = [&]() -> u64 { return next < std::size(args) ? args[next++] : 0; };
+  std::string out;
+  for (size_t i = 0; i < fmt.size(); ++i) {
+    if (fmt[i] != '%') { out += fmt[i]; continue; }
+    size_t j = i + 1;
+    while (j < fmt.size() && std::strchr("-+ #0123456789.*", fmt[j])) {
+      if (fmt[j] == '*') arg();
+      ++j;
+    }
+    while (j < fmt.size() && std::strchr("hlLqjzt", fmt[j])) ++j;
+    if (j >= fmt.size()) break;
+    switch (fmt[j]) {
+      case '%': out += '%'; break;
+      case 'd': case 'i': out += std::to_string(static_cast<int32_t>(arg())); break;
+      case 'u': out += std::to_string(static_cast<u32>(arg())); break;
+      case 'x': out += std::format("{:x}", static_cast<u32>(arg())); break;
+      case 'X': out += std::format("{:X}", static_cast<u32>(arg())); break;
+      case 'p': out += std::format("{:08X}", static_cast<u32>(arg())); break;
+      case 'c': out += static_cast<char>(arg()); break;
+      case 's': out += GuestString(base, static_cast<u32>(arg())); break;
+      default: arg(); out += "(?)"; break;  // floats and the rest
+    }
+    i = j;
+  }
+  while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+  return out;
+}
+
+}  // namespace
+
+REX_HOOK_RAW(sub_83076D88) {
+  static const bool on = nhllegacy::GetSettings().game_print_log.Get();
+  // The boot prints one "Pre-allocator memory allocation (using malloc() instead)" line per
+  // early allocation (about a thousand), so each format string is logged 5 times at most.
+  constexpr int kMaxCopies = 5;
+  static std::mutex mutex;
+  static std::unordered_map<u32, int> copies;
+  const u32 fmt = ctx.r3.u32;
+  if (on && fmt) {
+    int n;
+    {
+      std::lock_guard lock(mutex);
+      n = ++copies[fmt];
+    }
+    if (n <= kMaxCopies) {
+      REXLOG_WARN("game: {}{}", FormatGuestPrintf(ctx, base, GuestString(base, fmt)),
+                  n == kMaxCopies ? " (later copies of this message aren't logged)" : "");
+    }
+  }
+  __imp__sub_83076D88(ctx, base);
 }

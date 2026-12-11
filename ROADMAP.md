@@ -12,7 +12,7 @@ players are missing, and that's the bar we set:
 
 | Problem in the existing port | Our answer | Milestone |
 |---|---|---|
-| The scene only draws correctly on the slow, exact render path (FSI); fast paths show a black rink | The fast host render-target path (D3D12 `rtv`, Vulkan `fbo`) is the default and is correct; the exact path stays as a fallback | M1 |
+| The scene only draws correctly on the slow, exact render path (FSI); fast paths show a black rink | The fast host render-target path (D3D12 `rtv`) is the default and is correct; the exact path stays as a fallback (Vulkan `fbo`: M7) | M1 |
 | Jagged frame pacing: about 30 game frames shown as about 90 presented frames | One present per game frame, steady timing, VRR support, measured with PresentMon | M3 |
 | Intro and arena videos are corrupt (a VP6 decoder bug, worked around with ffmpeg) | Find the bug in the recompiled code and fix it there, upstream if it's in the SDK | M2 |
 | Menu fonts sometimes turn to garbage | Find the race and fix it; check every launch in automated runs | M2 |
@@ -50,7 +50,7 @@ A full game of hockey on the fast path, from launch to the final whistle.
   beats it on equipment colours (Canary has readback off by default).
 - [x] Saves in a per-user folder (`%APPDATA%\NHLLegacyRecomp`; 2026-12-05).
 - Carried to M2: on Vulkan `fbo` the match runs, but the ice is flat white with no light
-  reflections or player shadows. M1's done-when is `rtv` only.
+  reflections or player shadows. M1's done-when is `rtv` only. (Moved to M7 on 2026-12-10.)
 
 - Missed functions and recompiler warnings resolved (function list in the manifest, as needed).
 - The 720p 2×MSAA scene the game draws as two 640-wide halves renders correctly on `rtv`
@@ -79,14 +79,19 @@ Everything the game shows and plays is right, in every offline mode.
       a null result from a request that finished with none. `--nhllegacy.load_poll_fix` (on)
       reports it as failed, which the game already handles: 8 of 8 runs clean. Left: compare
       with the console in Canary.
-- [ ] Vulkan `fbo` ice.
 - [x] Fonts: 50 cold launches, 50 clean (2026-12-07). `scripts/matrix/fonts.psd1` boots to the
       PLAY menu 50 times (`run-matrix.ps1 -Background`, about 90 minutes) and
       `scripts/font-check.py` compares each launch's five text screens with the others. No
       garbage glyph on any screen: the existing port's glyph race doesn't show on SDK 0.13, like
       its VP6 corruption.
 - [ ] Audio.
-- [ ] All offline modes.
+- [ ] All offline modes (started 2026-12-10): every menu mapped; every online item shows a clear
+      sign-in message and returns to the main menu (no hang). `scripts/modes.ps1` runs one
+      route per mode in the background: Play Now, NHL 94, Battle for the Cup and Winter Classic
+      reach live play; the other seven get through their setup and their routes are being
+      finished. Found: Winter Classic sometimes stops on the game's own out-of-memory break
+      (its 232 MB video heap full while the match loads), likely the same shortage as the
+      loading-screen crash below.
 - [x] Test suite (2026-12-08): `scripts/smoke.ps1` runs two background tests, about 7 minutes,
       with the PC in use: boot to the PLAY menu (five screens compared block by block) and Play
       Now to live play (lineups and 24 s of play compared loosely, failing on a blank, black or
@@ -99,8 +104,6 @@ Everything the game shows and plays is right, in every offline mode.
   root (and sent to ReXGlue if it's in the recompiler), with no external video player. Small
   differences (up to about 5) are expected: the game's decoder does its IDCT in VMX floats, so it
   isn't bit-exact with ffmpeg, on the console either.
-- **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
-  `rtv`). Needed for Linux and the Steam Deck.
 - **Fonts:** find the race behind random glyphs. 50 cold launches in a script, zero bad menus.
 - **Audio:** XMA music, crowd and commentary in sync and without crackle; volume levels match
   the console.
@@ -140,7 +143,7 @@ and pleasant to use, not to build them from nothing.
 - Any resolution, including 1440p, 4K and above, with a separate internal render scale
   (0.5×–4×) for performance or supersampling.
 - Ultrawide (21:9, 32:9) and 16:10: the camera widened properly, the HUD and menus kept at 16:9
-  in the centre, no stretching. The Steam Deck's 16:10 included.
+  in the centre, no stretching.
 - Windowed, borderless and exclusive fullscreen; monitor selection; remembers the window size.
 - Anti-aliasing: the game's own MSAA raised to 4×/8× where the host path allows, plus a
   post-process option (FXAA/SMAA) for paths without MSAA.
@@ -148,8 +151,8 @@ and pleasant to use, not to build them from nothing.
 - HDR output (stretch goal).
 
 **Input**
-- XInput and SDL gamepads: Xbox, PlayStation (with PlayStation button prompts), Switch Pro,
-  Steam Deck. Hot-plug, rumble, every local player slot the game supports.
+- XInput and SDL gamepads: Xbox, PlayStation (with PlayStation button prompts), Switch Pro.
+  Hot-plug, rumble, every local player slot the game supports.
 - Keyboard and mouse that's really playable, with sensible defaults.
 - Full rebinding for every device, with per-player profiles and dead-zone settings.
 
@@ -164,11 +167,9 @@ and pleasant to use, not to build them from nothing.
 - Import Xbox 360 saves and profiles from a USB/STFS package.
 
 **Platforms**
-- Windows 10/11 (D3D12 and Vulkan).
-- Native Linux (Vulkan) and Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts,
-  suspend and resume).
+- Windows 10/11 (D3D12).
 - **Done when:** each feature has a setting, it survives a restart, and it's checked on an
-  NVIDIA, an AMD and an Intel GPU plus a Steam Deck.
+  NVIDIA, an AMD and an Intel GPU.
 
 ## M5: Content and mods (2 weeks)
 
@@ -188,13 +189,25 @@ and pleasant to use, not to build them from nothing.
   supported release (hash of `default.xex`), unpacks it, then starts the game. Settings and mods
   are reachable from the launcher too.
 - **RecompLauncher:** an in-folder build that RecompLauncher can install and update.
-- Release builds for Windows and Linux from CI (GitHub Actions), with symbols kept for crash
-  reports.
+- Release builds for Windows from CI (GitHub Actions), with symbols kept for crash reports.
 - Crash handler: writes a minidump and log, and tells the player where to send them.
 - Docs: install guide, FAQ, known issues, build-from-source guide, contributing guide.
 - Issue templates that ask for the log, GPU, driver and render path.
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays
   a match in under 10 minutes.
+
+## M7: Linux and Steam Deck (last: needs test hardware)
+
+Moved here from M2 and M4 on 2026-12-10: there's no Linux machine or Steam Deck to test on yet.
+Everything Windows-only ships first.
+
+- **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
+  `rtv`). It comes and goes (fine in live play, white after a stoppage in one run), and
+  background runs show it, so it can be worked on in Windows without the screen.
+- Native Linux (Vulkan) build, and release builds for Linux from CI.
+- Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts, suspend and resume), the
+  Deck's 16:10 screen, and its controls as a gamepad.
+- **Done when:** a match plays correctly on Vulkan `fbo`, and on a Linux PC and a Steam Deck.
 
 ## After 1.0
 
@@ -210,10 +223,10 @@ and pleasant to use, not to build them from nothing.
 | The tiled 2×MSAA scene can't be made right on the host render-target path | Fall back to the exact path where needed (per draw or per scene) and spend the effort on making it faster; decide at the end of M0/M1, not later |
 | SDK 0.13's breaking changes, or a later SDK release, break the build | Pin the SDK version per release; update on purpose, with the smoke tests |
 | VP6 bug is deep in the recompiler | Build a small test case, report it to ReXGlue, carry a local patch until it's fixed upstream |
-| Steam Deck/Linux GPU drivers lack a feature we rely on | Keep the Vulkan host path free of optional extensions; test on the Deck from M3 on |
+| Steam Deck/Linux GPU drivers lack a feature we rely on | Keep the Vulkan host path free of optional extensions; test on the Deck in M7 |
 | Legal: game assets and EA trademarks | Never ship game files; players supply their own dump; rosters as data built from public facts |
 
 ## Rough timeline
 
 About 14–18 weeks of part-time work from the spike to 1.0 (spike done 2026-12-05). M3 (smooth) can start alongside M2
-once M1 is in, and the Linux work can run alongside M4.
+once M1 is in. M7 (Linux and Steam Deck) waits for test hardware.

@@ -1,0 +1,52 @@
+# M2 offline modes: Quick Modes > NHL Moments Live, to live play. Run by scripts/modes.ps1.
+# Built from the 2026-12-10 runs (see docs/LOG.md); about 4-5 minutes.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 8
+shot 00-play
+press down 2
+wait 2
+press a
+wait 6
+shot 01-menu
+press down 1
+wait 2
+shot 02-item
+press a
+wait 8
+shot 03-entered
+press a
+wait 6
+shot 04-moments
+press a
+wait 6
+shot 04-moment
+press a
+wait 20
+shot 05-load
+# Loads take up to about a minute; Start before "Press START" shows is ignored.
+wait 75
+shot 7-load
+press start
+wait 6
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shots 8-play 8 3

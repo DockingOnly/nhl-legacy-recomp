@@ -1,0 +1,94 @@
+# Maps the PLAY menu for M2's offline modes: each submenu's items, and what Online does offline.
+# Shot after each move. The online items show "You must be signed in to Xbox Live and the EA
+# servers..." and OK returns to the main menu, so Online comes last.
+#   autoplay.ps1 -StepsFile scripts\routes\explore-play.txt -Background
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 8
+shot 00-play
+# Quick Modes (Play Now, HUT above it)
+press down 2
+wait 2
+shot 01-quick
+press a
+wait 6
+shot 02-quick-menu
+press down
+wait 2
+shot 03-quick-d1
+press down
+wait 2
+shot 04-quick-d2
+press down
+wait 2
+shot 05-quick-d3
+press down
+wait 2
+shot 06-quick-d4
+press down
+wait 2
+shot 07-quick-d5
+press down
+wait 2
+shot 08-quick-d6
+press b
+wait 6
+shot 09-back
+# Career (Online above it)
+press down 2
+wait 2
+shot 10-career
+press a
+wait 6
+shot 11-career-menu
+press down
+wait 2
+shot 12-career-d1
+press down
+wait 2
+shot 13-career-d2
+press down
+wait 2
+shot 14-career-d3
+press down
+wait 2
+shot 15-career-d4
+press b
+wait 6
+shot 16-back
+# Tournaments
+press down
+wait 2
+shot 17-tournaments
+press a
+wait 6
+shot 18-tournaments-menu
+press down
+wait 2
+shot 19-tournaments-d1
+press down
+wait 2
+shot 20-tournaments-d2
+press down
+wait 2
+shot 21-tournaments-d3
+press down
+wait 2
+shot 22-tournaments-d4
+press b
+wait 6
+shot 23-back
+# Online
+press up 2
+wait 2
+shot 24-online
+press a
+wait 12
+shot 25-online-open
+press a
+wait 6
+shot 26-after-ok

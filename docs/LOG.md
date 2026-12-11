@@ -496,3 +496,92 @@ not a blank render target.
 - **Still open:** whether the console cancels the same requests (then it never reads the null
   handle, or reads it as failed) or the cancel is a recomp timing difference. A Canary run of
   the same presses needs the screen.
+
+## 2026-12-10: Linux and Steam Deck moved to M7; offline modes
+
+- **Roadmap:** there's no Linux PC or Steam Deck to test on, so the Linux build, the Deck preset
+  and the Vulkan `fbo` ice moved to a last milestone, M7. M4 and M6 are Windows (D3D12) only.
+- **Vulkan `fbo` ice, seen without the screen** (`captures/20261210-174005-vk-fbo-bg`, Play Now
+  MTL at DET, `--gpu.driver=vulkan --gpu.vulkan.render_target_path=fbo`, background run): the
+  first four live-play shots have the arena-light reflections and player shadows; the two
+  faceoff shots after a stoppage are flat white. On `rtv` the reflections stay at faceoffs too
+  (`captures/20261207-23*-smoke-ref-match-*`). So the bug is intermittent, and background shots
+  (the guest frontbuffer) show it, so M7 can work on it without the screen. SDK 0.13.0 source,
+  read-only, is cloned at `E:\Dev\rexglue-sdk-0.13-src` (the 0.10 checkout is the 3on3 port's).
+- **The menus, offline** (`scripts/routes/explore-play.txt`, `explore-main.txt`; shots in
+  `captures/20261210-1748*-explore-play2` and `-1753*-explore-play3`):
+  - Main menu: PLAY, COMMUNITY, CUSTOMIZE; FEATURED: Hockey Ultimate Team, Live the Life,
+    NHL 94 Anniversary Mode.
+  - PLAY: Play Now, Hockey Ultimate Team, Quick Modes (NHL 94 Anniversary Mode, NHL Moments
+    Live, Winter Classic, Training), Online (GM Connected, Online Versus Play, EA Sports Hockey
+    League, Online Team Play, Online Shootout), Career (Live the Life, Be a GM Mode, Season
+    Mode), Tournaments (Playoff Mode, Tournament Mode, Battle for the Cup).
+  - COMMUNITY: View Player Hub, Leaderboards, Lobby, My Highlights. CUSTOMIZE: Creation Zone
+    (Create Player, Create Team, Edit Player, Edit Team), Customize AI, EA Sports Media Hub,
+    Favorite Team, Offer Code Entry, Profile Management, Roster Management, Save/Load/Delete,
+    Settings. Create Team loads its editor.
+  - Hockey Ultimate Team says "You must be signed in to Xbox Live and the EA servers in order to
+    access the online features of this title", and OK returns to the main menu: a clear message,
+    no hang. Online opens its own menu, and GM Connected its submenu (My Leagues, Search
+    Leagues, Create New League).
+- **Online and Community items, offline** (`scripts/modes.ps1 -Prefix online`, one launch per
+  `scripts/routes/online-*.txt`, `captures/online-20261210.md`): every online item (GM Connected's
+  My Leagues, Search Leagues and Create New League; Online Versus Play; EA Sports Hockey League;
+  Online Team Play; Online Shootout) and View Player Hub, Leaderboards and Lobby show the same
+  sign-in message, and OK returns to the main menu. My Highlights opens (Photos, Play Now) and
+  B closes it. No hang, no crash, no warning in 11 launches: M2's "online-only menus show a
+  clear message" holds as the game ships.
+- **Every offline mode, first pass** (`scripts/modes.ps1`, one launch per
+  `scripts/routes/mode-*.txt`, `captures/modes-20261210.md`): all ten (NHL 94, Moments Live,
+  Winter Classic, Training, Live the Life, Be a GM, Season, Playoffs, Tournament, Battle for the
+  Cup) open and run through their setup screens with no crash or warning. Pressing only A stops
+  at each mode's own choice: NHL 94, Moments Live and Training reach their loading screen
+  ("Press START"); Winter Classic and Battle for the Cup want the pad moved to a side; Season,
+  Playoffs and Tournament want a team picked to control (left/right on its row, then A = Begin
+  Mode); Be a GM's salary-cap question defaults to Cancel; Live the Life loops in Create Pro's
+  equipment screens (its "apply?" question defaults to No). The routes now make those choices
+  (second pass below).
+- **Second pass** (`captures/modes-20261210-b.md`): NHL 94 reaches live play. Playoffs, Battle
+  for the Cup, Moments Live and Training reach their match's loading screen, but Start came
+  before "Press START" showed (loads take up to about a minute), so they stop there. Season,
+  Tournament and Be a GM create a save (the name keyboard takes the A presses) and reach their
+  calendar or hub. Live the Life's Create Pro is a tabbed editor (A goes into a choice, B
+  applies and steps out, Start is Test On Ice) and the route ended in Test On Ice, which
+  renders. Third pass under way with longer waits and the hubs' menus.
+- **Winter Classic crashed once** (`captures/20261210-195123-mode-winter-classic`), in the
+  menus 1.5 s after the load poll fix fired. Not a recomp fault in the usual sense: the guest
+  called `DbgBreakPoint` itself, from its video allocator `sub_828A10C8` (via `sub_828A1000`,
+  `sub_83069300`). That function asks the game's category heap (`sub_82E53E80`, category 30)
+  and on null prints "XenonVideoAllocator memory allocation failed, size %d, type %s,
+  MEMCAT_VIDEO" and "- According to the OS we have %dk available", then breaks
+  (`xmem_exhausted`). A rerun went to live play at the outdoor rink and looked right, so the
+  crash is intermittent.
+- **The game's printf** (`sub_83076D88`) went nowhere; `--nhllegacy.game_print_log` (on) now
+  copies it to the log, 5 copies per message at most. At boot the game prints its memory
+  layout: 483,094,528 bytes available before it builds its heaps, 4,124,672 after. It takes
+  nearly everything: VideoNL 232,783,872 (0xEF4DF000-0xFD2DF000), GlobalPP 179,306,368,
+  ReplayBuf 23,068,544, AntAssetPP 16,777,088, IonPP 7,339,904, GlobalSBA 7,142,912,
+  RenderAux 5,898,112 and smaller pools. So the allocation that failed was most likely inside
+  the game's own video heap, not the OS's 4 MB. Next: catch the size in more Winter Classic
+  runs, and see whether the cancelled load requests (status 6) are the same shortage.
+- **Third pass** (`captures/modes-20261210-c.md`, no crash in 9): Battle for the Cup reaches
+  live play (Stanley Cup final ice); NHL 94 again. Playoffs, Season and Tournament were still in
+  the save-name keyboard (A types, B deletes, Start is Done) when the later steps ran; Training
+  was one A short (Select Player); Moments Live dropped a press on Select Moment; Be a GM's
+  Start shows "Start of Preseason" and then A opens GM Tracker; Live the Life's B asks "Apply
+  Changes and Continue / Discard / Cancel" with Cancel selected. The seven routes are rewritten
+  for these (Start at the keyboard, the extra presses, up 2 + A in Create Pro, and a map of the
+  hubs' menus) but not run yet.
+- **Winter Classic crash caught again** (`captures/20261210-204747-mode-winter-classic`, the
+  first of three planned runs): "XenonVideoAllocator memory allocation failed, size 176425,
+  type Normal, MEMCAT_VIDEO" and "- According to the OS we have 4028k available". A 172 KB
+  request failing with 4 MB free at the OS means the game's own video heap (VideoNL, 232 MB)
+  was full. Both crashes come at the same point (135.6 s into the route, the A press that
+  starts the match load), and both are 0.75-1.5 s after the load poll fix reports the **same
+  request** (BD35DF20, status 6, caller 8366D0A8) as failed. So the "cancelled" load requests
+  are most likely the same shortage: a load that couldn't get memory, not a timing bug. In
+  that case `load_poll_fix` only turns one symptom into a handled failure.
+- **Next:** find what fills VideoNL in the recomp and not on the console (a leak, or a
+  difference in how much the recomp keeps resident), starting from the game's video allocator
+  (`sub_828A10C8`) and its category heap (`sub_82E53E80`); log VideoNL use over a Play Now and a
+  Winter Classic load. Then run the rewritten mode routes.
