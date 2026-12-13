@@ -9,8 +9,9 @@ reproduced here, needs a tester to confirm.
 
 ## Test build 2026-12-13 night (`...-543bff55-dirty-c`)
 
-Not committed yet: all of the below is in the working tree on `m2-correct` (plus uncommitted
-Dock UI changes in `thirdparty/dock-ui`).
+Commit `ae730d1` on `m2-correct`; Dock UI `cbf1a67` on its branch
+`claude/dreamy-archimedes-v6y2bj`. The package was built from the same tree before the commit,
+so its name still says `543bff55-dirty`.
 
 ### Fixed
 - **Pause-menu sound glitch, and the select-sides/jersey glitch** (verified). Our XMA decoder
@@ -57,7 +58,7 @@ Dock UI changes in `thirdparty/dock-ui`).
 ### Still open
 - Fine speckle on skater outlines at 2x (not the shadows): set aside.
 - Tester to confirm: pause and jersey sounds, hit volume, shadows, 120 fps feel, VRR behaviour.
-- Commit this work and the Dock UI changes (restart-click fix, glyphs) when you're happy.
+- Merge Dock UI's `claude/dreamy-archimedes-v6y2bj` into its `main` when you're happy.
 - Housekeeping: after a reboot, delete `locked\` and `nhllegacy.locked-145802.exe` in
   `out\build\win-amd64\RelWithDebInfo` (left by a process from a RenderDoc run).
 
