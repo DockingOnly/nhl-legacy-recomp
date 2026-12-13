@@ -90,9 +90,12 @@ $Buttons = [ordered]@{
 
 # Never run alongside another copy of the game (another test may be using the machine). A copy
 # that was just killed can take a while to go (seen: over 20 s), so give it a minute first.
-$other = @(Get-Process -Name nhllegacy -ErrorAction SilentlyContinue)
+# A process that has exited but that something still holds a handle to (seen after a RenderDoc
+# run) still lists; it isn't running, so it doesn't count.
+function Get-RunningGame { @(Get-Process -Name nhllegacy -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }) }
+$other = Get-RunningGame
 if ($other) { $other | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue }
-if (Get-Process -Name nhllegacy -ErrorAction SilentlyContinue) { throw 'nhllegacy.exe is already running; not starting a second copy.' }
+if (Get-RunningGame) { throw 'nhllegacy.exe is already running; not starting a second copy.' }
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'

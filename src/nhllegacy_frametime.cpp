@@ -339,10 +339,10 @@ bool g_stop = false;
 FILE* g_csv = nullptr;
 int64_t g_start = 0;
 
-// Totals over the session, logged when the game stops: how much of it ran at 60 or 30 fps, how
+// Totals over the session, logged when the game stops: how much of it ran at 120, 60 or 30 fps, how
 // many game frames came late (over 1.5x their period's median) and how evenly frames showed.
 struct Totals {
-  u32 periods = 0, at60 = 0, at30 = 0, other = 0;
+  u32 periods = 0, at120 = 0, at60 = 0, at30 = 0, other = 0;
   u64 frames = 0, late = 0;
   u64 refreshes[5] = {};
 } g_totals;
@@ -351,10 +351,10 @@ void LogTotals(const char* what) {
   const Totals& t = g_totals;
   const u64 shown = t.refreshes[0] + t.refreshes[1] + t.refreshes[2] + t.refreshes[3] +
                     t.refreshes[4];
-  REXLOG_INFO("nhllegacy: frames: {}: {} periods of 5 s: {} at 60 fps, {} at 30, {} mixed or "
-              "other; {} of {} game frames late (over 1.5x the median); refreshes each "
+  REXLOG_INFO("nhllegacy: frames: {}: {} periods of 5 s: {} at 120 fps, {} at 60, {} at 30, {} "
+              "mixed or other; {} of {} game frames late (over 1.5x the median); refreshes each "
               "displayed frame stayed up: 1:{} 2:{} 3:{} 4:{} 5+:{} of {}",
-              what, t.periods, t.at60, t.at30, t.other, t.late, t.frames, t.refreshes[0],
+              what, t.periods, t.at120, t.at60, t.at30, t.other, t.late, t.frames, t.refreshes[0],
               t.refreshes[1], t.refreshes[2], t.refreshes[3], t.refreshes[4], shown);
 }
 
@@ -429,7 +429,9 @@ void Report(std::vector<Event>& events) {
   if (game.n) {
     const double fps = 1000.0 / game.mean;
     ++g_totals.periods;
-    if (fps > 57 && fps < 63) {
+    if (fps > 114 && fps < 126) {
+      ++g_totals.at120;
+    } else if (fps > 57 && fps < 63) {
       ++g_totals.at60;
     } else if (fps > 28 && fps < 32) {
       ++g_totals.at30;

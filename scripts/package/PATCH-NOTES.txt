@@ -1,0 +1,54 @@
+NHL Legacy Recomp - patch notes
+===============================
+
+Newest build first. See README-TESTERS.txt for setup, settings and how to report a problem.
+
+Test build 2026-12-13, night
+----------------------------
+Fixed
+- Menu sounds glitching in the pause menu and on the team and jersey screens. Every new sound
+  first played a slice of an old one: our sound decoder told the game a buffer held new sound
+  when it still held the last one.
+- Hits sounding quiet. The same bug cut the start off every short sound in play (body checks,
+  the puck, the boards), and the start is the loudest part of a hit. Please listen again.
+- Banding and dither-like steps in the shadows players cast on the ice at 1440p and above. The
+  game softens its shadow edges with 16 samples of its shadow map; at higher render resolutions
+  we took them half as far apart, which halved the softening. Shadow edges still come in a few
+  soft steps: that's the game's own design, also on the console.
+- With G-Sync or FreeSync, the game no longer keeps locking and unlocking to a refresh rate the
+  display keeps changing (your last log showed it switching about 200 times).
+
+New
+- 120 frames a second: Display > Frame rate > 120. Needs a display at 120 Hz or more and a fast
+  PC. Live play runs at 120 at normal speed; if your PC can't keep up, the game drops to 60 for a
+  while and tries again. Full-screen movies stay at 60. Tell us how it feels next to 60.
+- EXIT GAME in the game's own pause menu, under Exit. It asks first, then closes the game.
+- Display > Menus and cutscenes (renamed from Frame rate): full rate, full even if uneven, or half
+  as on the console.
+
+Please check
+- Pause menu and jersey screen sounds, and how loud hits are.
+- Shadows on the ice at your usual settings. A screenshot of anything that still looks banded or
+  speckled helps a lot; try FXAA off and on.
+- 120 fps, if your display can do it.
+
+Test build 2026-12-13, evening
+------------------------------
+- A scene too heavy for your PC to keep at 60 now plays at a steady 30 until it ends, instead of
+  an uneven 40-55.
+- After a change that needs a restart (render resolution, refresh rate), the menu offers to
+  restart the game for you. A later fix made its buttons take a mouse click.
+- The mouse cursor hides when you use the controller, and after 3 seconds without moving.
+- The menu's button hints follow what you used last, and show PlayStation or Switch buttons with
+  those controllers (a PlayStation controller now works in the menu).
+- Menus wait less for the game's disc reads.
+
+Test build 2026-12-13
+---------------------
+- 60 frames a second in menus, replays and cutscenes, at their normal speed, and full-screen
+  movies smoothed to 60.
+- An Exit tab in the settings menu.
+- In fullscreen, frames reach the screen sooner and more evenly.
+- A fix for some textures getting the wrong picture: players drawn black at the start of a match,
+  and Winter Classic helmets.
+- Shaders from our test runs come with the build, so the first match stutters less.

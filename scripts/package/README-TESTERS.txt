@@ -26,23 +26,32 @@ time, so the very first boot and match may stutter briefly.
 
 Settings
 --------
-Press F1, or hold Back and Start on the controller for a second, for the settings menu. It has a
-tab for each group:
+Press F1, or hold Back and Start (Create and Options on a PlayStation controller) for a second,
+for the settings menu. It has a tab for each group:
 - Display: fullscreen or window, which display, window size, black bars or stretched, the
-  refresh rate, the frame rate (60 everywhere, or the game's own 30 in cutscenes), movie
-  smoothing, and a frame rate counter.
+  refresh rate, the frame rate (60, or 120 on a fast PC with a 120 Hz or faster display), menus
+  and cutscenes at full rate or the console's half rate, movie smoothing, and a frame rate
+  counter.
 - Graphics: render resolution (720p as on the console, or 1440p/2160p for a sharper picture),
   anti-aliasing (FXAA) and texture filtering.
 - Performance (graphics readback, shaders, CPU use), Audio
   (volume, mute), Controls (vibration, stick dead zones, keyboard and mouse) and Diagnostics
   (open the logs folder, share logs).
-- Exit: closes the game and goes back to the desktop (press Exit twice).
+- Exit: closes the game and goes back to the desktop (press Exit twice). The game's own pause
+  menu has an EXIT GAME item too (it asks first).
 Up and down pick a setting, left and right change it (D-pad, left stick or arrow keys; with the
 mouse, click a value, or its left arrow to go back). LB and RB (Tab on the keyboard) switch tabs.
 B, Esc or F1 closes it. Changes are saved as you make them; the ones marked NEXT START (render
 resolution, refresh rate) take effect when the game next starts, and the menu offers to restart
-the game for you right away (A or Enter: Restart now; B or Esc: Later). "Restore defaults" (Y on the controller) asks for a second press, then
-puts every setting in the menu back. The game ignores its input while the menu is open.
+the game for you right away (A or Enter: Restart now; B or Esc: Later). "Restore defaults" (Y on
+the controller) asks for a second press, then puts every setting in the menu back. The game
+ignores its input while the menu is open. The hints at the bottom of the menu show the buttons of
+whatever you used last, controller or keyboard, and switch when you switch. With a PlayStation
+controller they show its buttons (cross, circle, triangle, L1, R1); a Switch Pro controller's
+show its letters. The game's own prompts stay Xbox: that's the game's art.
+
+The mouse cursor hides as soon as you use the controller, and when the mouse sits still for 3
+seconds; move the mouse and it comes back.
 
 The menu is new and uses our new look. Please tell us if anything in it is hard to read, doesn't
 respond to your controller, or changes the wrong thing.
@@ -61,8 +70,13 @@ Full-screen movies (the logos at boot, the team logos before a match) were made 
 play at 60 too, with a new picture made between each two of the movie's own (Display >
 Movie smoothing; off plays them at 30, as made). A scene too heavy for your PC to keep at 60
 (the penalty-box close-up of two players is the heaviest we know) goes back to a steady 30 until
-it ends, which looks smoother than an uneven 40-55. Display > Frame rate has "60 always" to turn
-that off, and the game's own 30 everywhere if you prefer it.
+it ends, which looks smoother than an uneven 40-55. Display > Menus and cutscenes has "Full, even
+if uneven" to turn that off, and "Half (as on the console)" if you prefer the original.
+
+120 frames a second (Display > Frame rate > 120) is new and needs a display at 120 Hz or more and
+a fast PC: live play then runs at 120, at the same speed. When your PC can't keep up, the game
+drops to 60 for a while and tries 120 again later (10 s, then 20, 40, 80). Full-screen movies
+stay at 60. Please tell us how it feels next to 60.
 A display rate that isn't a multiple of 60 can't show 60 frames evenly:
 - In fullscreen (the default), a 144 or 165 Hz display is switched to 120 Hz while the game runs,
   so each frame shows for exactly two refreshes. Your own rate comes back when the game closes.
@@ -78,12 +92,24 @@ Delete the folder to remove it all.
 
 What's in this build
 --------------------
+PATCH-NOTES.txt lists what changed in this build and the ones before it.
 - Every offline mode reaches a match in our tests: Play Now, NHL 94 Anniversary, Winter
   Classic, NHL Moments Live, Training, Season, Be a GM, Live the Life (including Create Pro),
   Battle for the Cup, Playoff Mode and Tournament Mode.
 - Online modes are not supported; they show a sign-in message and go back to the menu.
-- 60 frames a second in cutscenes, replays and menus (see Smoothness).
-- An Exit tab in the settings menu, to close the game properly.
+- 60 frames a second in cutscenes, replays and menus (see Smoothness), and a new 120 option.
+- EXIT GAME in the game's own pause menu, and an Exit tab in the settings menu.
+- Fixed: menu sounds in the pause menu and on the team and jersey screens glitched. Every new
+  sound first played a slice of an old one: our sound decoder told the game a buffer was full of
+  new sound when it still held the last one. The same bug cut off the start of every one-shot
+  sound in play (checks, the puck, the boards), which may be why hits sounded quiet. Please
+  listen for both again.
+- Fixed: banding and dither-like steps in the shadows players cast on the ice at 1440p and above.
+  The game softens its shadow edges with 16 samples of its shadow map; at a higher render
+  resolution we were taking them half as far apart, which halved the softening. Shadow edges
+  still come in a few soft steps: that's the game's own design, also on the console.
+- With G-Sync or FreeSync, the game no longer keeps trying to lock to a refresh rate that the
+  display is changing all the time (the last log showed it turning on and off 200 times).
 - Fixed: the last build's speed-up for reading pictures back from the graphics card gave some of
   them the wrong picture: the match intro builds several player textures a frame from one
   picture, and they all got the same stale one. That fits the players drawn black at the start
@@ -99,6 +125,8 @@ What's in this build
 Worth checking for us
 ---------------------
 - A full game, three periods, through the post-game screens and the save.
+- Shadows on the ice at your usual settings: a screenshot of anything that still looks banded or
+  speckled helps a lot. Also try FXAA off and on.
 - Sound: crackle, gaps, or sound out of sync with the picture.
 - Create Pro: after "Apply Changes and Continue", where does your new pro show up?
 - Anything that looks wrong: missing or flickering graphics, wrong colours, broken text. Helmets,

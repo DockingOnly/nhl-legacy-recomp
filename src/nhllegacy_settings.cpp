@@ -39,6 +39,14 @@ constexpr TitleDefault kTitleDefaults[] = {
      "with 'full' (docs/LOG.md 2026-12-12)"},
     {"gpu.d3d12.render_target_path", "rtv",
      "the fast host render-target path, the one the project makes correct"},
+    {"gpu.d3d12.draw_resolution_scaled_texture_offsets", "false",
+     "the game's only fetch offsets are its 16-tap shadow filter (+-0.5 and +-1.5 texels of the "
+     "shadow map, 63 pixel shaders); scaling them shrank the filter to half its size at 2x render "
+     "resolution, squeezing the shadow edges' steps into a dither-like pattern (docs/LOG.md "
+     "2026-12-13 night)"},
+    {"ui.cursor_timeout", "3",
+     "the game has no mouse control, so an idle cursor shouldn't sit over the rink; the "
+     "controller hides it at once (nhllegacy_menu.cpp)"},
 };
 
 // Saves and profiles live in a per-user folder, never next to the game files.

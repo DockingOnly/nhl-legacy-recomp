@@ -1204,33 +1204,38 @@ passing one, so 16 MB stays inside that margin.
 | Winter Classic match loads (`captures/wcx-burst16-20261213.md`) | 8 of 8 to live play, no crash, no cancelled request, the load poll fix never fired (no limit: 7 of 13 crashed) |
 | Smoke tests | boot, match: pass |
 
-## 2026-12-13 (evening): tester report, round 2 (written without a run)
+## 2026-12-13 (evening): tester report, round 2
 
-Six items, with two 2560x1440 60 fps clips and two shadow stills. This session had no Windows PC,
-so nothing below has been built or run yet: the changes are checked only by reading and, for
-Dock UI, a syntax-only compile against ImGui. **Build and smoke-test before packaging.**
+Six items, with two 2560x1440 60 fps clips and two shadow stills. Written first in a cloud
+session without a Windows PC (branch `claude/dreamy-archimedes-v6y2bj`, merged here), then built,
+run and finished on the RTX 4080 PC; the results are under each item.
 
 **Debug graph spikes (clip 35).** The penalty-box close-up after a fight (two players side by
 side, about 1800 draws and 3.5 million vertices a frame against ~1300 in the replay before it)
 ran at 49-52 fps with `force_60fps`: the frame graph is a sawtooth, forced frames alternating
 between one and two vblanks. The game made that scene for 30. New
 `--nhllegacy.force_60fps_fallback` (on by default; Display > Frame rate "60 everywhere", with
-"60 always (even if uneven)" to turn it off): while the game asks for interval 2, the time
-between swap callbacks is watched, and once 15 of the last 60 forced frames took over 25 ms
-(1.5 vblanks) the scene keeps the game's interval until it ends (the game asks for another
-interval, a second with no swap, or a full-screen movie). Logged both ways. To check: the
-fight's penalty-box scene holds a flat 30 and the log says so; menus, replays and the match intro
-stay at 60 (none should trip it on an RTX 4080); live play is untouched (interval 1). The
-quarter-second white screen before that scene in the clip is the game's EA Sports wipe going to
-white, not a missing frame.
+"60 always (even if uneven)" to turn it off): in a scene the game made for 30 (interval 2), once 8
+of the last 60 forced frames missed a vblank (under about 53 fps), the game's 30 is kept until the
+scene ends (the game asks for another interval, a second with no swap, or a full-screen movie).
+After 10 s at 30 it tries 60 again, then after 20 s, 40 s and 80 s while the scene lasts. The
+cloud version timed the gap between swaps (over 25 ms), which never trips at about 50 fps (frames
+~20 ms apart); this one counts missed vblanks from the guest's own vblank counter. Checked with a
+test switch that slowed every forced frame: 20 ms a frame tripped it in menus and replays (a flat
+30.0, retries at 10, 20 and 40 s); 14 ms tripped once in a heavy moment and went back to 60; normal
+speed on the 4080, even at 3x render resolution, never trips. Logged both ways.
 
-**Pause-menu sound (clip 36).** Scrolling the pause menu: 42 sounds in 4.75 s, mostly the same
-9 ms tick (identical waveform, peak -26 dBFS). Seven times a different 27 ms sound plays and
-stops dead (full level to the noise floor within 1 ms), then ~10 ms of silence, then a tick
-36-37 ms after it started. Either the game cuts its previous menu voice when the next one
-starts (the console may fade it), or the output ran dry for ~10 ms. The tester's
-`audio_log` lines for that minute tell which (underruns > 0 or not); next, a `REX_AUDIO_DUMP`
-recording of the same scrolling here.
+**Pause-menu sound (clip 36).** Recorded here with `REX_AUDIO_DUMP` (match route, pause, scroll
+the menu for 30 s), once with `force_60fps` and once without. Both have the tester's sound: a
+27 ms menu sound that stops at full level, ~7 ms of silence, then the next tick (44 such cuts
+with forced 60, 33 without). `audio_log` shows 0 underruns the whole run, so the output never ran
+dry. A temporary log of the game's `XMAInitializeContext` calls (each new voice, with its frame
+count) lined up with the recording (93% of sound onsets within 8 ms of a voice start): the cut
+sounds come from voices with 35, 46, 58 and 162 ms of XMA data, and every one is heard for 27 ms.
+The decoder is not running out of data; the voice is stopped at a fixed point. This game mixes in
+its own (recompiled) XAudio code and hands the SDK finished 256-sample frames
+(`XAudioSubmitRenderDriverFrame`), so stopping a voice without a fade is the game's own
+behaviour, the same as on the console. Nothing to fix on our side; no change.
 
 **Restart prompt.** Render resolution (`gpu.resolution_scale_*`, `kRequiresRestart` in the SDK),
 refresh rate and frame-timing log wait for the next start, and only said so in a caption. Dock UI
@@ -1238,20 +1243,167 @@ refresh rate and frame-timing log wait for the next start, and only said so in a
 "Restart now to apply this change?" in the footer after such a change (A / Enter restarts, B / Esc
 or another row is Later) and the subtitle's count is a "Restart now" link. The menu restarts with
 `rex::app::RequestRestart()`, which relaunches the exe with the same arguments once shutdown
-completes (window hidden first, refresh rate put back, as Exit does). To check: change Render
-resolution, A at the prompt, the game comes back at the new resolution; portable package too.
+completes (window hidden first, refresh rate put back, as Exit does). Checked with `menu_script`:
+Render resolution changed, the footer asked, A restarted the game, and it came back with the same
+command line.
 
 **Exit game button on the game screen.** Exit is the last tab of F1 today. Not changed yet: what
 the tester means (a button in the game's own menus, or one visible without F1) is asked.
 
-**120 fps.** Not added. The game paces everything on the guest vblank; whether its simulation
-follows real time or counts frames in live play is unmeasured (only cutscene and menu animation
-were checked against the clock). If it counts frames, 120 plays at double speed. Measure first:
-`--gpu.vblank_rate=120` on a 120 Hz display, compare the match clock and a skater's crossing time
-against 60. The penalty-box scene above also shows a 4070 at 1440p can't always hold 60.
+**120 fps.** Measured: live play follows real time at 120. The match route at
+`--gpu.vblank_rate=120` (the game draws 120 frames a second; 8.33 ms median) against 60, reading
+the HUD clock from the screenshots. One shot a second for 30 s: the clock moved 6.28 s per shot at
+60 and 6.29 s at 120. One shot every 4 s, repeated: 25 s per shot at 60 and at 120. (A first 120
+run read 9 s per shot; its repeat read 25, so that was the play, not the refresh rate: this game
+speeds its clock up and down with the play.) No slow motion and no double speed. "120 felt
+sluggish" is not the simulation; input-to-screen delay is what is left to look at. The
+penalty-box scene above also shows a 4070 at 1440p can't always hold 60.
 
-**Shadow dithering (stills).** Skate shadows on the ice show a grainy stipple at the edge. Not
-looked at yet: compare 720p (1x) with 1440p (2x) in the same replay frame. Clean at 1x points to
-a filter or offset in the shadow pass that resolution scaling breaks (an SDK fix); grainy at 1x
-too means the game's own dithered shadow that the console's 2x MSAA resolve blurred
-(`gpu.xenos.native_2x_msaa`, on by default, is the first thing to try).
+**Shadow dithering (stills).** Live play captured in a 2560x1440 window at 1x and 2x render
+resolution (window captures with the game on top), skaters zoomed to their pixels. At 2x the
+outlines of skaters and the soft shadow next to them carry a fine white and dark speckle, the
+tester's stipple. At 1x it isn't visible (the 1280x720 picture is stretched to the window, which
+blurs it; the game's own 720p shots look smooth). 2x with `gpu.xenos.native_2x_msaa=false` looks
+the same, so the SDK's 2x MSAA emulation isn't it. Most likely the game's own dithered edges,
+which the console's 2x MSAA resolve averaged. Not fixed; for the tester: try FXAA (Graphics tab).
+
+**Controls follow the device (asked during this round).** The mouse cursor hides the moment the
+controller is used and comes back when the mouse moves; an idle cursor also hides after 3 s
+(`ui.cursor_timeout`, title default 3). The menu opens with the hints for what was used last and
+switches as the player switches (Dock UI: any pad press shows pad hints, `SetPadHints` at open).
+The cursor is SDL's, hidden and shown on the UI thread through the SDL DLL the SDK loaded; a move
+to where the cursor already is (Windows sends one when it hides) doesn't count. Checked with a new
+`menu_script` step, `pad`, and real mouse moves: hidden, shown in the open menu, hidden, shown
+over the game; footer pad hints at open, keyboard hints after the mouse moved.
+
+**Restart now didn't take a mouse click (tester).** A / Enter and the header's "Restart now" link
+restarted the game; clicking the footer's Restart now did nothing, and the same went for Later and
+Restore defaults. Dock UI's settings list pushes two clip rects on the window's draw list (one to
+draw the rows' glow, one for ImGui's hit testing) and popped ImGui's first, which set the window's
+clip from the one left on the list: everything drawn after the list kept the list's rect as its
+clip and could not be hovered or clicked (logged: footer button rect inside the window, mouse
+inside it, clip (221,132)-(804,261)). Popped the other way round now. Checked with a real mouse
+click (SetCursorPos and mouse_event on the game window): the game restarts. My first restart check
+pressed A from `menu_script`, which never goes near the mouse.
+
+**PlayStation and Switch button names.** The menu now reads pads through SDL (the SDK's input
+driver is SDL's, which has every pad open), on the UI thread, XInput as the fallback. Before, it
+read XInput only, so a DualSense couldn't drive the menu or open it with Back+Start (Create +
+Options). The pad's kind picks the names: PlayStation draws cross, circle, square and triangle
+and says L1/R1; Switch says B, A, Y, X and L/R for the same places; Xbox as before. Checked:
+`menu_script` `pad ps` and `pad switch` (footers drawn right), and the DualSense on this PC is
+found ("menu reads a controller with PlayStation buttons"). Its buttons weren't pressed (no one at
+the PC).
+
+
+## 2026-12-13 (night): round 2 follow-up, everything re-checked before the next build
+
+No test build until all of this is checked and the regression runs are clean.
+
+**Pause-menu sound, again: our bug, fixed (SDK patch 0004).** The tester still heard it, and the
+earlier conclusion (the game's own voice stop) was wrong. The XMA decoder cleared a context's
+`output_buffer_valid` whenever its output ring's read and write offsets were equal, even on a pass
+that wrote nothing. Equal offsets with the bit clear is how a title reads a *full* buffer. This
+game gives each new voice a kick before any input is valid (`sub_825B6C20`: `XMAInitializeContext`
+with a 24-block output buffer, `XMASetOutputBufferValid`, `XMAEnableContext`; the first packet
+comes after, `sub_825B6D78`), so its reader (`sub_825B7C00`) took a whole buffer of the last
+voice's leftover PCM as ready, and decoding stood still until it had played it. Output buffers
+come from a shared pool, so they hold an earlier sound. Every menu tick was 27 ms of an old sound,
+cut at full level, a gap, then the real tick; every one-shot (body checks, puck, boards) lost its
+start (up to 64 ms mono, 32 ms stereo) and as much of its end. Now the bit is cleared only when a
+pass wrote and the buffer is full, as current xenia-canary does; error 4 (waiting for the next
+packet) is cleared at the start of a pass so a new kick retries; a decoded frame is handed over in
+full before the loop stops; a frame header crossing into a packet not given yet waits for it
+instead of dropping the packet. Measured with `REX_AUDIO_DUMP`, same route, 26 s of pause-menu
+scrolling: before, 140 sounds, onsets in pairs 36 ms apart (old sound, then the tick), 43 ending
+at over half their peak; after, 80 sounds, one per tick, none cut. Live play: 0 dropouts and 0
+underruns before and after. Waveforms: `out/interp/tick-before-after.png`.
+
+**Hit sounds quiet.** The decoder fix gives every one-shot back its attack, the loudest part of a
+check. The stereo fold drops LFE (ITU, `StereoWeights::lfe = 0`); a per-channel peak log showed
+the game uses LFE in menus and music (peaks 0.03-0.14) but very little in live play (about 0.01
+against 0.5 on the centre channel), so the fold isn't why hits are quiet. Left as it is; the
+tester is asked to listen again.
+
+**Exit Game in the game's own pause menu** (`src/nhllegacy_exitmenu.cpp`,
+`scripts/exitmenu-check.py`). The pause menu is an EA APT movie (`offlinepause.big` in
+`cache.big`). Its demo-only `OverrideExitMenuItem` is rewritten, before the game relocates the
+movie's bytecode (`sub_82482170`), to push an "EXIT GAME" row after Exit whose callback opens the
+movie's own two-button popup (title Please Confirm, "Exit to the desktop? Progress since your last
+save will be lost.", Yes / No, No default); the retail path calls it where it deleted it. The
+patch only applies to a movie that passes a magic, two header checks and an FNV-1a hash of the
+bytecode and the string slots it uses. The text ids (`PC_EXIT_GAME`, `PC_EXIT_GAME_MSG`) aren't in
+the game's tables, so the two localizer natives return our text for them. Yes calls
+`ION_GameSetup.ExitToDashboard`, whose `XLaunchNewImage` (`sub_82AB7B48`) is hooked to the PC's
+clean exit (window hidden, refresh rate restored, shutdown). Checked in a Play Now match: the row
+reads EXIT GAME, A opens the popup, No goes back to the menu, Yes closes the game (exit code 0,
+about 2.5 s after Yes with the window already hidden). The game's own Exit (quit the match) is
+unchanged. Practice and shootout pause menus are separate movies and aren't patched. The
+shutdown's "guest thread still running" and "indirect buffer failed" lines appear on every exit
+and restart, from F1 too: not new.
+
+**Skater outline grain at higher render resolutions: not fixed.** FXAA was the wrong advice: it
+was already the only choice, and the tester reports FXAA (strong) makes it worse. Tried on the
+4080 at 2560x1440: the SDK's alpha-to-coverage dither (a new `gpu.xenos.alpha_to_mask_dither`
+with game / off / smooth modes, switched at run time on one frozen replay frame: no visible
+difference; removed again), `native_2x_msaa=false`, whole guest pixels for the pixel position
+(`param_gen`, an experiment, removed), and 3x render shown in a 1440p window. None removes the
+speckled fringe on skater outlines. Set aside, as the user asked, for the shadows.
+
+**Banding in the shadows skaters cast on the ice: the SDK halved the game's shadow filter.** The
+game's ice and skater shaders sample the shadow map (slot 15) 16 times, a 4x4 grid at +-0.5 and
++-1.5 texels (`tfetch2D ... OffsetX=-1.5, OffsetY=0.5` and so on), compare each sample with the
+pixel's depth (`add`, `floor`: lit or not) and average the 16. A soft edge made of 16 hard tests
+comes in steps, and a thin shadow (a stick) shows as 3-4 parallel copies: that's in the game, and
+at 1x too (Winter Classic, outdoors, long shadows: `out/interp/wc-shadows-1x.png`). With the
+shadow map at 2x render resolution (768x768 becomes 1536x1536, `R32_FLOAT`; scene depth is 24-bit
+unorm, so the float24 depth options don't apply), the SDK's
+`draw_resolution_scaled_texture_offsets` (on by default) divides fetch offsets by the scale, so
+the taps sit +-0.25 and +-0.75 console texels apart: the filter covers half the area, the soft
+edge is half as wide and its steps are packed twice as close, which reads as dithering
+(`out/interp/wc-shadows-2x.png`). It exists for post-process effects that read neighbouring
+pixels; a shader dump (`--gpu.xenos.dump_shaders`, Winter Classic play) shows this game's only
+fetch offsets are this filter, in all 63 pixel shaders that use any. Off is now the title
+default: the filter has the console's footprint at any render resolution, its steps a console
+texel apart (`out/interp/wc-shadows-2xT.png`). Matched frames aren't possible (the AI drifts
+apart within seconds), so it was checked by the shader code and by eye on Winter Classic play.
+Ruled out on the way: the anisotropic override (only textures with mips; the shadow map has one)
+and the slope-scaled depth bias (the SDK already scales it by the render scale).
+
+**120 fps (`nhllegacy.frame_rate`, Graphics: Frame rate 60 / 120).** The game's vblank runs at
+the chosen rate; its clock still follows real time (checked earlier: the match clock ran at the
+same speed at 120). Checks on the 4080:
+- 3x render in a window, to force misses: the fallback dropped to 60 when 12 of the last 120 live
+  frames missed a vblank, and tried 120 again after 10, 20, 40 and 80 s (37 periods at 120, 29 at
+  60).
+- Fullscreen on the 144 Hz 4K display: auto switched the display to 120 Hz, the vblank lock held
+  one refresh per frame (120.0 Hz, phase within about 1 ms), 23 of 24 periods at 120. A live-play
+  burst had no repeated frames at about 8 ms each; a replay burst had 2 repeats, and its force-60
+  path fell back once and came back.
+- Switched live in a match, no restart: 60 (16.7 ms swaps), 120 (8.3 ms), back to 60 (16.7 ms).
+
+**The vblank lock on an unsteady refresh rate.** Tester log 004 (RTX 4070, 2560x1440 at 165 Hz
+set to 120 Hz, borderless fullscreen, 2x render, 35 min): the lock turned on 204 times and off
+203 times, the measured rate moving between 117.8 and 122 Hz, which is VRR (G-Sync or FreeSync)
+pacing frames itself. Each switch costs a few uneven frames. Now, 5 lets-go within a minute turn
+the lock off for that display (logged once, with the range seen); moving the window to another
+display tries again. Can't be reproduced here (no VRR display); the smoke runs check a fixed
+display is unchanged. Rest of log 004: 99% of periods at 60, about 2% of frames held for 1 or 3
+refreshes, no audio underruns, no crash, cursor hiding and pad glyphs worked, closed with F1 Exit.
+
+**Test scripts.** autoplay has `set <setting> <value>` (title layer: not saved; a command-line
+value wins, with a warning) and `rdcapture <name>` (a RenderDoc capture of the next frame, when the
+game runs under `renderdoc-cli capture`; RenderDoc's 1.0 API header is in `thirdparty/renderdoc`).
+autoplay and capture-window now skip a game process that has exited but still lists (after a
+RenderDoc run that crashed at start, one stayed listed and held the exe and DLLs). renderdoc-cli splits its `-a` arguments on spaces, so
+paths with spaces need a junction to a space-free path.
+
+**Regression pass, before the next test build.** SDK at exactly patches 0001-0004 (each checked
+with `git apply -R --check`, and the changed-file set matches the patches), both configs built and
+installed. Smoke tests: boot and match pass (`captures/20261213-152639-smoke.md`); the match log
+shows `draw_resolution_scaled_texture_offsets=false` in force and the VRR guard silent on this
+fixed-rate display. All 11 offline modes on a save copy: all done, no warnings, no crash
+(`captures/modes-20261213-night.md`); last shots show live play in nine, the Create Pro menu and
+the Moments Live summary in the other two, as before. Restart prompt: A relaunches with the same
+arguments. The game started with a missing game folder shows its message and closes cleanly; the
+crash seen at that exit happened only with RenderDoc attached.

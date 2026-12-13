@@ -833,6 +833,8 @@ REX_HOOK_RAW(sub_827F0F38) {
 namespace nhllegacy {
 bool FullscreenMoviePlaying();      // nhllegacy_vp6.cpp
 void MovieOnSwap(u32 interval);     // nhllegacy_vp6.cpp
+int GuestFrameRate();               // nhllegacy_vblank.cpp: 60 or 120
+void SetFrameRateFallback(bool hold);  // nhllegacy_vblank.cpp
 }
 
 namespace {
@@ -842,84 +844,183 @@ namespace {
 // side (about 1800 draws, 3.5 million vertices a frame); on an RTX 4070 at 1440p it ran at about
 // 50 fps, frames alternating between one and two vblanks, which the frame graph shows as a
 // sawtooth and the eye as judder, worse than the game's steady 30. So while the game asks for
-// 30, the time between its swaps is watched: when a quarter of the last 60 forced frames took
-// longer than 1.5 vblanks, the scene keeps the game's 30 until it ends (the game asks for
-// another interval, as live play's 60 does, or a second passes with no swap, as in a load).
+// 30, each forced frame is checked against the guest vblank counter: one that comes two or more
+// vblanks after the last missed its vblank. (Time between swaps doesn't show it: at 50 fps they
+// are 20 ms apart, under 1.5 vblanks, yet every fifth frame stays up two refreshes.) When 8 of
+// the last 60 forced frames missed (under about 53 fps), the scene keeps the game's 30 until it
+// ends: the game asks for another interval, as live play's 60 does, or a second passes with no
+// swap, as in a load. Menus stay at interval 2 for minutes, so a heavy moment there would hold
+// them at 30 too: after 10 s held it tries 60 again (a second of watching, then 30 again if the
+// scene is still heavy), then after 20, 40 and every 80 s while the same scene lasts.
 class Force60Fallback {
  public:
-  // The game asked for `interval`; true when this swap should be made to wait one vblank only.
-  bool Force(u32 interval, bool movie) {
-    using clock = std::chrono::steady_clock;
-    const auto now = clock::now();
+  // The game asked for `interval` at guest vblank `vblank`; true when this swap should be made to
+  // wait one vblank only.
+  bool Force(u32 interval, bool movie, u32 vblank) {
     std::lock_guard lock(mutex_);
-    const bool gap = last_ != clock::time_point{} && now - last_ > std::chrono::seconds(1);
+    const u32 second = u32(nhllegacy::GuestFrameRate());  // guest vblanks a second
+    const bool gap = have_last_ && vblank - last_ > second;
     if (interval != 2 || movie || gap) {
+      tries_ = 0;  // a new scene
       if (holding_) {
-        REXLOG_INFO("nhllegacy: force_60fps: back to 60 ({})",
+        REXLOG_INFO("nhllegacy: force_60fps: back to full rate ({})",
                     interval != 2 ? "the game asked for another interval"
                                   : movie ? "a movie" : "a pause between scenes");
       }
       Reset();
     }
     if (interval != 2 || movie) {
-      last_ = {};
+      have_last_ = false;
       return interval == 2;  // a movie: as before (its own pacing, nhllegacy_vp6.cpp)
     }
+    if (const u32 hold = (10u * second) << std::min(tries_, 3);
+        holding_ && vblank - held_since_ > hold) {
+      REXLOG_INFO("nhllegacy: force_60fps: trying {} again after {} s at {}", second,
+                  hold / second, second / 2);
+      ++tries_;
+      Reset();
+    }
     if (holding_) {
-      last_ = now;
+      last_ = vblank, have_last_ = true;
       return false;
     }
-    if (last_ != clock::time_point{}) {
-      // Longer than 1.5 vblanks: this frame missed the vblank it was forced to.
-      const bool slow = now - last_ > std::chrono::microseconds(25000);
-      long_ += slow - window_[next_];
-      window_[next_] = slow;
+    if (have_last_) {
+      const bool missed = vblank - last_ >= 2;
+      missed_ += missed - window_[next_];
+      window_[next_] = missed;
       next_ = (next_ + 1) % kWindow;
       filled_ = std::min(filled_ + 1, kWindow);
-      if (filled_ == kWindow && long_ * 4 >= kWindow) {
+      if (filled_ == kWindow && missed_ >= kTrip) {
         holding_ = true;
+        held_since_ = vblank;
         ++fallbacks_;
-        REXLOG_INFO("nhllegacy: force_60fps: {} of the last {} frames missed 60 in a scene the "
-                    "game made for 30; keeping its 30 until the scene ends ({} so far)",
-                    long_, kWindow, fallbacks_);
+        REXLOG_INFO("nhllegacy: force_60fps: {} of the last {} frames missed a vblank in a "
+                    "scene the game made for half rate; keeping its {} until the scene ends ({} "
+                    "so far)",
+                    missed_, kWindow, second / 2, fallbacks_);
       }
     }
-    last_ = now;
+    last_ = vblank, have_last_ = true;
     return !holding_;
   }
 
  private:
-  static constexpr int kWindow = 60;
+  static constexpr int kWindow = 60, kTrip = 8;
   void Reset() {
     holding_ = false;
     window_.fill(false);
-    next_ = filled_ = long_ = 0;
+    next_ = filled_ = missed_ = 0;
   }
   std::mutex mutex_;
-  std::chrono::steady_clock::time_point last_{};
+  u32 last_ = 0, held_since_ = 0;
+  bool have_last_ = false;
   std::array<bool, kWindow> window_{};
-  int next_ = 0, filled_ = 0, long_ = 0;
+  int next_ = 0, filled_ = 0, missed_ = 0;
   bool holding_ = false;
   int fallbacks_ = 0;
+  int tries_ = 0;  // retries in this scene
 };
 
 Force60Fallback g_force60_fallback;
 
-bool Force60Now(u32 interval) {
+// --nhllegacy.frame_rate_fallback: at frame_rate=120, live play (the game asks for interval 1)
+// that can't keep 120 judders between one and two vblanks a frame. When 12 of the last 120 frames
+// missed a vblank (under about 108 fps), the guest vblank goes back to 60 (nhllegacy_vblank.cpp),
+// where every frame makes it; after 10 s it tries 120 again, then after 20, 40 and every 80 s.
+// Five minutes at 120 without a miss starts the count over. Times are real time: a vblank's
+// length changes with the rate.
+class RateFallback {
+ public:
+  void OnSwap(u32 interval, u32 vblank) {
+    const auto& settings = nhllegacy::GetSettings();
+    std::lock_guard lock(mutex_);
+    if (settings.frame_rate.Get() < 120 || !settings.frame_rate_fallback.Get()) {
+      if (holding_) Release("back to the setting (frame_rate or its fallback changed)");
+      tries_ = 0;
+      return;
+    }
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point now = Clock::now();
+    if (holding_) {
+      const auto hold = std::chrono::seconds(10 << std::min(tries_, 3));
+      if (now - held_since_ > hold) {
+        ++tries_;
+        Release(std::format("trying 120 again after {} s at 60", hold.count()).c_str());
+        good_since_ = now;
+      }
+      return;
+    }
+    if (nhllegacy::GuestFrameRate() != 120 || interval != 1) {
+      have_last_ = false;  // not live play at 120: nothing to judge
+      return;
+    }
+    if (have_last_ && vblank - last_ < 8) {  // a longer gap is a load or a pause
+      const bool missed = vblank - last_ >= 2;
+      missed_ += missed - window_[next_];
+      window_[next_] = missed;
+      next_ = (next_ + 1) % kWindow;
+      filled_ = std::min(filled_ + 1, kWindow);
+      if (missed) good_since_ = now;
+      if (filled_ == kWindow && missed_ >= kTrip) {
+        holding_ = true;
+        held_since_ = now;
+        ++fallbacks_;
+        REXLOG_INFO("nhllegacy: frame rate: {} of the last {} frames in play missed a vblank at "
+                    "120; running at 60 for {} s ({} so far)",
+                    missed_, kWindow, 10 << std::min(tries_, 3), fallbacks_);
+        nhllegacy::SetFrameRateFallback(true);
+        Reset();
+      } else if (tries_ && now - good_since_ > std::chrono::minutes(5)) {
+        tries_ = 0;
+      }
+    }
+    last_ = vblank, have_last_ = true;
+  }
+
+ private:
+  static constexpr int kWindow = 120, kTrip = 12;
+  void Release(const char* why) {
+    holding_ = false;
+    have_last_ = false;
+    Reset();
+    REXLOG_INFO("nhllegacy: frame rate: {}", why);
+    nhllegacy::SetFrameRateFallback(false);
+  }
+  void Reset() {
+    window_.fill(false);
+    next_ = filled_ = missed_ = 0;
+  }
+  std::mutex mutex_;
+  u32 last_ = 0;
+  bool have_last_ = false;
+  std::array<bool, kWindow> window_{};
+  int next_ = 0, filled_ = 0, missed_ = 0;
+  bool holding_ = false;
+  int fallbacks_ = 0, tries_ = 0;
+  std::chrono::steady_clock::time_point held_since_{}, good_since_{};
+};
+
+RateFallback g_rate_fallback;
+
+bool Force60Now(u32 interval, u32 vblank) {
   const auto& settings = nhllegacy::GetSettings();
   if (!settings.force_60fps.Get()) return false;
   const bool movie = nhllegacy::FullscreenMoviePlaying();
   if (settings.force_60fps_fallback.Get()) {
-    if (!g_force60_fallback.Force(interval, movie)) return false;
+    if (!g_force60_fallback.Force(interval, movie, vblank)) return false;
   }
   return interval == 2 && (settings.movie_interpolation.Get() || !movie);
 }
 }  // namespace
 
 REX_HOOK_RAW(sub_827F0D88) {
-  if (Force60Now((ctx.r3.u32 >> 8) & 0xF)) {
+  const u32 vblank_device = g_swap_device.load(std::memory_order_relaxed);
+  const u32 vblank = vblank_device ? static_cast<u32>(REX_LOAD_U32(vblank_device + 16952)) : 0;
+  const u32 asked = (ctx.r3.u32 >> 8) & 0xF;
+  if (Force60Now(asked, vblank)) {
     ctx.r3.u64 = (ctx.r3.u32 & ~0xF00u) | 0x100u;
   }
+  g_rate_fallback.OnSwap(asked, vblank);
   nhllegacy::MovieOnSwap((ctx.r3.u32 >> 8) & 0xF);
   if (!SwapLogEnabled()) {
     __imp__sub_827F0D88(ctx, base);

@@ -17,13 +17,24 @@
 // at the title layer, so it isn't saved to the config file and a value from the command line or
 // the config file (a benchmark's --gpu.vblank_rate=240) wins and turns the lock off.
 //
+// --nhllegacy.frame_rate=120 (2026-12-13) runs the guest vblank at 120: live play then makes 120
+// different frames a second (checked frame by frame), and the clock still follows real time. The
+// lock works the same way against 120 (a 120 Hz display: every refresh; 240 Hz: every second).
+// On a display under 110 Hz it stays at 60, and while frame_rate_fallback holds (live play
+// couldn't keep 120, nhllegacy_hooks.cpp) it runs at 60. Unlocked, it writes 120 itself.
+//
 // Displays whose rate isn't within 0.6 Hz of a multiple of 60 (144, 165 Hz) are left on the SDK's
 // own timer (once locked, it lets go past 1 Hz, so a rate measured near the edge doesn't flap).
 // So is a VRR display (G-Sync, FreeSync), even in a 120 Hz mode: it refreshes when each frame
 // arrives, so there is no fixed refresh to lock to, and WaitForVBlank's timing follows our own
 // presents (at 120 Hz on a G-Sync display the lock turned on and off 600 times in 4 minutes,
 // 2026-12-13). It shows in the frame statistics: frames at 60 fps that stay up one refresh each
-// where the mode would give them 2.
+// where the mode would give them 2. Not always: the tester's G-Sync display at a forced 120 Hz
+// showed each 60 fps frame for 2 refreshes (frame doubling) while the measured rate wandered
+// between 117.8 and 122 Hz, and the lock let go 203 times in 35 minutes. So the wandering counts
+// too: when the lock lets go of a rate 5 times within a minute, the display's refreshes aren't
+// steady enough to lock to, and it stays on the SDK's timer until the window moves to another
+// display.
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -38,6 +49,7 @@
 #include <format>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <rex/logging/log_category.h>
 #include <rex/settings_registry.h>
@@ -61,6 +73,8 @@ std::thread g_thread;
 std::atomic<HWND> g_window{nullptr};
 std::atomic<int64_t> g_guest_vblank_qpc{0};
 std::atomic<int64_t> g_present_qpc{0};  // the game's latest present (the SDK's Present call)
+std::atomic<bool> g_rate_fallback{false};  // frame_rate_fallback holds 60 (nhllegacy_hooks.cpp)
+std::atomic<int> g_guest_hz{60};           // the frame rate the guest vblank is set up for
 
 double QpcPerSecond() {
   static const double f = [] {
@@ -122,6 +136,13 @@ bool SetRate(rex::SettingBase* rate, double hz) {
       .has_value();
 }
 
+// The frame rate wanted on a display at `display_hz`: 120 with frame_rate=120 on a display that can
+// show it, unless the fallback holds 60.
+int TargetHz(double display_hz) {
+  if (GetSettings().frame_rate.Get() < 120 || g_rate_fallback.load()) return 60;
+  return display_hz >= 110.0 ? 120 : 60;
+}
+
 void Run() {
   rex::SettingBase* rate = VblankRate();
   if (!rate) {
@@ -145,6 +166,9 @@ void Run() {
   int misfits = 0;          // vblank intervals in a row that fit no whole number of periods
   bool locked = false;
   bool vrr = false;         // the display refreshes on each frame: nothing to lock to
+  bool unsteady = false;    // the lock kept letting go of a wandering rate: given up
+  std::vector<std::chrono::steady_clock::time_point> let_go;  // rate unlocks in the last minute
+  double low_hz = 1e9, high_hz = 0;  // the rates it let go at
   int multiple = 0;         // display refreshes per guest vblank
   double written = -1;      // the rate last written
   auto last_write = std::chrono::steady_clock::now();
@@ -155,13 +179,25 @@ void Run() {
   double sum_margin = 0, min_margin = 1;
   int presents = 0;
 
+  const bool lock_on = GetSettings().vblank_lock.Get();
+  int target = 60;
+  int reported_target = 0;
+  // Unlocked: the SDK's own timer at the target (0 is its 60).
+  auto run_free = [&] {
+    const double hz = target > 60 ? double(target) : 0.0;
+    if (written != hz) {
+      if (!SetRate(rate, hz)) return false;
+      written = hz;
+    }
+    return true;
+  };
   auto unlock = [&](const char* why) {
     if (locked) {
       REXLOG_INFO("nhllegacy: vblank lock: off ({})", why);
-      SetRate(rate, 0);
       written = -1;
       locked = false;
     }
+    run_free();
   };
 
   while (!g_stop) {
@@ -180,6 +216,9 @@ void Run() {
         last_vblank = 0;
         misfits = 0;
         vrr = false;
+        unsteady = false;
+        let_go.clear();
+        low_hz = 1e9, high_hz = 0;
       }
       if (rate->GetLayer() > rex::SettingLayer::kTitle) {
         REXLOG_INFO("nhllegacy: vblank lock: off, gpu.vblank_rate was set to {}",
@@ -188,6 +227,8 @@ void Run() {
       }
     }
     if (!output) {
+      target = TargetHz(ModeHz(monitor));
+      g_guest_hz.store(target);
       unlock("no display output");
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
       continue;
@@ -215,8 +256,48 @@ void Run() {
     last_vblank = t;
 
     const double display_hz = 1.0 / period;
-    const int k = static_cast<int>(std::lround(display_hz / 60.0));
-    if (k < 1 || std::abs(display_hz / k - 60.0) > (locked ? 1.0 : 0.6)) {
+    target = TargetHz(display_hz);
+    g_guest_hz.store(target);
+    if (target != reported_target) {
+      if (reported_target || target != 60) {
+        REXLOG_INFO("nhllegacy: frame rate {} ({})", target,
+                    target == 120 ? "frame_rate=120"
+                    : GetSettings().frame_rate.Get() < 120 ? "frame_rate=60"
+                    : g_rate_fallback.load() ? "live play couldn't keep 120"
+                    : std::format("the display is at {:.0f} Hz", display_hz));
+      }
+      reported_target = target;
+      if (locked) {
+        locked = false;  // lock again against the new rate
+        written = -1;
+      }
+    }
+    if (!lock_on) {
+      if (!run_free()) break;
+      continue;
+    }
+    if (unsteady) {
+      run_free();
+      continue;
+    }
+    const int k = static_cast<int>(std::lround(display_hz / target));
+    if (k < 1 || std::abs(display_hz / k - target) > (locked ? 1.0 : 0.6)) {
+      if (locked) {
+        // A rate that was locked moved away: count it.
+        const auto now_t = std::chrono::steady_clock::now();
+        std::erase_if(let_go, [&](auto when) { return now_t - when > std::chrono::minutes(1); });
+        let_go.push_back(now_t);
+        low_hz = std::min(low_hz, display_hz), high_hz = std::max(high_hz, display_hz);
+        if (let_go.size() >= 5) {
+          unlock(std::format("display at {:.2f} Hz", display_hz).c_str());
+          REXLOG_INFO("nhllegacy: vblank lock: off until the window moves to another display: its "
+                      "refresh rate isn't steady (it moved between {:.1f} and {:.1f} Hz, {} times in a "
+                      "minute; VRR such as G-Sync or FreeSync paces frames itself)",
+                      low_hz, high_hz, let_go.size());
+          unsteady = true;
+          continue;
+        }
+      }
       unlock(std::format("display at {:.2f} Hz", display_hz).c_str());
       continue;
     }
@@ -230,10 +311,14 @@ void Run() {
           unlock("VRR");
           vrr = true;
         }
+        run_free();
         continue;
       }
     }
-    if (vrr) continue;
+    if (vrr) {
+      run_free();
+      continue;
+    }
     if (!locked || k != multiple) {
       locked = true;
       multiple = k;
@@ -297,8 +382,13 @@ void VblankLockOnPresent(int64_t qpc) { g_present_qpc.store(qpc, std::memory_ord
 
 void VblankLockOnGuestVblank() { g_guest_vblank_qpc.store(Qpc(), std::memory_order_relaxed); }
 
+void SetFrameRateFallback(bool hold) { g_rate_fallback.store(hold); }
+
+int GuestFrameRate() { return g_guest_hz.load(std::memory_order_relaxed); }
+
+// Runs with vblank_lock off too: then it only sets the frame rate.
 void StartVblankLock(void* window) {
-  if (!GetSettings().vblank_lock.Get() || g_thread.joinable()) return;
+  if (g_thread.joinable()) return;
   if (const std::string hooked = HookPresentsOnce(); !hooked.empty()) {
     REXLOG_INFO("nhllegacy: vblank lock: presents not timed ({})", hooked);
   }

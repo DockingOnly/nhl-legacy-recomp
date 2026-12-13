@@ -21,6 +21,11 @@
 #include "generated/default/nhllegacy_pch.h"
 #include "nhllegacy_autoplay.h"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -46,12 +51,14 @@
 #include <rex/hid/input_driver.h>
 #include <rex/kernel/export.h>
 #include <rex/logging/log_category.h>
+#include <rex/settings_registry.h>
 #include <rex/ppc/hook.h>
 #include <rex/xenos/fetch.h>
 #include <rex/xenos/format.h>
 #include <rex/xenos/texture.h>
 
 #include "nhllegacy_settings.h"
+#include "thirdparty/renderdoc/renderdoc_app.h"
 
 // The SDK's VdSwap; this file defines the game's symbol at the end.
 REX_EXTERN(__imp__VdSwap);
@@ -232,6 +239,17 @@ std::mutex g_swap_mutex;
 SwapRecord g_swap;
 std::atomic<u8*> g_guest_base{nullptr};
 
+// `burst`: the frontbuffer's bytes copied at each of the next few swaps, to see whether frames in
+// a row differ (at 120 frames a second: does the game make 120 different pictures, or 60 twice?).
+struct Burst {
+  std::mutex mutex;
+  int wanted = 0;  // swaps still to copy
+  std::vector<SwapRecord> records;
+  std::vector<std::vector<u8>> frames;
+  std::vector<double> times;  // seconds, steady clock
+};
+Burst g_burst;
+
 u32 SwapEndian(u32 v, rex::xenos::Endian endian) {
   switch (endian) {
     case rex::xenos::Endian::k8in16:
@@ -253,6 +271,76 @@ struct Image {
   std::vector<u8> rgb;
   bool stable = false;
 };
+
+struct Layout {
+  rex::xenos::TextureFetch fetch;
+  u32 width = 0, height = 0, pitch = 0, address = 0;
+  size_t bytes = 0;
+  bool tiled = false, ten_bit = false;
+};
+
+rex::Result<Layout> LayoutOf(const SwapRecord& record) {
+  Layout l;
+  static_assert(sizeof(l.fetch) == sizeof(record.fetch));
+  std::memcpy(&l.fetch, record.fetch.data(), sizeof(l.fetch));
+  using rex::xenos::TextureFormat;
+  const TextureFormat format = l.fetch.format;
+  l.ten_bit =
+      format == TextureFormat::k_2_10_10_10 || format == TextureFormat::k_2_10_10_10_AS_16_16_16_16;
+  if (!l.ten_bit && format != TextureFormat::k_8_8_8_8 &&
+      format != TextureFormat::k_8_8_8_8_AS_16_16_16_16) {
+    return rex::Err<Layout>(rex::ErrorCategory::kNotImplemented,
+                            std::format("frontbuffer format {}", static_cast<u32>(format)));
+  }
+  l.width = l.fetch.size_2d.width + 1;
+  l.height = l.fetch.size_2d.height + 1;
+  l.tiled = l.fetch.tiled;
+  l.pitch = std::max(u32(l.fetch.pitch) << 5, Align(l.width, 32));
+  const u32 rows = l.tiled ? Align(l.height, 32) : l.height;
+  l.bytes = size_t(l.pitch) * rows * 4;
+  l.address = u32(l.fetch.base_address) << 12;
+  if (l.address < 0xA0000000u) l.address += 0xA0000000u;
+  if (u64(l.address) + l.bytes > 0x100000000ull) {
+    return rex::Err<Layout>(rex::ErrorCategory::kValidation, "frontbuffer past the end of memory");
+  }
+  return l;
+}
+
+Image Decode(const Layout& l, const u8* data) {
+  Image image;
+  image.width = l.width;
+  image.height = l.height;
+  const u32 swizzle = l.fetch.swizzle;
+  image.rgb.resize(size_t(image.width) * image.height * 3);
+  u8* out = image.rgb.data();
+  for (u32 y = 0; y < image.height; ++y) {
+    for (u32 x = 0; x < image.width; ++x) {
+      const size_t offset =
+          l.tiled ? size_t(rex::xenos::GetTiledOffset2D(i32(x), i32(y), l.pitch, 2))
+                  : (size_t(y) * l.pitch + x) * 4;
+      u32 v;
+      std::memcpy(&v, data + offset, 4);
+      v = SwapEndian(v, l.fetch.endianness);
+      u8 c[4];
+      if (l.ten_bit) {
+        c[0] = u8((v & 0x3FF) >> 2);
+        c[1] = u8(((v >> 10) & 0x3FF) >> 2);
+        c[2] = u8(((v >> 20) & 0x3FF) >> 2);
+        c[3] = u8((v >> 30) * 85);
+      } else {
+        c[0] = u8(v);
+        c[1] = u8(v >> 8);
+        c[2] = u8(v >> 16);
+        c[3] = u8(v >> 24);
+      }
+      for (u32 ch = 0; ch < 3; ++ch) {
+        const u32 s = (swizzle >> (3 * ch)) & 7;
+        *out++ = s < 4 ? c[s] : (s == 5 ? 255 : 0);
+      }
+    }
+  }
+  return image;
+}
 
 // Reads the frontbuffer of the latest VdSwap from guest memory as RGB.
 rex::Result<Image> GrabFrontbuffer() {
@@ -464,6 +552,13 @@ class Route {
       if (w.size() == 2) return rex::Ok();
     } else if (op == "shots") {
       if (w.size() == 4 && Number(w[2], n) && Number(w[3], n)) return rex::Ok();
+    } else if (op == "burst") {
+      if (w.size() == 3 && Number(w[2], n) && n >= 2 && n <= 240) return rex::Ok();
+    } else if (op == "rdcapture") {
+      if (w.size() == 2) return rex::Ok();
+    } else if (op == "set") {
+      if (w.size() == 3 && rex::GetSettingsRegistry().Find(w[1])) return rex::Ok();
+      return Bad("set needs a known setting and a value");
     } else if (op == "record") {
       return Bad("record needs the screen (autoplay.ps1 without -Background)");
     }
@@ -504,6 +599,58 @@ class Route {
     return rex::Ok();
   }
 
+  // `burst <name> <count>`: the frontbuffer at each of the next <count> swaps. Logs how much each
+  // differs from the one before (mean absolute difference over RGB, 0-255) and writes every
+  // fourth one, so frames the game drew twice show as a 0.
+  rex::Result<void> BurstShots(std::stop_token& stop, const std::string& name, int count) {
+    {
+      std::lock_guard lock(g_burst.mutex);
+      g_burst.records.clear();
+      g_burst.frames.clear();
+      g_burst.times.clear();
+      g_burst.wanted = count;
+    }
+    for (int i = 0; i < 400; ++i) {  // up to 20 s
+      {
+        std::lock_guard lock(g_burst.mutex);
+        if (g_burst.wanted == 0) break;
+      }
+      if (!Sleep(stop, 0.05)) return rex::Ok();
+    }
+    std::vector<SwapRecord> records;
+    std::vector<std::vector<u8>> frames;
+    std::vector<double> times;
+    {
+      std::lock_guard lock(g_burst.mutex);
+      g_burst.wanted = 0;
+      records.swap(g_burst.records);
+      frames.swap(g_burst.frames);
+      times.swap(g_burst.times);
+    }
+    std::string diffs;
+    Image prev;
+    int same = 0;
+    for (size_t i = 0; i < frames.size(); ++i) {
+      auto l = LayoutOf(records[i]);
+      if (!l) continue;
+      Image img = Decode(*l, frames[i].data());
+      if (i > 0 && prev.rgb.size() == img.rgb.size()) {
+        u64 sum = 0;
+        for (size_t k = 0; k < img.rgb.size(); ++k) sum += u64(std::abs(int(img.rgb[k]) - int(prev.rgb[k])));
+        const double mad = double(sum) / double(img.rgb.size());
+        if (mad == 0.0) ++same;
+        diffs += std::format(" {:.2f}@{:.1f}", mad, (times[i] - times[i - 1]) * 1000.0);
+      }
+      if (i % 4 == 0) WriteBmp(dir_ / std::format("{}-{:03d}.bmp", name, i), img);
+      prev = std::move(img);
+    }
+    Log(std::format("burst {}: {} swaps over {:.0f} ms, {} identical to the one before; "
+                    "difference@ms:{}",
+                    name, frames.size(),
+                    times.size() > 1 ? (times.back() - times.front()) * 1000.0 : 0.0, same, diffs));
+    return rex::Ok();
+  }
+
   rex::Result<void> RunStep(std::stop_token& stop, const std::string& line) {
     const Words w = Split(line);
     const std::string& op = w[0];
@@ -529,8 +676,37 @@ class Route {
         if (auto done = Shot(std::format("{}-{:02d}", w[1], i)); !done) return done;
         Sleep(stop, every);
       }
+    } else if (op == "burst") {
+      return BurstShots(stop, w[1], int(std::stod(w[2])));
+    } else if (op == "rdcapture") {
+      RenderDocCapture(w[1]);
+    } else if (op == "set") {
+      // At the title layer: not saved, and a value from the command line still wins.
+      auto found = rex::GetSettingsRegistry().Find(w[1]);
+      if (found && *found) {
+        if (auto done = (*found)->SetText(rex::SettingLayer::kTitle, w[2]); !done) {
+          Log(std::format("warning: set {} {}: {}", w[1], w[2], done.error().GetDescription()));
+        }
+      }
     }
     return rex::Ok();
+  }
+
+  // rdcapture <name>: when the game runs under RenderDoc (renderdoc-cli capture, or the MCP),
+  // capture the next frame to <autoplay dir>/<name>_*.rdc. Logs and does nothing otherwise.
+  void RenderDocCapture(const std::string& name) {
+    HMODULE module = GetModuleHandleA("renderdoc.dll");
+    auto get = module ? reinterpret_cast<pRENDERDOC_GetAPI>(GetProcAddress(module, "RENDERDOC_GetAPI"))
+                      : nullptr;
+    RENDERDOC_API_1_0_0* api = nullptr;
+    if (!get || !get(eRENDERDOC_API_Version_1_0_0, reinterpret_cast<void**>(&api)) || !api) {
+      Log(std::format("rdcapture {}: RenderDoc isn't attached", name));
+      return;
+    }
+    const std::string path = (fs::path(AutoplayDir()) / name).string();
+    api->SetLogFilePathTemplate(path.c_str());  // the capture path, in the 1.0 API
+    api->TriggerCapture();
+    Log(std::format("rdcapture {}: capturing the next frame to {}_*.rdc", name, path));
   }
 
   void Log(const std::string& text) {
@@ -558,9 +734,22 @@ void RecordSwap(u32 fetch_address, u8* base) {
   SwapRecord record;
   for (u32 i = 0; i < 6; ++i) record.fetch[i] = REX_LOAD_U32(fetch_address + i * 4);
   g_guest_base.store(base);
-  std::lock_guard lock(g_swap_mutex);
-  record.swaps = g_swap.swaps + 1;
-  g_swap = record;
+  {
+    std::lock_guard lock(g_swap_mutex);
+    record.swaps = g_swap.swaps + 1;
+    g_swap = record;
+  }
+  std::lock_guard lock(g_burst.mutex);
+  if (g_burst.wanted > 0) {
+    if (auto l = LayoutOf(record)) {
+      const u8* src = base + l->address + REX_PHYS_HOST_OFFSET(l->address);
+      g_burst.records.push_back(record);
+      g_burst.frames.emplace_back(src, src + l->bytes);
+      g_burst.times.push_back(
+          std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
+    }
+    --g_burst.wanted;
+  }
 }
 
 // The SDK's VdSwap, from the kernel's export table (this file overrides the symbol the game calls).

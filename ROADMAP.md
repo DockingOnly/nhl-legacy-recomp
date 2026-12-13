@@ -91,7 +91,13 @@ Everything the game shows and plays is right, in every offline mode.
       every 5 s. Across all ten mode routes (708 samples, about an hour), one stream, its queue
       full (6-8 of 8), latency 42.5-42.7 ms, no refused frames, and underruns only in a launch's
       first 5 s, before the game starts its audio. Crackle, sync and levels need a listener
-      ([docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)).
+      ([docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)). 2026-12-13: an XMA decoder bug (SDK
+      patch 0004) made every new voice start with a slice of an old one (the pause-menu and
+      jersey-screen glitches) and cut the attack off every one-shot (quiet hits); fixed, measured
+      clean, waiting on the tester's ears.
+- [x] Shadow banding at higher render resolutions (2026-12-13): the SDK halved the game's 16-tap
+      shadow filter at 2x by scaling fetch offsets; off by title default (the game's only fetch
+      offsets are that filter). The steps the filter leaves are the game's own, at 1x too.
 - [ ] All offline modes (started 2026-12-10): every mode reaches live play (2026-12-11, full pass
       in [docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)): Play Now, NHL 94, Winter Classic, Moments
       Live, Training (Free Skate), Season, Be a GM, Live the Life, Battle for the Cup, Playoffs
@@ -164,9 +170,16 @@ timing, not just frame rate.
       fullscreen at 60 Hz, present-to-screen went from a median 14 ms (up to 37, drifting) to a
       steady 2.1 ms; phase error under 1 ms. It stands down on VRR displays (frames on one
       refresh each in a 120 Hz mode) and on rates not near a multiple of 60 (2026-12-13).
-- [ ] A scene too heavy for 60 keeps the game's 30 until it ends
-      (`--nhllegacy.force_60fps_fallback`, 2026-12-13, not yet run): the penalty-box close-up
-      ran at ~50 fps on a 4070 at 1440p, frames alternating between one and two vblanks.
+- [x] A scene too heavy for 60 keeps the game's 30 until it ends
+      (`--nhllegacy.force_60fps_fallback`, 2026-12-13; checked to trip at about 50 fps and stay
+      off at full speed): the penalty-box close-up ran at ~50 fps on a 4070 at 1440p.
+- [x] 120 fps (`--nhllegacy.frame_rate=120`, 2026-12-13): the game's vblank at 120, its clock
+      still real time; drops to 60 for 10/20/40/80 s when 12 of 120 live frames miss, switches
+      live without a restart, and locks to a 120 Hz fullscreen display one refresh per frame.
+      Movies stay at 60. Waiting on testers.
+- [x] The vblank lock stands down for good on a display whose rate keeps moving (tester log 004:
+      G-Sync at 117.8-122 Hz, 203 lets-go in 35 min): 5 in a minute turn it off for that
+      display. Not reproducible here.
 - [ ] Testers' logs from the new build; the 10-minute PresentMon check on a mid-range GPU.
 
 - Measure the game's real update rate in matches and menus (it may differ between them) and
@@ -198,8 +211,15 @@ timing, not just frame rate.
       (`patches/rexglue-sdk-0.13`); test builds ship the patched SDK. D3D12 only.
 - [ ] A person with a controller: the XInput feed inside the menu and the Back+Start chord are
       untested (the test runs have no pad).
-- [ ] The menu offers to restart after a next-start change (Dock UI's restart prompt,
-      `rex::app::RequestRestart`; 2026-12-13, not yet run).
+- [x] The menu offers to restart after a next-start change (Dock UI's restart prompt,
+      `rex::app::RequestRestart`): checked 2026-12-13, the game comes back with the same command
+      line.
+- [x] Controls follow the device in use: the mouse cursor hides as soon as the controller is
+      used and comes back when the mouse moves (an idle cursor also hides after 3 s), and the menu
+      opens with the hints for what was used last, switching as the player switches.
+- [x] The menu reads every pad SDL has (DualSense, DualShock, Switch Pro, Xbox), not only XInput
+      ones, and names buttons the pad's way: PlayStation shapes and L1/R1, Switch letters. The
+      game's own on-screen prompts are still Xbox (its art).
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.
 
@@ -281,7 +301,8 @@ Everything Windows-only ships first.
 
 ## After 1.0
 
-- Frame interpolation or a higher-tick update for 120 Hz+ (only if the game logic allows it).
+- Above 120, or interpolated in-between frames for live play (120 itself runs natively since
+  2026-12-13).
 - HD texture packs (higher-resolution ice, boards, crowds, jerseys).
 - Widescreen-native replays and camera options (free camera for screenshots).
 - Online play between PC players, if a practical route exists.

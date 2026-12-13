@@ -30,6 +30,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -233,20 +234,27 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                    {"60 Hz", {{"nhllegacy.refresh_rate", "60"}}}},
                   true});
   rows.push_back({s, "Frame rate",
-                  "The game plays at 60 frames a second but drops to 30 in menus, replays and "
-                  "cutscenes, as on the console. 60 everywhere keeps those at 60 too; they play "
-                  "at the same speed, only smoother. A scene too heavy to keep 60 goes back to a "
-                  "steady 30 until it ends, unless 60 always is chosen.",
-                  {{"60 everywhere",
+                  "60 is the console's rate. 120 needs a display at 120 Hz or faster (in "
+                  "fullscreen, Refresh rate Automatic switches a 144 or 165 Hz display to 120) and "
+                  "a fast PC. When the PC can't keep 120, the game runs at 60 for a while, then "
+                  "tries 120 again.",
+                  {{"60", {{"nhllegacy.frame_rate", "60"}}},
+                   {"120", {{"nhllegacy.frame_rate", "120"}}}}});
+  rows.push_back({s, "Menus and cutscenes",
+                  "The game shows menus, replays and cutscenes at half its frame rate, as on the "
+                  "console. Full rate shows them at 60 (or 120) too: they play at the same "
+                  "speed, only smoother. A scene too heavy for that goes back to half rate until "
+                  "it ends, unless Full, even if uneven is chosen.",
+                  {{"Full rate",
                     {{"nhllegacy.force_60fps", "true"}, {"nhllegacy.force_60fps_fallback", "true"}}},
-                   {"60 always (even if uneven)",
+                   {"Full, even if uneven",
                     {{"nhllegacy.force_60fps", "true"}, {"nhllegacy.force_60fps_fallback", "false"}}},
-                   {"Game's choice (30 in cutscenes)", {{"nhllegacy.force_60fps", "false"}}}}});
+                   {"Half (as on the console)", {{"nhllegacy.force_60fps", "false"}}}}});
   rows.push_back({s, "Movie smoothing",
                   "The full-screen movies (the logos at start-up, the intro before a match) are "
                   "made at 30 frames a second. Smoothing adds a frame between each two, built "
                   "from the motion between them, so they play at 60 like the rest of the game. "
-                  "Needs Frame rate at 60 everywhere.",
+                  "Needs Menus and cutscenes at Full rate.",
                   {{"On (60)", {{"nhllegacy.movie_interpolation", "true"}}},
                    {"Off (30, as made)", {{"nhllegacy.movie_interpolation", "false"}}}}});
   rows.push_back({s, "Show frame rate",
@@ -457,8 +465,167 @@ std::string RestoreDefaults(rex::ui::IUISystem& ui) {
 
 // --- Controller ----------------------------------------------------------------------------------
 
-// The SDK hides pads from the game while a menu shows, and gives ImGui none, so the menu reads
-// the first XInput pad itself and hands it to the sheet.
+rex::ui::IUISystem* g_ui = nullptr;
+
+// The SDK hides pads from the game while a menu shows, and gives ImGui none, so the menu reads the
+// pad itself. Through SDL first: the SDK's input driver is SDL's, which has every pad open
+// (Xbox, DualSense, DualShock, Switch Pro), and SDL says what kind each is, for the button names.
+// XInput is the fallback (an input driver without SDL). SDL is called on the UI thread only, where
+// the SDK pumps its events. Never through the SDK: its GetState can wait on the UI thread while it
+// holds the input lock, and deadlocked when called from here (from this thread at exit, from the
+// UI thread against a game thread holding the lock).
+
+// A pad as the menu sees it: XInput's button bits and axes (up is positive), and whose names its
+// buttons go by.
+struct Pad {
+  bool connected = false;
+  WORD buttons = 0;
+  SHORT lx = 0, ly = 0, rx = 0, ry = 0;
+  BYTE lt = 0, rt = 0;
+  dock::PadGlyphs glyphs = dock::PadGlyphs::kXbox;
+};
+
+// SDL, through the DLL the SDK already loaded: its window's cursor and the pads it opened.
+struct SdlApi {
+  bool (*hide_cursor)() = nullptr;
+  bool (*show_cursor)() = nullptr;
+  bool (*cursor_visible)() = nullptr;
+  u32* (*get_gamepads)(int*) = nullptr;
+  void* (*gamepad_from_id)(u32) = nullptr;
+  int (*gamepad_type)(void*) = nullptr;
+  bool (*gamepad_button)(void*, int) = nullptr;
+  i16 (*gamepad_axis)(void*, int) = nullptr;
+  void (*free)(void*) = nullptr;
+
+  bool HasCursor() const { return hide_cursor && show_cursor && cursor_visible; }
+  bool HasPads() const {
+    return get_gamepads && gamepad_from_id && gamepad_type && gamepad_button && gamepad_axis &&
+           free;
+  }
+};
+
+template <typename Fn>
+void Load(HMODULE m, Fn& fn, const char* name) {
+  fn = reinterpret_cast<Fn>(GetProcAddress(m, name));
+}
+
+const SdlApi& Sdl() {
+  static const SdlApi sdl = [] {
+    SdlApi api;
+    for (const wchar_t* dll : {L"SDL3rd.dll", L"SDL3.dll", L"SDL3d.dll"}) {
+      if (HMODULE m = GetModuleHandleW(dll)) {
+        Load(m, api.hide_cursor, "SDL_HideCursor");
+        Load(m, api.show_cursor, "SDL_ShowCursor");
+        Load(m, api.cursor_visible, "SDL_CursorVisible");
+        Load(m, api.get_gamepads, "SDL_GetGamepads");
+        Load(m, api.gamepad_from_id, "SDL_GetGamepadFromID");
+        Load(m, api.gamepad_type, "SDL_GetGamepadType");
+        Load(m, api.gamepad_button, "SDL_GetGamepadButton");
+        Load(m, api.gamepad_axis, "SDL_GetGamepadAxis");
+        Load(m, api.free, "SDL_free");
+        break;
+      }
+    }
+    if (!api.HasCursor()) REXLOG_WARN("nhllegacy: SDL cursor calls not found; it won't hide");
+    if (!api.HasPads()) REXLOG_WARN("nhllegacy: SDL pad calls not found; the menu reads XInput");
+    return api;
+  }();
+  return sdl;
+}
+
+// SDL_GamepadType, SDL_GamepadButton and SDL_GamepadAxis values (SDL3's SDL_gamepad.h).
+enum : int {
+  kSdlPs3 = 4, kSdlPs4 = 5, kSdlPs5 = 6, kSdlSwitchPro = 7, kSdlJoyConLeft = 8,
+  kSdlJoyConRight = 9, kSdlJoyConPair = 10,
+};
+enum : int {
+  kSdlSouth, kSdlEast, kSdlWest, kSdlNorth, kSdlBack, kSdlGuide, kSdlStart, kSdlLeftStick,
+  kSdlRightStick, kSdlLeftShoulder, kSdlRightShoulder, kSdlDpadUp, kSdlDpadDown, kSdlDpadLeft,
+  kSdlDpadRight,
+};
+enum : int { kSdlLeftX, kSdlLeftY, kSdlRightX, kSdlRightY, kSdlLeftTrigger, kSdlRightTrigger };
+
+dock::PadGlyphs GlyphsFor(int sdl_type) {
+  switch (sdl_type) {
+    case kSdlPs3:
+    case kSdlPs4:
+    case kSdlPs5:
+      return dock::PadGlyphs::kPlayStation;
+    case kSdlSwitchPro:
+    case kSdlJoyConLeft:
+    case kSdlJoyConRight:
+    case kSdlJoyConPair:
+      return dock::PadGlyphs::kNintendo;
+    default:
+      return dock::PadGlyphs::kXbox;
+  }
+}
+
+const char* GlyphsName(dock::PadGlyphs glyphs) {
+  switch (glyphs) {
+    case dock::PadGlyphs::kPlayStation: return "PlayStation";
+    case dock::PadGlyphs::kNintendo: return "Nintendo";
+    default: return "Xbox";
+  }
+}
+
+constexpr int kStickActive = 12000;  // past XInput's suggested dead zones (7849 left, 8689 right)
+constexpr int kTriggerActive = 60;
+
+bool Active(const Pad& p) {
+  const auto past = [](SHORT v) { return std::abs(int(v)) > kStickActive; };
+  return p.buttons != 0 || past(p.lx) || past(p.ly) || past(p.rx) || past(p.ry) ||
+         p.lt > kTriggerActive || p.rt > kTriggerActive;
+}
+
+// UI thread. The pad in use: the first one with anything held, else the first one.
+Pad ReadSdlPad() {
+  const SdlApi& sdl = Sdl();
+  Pad best;
+  if (!sdl.HasPads()) return best;
+  int count = 0;
+  u32* ids = sdl.get_gamepads(&count);
+  if (!ids) return best;
+  static constexpr std::pair<int, WORD> kButtons[] = {
+      {kSdlSouth, XINPUT_GAMEPAD_A},
+      {kSdlEast, XINPUT_GAMEPAD_B},
+      {kSdlWest, XINPUT_GAMEPAD_X},
+      {kSdlNorth, XINPUT_GAMEPAD_Y},
+      {kSdlBack, XINPUT_GAMEPAD_BACK},
+      {kSdlStart, XINPUT_GAMEPAD_START},
+      {kSdlLeftStick, XINPUT_GAMEPAD_LEFT_THUMB},
+      {kSdlRightStick, XINPUT_GAMEPAD_RIGHT_THUMB},
+      {kSdlLeftShoulder, XINPUT_GAMEPAD_LEFT_SHOULDER},
+      {kSdlRightShoulder, XINPUT_GAMEPAD_RIGHT_SHOULDER},
+      {kSdlDpadUp, XINPUT_GAMEPAD_DPAD_UP},
+      {kSdlDpadDown, XINPUT_GAMEPAD_DPAD_DOWN},
+      {kSdlDpadLeft, XINPUT_GAMEPAD_DPAD_LEFT},
+      {kSdlDpadRight, XINPUT_GAMEPAD_DPAD_RIGHT},
+  };
+  // SDL's sticks go -32768..32767 with down positive; XInput's have up positive.
+  const auto up = [](i16 v) { return SHORT(std::clamp(-int(v), -32767, 32767)); };
+  const auto trigger = [](i16 v) { return BYTE(std::clamp(int(v), 0, 32767) * 255 / 32767); };
+  for (int i = 0; i < count; ++i) {
+    void* gp = sdl.gamepad_from_id(ids[i]);
+    if (!gp) continue;  // not opened (yet) by the SDK's driver
+    Pad p;
+    p.connected = true;
+    for (const auto& [button, bit] : kButtons) {
+      if (sdl.gamepad_button(gp, button)) p.buttons |= bit;
+    }
+    p.lx = SHORT(std::max(int(sdl.gamepad_axis(gp, kSdlLeftX)), -32767));
+    p.ly = up(sdl.gamepad_axis(gp, kSdlLeftY));
+    p.rx = SHORT(std::max(int(sdl.gamepad_axis(gp, kSdlRightX)), -32767));
+    p.ry = up(sdl.gamepad_axis(gp, kSdlRightY));
+    p.lt = trigger(sdl.gamepad_axis(gp, kSdlLeftTrigger));
+    p.rt = trigger(sdl.gamepad_axis(gp, kSdlRightTrigger));
+    p.glyphs = GlyphsFor(sdl.gamepad_type(gp));
+    if (!best.connected || (Active(p) && !Active(best))) best = p;
+  }
+  sdl.free(ids);
+  return best;
+}
+
 using XInputGetStateFn = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
 
 XInputGetStateFn LoadXInput() {
@@ -473,22 +640,126 @@ XInputGetStateFn LoadXInput() {
   return fn;
 }
 
-dock::PadState ReadPad() {
-  dock::PadState pad;
+// The first connected XInput pad.
+Pad ReadXInputPad() {
+  Pad p;
   XInputGetStateFn get = LoadXInput();
-  if (!get) return pad;
+  if (!get) return p;
   for (DWORD i = 0; i < 4; ++i) {
     XINPUT_STATE state = {};
     if (get(i, &state) == ERROR_SUCCESS) {
-      pad.connected = true;
-      pad.buttons = state.Gamepad.wButtons;  // XInput's bits, as dock::PadState uses
-      pad.left_x = state.Gamepad.sThumbLX;
-      pad.left_y = state.Gamepad.sThumbLY;
+      const XINPUT_GAMEPAD& g = state.Gamepad;
+      p.connected = true;
+      p.buttons = g.wButtons;
+      p.lx = g.sThumbLX;
+      p.ly = g.sThumbLY;
+      p.rx = g.sThumbRX;
+      p.ry = g.sThumbRY;
+      p.lt = g.bLeftTrigger;
+      p.rt = g.bRightTrigger;
       break;
     }
   }
+  return p;
+}
+
+// UI thread.
+Pad ReadAnyPad() {
+  Pad p = ReadSdlPad();
+  return p.connected ? p : ReadXInputPad();
+}
+
+dock::PadState ToPadState(const Pad& p) {
+  dock::PadState pad;
+  pad.connected = p.connected;
+  pad.buttons = p.buttons;  // XInput's bits, as dock::PadState uses
+  pad.left_x = p.lx;
+  pad.left_y = p.ly;
+  pad.glyphs = p.glyphs;
   return pad;
 }
+
+// --- What the player used last: the controller, or the keyboard and mouse ------------------------
+
+// While the controller is in use the mouse cursor hides, and comes back when the mouse moves; the
+// menu opens with the hints for what was used last, in that pad's button names (it switches by
+// itself after that). The SDK still owns the cursor otherwise: one its pointer mode hides stays
+// hidden.
+std::atomic<bool> g_pad_last{false};
+std::atomic<dock::PadGlyphs> g_pad_glyphs{dock::PadGlyphs::kXbox};
+bool g_cursor_hidden = false;  // by us, not by the SDK; UI thread
+rex::hid::IInputSystem* g_input = nullptr;
+
+// A new press, or a stick or trigger pushed past its dead zone. Ignores the stick drift a resting
+// pad reports.
+bool PadUsed(const Pad& p) {
+  static WORD last_buttons = 0;
+  const bool pressed = (p.buttons & ~last_buttons) != 0;
+  last_buttons = p.buttons;
+  return pressed || Active(Pad{.connected = true, .lx = p.lx, .ly = p.ly, .rx = p.rx, .ry = p.ry,
+                               .lt = p.lt, .rt = p.rt});
+}
+
+// UI thread: the controller was used. Hides the cursor (again, if the SDK showed it since).
+void NotePad(dock::PadGlyphs glyphs) {
+  g_pad_last = true;
+  if (g_pad_glyphs.exchange(glyphs) != glyphs) {
+    REXLOG_INFO("nhllegacy: controller in use: {} buttons", GlyphsName(glyphs));
+  }
+  const SdlApi& sdl = Sdl();
+  if (sdl.HasCursor() && sdl.cursor_visible()) {
+    sdl.hide_cursor();
+    if (!g_cursor_hidden) REXLOG_INFO("nhllegacy: cursor hidden: controller in use");
+    g_cursor_hidden = true;
+  }
+}
+
+// UI thread: a key, or the mouse (`mouse`). The mouse brings back a cursor we hid, unless the
+// SDK's pointer mode hides it now.
+void NoteKeyboardMouse(bool mouse) {
+  g_pad_last = false;
+  if (!mouse || !g_cursor_hidden) return;
+  g_cursor_hidden = false;
+  if (g_input && g_input->GetPointerModeToApply() != rex::PointerMode::kFree) return;
+  if (const SdlApi& sdl = Sdl(); sdl.HasCursor()) {
+    sdl.show_cursor();
+    REXLOG_INFO("nhllegacy: cursor shown: the mouse moved");
+  }
+}
+
+class InputWatch final : public rex::ui::IUIEventListener {
+ public:
+  void OnUIEvent(const rex::ui::UIEvent&) override {}
+  void OnInputEvent(rex::InputEvent& event) override {
+    using T = rex::InputEvent::Type;
+    switch (event.type) {
+      case T::kMotion: {
+        // Hiding or showing the cursor makes Windows send a move to where it already is: only
+        // a move that goes somewhere counts.
+        const bool moved = std::abs(event.x - last_x_) + std::abs(event.y - last_y_) > 2.0f;
+        last_x_ = event.x;
+        last_y_ = event.y;
+        if (moved) NoteKeyboardMouse(true);
+        break;
+      }
+      case T::kButtonDown:
+      case T::kWheel:
+        NoteKeyboardMouse(true);
+        break;
+      case T::kKeyDown:
+        NoteKeyboardMouse(false);
+        break;
+      default:
+        break;
+    }
+  }
+
+ private:
+  float last_x_ = 0.0f, last_y_ = 0.0f;
+};
+
+InputWatch g_input_watch;
+std::optional<rex::ScopeGuard> g_input_watch_guard;
 
 // --- menu_script: pad presses for a test, handed to the sheet ------------------------------------
 
@@ -532,6 +803,7 @@ class SettingsMenu final : public rex::ui::DialogBase {
       rows.push_back(ExitRow());
       sheet_.SetRows(std::move(rows));
       sheet_.Open();
+      sheet_.SetPadHints(g_pad_last, g_pad_glyphs);
       exit_armed_ = {};
       opened_ = true;
       hiding_ = false;
@@ -550,7 +822,9 @@ class SettingsMenu final : public rex::ui::DialogBase {
         g_script_keys.pop_front();
       }
     }
-    if (!(io.BackendFlags & ImGuiBackendFlags_HasGamepad)) sheet_.SetPad(ReadPad());
+    if (!(io.BackendFlags & ImGuiBackendFlags_HasGamepad)) sheet_.SetPad(ToPadState(ReadAnyPad()));
+    // The menu holds the mouse while it shows, so the listener below doesn't see it move.
+    if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) NoteKeyboardMouse(true);
     // The sheet has closed and faded: hide the overlay (once).
     if (!hiding_ && !sheet_.Draw(io)) {
       hiding_ = true;
@@ -598,44 +872,54 @@ class SettingsMenu final : public rex::ui::DialogBase {
   bool hiding_ = false;
 };
 
-rex::ui::IUISystem* g_ui = nullptr;
-
 std::unique_ptr<rex::ui::IDialog> CreateMenu(rex::ui::IUISystem& ui) {
   return std::make_unique<SettingsMenu>(ui);
 }
 
-// Back and Start held together for a second opens the menu. (The sheet closes on the same
-// chord, pressed again.)
-//
-// The pads are read through XInput, as the sheet reads them, not through the SDK: the SDK's
-// GetState can wait on the UI thread (the SDL driver pumps its events there) while it holds the
-// input lock. Called from this thread, that deadlocked on exit, the UI thread joining this thread
-// with its loop already over; called from the UI thread, it deadlocked against a game thread
-// holding the lock.
+// The pads are polled on the UI thread (SDL's calls belong there) 20 times a second, posted from
+// this thread: Back and Start held together for a second open the menu (the sheet closes on the
+// same chord, pressed again), and any use of the controller hides the cursor.
 std::atomic<bool> g_stop{false};
+std::atomic<bool> g_poll_posted{false};
 std::thread g_chord_thread;
 
-void WatchChord() {
+// UI thread.
+void PollPads() {
   using clock = std::chrono::steady_clock;
-  clock::time_point held_since{};
-  bool fired = false;
+  static clock::time_point held_since{};
+  static bool fired = false;
+  g_poll_posted = false;
+  if (!g_ui) return;
+  const Pad pad = ReadAnyPad();
+  static int seen = -1;  // the pad kind last logged, or 0 for none
+  if (const int now = pad.connected ? 1 + int(pad.glyphs) : 0; now != seen) {
+    seen = now;
+    if (pad.connected) {
+      REXLOG_INFO("nhllegacy: menu reads a controller with {} buttons", GlyphsName(pad.glyphs));
+    } else {
+      REXLOG_INFO("nhllegacy: menu sees no controller");
+    }
+  }
+  if (pad.connected && PadUsed(pad)) NotePad(pad.glyphs);
+  const bool both = pad.connected && (pad.buttons & XINPUT_GAMEPAD_BACK) &&
+                    (pad.buttons & XINPUT_GAMEPAD_START);
+  if (!both) {
+    held_since = {};
+    fired = false;
+    return;
+  }
+  if (held_since == clock::time_point{}) held_since = clock::now();
+  if (!fired && clock::now() - held_since > std::chrono::seconds(1)) {
+    fired = true;
+    g_ui->ShowOverlay(kOverlayName, true);
+  }
+}
+
+void WatchChord() {
   while (!g_stop) {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    const dock::PadState pad = ReadPad();
-    const bool both = pad.connected && (pad.buttons & dock::PadState::kBack) &&
-                      (pad.buttons & dock::PadState::kStart);
-    if (!both) {
-      held_since = {};
-      fired = false;
-      continue;
-    }
-    if (held_since == clock::time_point{}) held_since = clock::now();
-    if (!fired && clock::now() - held_since > std::chrono::seconds(1) && g_ui) {
-      fired = true;
-      g_ui->PostTask([] {
-        if (g_ui) g_ui->ShowOverlay(kOverlayName, true);
-      });
-    }
+    // One poll waiting at a time: a busy UI thread doesn't collect a queue of them.
+    if (g_ui && !g_poll_posted.exchange(true)) g_ui->PostTask(PollPads);
   }
 }
 
@@ -653,6 +937,14 @@ void RunScript(std::string script) {
       while (!g_stop && std::chrono::steady_clock::now() < until) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
       }
+    } else if (step == "pad" || step == "pad ps" || step == "pad switch") {
+      // As if the controller (an Xbox pad, a DualSense, a Switch Pro) was used: hides the cursor,
+      // and the menu opens with that pad's hints.
+      const dock::PadGlyphs glyphs = step == "pad ps"       ? dock::PadGlyphs::kPlayStation
+                                     : step == "pad switch" ? dock::PadGlyphs::kNintendo
+                                                            : dock::PadGlyphs::kXbox;
+      g_ui->PostTask([glyphs] { NotePad(glyphs); });
+      std::this_thread::sleep_for(std::chrono::milliseconds(300));
     } else if (step == "open" || step == "close") {
       const bool show = step == "open";
       g_ui->PostTask([show] { g_ui->ShowOverlay(kOverlayName, show); });
@@ -678,8 +970,25 @@ std::thread g_script_thread;
 
 }  // namespace
 
-void InstallSettingsMenu(rex::ui::IUISystem& ui, [[maybe_unused]] rex::hid::IInputSystem& input) {
+// Exit Game in the game's own pause menu (nhllegacy_exitmenu.cpp): called on a guest thread once
+// the player confirmed. Quits as the Exit tab does, on the UI thread.
+void ExitGameFromGame() {
+  REXLOG_INFO("nhllegacy: exit game from the pause menu");
+  if (!g_ui) {
+    rex::app::RequestShutdown(0);
+    return;
+  }
+  g_ui->PostTask([] {
+    if (g_ui) HideWindow(*g_ui);
+    RestoreRefreshRate();
+    rex::app::RequestShutdown(0);
+  });
+}
+
+void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input) {
   g_ui = &ui;
+  g_input = &input;
+  g_input_watch_guard.emplace(ui.AddEventListener(g_input_watch));
   // Dock UI: the shared liquid-glass look (thirdparty/dock-ui). Its fonts go into the SDK's atlas
   // on the UI thread; they reach the renderer with the next frame.
   dock::SetTheme({.product = "NHL Legacy", .accent = ImVec4(1.0f, 0.34f, 0.36f, 1.0f)});
@@ -702,7 +1011,9 @@ void UninstallSettingsMenu() {
   g_stop = true;
   if (g_chord_thread.joinable()) g_chord_thread.join();
   if (g_script_thread.joinable()) g_script_thread.join();
+  g_input_watch_guard.reset();
   g_ui = nullptr;
+  g_input = nullptr;
 }
 
 }  // namespace nhllegacy

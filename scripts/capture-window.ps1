@@ -47,7 +47,7 @@ if ($Exe) {
     $p = Start-Process -FilePath $Exe -ArgumentList $GameArgs -WorkingDirectory (Split-Path $Exe) -PassThru
 } else {
     if (-not $ProcessName) { throw 'Give -Exe or -ProcessName.' }
-    while (-not ($p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Select-Object -First 1)) { Start-Sleep 1 }
+    while (-not ($p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited } | Select-Object -First 1)) { Start-Sleep 1 }
 }
 Write-Host "Capturing $($p.ProcessName) every $Every s to $dir"
 $t0 = Get-Date; $n = 0

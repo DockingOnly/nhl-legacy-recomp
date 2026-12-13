@@ -20,7 +20,9 @@ pwsh -NoProfile -File .\scripts\package.ps1
 param(
     [string]$Config = 'RelWithDebInfo',
     [switch]$NoBuild,
-    [string]$SevenZip = 'C:\Program Files\7-Zip\7z.exe'
+    [string]$SevenZip = 'C:\Program Files\7-Zip\7z.exe',
+    # Appended to the name, for a second build from the same commit (e.g. 'c' gives ...-dirty-c).
+    [string]$Tag
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,6 +40,7 @@ if (-not $NoBuild) {
 $commit = (& git -C $root describe --always --dirty --abbrev=8).Trim()
 $date = Get-Date -Format 'yyyyMMdd'
 $name = "NHLLegacyRecomp-test-$date-$commit"
+if ($Tag) { $name += "-$Tag" }
 $exe = Get-Item (Join-Path $build 'nhllegacy.exe')
 $buildId = "NHL Legacy Recomp test build $date, commit $commit, $Config, exe built $($exe.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))"
 
@@ -77,7 +80,7 @@ foreach ($dll in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll', 'msvc
 }
 
 # Tester files.
-foreach ($f in 'README-TESTERS.txt', 'nhllegacy.toml', 'Share Logs.cmd', 'share-logs.ps1') {
+foreach ($f in 'README-TESTERS.txt', 'PATCH-NOTES.txt', 'nhllegacy.toml', 'Share Logs.cmd', 'share-logs.ps1') {
     Copy-Item (Join-Path $templates $f) $dest
 }
 Set-Content -Path (Join-Path $dest 'portable.txt') -Value 'This copy keeps its saves, logs and caches in this folder.' -Encoding utf8

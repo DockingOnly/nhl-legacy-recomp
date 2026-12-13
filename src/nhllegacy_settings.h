@@ -50,16 +50,24 @@ class Settings final : public rex::SettingOwner {
               "once, the rest at read_mbps (0: every read waits its turn)");
   REX_SETTING(bool, vblank_lock, true,
               "Lock the guest vblank (what the game paces its frames on) to the display's own "
-              "refreshes on a 60 or 120 Hz display, so every frame reaches the screen at the "
-              "next refresh; off: the SDK's free-running 60 Hz timer");
+              "refreshes on a display at a multiple of the frame rate (60, 120, 240 Hz), so every "
+              "frame reaches the screen at the next refresh; off: the SDK's free-running timer");
+  REX_SETTING(u32, frame_rate, 60,
+              "Frames a second in live play: 60 (as on the console) or 120 (the guest vblank runs "
+              "at 120; needs a display at 120 Hz or faster, or VRR, else 60). Scenes the game "
+              "made for 30 follow force_60fps at the same rate");
+  REX_SETTING(bool, frame_rate_fallback, true,
+              "With frame_rate=120: when live play can't keep 120 (12 of the last 120 frames "
+              "missed a vblank, under about 108 fps), run at 60 for a while, then try 120 again "
+              "after 10, 20, 40 and every 80 s");
   REX_SETTING(bool, force_60fps, true,
               "Show every scene at 60 frames a second: the game asks for 30 (a swap every second "
               "vblank) in replays, cutscenes and menus; this makes those swaps wait for one "
               "vblank, as in live play");
   REX_SETTING(bool, force_60fps_fallback, true,
-              "With force_60fps: when a scene the game made for 30 can't keep 60 (a quarter of "
-              "the last 60 frames missed a vblank, as in the penalty-box cutscene), keep the "
-              "game's steady 30 until the scene ends instead of an uneven 40-55");
+              "With force_60fps: when a scene the game made for 30 can't keep 60 (8 of the last "
+              "60 frames missed a vblank, under about 53 fps, as in the penalty-box cutscene), "
+              "keep the game's steady 30 until the scene ends instead of an uneven 40-55");
   REX_SETTING(bool, movie_interpolation, true,
               "Play full-screen movies (the boot logos, the pre-match intro) at 60 with "
               "force_60fps: a motion-compensated frame goes between each two of the movie's 30 "
@@ -95,7 +103,9 @@ class Settings final : public rex::SettingOwner {
               "sub_827E2BC8) instead of spinning a whole CPU core");
   REX_SETTING(std::string, menu_script, "",
               "Test the settings menu without a person: steps separated by ';', each 'wait <s>', "
-              "'open', 'close' or a pad key ('up', 'down', 'left', 'right', 'a', 'b', 'y', 'lb', 'rb'), run in "
+              "'open', 'close', 'pad' / 'pad ps' / 'pad switch' (as if that controller was used) or a pad "
+              "key ('up', 'down', 'left', "
+              "'right', 'a', 'b', 'y', 'lb', 'rb'), run in "
               "order from the start (nhllegacy_menu.cpp)",
               rex::kNoSave, rex::kDebugOnly);
   REX_SETTING(bool, dump_settings, false,

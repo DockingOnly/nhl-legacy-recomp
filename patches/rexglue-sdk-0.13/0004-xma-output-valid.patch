@@ -1,0 +1,115 @@
+diff --git a/src/kernel/xma/context.cpp b/src/kernel/xma/context.cpp
+index 3bf1cfd..acb7608 100644
+--- a/src/kernel/xma/context.cpp
++++ b/src/kernel/xma/context.cpp
+@@ -117,18 +117,44 @@ bool XMAContext::Work() {
+     return true;
+   }
+ 
++  // Error 4 means the last pass waited on the next input packet. It is a wait, not a fault, so a
++  // new kick retries. Decode sets it again if the packet is still missing.
++  if (data.error_status == 4) {
++    data.error_status = 0;
++  }
++
++  size_t bytes_written = 0;
++
+   while (remaining_subframe_blocks_in_output_buffer_ >= minimum_subframe_decode_count) {
++    const u32 read_offset_before = data.input_buffer_read_offset;
++    const u8 buffer_before = data.current_buffer;
++    const u8 remaining_before = current_frame_remaining_subframes_;
++
+     Decode(&data);
+-    Consume(&output_rb, &data);
++    bytes_written += Consume(&output_rb, &data);
++
++    // Finish handing over a decoded frame even when the input ran dry, since only a kick runs Work
++    // and a guest that waits for the rest of the frame may not kick again.
++    if ((!data.IsAnyInputBufferValid() || data.error_status == 4) &&
++        current_frame_remaining_subframes_ == 0) {
++      break;
++    }
+ 
+-    if (!data.IsAnyInputBufferValid() || data.error_status == 4) {
++    // No progress: same position, no frame pending.
++    if (remaining_before == 0 && current_frame_remaining_subframes_ == 0 &&
++        data.input_buffer_read_offset == read_offset_before &&
++        data.current_buffer == buffer_before) {
+       break;
+     }
+   }
+ 
+   data.output_buffer_write_offset = output_rb.GetWriteOffset() / kOutputBytesPerBlock;
+ 
+-  if (output_rb.IsEmpty()) {
++  // The hardware clears output_buffer_valid when the write offset catches the read offset, that is
++  // when the buffer is full. With equal offsets and the bit still set the buffer is empty, so it may
++  // only be cleared after this pass wrote. Clearing it on a pass that wrote nothing (a kick before
++  // any input is valid) tells the title that a full buffer of stale PCM is ready.
++  if (bytes_written && output_rb.IsEmpty()) {
+     data.output_buffer_valid = 0;
+   }
+ 
+@@ -392,9 +418,9 @@ void XMAContext::StoreContextMerged(const XMA_CONTEXT_DATA& data,
+   fresh.Store(context_ptr);
+ }
+ 
+-void XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data) {
++size_t XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data) {
+   if (!current_frame_remaining_subframes_) {
+-    return;
++    return 0;
+   }
+ 
+   if (loop_frame_output_limit_ > 0) {
+@@ -404,7 +430,7 @@ void XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA*
+       remaining_subframe_blocks_in_output_buffer_ -= data->output_buffer_padding;
+       current_frame_remaining_subframes_ = 0;
+       loop_frame_output_limit_ = 0;
+-      return;
++      return 0;
+     }
+   }
+ 
+@@ -426,7 +452,7 @@ void XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA*
+       current_frame_remaining_subframes_);
+   REX_ASSERT(raw_frame_read_offset >= 0);
+ 
+-  output_rb->Write(
++  const size_t written = output_rb->Write(
+       raw_frame_.data() + static_cast<i64>(kOutputBytesPerBlock) * raw_frame_read_offset,
+       static_cast<size_t>(subframes_to_write) * kOutputBytesPerBlock);
+ 
+@@ -436,6 +462,7 @@ void XMAContext::Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA*
+ 
+   remaining_subframe_blocks_in_output_buffer_ -= subframes_to_write + headroom;
+   current_frame_remaining_subframes_ -= subframes_to_write;
++  return written;
+ }
+ 
+ int XMAContext::PrepareDecoder(int sample_rate, bool is_two_channel) {
+@@ -565,7 +592,9 @@ void XMAContext::Decode(XMA_CONTEXT_DATA* data) {
+   if (packet_info.current_frame_size == 0) {
+     const u8* next_packet = GetNextPacket(data, next_packet_index, current_input_packet_count);
+     if (!next_packet) {
+-      SwapInputBuffer(data);
++      // The frame header straddles into a packet the title has not given yet. Wait for it like a
++      // split frame does below; swapping here would drop this packet and the frame.
++      data->error_status = 4;
+       return;
+     }
+     std::memcpy(input_buffer_.data(), packet + kBytesPerPacketHeader, kBytesPerPacketData);
+diff --git a/src/kernel/xma/context.h b/src/kernel/xma/context.h
+index 0257275..b8e88d0 100644
+--- a/src/kernel/xma/context.h
++++ b/src/kernel/xma/context.h
+@@ -254,7 +254,8 @@ class XMAContext {
+    * @param data The context data.
+    */
+   void Decode(XMA_CONTEXT_DATA* data);
+-  void Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data);
++  /** Writes the pending subframes the pass allows and returns the bytes written. */
++  size_t Consume(memory::RingBuffer* output_rb, const XMA_CONTEXT_DATA* data);
+   void UpdateLoopStatus(XMA_CONTEXT_DATA* data);
+   void ClearLocked(XMA_CONTEXT_DATA* data);
+   /**
