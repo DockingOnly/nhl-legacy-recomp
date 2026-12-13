@@ -17,7 +17,7 @@ rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
 set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_display.cpp
-    src/nhllegacy_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_sampler.cpp
+    src/nhllegacy_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
@@ -36,3 +36,7 @@ endif ()
 
 rexglue_setup_target(nhllegacy)
 target_link_libraries(nhllegacy PRIVATE nhllegacy_common)
+
+# Runs the movie interpolator on a .y4m dump (tools/movie-interp-test.cpp). Not part of the game.
+add_executable(movie-interp-test tools/movie-interp-test.cpp src/nhllegacy_motion.cpp)
+target_compile_definitions(movie-interp-test PRIVATE _CRT_SECURE_NO_WARNINGS)

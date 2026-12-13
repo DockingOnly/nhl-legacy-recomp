@@ -55,8 +55,10 @@ Smoothness
 ----------
 The game now runs at 60 frames a second everywhere: in play, and also in replays, cutscenes and
 menus, where the console drops to 30. Those still play at their normal speed, only smoother.
-Full-screen movies (the logos at boot, the team logos before a match) stay at 30, as they were
-made. Performance > Frame rate brings back the game's own 30 if you prefer it.
+Full-screen movies (the logos at boot, the team logos before a match) were made at 30: they now
+play at 60 too, with a new picture made between each two of the movie's own (Performance >
+Movie smoothing; off plays them at 30, as made). Performance > Frame rate brings back the game's
+own 30 everywhere if you prefer it.
 A display rate that isn't a multiple of 60 can't show 60 frames evenly:
 - In fullscreen (the default), a 144 or 165 Hz display is switched to 120 Hz while the game runs,
   so each frame shows for exactly two refreshes. Your own rate comes back when the game closes.

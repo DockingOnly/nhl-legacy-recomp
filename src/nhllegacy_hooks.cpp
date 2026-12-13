@@ -611,6 +611,12 @@ REX_HOOK_RAW(sub_82714390) {
 // 120 MB/s, 17 of 17 loaded with neither. 60 keeps a margin and costs about a second per load
 // (a match load reads about 67 MB). Each read is charged against one shared bandwidth budget
 // (a single device) before it runs; reads keep their order, only their start is delayed.
+//
+// The budget may run ahead by read_burst_mb (default 16, 2026-12-13): a device idle long enough
+// takes that much at once, as a drive's cache would, so a menu screen's few MB come without
+// delay and a 28 MB screen (the jersey screen) or a match load wait about a quarter second less.
+// The crashing loads had 56 MB of unconverted files in GlobalPP against 12 MB in a passing one,
+// so 16 MB of head start stays inside the margin.
 // ---------------------------------------------------------------------------------------------
 namespace {
 
@@ -674,6 +680,9 @@ void LogRead(u32 bytes, u64 waited_us) {
 // Waits until the device would have delivered `bytes` more at read_mbps.
 void ThrottleRead(u32 bytes) {
   static const u32 mbps = nhllegacy::GetSettings().read_mbps.Get();
+  static const auto burst = std::chrono::nanoseconds(
+      static_cast<u64>(nhllegacy::GetSettings().read_burst_mb.Get()) * 1048576 * 1000 /
+      std::max<u32>(mbps, 1));
   if (!mbps || !bytes) {
     LogRead(bytes, 0);
     return;
@@ -688,7 +697,8 @@ void ThrottleRead(u32 bytes) {
   {
     std::lock_guard lock(mutex);
     const auto now = clock::now();
-    device_free = std::max(device_free, now) + cost;
+    // An idle device banks up to `burst` of credit: its clock may sit that far in the past.
+    device_free = std::max(device_free, now - burst) + cost;
     done = device_free;
     window_bytes += bytes;
     if (now - window_start >= std::chrono::seconds(5)) {
@@ -759,8 +769,47 @@ std::string SwapState(u8* base, u32 device) {
 
 }  // namespace
 
+namespace nhllegacy {
+bool FullscreenMoviePlaying();  // nhllegacy_vp6.cpp
+}
+
+namespace {
+
+// While a full-screen movie plays at 60 the game draws a frame in about a millisecond, so it
+// issues two swaps back to back, then waits on the GPU: the host shows whichever frame is newest
+// at each refresh and drops the first of the pair (31 new frames a second on screen,
+// 2026-12-13). On the console the next frame couldn't start until the display let go of a
+// buffer. So while one plays, a blocking swap goes out only once a guest vblank has passed since
+// the last one.
+bool PaceMovieSwaps() {
+  const auto& settings = nhllegacy::GetSettings();
+  return settings.force_60fps.Get() && settings.movie_interpolation.Get() &&
+         nhllegacy::FullscreenMoviePlaying();
+}
+
+std::atomic<u32> g_paced_vblank{0};
+
+void WaitForNextVblank(u8* base, u32 device) {
+  const auto start = std::chrono::steady_clock::now();
+  const u32 last = g_paced_vblank.load();
+  u32 vblank = static_cast<u32>(REX_LOAD_U32(device + 16952));
+  while (vblank == last &&
+         std::chrono::steady_clock::now() - start < std::chrono::milliseconds(20)) {
+    std::this_thread::sleep_for(std::chrono::microseconds(200));
+    vblank = static_cast<u32>(REX_LOAD_U32(device + 16952));
+  }
+  g_paced_vblank.store(vblank);
+}
+
+}  // namespace
+
 REX_HOOK_RAW(sub_827F0F38) {
   if (ctx.r4.u32 == 0) nhllegacy::FrameTimeOnSwap();
+  if (ctx.r4.u32 == 0 && PaceMovieSwaps()) {
+    WaitForNextVblank(base, ctx.r3.u32);
+    __imp__sub_827F0F38(ctx, base);
+    return;
+  }
   if (!SwapLogEnabled() || ctx.r4.u32 != 0) {
     __imp__sub_827F0F38(ctx, base);
     return;
@@ -778,17 +827,19 @@ REX_HOOK_RAW(sub_827F0F38) {
 //
 // The game asks for 30 in menus, cutscenes and replays. At 60 those hold 60 frames a second at
 // normal speed: animation follows the clock (cutscenes, menu slides and the match intro line up
-// shot for shot with the game's 30; 2026-12-13). Full-screen movies are the exception: they are
-// 30 fps footage, and forced to 60 their frames bunch, so fewer distinct frames reach the screen
-// than at 30 (36 a second, unevenly). While one plays the game's interval stays.
+// shot for shot with the game's 30; 2026-12-13). Full-screen movies are 30 fps footage: at 60
+// they get a motion-compensated frame between each two (--nhllegacy.movie_interpolation,
+// nhllegacy_vp6.cpp); with that off, the game's interval stays while one plays.
 namespace nhllegacy {
-bool FullscreenMoviePlaying();  // nhllegacy_vp6.cpp
+bool FullscreenMoviePlaying();      // nhllegacy_vp6.cpp
+void MovieOnSwap(u32 interval);     // nhllegacy_vp6.cpp
 }
 
 namespace {
 bool Force60Now(u32 interval) {
-  return interval == 2 && nhllegacy::GetSettings().force_60fps.Get() &&
-         !nhllegacy::FullscreenMoviePlaying();
+  const auto& settings = nhllegacy::GetSettings();
+  return interval == 2 && settings.force_60fps.Get() &&
+         (settings.movie_interpolation.Get() || !nhllegacy::FullscreenMoviePlaying());
 }
 }  // namespace
 
@@ -796,6 +847,7 @@ REX_HOOK_RAW(sub_827F0D88) {
   if (Force60Now((ctx.r3.u32 >> 8) & 0xF)) {
     ctx.r3.u64 = (ctx.r3.u32 & ~0xF00u) | 0x100u;
   }
+  nhllegacy::MovieOnSwap((ctx.r3.u32 >> 8) & 0xF);
   if (!SwapLogEnabled()) {
     __imp__sub_827F0D88(ctx, base);
     return;

@@ -81,7 +81,8 @@ the recompiler generates are ignored by Git.
 | `src/nhllegacy_settings.cpp` | The project's settings (`--nhllegacy.*`) and the SDK defaults the game needs |
 | `src/nhllegacy_hooks.cpp` | Host replacements for recompiled functions (the free-list lock, the sleeping GPU wait, 60 fps in the game's 30 fps scenes) |
 | `src/nhllegacy_frametime.cpp`, `src/nhllegacy_display.cpp`, `src/nhllegacy_vblank.cpp` | Frame timing log (`frame_log`), the fullscreen refresh rate (`refresh_rate`), and the guest vblank locked to the display (`vblank_lock`) |
-| `src/nhllegacy_vp6.cpp` | VP6 movie checks against ffmpeg, and which movies are playing (full-screen ones keep 30 fps) |
+| `src/nhllegacy_vp6.cpp` | VP6 movie checks against ffmpeg, which movies are playing, and full-screen movies at 60 (`movie_interpolation`: in-between frames, a steady movie clock) |
+| `src/nhllegacy_motion.cpp`, `tools/movie-interp-test.cpp` | The in-between frames: block motion search and a per-pixel blend that falls back to a plain blend where unsure; the test tool runs it on a `.y4m` dump (target `movie-interp-test`) |
 | `src/nhllegacy_menu.cpp` | The F1 settings menu (also Back+Start held 1 s): the player's short list of SDK and game settings, saved to the config file, drawn with Dock UI; `menu_script` tests it without a person |
 | `patches/rexglue-sdk-0.13` | SDK patches the game uses when present: the overlay backdrop blur (frosted glass), right fast readback, an audio dump for diagnostics. How to build the patched SDK is in its README |
 | `thirdparty/dock-ui` | Dock UI, our recomps' shared liquid-glass look (a submodule: `git submodule update --init`); the menu uses its core |

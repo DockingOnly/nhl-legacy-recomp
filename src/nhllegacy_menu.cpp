@@ -235,10 +235,16 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   rows.push_back({s, "Frame rate",
                   "The game plays at 60 frames a second but drops to 30 in menus, replays and "
                   "cutscenes, as on the console. 60 everywhere keeps those at 60 too; they play "
-                  "at the same speed, only smoother. Full-screen movies stay at 30, as they "
-                  "were made.",
+                  "at the same speed, only smoother.",
                   {{"60 everywhere", {{"nhllegacy.force_60fps", "true"}}},
                    {"Game's choice (30 in cutscenes)", {{"nhllegacy.force_60fps", "false"}}}}});
+  rows.push_back({s, "Movie smoothing",
+                  "The full-screen movies (the logos at start-up, the intro before a match) are "
+                  "made at 30 frames a second. Smoothing adds a frame between each two, built "
+                  "from the motion between them, so they play at 60 like the rest of the game. "
+                  "Needs Frame rate at 60 everywhere.",
+                  {{"On (60)", {{"nhllegacy.movie_interpolation", "true"}}},
+                   {"Off (30, as made)", {{"nhllegacy.movie_interpolation", "false"}}}}});
   rows.push_back({s, "Show frame rate",
                   "The frame rate and a frame-time graph in the corner (also F3).",
                   {}, false, false, "Show / hide",

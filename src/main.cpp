@@ -10,6 +10,8 @@
 #include <rex/apu/audio_system.h>
 #include <rex/app/title_app.h>
 #include <rex/hid/input_system.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/title_runtime.h>
 #include <rex/ui/ui_system.h>
 #include <rex/logging/log_category.h>
 
@@ -25,6 +27,7 @@ void ApplyRefreshRate();  // nhllegacy_display.cpp, --nhllegacy.refresh_rate
 void RestoreRefreshRate();
 void StartVblankLock(void* window);  // nhllegacy_vblank.cpp, --nhllegacy.vblank_lock
 void StopVblankLock();
+void SetMovieHeap(rex::kernel::ISystemHeap* heap);  // nhllegacy_vp6.cpp, 60 fps movies
 void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input);  // nhllegacy_menu.cpp
 void UninstallSettingsMenu();
 }
@@ -74,6 +77,7 @@ class NhllegacyApp : public rex::app::TitleApp {
       return result;
     }
     nhllegacy::ApplyRefreshRate();
+    nhllegacy::SetMovieHeap(&title.GetGuestHeap());
     {
       void* window = nullptr;
       if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
@@ -95,6 +99,7 @@ class NhllegacyApp : public rex::app::TitleApp {
   void OnStop() override {
     StopAudioLog();
     nhllegacy::StopVblankLock();
+    nhllegacy::SetMovieHeap(nullptr);
     nhllegacy::StopFrameTime();
     nhllegacy::StopAutoplay();
     TitleApp::OnStop();

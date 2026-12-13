@@ -45,6 +45,9 @@ class Settings final : public rex::SettingOwner {
               "Limit the game's file reads (NtReadFile, NtReadFileScatter) to this many MB/s in "
               "total, like the console's drive; unlimited reads fill GlobalPP during loads and "
               "crash Winter Classic (0: off)");
+  REX_SETTING(u32, read_burst_mb, 16,
+              "How far the read limit may run ahead after a pause, in MB: that much is read at "
+              "once, the rest at read_mbps (0: every read waits its turn)");
   REX_SETTING(bool, vblank_lock, true,
               "Lock the guest vblank (what the game paces its frames on) to the display's own "
               "refreshes on a 60 or 120 Hz display, so every frame reaches the screen at the "
@@ -52,7 +55,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, force_60fps, true,
               "Show every scene at 60 frames a second: the game asks for 30 (a swap every second "
               "vblank) in replays, cutscenes and menus; this makes those swaps wait for one "
-              "vblank, as in live play. Full-screen movies keep the game's 30");
+              "vblank, as in live play");
+  REX_SETTING(bool, movie_interpolation, true,
+              "Play full-screen movies (the boot logos, the pre-match intro) at 60 with "
+              "force_60fps: a motion-compensated frame goes between each two of the movie's 30 "
+              "a second. Off: those movies play at the game's 30");
   REX_SETTING(bool, read_log, false,
               "Log the game's file reads every 5 s by thread: count, bytes, largest read and "
               "the time the read throttle held them (diagnostic)");

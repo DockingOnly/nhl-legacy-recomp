@@ -1126,3 +1126,80 @@ all. So most of the wait is the game's own, and the throttle adds about half a s
 route now waits 8 s after that press. Worth asking testers whether menus feel slow to answer;
 the throttle could let short bursts through (a token bucket) if the Winter Classic loads, which
 it protects, still hold with that (17 loads to check).
+
+## 2026-12-13 (later): full-screen movies at 60
+
+Full-screen movies (the EA logo at boot, 365 frames; the pre-match team-logo movie, 148 frames
+in the Play Now run, no alpha) were left at the game's 30 because forcing 60 made them judder. Now they play
+at 60 with a frame made between each two of the movie's (`--nhllegacy.movie_interpolation`, on by
+default, Performance > Movie smoothing).
+
+**Why forced 60 juddered.** A trace of the player's update (`sub_8277C658`, once a game frame on
+the movie thread): the due frame is `trunc((time + offset at +644) * fps at +712 / 1000)`, stored
+at +716, from a clock read at a slightly different point of each game frame. At 30, 363 of 364
+frames stayed up one game frame. Forced to 60: 290 stayed up 2, 37 stayed up 3, 36 stayed up 1.
+
+**The in-between frames** (`src/nhllegacy_motion.cpp`). Block motion search on a 3-level pyramid
+(16x16 blocks, ±12 at the top, symmetric vectors so the midpoint needs no holes filled), then per
+4x4 piece a choice among zero motion and the 4 nearest blocks' vectors, per pixel by a 3x3 cost.
+Each result is clamped to the 3x3 range of both frames, ±8. Where unsure (the clamp moved a pixel
+a lot, or the match is poor) it fades to a plain blend, per piece; past half the blocks unmatched
+(a cut) it repeats the earlier frame. The first versions let flat-white vectors wipe out dark
+lettering on the fast-spinning logo; zero motion as a candidate, the range clamp and the fallback
+fixed that. 1280x720: about 5.2 ms a frame (parallel). `movie-interp-test` runs it on a `.y4m`
+dump and writes a 60 fps `.y4m`.
+
+**In the game** (`src/nhllegacy_vp6.cpp`):
+- The frame-ready call `sub_8278AE90` gets decoded frame n. From frame 1 on it is passed to the
+  player as 2n, after the in-between frame as 2n - 1 (made in guest memory from the guest heap).
+  The frame count at +648 becomes 2 * count - 1, since the update ends the movie when it queues
+  frame count - 1.
+- The slot getter `sub_82778A38` hands the decoded packet back to the stream
+  (`sub_8276ADB0`) before it takes a slot. The first version called it for both frames, so the
+  stream counted data it had no packet for, and the decoder's next read (`sub_8276AC70`) spun
+  forever a second into the movie. The in-between frame's call now skips the hand-back.
+- A steady clock: in `sub_827768D0` (called by the update with the due frame at +716), the due
+  frame moves on by fps × guest vblanks since the last update, locked to the game's own (nudged
+  within 2 frames, reset past that), doubled while smoothing.
+- With so little to draw, the game issued two swaps back to back and the host dropped the first
+  (31 new frames a second). While a full-screen movie plays, a blocking swap now waits for the
+  guest vblank to move on since the last one. Waiting longer after it (6 or 10 ms) made it worse.
+- No smoothing with an alpha movie open (player C attaches alpha by frame number), or under
+  1280 wide (the arena-screen clips are 1024x512 and drawn by the game at 60 anyway).
+
+**Results**, boot movie, windowed at 144 Hz:
+
+| Run | Shown frames up 1 / 2 / 3+ game frames | Notes |
+|---|---|---|
+| Forced 60, no smoothing (before) | 36 / 290 / 38 | |
+| Smoothing | 722 / 3 / 1 | 364 in-between, 0 repeats, 5.2 ms mean, 7.7 max |
+| Smoothing off (30) | 362 / 1 / 1 | as before |
+
+Event trace in the movie: one swap and one present each vblank, with 1-3 pairs a second around
+loads. Pre-match intro (`match-videos.txt`): 147 in-between, 7 repeats at its cuts, 285 / 1 / 2;
+the match starts. With `force_60fps=false` or `movie_interpolation=false` the movies play at 30
+as before. In-game shots of the in-between frames: clean edges, no ghosting.
+
+**A crash at a movie's close, and the checks.** The first match smoke test crashed just after
+the pre-match movie closed: the close ended the movie's state while the decoder thread was still
+making an in-between frame from it (a write through freed memory in the motion search's parallel
+loop). The state is now shared, so it lives until that frame is done. After that: boot and match
+smoke tests pass, and the match test passes twice more with no crash. One of those runs failed
+its play shot at exactly the 10% limit: the shot caught an in-game replay close-up, drawn
+correctly. Test package: `NHLLegacyRecomp-test-20261213-baebaf31-dirty`.
+
+## 2026-12-13 (later): the read limit lets short bursts through
+
+The read limit (`read_mbps`, 60 MB/s) charged every read against one budget that never ran ahead,
+so even a menu's few MB waited their turn: 3.0 s of reads held in all from boot to a match
+(`match.txt`, `--nhllegacy.read_log`). The game's loads read in spikes: a Winter Classic match
+load is 67 MB in about 6 s, 11 MB/s on average. `--nhllegacy.read_burst_mb` (default 16) lets
+an idle device bank up to 16 MB of credit, so a spike that size goes at once and the rest at
+60 MB/s. The crashing loads had 56 MB of unconverted files in GlobalPP against 12 MB in a
+passing one, so 16 MB stays inside that margin.
+
+| Check | Result |
+|---|---|
+| Reads held, boot to a match | 3.0 s without the burst, 0 with it (174 MB, ~3700 reads) |
+| Winter Classic match loads (`captures/wcx-burst16-20261213.md`) | 8 of 8 to live play, no crash, no cancelled request, the load poll fix never fired (no limit: 7 of 13 crashed) |
+| Smoke tests | boot, match: pass |

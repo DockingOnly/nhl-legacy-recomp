@@ -145,6 +145,12 @@ timing, not just frame rate.
 - [x] 60 fps in cutscenes, replays, menus and the match intro (`--nhllegacy.force_60fps`, on by
       default, Performance > Frame rate): animation follows the clock, checked shot for shot.
       Full-screen movies keep the game's 30 (2026-12-13).
+- [x] Full-screen movies at 60 (`--nhllegacy.movie_interpolation`, on by default, Performance >
+      Movie smoothing; 2026-12-13): a motion-compensated frame between each two of the movie's
+      30, about 5 ms each on the decoder thread; a steady movie clock; one swap per guest vblank
+      while one plays. Boot logo: 722 of 726 shown frames up exactly one game frame.
+- [x] The read limit lets 16 MB bursts through (`--nhllegacy.read_burst_mb`, 2026-12-13): reads
+      held from boot to a match went from 3.0 s to 0; Winter Classic loads 8 of 8.
 - [x] The render thread no longer spins a core while it waits for the GPU
       (`--nhllegacy.gpu_wait_sleep`): about 180% of a core down to about 105%.
 - [x] Even pacing in fullscreen on 144/165 Hz displays: `--nhllegacy.refresh_rate=auto` runs

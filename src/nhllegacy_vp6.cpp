@@ -33,9 +33,19 @@
 #include <string>
 #include <utility>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <vector>
+
+#include <rex/kernel/heap.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
+#include <rex/settings_registry.h>
 
+#include "nhllegacy_motion.h"
 #include "nhllegacy_settings.h"
 
 namespace {
@@ -147,17 +157,11 @@ PlayerDump g_player_c{'c'};
 
 }  // namespace
 
-// Player A's frame-ready call: r3 = frame number, r4 = frame, r5 = width, r6 = height.
-REX_HOOK_RAW(sub_8278AE90) {
-  if (!DumpDir().empty()) {
-    g_player_a.Frame(base, ctx.r3.u32, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32);
-  }
-  __imp__sub_8278AE90(ctx, base);
-}
 
 // The movies player A has open, by player, with their width. A full-screen movie (the boot
-// logos, the team-logo clip before a match) is 30 fps footage: --nhllegacy.force_60fps leaves
-// the game's interval alone while one plays, as frames forced to 60 there come out uneven.
+// logos, the team-logo clip before a match) is 30 fps footage: with --nhllegacy.force_60fps it
+// plays at 60 only with --nhllegacy.movie_interpolation (below), as its 30 frames forced to 60
+// come out uneven.
 namespace {
 std::mutex g_movies_mutex;
 std::map<u32, std::pair<u32, u32>> g_movies;  // player -> width, height
@@ -185,8 +189,8 @@ REX_HOOK_RAW(sub_8278AD30) {
     std::lock_guard lock(g_movies_mutex);
     g_movies[ctx.r3.u32] = {ctx.r5.u32, ctx.r6.u32};
     CountMovies();
-    REXLOG_INFO("nhllegacy: movie {}x{} opens ({} open)", ctx.r5.u32, ctx.r6.u32,
-                g_movies.size());
+    REXLOG_INFO("nhllegacy: movie {}x{} opens ({} open, player {:08X})", ctx.r5.u32, ctx.r6.u32,
+                g_movies.size(), ctx.r3.u32);
   }
   if (!DumpDir().empty()) {
     REXLOG_INFO("nhllegacy: VP6 player A open obj={:08X} r4={:08X} {}x{} flag36={}", ctx.r3.u32,
@@ -195,22 +199,321 @@ REX_HOOK_RAW(sub_8278AD30) {
   __imp__sub_8278AD30(ctx, base);
 }
 
+namespace {
+void EndMovies(u32 width, u32 height);  // below
+}
+
 // Player A closes a movie.
 REX_HOOK_RAW(sub_8278AE10) {
+  u32 width = 0, height = 0;
   {
     std::lock_guard lock(g_movies_mutex);
     if (const auto it = g_movies.find(ctx.r3.u32); it != g_movies.end()) {
       REXLOG_INFO("nhllegacy: movie {}x{} closes", it->second.first, it->second.second);
+      width = it->second.first, height = it->second.second;
       g_movies.erase(it);
       CountMovies();
     }
   }
   if (!DumpDir().empty()) g_player_a.Close();
+  if (width >= kFullscreenMovieWidth) EndMovies(width, height);
   __imp__sub_8278AE10(ctx, base);
+}
+
+// ---- 60 fps movies ----
+//
+// Player A keeps decoded frames in slots, each with its frame number at +84. The frame-ready call
+// sub_8278AE90(r3 = frame number, r4 = frame, r5/r6 = size, r7 = slot getter, r8, r9 = player)
+// takes a slot from sub_82778A38, which waits until one is free, and copies the frame in. Once a
+// game frame the player's update sub_8277C658(r3 = player) works out the due frame,
+// trunc((time + offset at +644) * fps at +712 / 1000) from the movie's clock, stores it at +716
+// and shows the newest ready slot at or before it, freeing the older ones. +648 is the movie's
+// frame count.
+//
+// At 60 the due frame came from a clock read at a slightly different point of each game frame, so
+// one movie frame in five stayed up 3 refreshes or 1 instead of 2 (trace, 2026-12-13). So:
+// - A steady clock (all player A movies at 60): the due frame moves on by the movie's fps over the
+//   guest vblanks since the last update, locked to the game's clock: nudged while within two
+//   frames of it, reset to it past that (a seek, a stall, the start).
+// - Smoothing (--nhllegacy.movie_interpolation, full-screen movies without an alpha stream): from
+//   frame 1 on, decoded frame n goes to the player as 2n, after a motion-compensated frame
+//   between n - 1 and n (nhllegacy_motion.cpp) as 2n - 1; the due frame doubles to match, and
+//   the frame count becomes 2 * count - 1 (the end comes when frame count - 1 is queued). One decoded frame takes two slots, so the player has 1.5 frames decoded ahead
+//   instead of 3.
+namespace {
+
+std::atomic<rex::kernel::ISystemHeap*> g_heap{nullptr};
+std::atomic<u64> g_vblanks{0};      // guest vblanks the game's swaps have asked for
+std::atomic<int> g_alpha_movies{0};  // player C movies open
+thread_local bool t_keep_packet = false;  // see sub_8276ADB0 below
+
+constexpr u32 kBorder = 48;  // the decoder's frame border, luma (chroma: half)
+
+struct Bordered {
+  u32 y_stride, y_size, c_stride, c_size;
+  explicit Bordered(u32 w, u32 h)
+      : y_stride(w + 2 * kBorder),
+        y_size((w + 2 * kBorder) * (h + 2 * kBorder)),
+        c_stride(w / 2 + kBorder),
+        c_size((w / 2 + kBorder) * (h / 2 + kBorder)) {}
+  u32 Size() const { return y_size + 2 * c_size; }
+  u32 YAt() const { return kBorder * y_stride + kBorder; }
+  u32 UAt() const { return y_size + kBorder / 2 * c_stride + kBorder / 2; }
+  u32 VAt() const { return y_size + c_size + kBorder / 2 * c_stride + kBorder / 2; }
+  nhllegacy::motion::Frame View(const u8* f) const {
+    return {{f + YAt(), int(y_stride)}, {f + UAt(), int(c_stride)}, {f + VAt(), int(c_stride)}};
+  }
+  nhllegacy::motion::MutableFrame View(u8* f) const {
+    return {{f + YAt(), int(y_stride)}, {f + UAt(), int(c_stride)}, {f + VAt(), int(c_stride)}};
+  }
+};
+
+struct MovieState {
+  // The decoder's thread.
+  u32 width = 0, height = 0;
+  std::vector<u8> prev;  // the last decoded frame, bordered layout
+  bool have_prev = false;
+  nhllegacy::motion::Interpolator interp;
+  u32 scratch = 0, scratch_size = 0;  // guest memory for the in-between frame
+  int decoded = 0, midpoints = 0, repeated = 0;
+  double ms_total = 0, ms_max = 0, doubt_total = 0;
+  // Both.
+  std::atomic<bool> doubled{false};
+  // The update's thread.
+  bool clock_started = false;
+  double due = 0;  // in movie frames
+  u64 vblanks = 0;
+  u32 count = 0;   // the movie's frame count before doubling
+  u32 last_target = ~0u;
+  int hold = 0;
+  std::array<int, 5> holds{};  // updates each shown frame stayed up: 1, 2, 3, 4, more
+
+  ~MovieState() {
+    if (scratch)
+      if (auto* heap = g_heap.load()) heap->SystemHeapFree(scratch);
+  }
+};
+
+std::mutex g_states_mutex;
+// By movie object. Shared: a close (movie thread) can end a state while the decoder thread is
+// still making its in-between frame (a crash in the match smoke test, 2026-12-13).
+std::map<u32, std::shared_ptr<MovieState>> g_states;
+
+std::shared_ptr<MovieState> StateFor(u32 player) {
+  std::lock_guard lock(g_states_mutex);
+  auto& state = g_states[player];
+  if (!state) state = std::make_shared<MovieState>();
+  return state;
+}
+
+void LogMovie(const MovieState& m) {
+  // Nothing shown (a frame or two decoded after the close, say).
+  if (m.last_target == ~0u) return;
+  const auto& h = m.holds;
+  if (m.decoded == 0) {
+    REXLOG_INFO("nhllegacy: movie played at 30 (no smoothing); shown frames stayed up "
+                "1/2/3/4/more game frames: {}/{}/{}/{}/{}",
+                h[0], h[1], h[2], h[3], h[4]);
+    return;
+  }
+  REXLOG_INFO(
+      "nhllegacy: movie {}x{} played: {} frames smoothed, {} in-between ({} repeats, {:.1f} ms "
+      "mean, {:.1f} max, doubt {:.2f}); shown frames stayed up 1/2/3/4/more game frames: "
+      "{}/{}/{}/{}/{}",
+      m.width, m.height, m.decoded, m.midpoints, m.repeated,
+      m.midpoints ? m.ms_total / m.midpoints : 0.0, m.ms_max,
+      m.midpoints ? m.doubt_total / m.midpoints : 0.0, h[0], h[1], h[2], h[3], h[4]);
+}
+
+// The state is kept by the movie object the frame-ready call and the update get (not the player
+// the open and close calls get), so a closing movie ends the states of its size.
+void EndMovies(u32 width, u32 height) {
+  std::vector<std::shared_ptr<MovieState>> done;
+  {
+    std::lock_guard lock(g_states_mutex);
+    for (auto it = g_states.begin(); it != g_states.end();) {
+      // Width 0: only the clock ran (smoothing off), so the size isn't known.
+      if ((it->second->width == width && it->second->height == height) || it->second->width == 0) {
+        done.push_back(std::move(it->second));
+        it = g_states.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+  for (const auto& m : done) LogMovie(*m);
+}
+
+double GuestVblankHz() {
+  static rex::SettingBase* const rate = [] {
+    auto found = rex::GetSettingsRegistry().Find("gpu.vblank_rate");
+    return found ? *found : nullptr;
+  }();
+  const double hz = rate ? std::atof(rate->GetText().c_str()) : 0.0;
+  return hz > 1.0 ? hz : 60.0;
+}
+
+bool SmoothingOn() {
+  const auto& settings = nhllegacy::GetSettings();
+  return settings.force_60fps.Get() && settings.movie_interpolation.Get();
+}
+
+struct SavedRegs {
+  PPCRegister r[13];
+  u64 lr;
+  PPCRegister ctr;
+};
+
+SavedRegs Save(const PPCContext& ctx) {
+  return {{ctx.r0, ctx.r1, ctx.r2, ctx.r3, ctx.r4, ctx.r5, ctx.r6, ctx.r7, ctx.r8, ctx.r9, ctx.r10,
+           ctx.r11, ctx.r12},
+          ctx.lr,
+          ctx.ctr};
+}
+
+void Restore(PPCContext& ctx, const SavedRegs& s) {
+  ctx.r0 = s.r[0], ctx.r1 = s.r[1], ctx.r2 = s.r[2], ctx.r3 = s.r[3], ctx.r4 = s.r[4];
+  ctx.r5 = s.r[5], ctx.r6 = s.r[6], ctx.r7 = s.r[7], ctx.r8 = s.r[8], ctx.r9 = s.r[9];
+  ctx.r10 = s.r[10], ctx.r11 = s.r[11], ctx.r12 = s.r[12];
+  ctx.lr = s.lr;
+  ctx.ctr = s.ctr;
+}
+
+}  // namespace
+
+namespace nhllegacy {
+void SetMovieHeap(rex::kernel::ISystemHeap* heap) { g_heap.store(heap); }
+void MovieOnSwap(u32 interval) { g_vblanks.fetch_add(interval ? interval : 1, std::memory_order_relaxed); }
+}  // namespace nhllegacy
+
+// Player A's frame-ready call: r3 = frame number, r4 = frame, r5 = width, r6 = height, r9 = player.
+REX_HOOK_RAW(sub_8278AE90) {
+  if (!DumpDir().empty()) {
+    g_player_a.Frame(base, ctx.r3.u32, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32);
+  }
+  const u32 n = ctx.r3.u32, buf = ctx.r4.u32, w = ctx.r5.u32, h = ctx.r6.u32, player = ctx.r9.u32;
+  if (!SmoothingOn() || w < kFullscreenMovieWidth || buf == 0 || (w | h) & 1 || w > 4096 || h > 4096) {
+    __imp__sub_8278AE90(ctx, base);
+    return;
+  }
+  const auto state = StateFor(player);
+  MovieState& m = *state;
+  const Bordered layout(w, h);
+  const u8* cur = GuestPtr(base, buf);
+  if (n == 0 || w != m.width || h != m.height) {
+    // A new movie on this player (or a new size): start over.
+    if (m.decoded) LogMovie(m);
+    m.width = w, m.height = h;
+    m.have_prev = false;
+    m.doubled = false;
+    m.decoded = m.midpoints = m.repeated = 0;
+    m.ms_total = m.ms_max = m.doubt_total = 0;
+  }
+  ++m.decoded;
+  // Doubling starts at frame 1, the first with a frame before it, unless the movie has alpha:
+  // player C attaches alpha to the slot with the same number, and its numbers aren't doubled.
+  if (n == 1 && m.have_prev && !m.doubled && g_alpha_movies.load() == 0) {
+    m.doubled = true;
+    REXLOG_INFO("nhllegacy: movie {}x{}: smoothing to 60", w, h);
+  }
+  if (m.doubled && m.have_prev && n > 0) {
+    rex::kernel::ISystemHeap* heap = g_heap.load();
+    if (heap && m.scratch_size < layout.Size()) {
+      if (m.scratch) heap->SystemHeapFree(m.scratch);
+      m.scratch = heap->SystemHeapAlloc(layout.Size(), 0x1000);
+      m.scratch_size = m.scratch ? layout.Size() : 0;
+    }
+    if (m.scratch) {
+      u8* mid = const_cast<u8*>(GuestPtr(base, m.scratch));
+      std::memcpy(mid, cur, layout.Size());
+      const auto st = m.interp.Midpoint(int(w), int(h), layout.View(static_cast<const u8*>(m.prev.data())),
+                                        layout.View(cur), layout.View(mid));
+      ++m.midpoints;
+      m.repeated += st.repeated;
+      m.ms_total += st.ms;
+      m.ms_max = std::max(m.ms_max, st.ms);
+      m.doubt_total += st.doubt;
+      std::memcpy(m.prev.data(), cur, layout.Size());
+      const SavedRegs saved = Save(ctx);
+      ctx.r3.u64 = 2 * n - 1;
+      ctx.r4.u64 = m.scratch;
+      t_keep_packet = true;
+      __imp__sub_8278AE90(ctx, base);
+      t_keep_packet = false;
+      Restore(ctx, saved);
+    } else {
+      std::memcpy(m.prev.data(), cur, layout.Size());
+    }
+    ctx.r3.u64 = 2 * n;
+    __imp__sub_8278AE90(ctx, base);
+    return;
+  }
+  m.prev.resize(layout.Size());
+  std::memcpy(m.prev.data(), cur, layout.Size());
+  m.have_prev = true;
+  if (m.doubled) ctx.r3.u64 = 2 * n;
+  __imp__sub_8278AE90(ctx, base);
+}
+
+// The slot getter sub_82778A38 (r3 = packet, r4 = player) first hands the decoded packet back to
+// the stream, sub_8276ADB0(r3 = stream at player +456, r4 = packet), then takes a free slot. The
+// in-between frame borrows the same packet, so its call must not hand it back: a second hand-back
+// leaves the stream counting data it has no packet for, and the next read spins forever looking
+// for one (2026-12-13).
+REX_HOOK_RAW(sub_8276ADB0) {
+  if (t_keep_packet) return;
+  __imp__sub_8276ADB0(ctx, base);
+}
+
+// The player's update computes the due frame, stores it at +716, then calls sub_827768D0 (lr
+// 0x8277C6D4, r31 = player, f12 = movie time in ms, f13 = fps). Here the steady clock replaces
+// the due frame before the update acts on it.
+REX_HOOK_RAW(sub_827768D0) {
+  if (ctx.lr == 0x8277C6D4 && nhllegacy::GetSettings().force_60fps.Get()) {
+    const u32 player = ctx.r31.u32;
+    const double fps = ctx.f13.f64;
+    const double game_due = ctx.f12.f64 * fps * 0.001;
+    const auto state = StateFor(player);
+    MovieState& m = *state;
+    const u64 vb = g_vblanks.load(std::memory_order_relaxed);
+    if (!m.clock_started || !(fps > 1 && fps < 1000)) {
+      m.due = game_due;
+      m.clock_started = true;
+    } else {
+      double due = m.due + double(vb - m.vblanks) * fps / GuestVblankHz();
+      const double error = game_due - due;
+      if (std::abs(error) > 2.0) {
+        due = game_due;
+      } else {
+        due += std::clamp(error * 0.02, -0.01, 0.01);
+      }
+      m.due = std::min(due, game_due + 1.0);  // no further ahead (a paused movie)
+    }
+    m.vblanks = vb;
+    const bool doubled = m.doubled.load();
+    if (!doubled) m.count = 0;  // a new movie on this player
+    const u32 target = static_cast<u32>(std::max(0.0, std::floor(doubled ? 2 * m.due : m.due)));
+    REX_STORE_U32(player + 716, target);
+    if (doubled) {
+      const u32 count = REX_LOAD_U32(player + 648);
+      if (m.count == 0 && count != 0) m.count = count;
+      // The update marks the end when it queues frame count - 1: doubled, that is 2 * count - 2.
+      if (m.count != 0 && count == m.count) REX_STORE_U32(player + 648, 2 * m.count - 1);
+    }
+    if (target == m.last_target) {
+      ++m.hold;
+    } else {
+      if (m.last_target != ~0u) ++m.holds[std::min(m.hold, 5) - 1];
+      m.hold = 1;
+      m.last_target = target;
+    }
+  }
+  __imp__sub_827768D0(ctx, base);
 }
 
 // Player C (alpha): open logged while dumping, frames dumped, close ends the file.
 REX_HOOK_RAW(sub_8278A978) {
+  g_alpha_movies.fetch_add(1);
   if (!DumpDir().empty()) {
     REXLOG_INFO("nhllegacy: VP6 player C (alpha) open obj={:08X} {}x{}", ctx.r3.u32, ctx.r5.u32,
                 ctx.r6.u32);
@@ -226,6 +529,7 @@ REX_HOOK_RAW(sub_8278AAD8) {
 }
 
 REX_HOOK_RAW(sub_8278AA58) {
+  if (g_alpha_movies.load() > 0) g_alpha_movies.fetch_sub(1);
   if (!DumpDir().empty()) g_player_c.Close();
   __imp__sub_8278AA58(ctx, base);
 }
