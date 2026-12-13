@@ -56,6 +56,10 @@ class Settings final : public rex::SettingOwner {
               "Show every scene at 60 frames a second: the game asks for 30 (a swap every second "
               "vblank) in replays, cutscenes and menus; this makes those swaps wait for one "
               "vblank, as in live play");
+  REX_SETTING(bool, force_60fps_fallback, true,
+              "With force_60fps: when a scene the game made for 30 can't keep 60 (a quarter of "
+              "the last 60 frames missed a vblank, as in the penalty-box cutscene), keep the "
+              "game's steady 30 until the scene ends instead of an uneven 40-55");
   REX_SETTING(bool, movie_interpolation, true,
               "Play full-screen movies (the boot logos, the pre-match intro) at 60 with "
               "force_60fps: a motion-compensated frame goes between each two of the movie's 30 "

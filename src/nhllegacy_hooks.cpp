@@ -836,10 +836,83 @@ void MovieOnSwap(u32 interval);     // nhllegacy_vp6.cpp
 }
 
 namespace {
+
+// --nhllegacy.force_60fps_fallback (2026-12-13 tester report): a scene the game made for 30 can
+// cost more than a 60th of a second a frame. The penalty-box cutscene draws two players side by
+// side (about 1800 draws, 3.5 million vertices a frame); on an RTX 4070 at 1440p it ran at about
+// 50 fps, frames alternating between one and two vblanks, which the frame graph shows as a
+// sawtooth and the eye as judder, worse than the game's steady 30. So while the game asks for
+// 30, the time between its swaps is watched: when a quarter of the last 60 forced frames took
+// longer than 1.5 vblanks, the scene keeps the game's 30 until it ends (the game asks for
+// another interval, as live play's 60 does, or a second passes with no swap, as in a load).
+class Force60Fallback {
+ public:
+  // The game asked for `interval`; true when this swap should be made to wait one vblank only.
+  bool Force(u32 interval, bool movie) {
+    using clock = std::chrono::steady_clock;
+    const auto now = clock::now();
+    std::lock_guard lock(mutex_);
+    const bool gap = last_ != clock::time_point{} && now - last_ > std::chrono::seconds(1);
+    if (interval != 2 || movie || gap) {
+      if (holding_) {
+        REXLOG_INFO("nhllegacy: force_60fps: back to 60 ({})",
+                    interval != 2 ? "the game asked for another interval"
+                                  : movie ? "a movie" : "a pause between scenes");
+      }
+      Reset();
+    }
+    if (interval != 2 || movie) {
+      last_ = {};
+      return interval == 2;  // a movie: as before (its own pacing, nhllegacy_vp6.cpp)
+    }
+    if (holding_) {
+      last_ = now;
+      return false;
+    }
+    if (last_ != clock::time_point{}) {
+      // Longer than 1.5 vblanks: this frame missed the vblank it was forced to.
+      const bool slow = now - last_ > std::chrono::microseconds(25000);
+      long_ += slow - window_[next_];
+      window_[next_] = slow;
+      next_ = (next_ + 1) % kWindow;
+      filled_ = std::min(filled_ + 1, kWindow);
+      if (filled_ == kWindow && long_ * 4 >= kWindow) {
+        holding_ = true;
+        ++fallbacks_;
+        REXLOG_INFO("nhllegacy: force_60fps: {} of the last {} frames missed 60 in a scene the "
+                    "game made for 30; keeping its 30 until the scene ends ({} so far)",
+                    long_, kWindow, fallbacks_);
+      }
+    }
+    last_ = now;
+    return !holding_;
+  }
+
+ private:
+  static constexpr int kWindow = 60;
+  void Reset() {
+    holding_ = false;
+    window_.fill(false);
+    next_ = filled_ = long_ = 0;
+  }
+  std::mutex mutex_;
+  std::chrono::steady_clock::time_point last_{};
+  std::array<bool, kWindow> window_{};
+  int next_ = 0, filled_ = 0, long_ = 0;
+  bool holding_ = false;
+  int fallbacks_ = 0;
+};
+
+Force60Fallback g_force60_fallback;
+
 bool Force60Now(u32 interval) {
   const auto& settings = nhllegacy::GetSettings();
-  return interval == 2 && settings.force_60fps.Get() &&
-         (settings.movie_interpolation.Get() || !nhllegacy::FullscreenMoviePlaying());
+  if (!settings.force_60fps.Get()) return false;
+  const bool movie = nhllegacy::FullscreenMoviePlaying();
+  if (settings.force_60fps_fallback.Get()) {
+    if (!g_force60_fallback.Force(interval, movie)) return false;
+  }
+  return interval == 2 && (settings.movie_interpolation.Get() || !movie);
 }
 }  // namespace
 

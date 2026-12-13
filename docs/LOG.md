@@ -1203,3 +1203,55 @@ passing one, so 16 MB stays inside that margin.
 | Reads held, boot to a match | 3.0 s without the burst, 0 with it (174 MB, ~3700 reads) |
 | Winter Classic match loads (`captures/wcx-burst16-20261213.md`) | 8 of 8 to live play, no crash, no cancelled request, the load poll fix never fired (no limit: 7 of 13 crashed) |
 | Smoke tests | boot, match: pass |
+
+## 2026-12-13 (evening): tester report, round 2 (written without a run)
+
+Six items, with two 2560x1440 60 fps clips and two shadow stills. This session had no Windows PC,
+so nothing below has been built or run yet: the changes are checked only by reading and, for
+Dock UI, a syntax-only compile against ImGui. **Build and smoke-test before packaging.**
+
+**Debug graph spikes (clip 35).** The penalty-box close-up after a fight (two players side by
+side, about 1800 draws and 3.5 million vertices a frame against ~1300 in the replay before it)
+ran at 49-52 fps with `force_60fps`: the frame graph is a sawtooth, forced frames alternating
+between one and two vblanks. The game made that scene for 30. New
+`--nhllegacy.force_60fps_fallback` (on by default; Display > Frame rate "60 everywhere", with
+"60 always (even if uneven)" to turn it off): while the game asks for interval 2, the time
+between swap callbacks is watched, and once 15 of the last 60 forced frames took over 25 ms
+(1.5 vblanks) the scene keeps the game's interval until it ends (the game asks for another
+interval, a second with no swap, or a full-screen movie). Logged both ways. To check: the
+fight's penalty-box scene holds a flat 30 and the log says so; menus, replays and the match intro
+stay at 60 (none should trip it on an RTX 4080); live play is untouched (interval 1). The
+quarter-second white screen before that scene in the clip is the game's EA Sports wipe going to
+white, not a missing frame.
+
+**Pause-menu sound (clip 36).** Scrolling the pause menu: 42 sounds in 4.75 s, mostly the same
+9 ms tick (identical waveform, peak -26 dBFS). Seven times a different 27 ms sound plays and
+stops dead (full level to the noise floor within 1 ms), then ~10 ms of silence, then a tick
+36-37 ms after it started. Either the game cuts its previous menu voice when the next one
+starts (the console may fade it), or the output ran dry for ~10 ms. The tester's
+`audio_log` lines for that minute tell which (underruns > 0 or not); next, a `REX_AUDIO_DUMP`
+recording of the same scrolling here.
+
+**Restart prompt.** Render resolution (`gpu.resolution_scale_*`, `kRequiresRestart` in the SDK),
+refresh rate and frame-timing log wait for the next start, and only said so in a caption. Dock UI
+(`SettingsSheetOptions::restart`, dock-ui branch `claude/dreamy-archimedes-v6y2bj`) now asks
+"Restart now to apply this change?" in the footer after such a change (A / Enter restarts, B / Esc
+or another row is Later) and the subtitle's count is a "Restart now" link. The menu restarts with
+`rex::app::RequestRestart()`, which relaunches the exe with the same arguments once shutdown
+completes (window hidden first, refresh rate put back, as Exit does). To check: change Render
+resolution, A at the prompt, the game comes back at the new resolution; portable package too.
+
+**Exit game button on the game screen.** Exit is the last tab of F1 today. Not changed yet: what
+the tester means (a button in the game's own menus, or one visible without F1) is asked.
+
+**120 fps.** Not added. The game paces everything on the guest vblank; whether its simulation
+follows real time or counts frames in live play is unmeasured (only cutscene and menu animation
+were checked against the clock). If it counts frames, 120 plays at double speed. Measure first:
+`--gpu.vblank_rate=120` on a 120 Hz display, compare the match clock and a skater's crossing time
+against 60. The penalty-box scene above also shows a 4070 at 1440p can't always hold 60.
+
+**Shadow dithering (stills).** Skate shadows on the ice show a grainy stipple at the edge. Not
+looked at yet: compare 720p (1x) with 1440p (2x) in the same replay frame. Clean at 1x points to
+a filter or offset in the shadow pass that resolution scaling breaks (an SDK fix); grainy at 1x
+too means the game's own dithered shadow that the console's 2x MSAA resolve blurred
+(`gpu.xenos.native_2x_msaa`, on by default, is the first thing to try).

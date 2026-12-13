@@ -235,8 +235,12 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   rows.push_back({s, "Frame rate",
                   "The game plays at 60 frames a second but drops to 30 in menus, replays and "
                   "cutscenes, as on the console. 60 everywhere keeps those at 60 too; they play "
-                  "at the same speed, only smoother.",
-                  {{"60 everywhere", {{"nhllegacy.force_60fps", "true"}}},
+                  "at the same speed, only smoother. A scene too heavy to keep 60 goes back to a "
+                  "steady 30 until it ends, unless 60 always is chosen.",
+                  {{"60 everywhere",
+                    {{"nhllegacy.force_60fps", "true"}, {"nhllegacy.force_60fps_fallback", "true"}}},
+                   {"60 always (even if uneven)",
+                    {{"nhllegacy.force_60fps", "true"}, {"nhllegacy.force_60fps_fallback", "false"}}},
                    {"Game's choice (30 in cutscenes)", {{"nhllegacy.force_60fps", "false"}}}}});
   rows.push_back({s, "Movie smoothing",
                   "The full-screen movies (the logos at start-up, the intro before a match) are "
@@ -491,6 +495,27 @@ dock::PadState ReadPad() {
 std::mutex g_script_mutex;
 std::deque<dock::SheetInput> g_script_keys;
 
+// --- Leaving ---------------------------------------------------------------------------------------
+
+// The window goes at once, so the few seconds the title takes to stop aren't spent looking at a
+// frozen picture.
+void HideWindow(rex::ui::IUISystem& ui) {
+  if (auto window = ui.GetNativeWindow();
+      window && window->type == rex::NativeWindow::Type::kWin32 && window->window) {
+    ShowWindow(static_cast<HWND>(window->window), SW_HIDE);
+  }
+}
+
+// A change that waits for the next start (render resolution, refresh rate), applied now: the
+// game closes as Exit does and the SDK starts it again with the same command line once it has
+// stopped (rex::app::RequestRestart). Settings are already saved.
+void RestartGame(rex::ui::IUISystem& ui) {
+  REXLOG_INFO("nhllegacy: settings menu: restart to apply changes");
+  HideWindow(ui);
+  RestoreRefreshRate();
+  rex::app::RequestRestart();
+}
+
 // --- The overlay -----------------------------------------------------------------------------------
 
 class SettingsMenu final : public rex::ui::DialogBase {
@@ -498,6 +523,7 @@ class SettingsMenu final : public rex::ui::DialogBase {
   explicit SettingsMenu(rex::ui::IUISystem& ui)
       : ui_(ui),
         sheet_({.restore_defaults = [&ui] { return RestoreDefaults(ui); },
+                .restart = [&ui] { RestartGame(ui); },
                 .key_hints = {{"F4", "Every setting"}}}) {}
 
   bool Draw(ImGuiIO& io) override {
@@ -558,10 +584,7 @@ class SettingsMenu final : public rex::ui::DialogBase {
         return;
       }
       REXLOG_INFO("nhllegacy: settings menu: exit game");
-      if (auto window = ui_.GetNativeWindow();
-          window && window->type == rex::NativeWindow::Type::kWin32 && window->window) {
-        ShowWindow(static_cast<HWND>(window->window), SW_HIDE);
-      }
+      HideWindow(ui_);
       RestoreRefreshRate();
       rex::app::RequestShutdown(0);
     };

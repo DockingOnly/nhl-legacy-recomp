@@ -29,17 +29,19 @@ Settings
 Press F1, or hold Back and Start on the controller for a second, for the settings menu. It has a
 tab for each group:
 - Display: fullscreen or window, which display, window size, black bars or stretched, the
-  refresh rate, and a frame rate counter.
+  refresh rate, the frame rate (60 everywhere, or the game's own 30 in cutscenes), movie
+  smoothing, and a frame rate counter.
 - Graphics: render resolution (720p as on the console, or 1440p/2160p for a sharper picture),
   anti-aliasing (FXAA) and texture filtering.
-- Performance (including Frame rate: 60 everywhere, or the game's own 30 in cutscenes), Audio
+- Performance (graphics readback, shaders, CPU use), Audio
   (volume, mute), Controls (vibration, stick dead zones, keyboard and mouse) and Diagnostics
   (open the logs folder, share logs).
 - Exit: closes the game and goes back to the desktop (press Exit twice).
 Up and down pick a setting, left and right change it (D-pad, left stick or arrow keys; with the
 mouse, click a value, or its left arrow to go back). LB and RB (Tab on the keyboard) switch tabs.
-B, Esc or F1 closes it. Changes are saved as you make them; the ones marked NEXT START take effect
-when the game next starts. "Restore defaults" (Y on the controller) asks for a second press, then
+B, Esc or F1 closes it. Changes are saved as you make them; the ones marked NEXT START (render
+resolution, refresh rate) take effect when the game next starts, and the menu offers to restart
+the game for you right away (A or Enter: Restart now; B or Esc: Later). "Restore defaults" (Y on the controller) asks for a second press, then
 puts every setting in the menu back. The game ignores its input while the menu is open.
 
 The menu is new and uses our new look. Please tell us if anything in it is hard to read, doesn't
@@ -56,9 +58,11 @@ Smoothness
 The game now runs at 60 frames a second everywhere: in play, and also in replays, cutscenes and
 menus, where the console drops to 30. Those still play at their normal speed, only smoother.
 Full-screen movies (the logos at boot, the team logos before a match) were made at 30: they now
-play at 60 too, with a new picture made between each two of the movie's own (Performance >
-Movie smoothing; off plays them at 30, as made). Performance > Frame rate brings back the game's
-own 30 everywhere if you prefer it.
+play at 60 too, with a new picture made between each two of the movie's own (Display >
+Movie smoothing; off plays them at 30, as made). A scene too heavy for your PC to keep at 60
+(the penalty-box close-up of two players is the heaviest we know) goes back to a steady 30 until
+it ends, which looks smoother than an uneven 40-55. Display > Frame rate has "60 always" to turn
+that off, and the game's own 30 everywhere if you prefer it.
 A display rate that isn't a multiple of 60 can't show 60 frames evenly:
 - In fullscreen (the default), a 144 or 165 Hz display is switched to 120 Hz while the game runs,
   so each frame shows for exactly two refreshes. Your own rate comes back when the game closes.

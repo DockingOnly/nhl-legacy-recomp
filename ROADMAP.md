@@ -164,6 +164,9 @@ timing, not just frame rate.
       fullscreen at 60 Hz, present-to-screen went from a median 14 ms (up to 37, drifting) to a
       steady 2.1 ms; phase error under 1 ms. It stands down on VRR displays (frames on one
       refresh each in a 120 Hz mode) and on rates not near a multiple of 60 (2026-12-13).
+- [ ] A scene too heavy for 60 keeps the game's 30 until it ends
+      (`--nhllegacy.force_60fps_fallback`, 2026-12-13, not yet run): the penalty-box close-up
+      ran at ~50 fps on a 4070 at 1440p, frames alternating between one and two vblanks.
 - [ ] Testers' logs from the new build; the 10-minute PresentMon check on a mid-range GPU.
 
 - Measure the game's real update rate in matches and menus (it may differ between them) and
@@ -195,6 +198,8 @@ timing, not just frame rate.
       (`patches/rexglue-sdk-0.13`); test builds ship the patched SDK. D3D12 only.
 - [ ] A person with a controller: the XInput feed inside the menu and the Back+Start chord are
       untested (the test runs have no pad).
+- [ ] The menu offers to restart after a next-start change (Dock UI's restart prompt,
+      `rex::app::RequestRestart`; 2026-12-13, not yet run).
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.
 
