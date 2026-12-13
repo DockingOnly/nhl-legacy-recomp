@@ -4,7 +4,9 @@ wait 65
 press start
 wait 8
 press a
-wait 8
+# The main menu takes longer to appear the more saves there are (about 9 s with the ~20 the
+# mode runs leave); a press before it is ignored.
+wait 14
 press a
 wait 8
 shot 00-play
@@ -29,11 +31,16 @@ shot 05-control
 press a
 wait 10
 shot 05-begin
-# Begin Mode asks for a save slot ("Create new ..."), then a name: on that keyboard A types
+# Begin Mode asks "Are you sure you want to advance?" (A = Yes), then for a save slot
+# ("Create new ..."), then a name: on that keyboard A types
 # a letter, B deletes one and Start is Done.
 press a
 wait 4
 shot 05-save
+# The save list: A on "Create new ..." opens the name keyboard.
+press a
+wait 6
+shot 05-keyboard
 press start
 wait 8
 shot 05-named
@@ -46,8 +53,26 @@ shot 6-a02
 press a
 wait 4
 shot 6-a03
+# Select Jerseys: A (Advance). Starting Lineups opens slowly (a black screen first): A on
+# Advance starts the load. A second A is harmless on the loading screen.
+press a
+wait 15
+shot 6-a04
+press a
+wait 15
+shot 6-a05
+# Two spare As: when an earlier press is dropped, Select Jerseys comes at 6-a04 and the
+# team's Starting Lineups at 6-a05 (run 20261211-124934), so Game Settings still needs its
+# A (Advance). Once the load has started, A does nothing (the lineup screen waits for Start).
+press a
+wait 15
+shot 6-a06
+press a
+wait 15
+shot 6-a07
+press a
 # Loads take up to about a minute; Start before "Press START" shows is ignored.
-wait 75
+wait 60
 shot 7-load
 press start
 wait 6

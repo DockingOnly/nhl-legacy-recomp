@@ -1,0 +1,114 @@
+# Benchmark: match-long.txt cut to about 3 minutes of live play (match.txt, then 6 cycles),
+# for comparing settings with --nhllegacy.frame_log. Frames per second in play is the measure.
+wait 65
+press start
+wait 8
+press a
+# The main menu takes longer to appear the more saves there are (about 9 s with the ~20 the
+# mode runs leave); a press before it is ignored.
+wait 14
+press a
+wait 30
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+wait 10
+press start
+wait 6
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+hold lup 2
+hold lright 2
+hold ldown 2
+hold lleft 2
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8

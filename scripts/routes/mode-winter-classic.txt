@@ -4,7 +4,9 @@ wait 65
 press start
 wait 8
 press a
-wait 8
+# The main menu takes longer to appear the more saves there are (about 9 s with the ~20 the
+# mode runs leave); a press before it is ignored.
+wait 14
 press a
 wait 8
 shot 00-play
@@ -17,13 +19,40 @@ press down 2
 wait 2
 shot 02-item
 press a
-wait 8
+wait 10
 shot 03-entered
 press a
-wait 6
+# Select Teams opens 2-25 s after this press (the venue screen drops presses while its preview
+# starts), so press right every 3 s across that: right does nothing on the venue screen, moves
+# the pad to the home side on Select Teams, and does nothing more once it is there.
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
 shot 04-teams
 press right
-wait 2
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
+press right
+wait 3
 shot 05-side
 press a
 wait 4

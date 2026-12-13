@@ -1,0 +1,41 @@
+# Exploration (2026-12-11): Live the Life's Create Pro stalls after "Apply Changes and Continue"
+# (no player model, no input, no reads). Holds the stall for cdb -pv to dump the threads. Fixed
+# by --nhllegacy.createpro_fix (on by default): pass --nhllegacy.createpro_fix=false to see it.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 8
+shot 00-play
+press down 4
+wait 2
+press a
+wait 6
+shot 01-menu
+shot 02-item
+press a
+wait 8
+shot 03-entered
+press a
+wait 6
+shot 04-newpro
+press a
+wait 10
+shot 05-create
+# Position: Center (first), then the editor opens on Equipment.
+press a
+wait 12
+shot 05-editor
+# Apply once, then hold still so a debugger can read the stalled game's threads.
+press b
+wait 4
+shot 8-b1
+press up 2
+wait 2
+press a
+wait 20
+shot 8-applied
+wait 120
+shot 8-later

@@ -1,0 +1,14 @@
+# Menu animation speed: shots every 0.1 s after menu presses, to compare --nhllegacy.force_60fps
+# with the game's 30 fps menus (a frame-counted animation would run twice as fast).
+wait 65
+press start
+wait 8
+press a
+wait 14
+shot 0-menu
+press right
+shots 1-right 20 0.1
+wait 3
+press a
+shots 2-enter 30 0.1
+wait 2

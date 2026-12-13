@@ -27,6 +27,8 @@
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <atomic>
+#include <map>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -153,9 +155,39 @@ REX_HOOK_RAW(sub_8278AE90) {
   __imp__sub_8278AE90(ctx, base);
 }
 
+// The movies player A has open, by player, with their width. A full-screen movie (the boot
+// logos, the team-logo clip before a match) is 30 fps footage: --nhllegacy.force_60fps leaves
+// the game's interval alone while one plays, as frames forced to 60 there come out uneven.
+namespace {
+std::mutex g_movies_mutex;
+std::map<u32, std::pair<u32, u32>> g_movies;  // player -> width, height
+std::atomic<int> g_fullscreen_movies{0};
+constexpr u32 kFullscreenMovieWidth = 1280;  // the arena screens' clips in the intro are 1024x512
+
+void CountMovies() {
+  int n = 0;
+  for (const auto& [player, size] : g_movies) n += size.first >= kFullscreenMovieWidth;
+  g_fullscreen_movies.store(n, std::memory_order_relaxed);
+}
+
+}  // namespace
+
+namespace nhllegacy {
+bool FullscreenMoviePlaying() {
+  return g_fullscreen_movies.load(std::memory_order_relaxed) > 0;
+}
+}  // namespace nhllegacy
+
 // Player A opens a movie: r3 = player, r5 = width, r6 = height. The byte at +36 picks which
-// decoder setup it uses (sub_827BEB80 if set, sub_827BDF90 if not). Logged while dumping.
+// decoder setup it uses (sub_827BEB80 if set, sub_827BDF90 if not).
 REX_HOOK_RAW(sub_8278AD30) {
+  {
+    std::lock_guard lock(g_movies_mutex);
+    g_movies[ctx.r3.u32] = {ctx.r5.u32, ctx.r6.u32};
+    CountMovies();
+    REXLOG_INFO("nhllegacy: movie {}x{} opens ({} open)", ctx.r5.u32, ctx.r6.u32,
+                g_movies.size());
+  }
   if (!DumpDir().empty()) {
     REXLOG_INFO("nhllegacy: VP6 player A open obj={:08X} r4={:08X} {}x{} flag36={}", ctx.r3.u32,
                 ctx.r4.u32, ctx.r5.u32, ctx.r6.u32, static_cast<u32>(REX_LOAD_U8(ctx.r3.u32 + 36)));
@@ -165,6 +197,14 @@ REX_HOOK_RAW(sub_8278AD30) {
 
 // Player A closes a movie.
 REX_HOOK_RAW(sub_8278AE10) {
+  {
+    std::lock_guard lock(g_movies_mutex);
+    if (const auto it = g_movies.find(ctx.r3.u32); it != g_movies.end()) {
+      REXLOG_INFO("nhllegacy: movie {}x{} closes", it->second.first, it->second.second);
+      g_movies.erase(it);
+      CountMovies();
+    }
+  }
   if (!DumpDir().empty()) g_player_a.Close();
   __imp__sub_8278AE10(ctx, base);
 }

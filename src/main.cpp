@@ -1,10 +1,33 @@
 // nhllegacy - ReXGlue Recompiled Project
 
+#include <chrono>
+#include <condition_variable>
+#include <format>
+#include <string_view>
+#include <mutex>
+#include <thread>
+
+#include <rex/apu/audio_system.h>
 #include <rex/app/title_app.h>
+#include <rex/hid/input_system.h>
+#include <rex/ui/ui_system.h>
+#include <rex/logging/log_category.h>
 
 #include "generated/default/nhllegacy_init.h"
 #include "nhllegacy_autoplay.h"
 #include "nhllegacy_settings.h"
+
+namespace nhllegacy {
+void StartSampler();  // nhllegacy_sampler.cpp, --nhllegacy.sample_seconds
+void StartFrameTime();  // nhllegacy_frametime.cpp, --nhllegacy.frame_log
+void StopFrameTime();
+void ApplyRefreshRate();  // nhllegacy_display.cpp, --nhllegacy.refresh_rate
+void RestoreRefreshRate();
+void StartVblankLock(void* window);  // nhllegacy_vblank.cpp, --nhllegacy.vblank_lock
+void StopVblankLock();
+void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input);  // nhllegacy_menu.cpp
+void UninstallSettingsMenu();
+}
 
 class NhllegacyApp : public rex::app::TitleApp {
  public:
@@ -20,6 +43,26 @@ class NhllegacyApp : public rex::app::TitleApp {
     return nhllegacy::ConfigureSettings(settings);
   }
 
+  rex::Result<void> OnInit() override {
+    nhllegacy::LogStartup();
+    if (auto result = TitleApp::OnInit(); !result) {
+      return result;
+    }
+    if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
+      nhllegacy::InstallSettingsMenu(*ui, GetInput());
+    }
+    return rex::Ok();
+  }
+
+  // A launch that found no game files says where to put them.
+  void ReportError(std::string_view message) override {
+    if (message.find("game_data_root") != std::string_view::npos) {
+      TitleApp::ReportError(std::format("{}\n\n{}", message, nhllegacy::GameFilesHelp()));
+      return;
+    }
+    TitleApp::ReportError(message);
+  }
+
   // The "autoplay" input driver, selected with --hid.drivers=autoplay.
   void OnRegisterModules(std::vector<rex::IModule*>& modules) override {
     TitleApp::OnRegisterModules(modules);
@@ -30,15 +73,78 @@ class NhllegacyApp : public rex::app::TitleApp {
     if (auto result = TitleApp::OnTitleLaunch(title); !result) {
       return result;
     }
+    nhllegacy::ApplyRefreshRate();
+    {
+      void* window = nullptr;
+      if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
+        if (auto native = ui->GetNativeWindow();
+            native && native->type == rex::NativeWindow::Type::kWin32) {
+          window = native->window;
+        }
+      }
+      nhllegacy::StartVblankLock(window);
+    }
     nhllegacy::StartAutoplay();
+    if (nhllegacy::GetSettings().audio_log.Get()) StartAudioLog();
+    nhllegacy::StartSampler();
+    nhllegacy::StartFrameTime();
     return rex::Ok();
   }
 
   // The route reads guest memory, so it stops before TitleApp::OnStop frees it.
   void OnStop() override {
+    StopAudioLog();
+    nhllegacy::StopVblankLock();
+    nhllegacy::StopFrameTime();
     nhllegacy::StopAutoplay();
     TitleApp::OnStop();
   }
+
+  void OnShutdown() override {
+    nhllegacy::UninstallSettingsMenu();
+    TitleApp::OnShutdown();
+    nhllegacy::RestoreRefreshRate();
+  }
+
+ private:
+  // --nhllegacy.audio_log: the mix's stats, every 5 s while the sound runs dry, else every 30 s.
+  // An underrun is a period in which an open stream had no frame queued, so the mix played
+  // silence for it (a gap or a click).
+  void StartAudioLog() {
+    audio_log_stop_ = false;
+    audio_log_ = std::thread([this] {
+      rex::apu::IAudioSystem& audio = GetAudio();
+      u64 last_underruns = audio.GetStats().underruns;
+      int quiet = 0;
+      std::unique_lock lock(audio_log_mutex_);
+      while (!audio_log_wake_.wait_for(lock, std::chrono::seconds(5),
+                                       [this] { return audio_log_stop_; })) {
+        const rex::apu::AudioStats stats = audio.GetStats();
+        if (stats.underruns == last_underruns && ++quiet < 6) continue;
+        quiet = 0;
+        REXLOG_INFO("nhllegacy: audio: {} streams, {} frames queued, {} underruns in 5 s ({} "
+                    "in all), latency {:.1f} ms",
+                    stats.open_streams, stats.queued_frames, stats.underruns - last_underruns,
+                    stats.underruns, stats.latency_us / 1000.0);
+        last_underruns = stats.underruns;
+      }
+    });
+  }
+
+  void StopAudioLog() {
+    if (!audio_log_.joinable()) return;
+    {
+      std::lock_guard lock(audio_log_mutex_);
+      audio_log_stop_ = true;
+    }
+    audio_log_wake_.notify_all();
+    audio_log_.join();
+  }
+
+  std::thread audio_log_;
+  std::mutex audio_log_mutex_;
+  std::condition_variable audio_log_wake_;
+  bool audio_log_stop_ = false;
 };
 
 REX_TITLE_APP(NhllegacyApp)

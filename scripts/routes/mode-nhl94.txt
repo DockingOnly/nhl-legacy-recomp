@@ -4,7 +4,9 @@ wait 65
 press start
 wait 8
 press a
-wait 8
+# The main menu takes longer to appear the more saves there are (about 9 s with the ~20 the
+# mode runs leave); a press before it is ignored.
+wait 14
 press a
 wait 8
 shot 00-play

@@ -2,20 +2,43 @@
 
 #include "generated/default/nhllegacy_funcs.h"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <immintrin.h>
+
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <format>
 #include <functional>
+#include <map>
 #include <string>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
+#include <rex/kernel/export.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
 
 #include "nhllegacy_settings.h"
+
+namespace nhllegacy {
+void FrameTimeOnSwap();    // nhllegacy_frametime.cpp
+void FrameTimeOnVblank();
+void VblankLockOnGuestVblank();  // nhllegacy_vblank.cpp
+bool FrameTimeEnabled();
+int64_t FrameTimeNow();
+void FrameTimeOnRingWait(int64_t start);
+}  // namespace nhllegacy
 
 // ---------------------------------------------------------------------------------------------
 // The game's lock-free free-list (sub_827009A8 push, sub_827009C8 pop, sub_82700A10 take all).
@@ -135,6 +158,9 @@ REX_HOOK_RAW(sub_82700A10) {
 // wrap a result, so with --nhllegacy.load_poll_fix (on by default) "done with a null handle" is
 // reported as failed instead of crashing. The hook also logs this poll's results per request
 // and handle as they change (--nhllegacy.load_poll_log), and always warns on the null case.
+//
+// 2026-12-11: the cancelled requests are a symptom of GlobalPP running out during loads, which
+// the read throttle below (--nhllegacy.read_mbps) prevents; the fix stays on as a safety net.
 // ---------------------------------------------------------------------------------------------
 namespace {
 
@@ -271,4 +297,795 @@ REX_HOOK_RAW(sub_83076D88) {
     }
   }
   __imp__sub_83076D88(ctx, base);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Heap tracking (--nhllegacy.heap_log, 2026-12-11).
+//
+// Winter Classic intermittently stops in the game's own out-of-memory break: the video allocator
+// (sub_828A10C8, XenonVideoAllocator) gets null from its category heap and calls DbgBreakPoint
+// ("XenonVideoAllocator memory allocation failed, size 176425, type Normal, MEMCAT_VIDEO"). The
+// allocation path:
+//   sub_828A10C8(r3 = allocator, r4 = size, r5 = name or null, r6 = XALLOC attributes)
+//     sub_82E53E80(r3 = size, r4 = category, r5 = name, r6 = flags, r7 = alignment, ...)
+//       sub_82714370 -> sub_827136F8(r3 = heap object, r4 = size, ...)
+//   sub_82714390(r3 = pointer)                                    free, any heap
+// sub_827136F8 tries the heap object's sub-allocators in turn (count at +12, objects at +16).
+// Category 30's heap object ("VIDEO") has three: VideoNL (EF4DF000-FD2DF000, sub_828A63B8, which
+// only takes requests with flag 0x10, i.e. physical memory), GlobalSBA (small blocks) and
+// GlobalPP (A33D0080-ADED0000, 179 MB, the game's general heap). The failing request
+// (sub_83069300, the D3D runtime creating a resource, attributes 24830000) is not physical, so
+// it is served from GlobalPP: it is GlobalPP that is full, not VideoNL.
+//
+// sub_827136F8 sees every heap allocation; the hooks above it only leave a per-thread note of
+// the name, category and callers. Blocks in each tracked region are kept in a map until freed.
+// The live totals are logged every 5 s (every second while they move); at each new 16 MB high,
+// and when any allocation fails, the live blocks are logged by category and by name and caller.
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+bool HeapLogEnabled() {
+  static const bool on = nhllegacy::GetSettings().heap_log.Get();
+  return on;
+}
+
+// The game's category names: a table of string pointers, indexed by category.
+constexpr u32 kCategoryNames = 0x83A56F50;
+constexpr u32 kCategoryCount = 64;
+
+struct AllocNote {
+  u32 name = 0;  // guest string, or 0
+  u32 category = 0xFFFFFFFF;
+  u32 callers[4] = {};  // guest return addresses, innermost first
+  int depth = 0;        // nesting of the hooks below, so inner calls don't overwrite the note
+};
+thread_local AllocNote t_alloc_note;
+
+struct Block {
+  u32 size;
+  u32 category;
+  u32 callers[4];
+  std::string name;  // copied at allocation: the game frees some name strings later
+};
+
+struct Region {
+  const char* label;
+  u32 start, end;
+  // Ordered, so a block inside a live block (a pool's own sub-allocation) can be found and left
+  // out: the pool's block already counts those bytes.
+  std::map<u32, Block> live;
+  u64 live_bytes = 0, peak_bytes = 0;
+  u64 allocs = 0, frees = 0, nested = 0;
+  u64 next_high = 16ull << 20;
+  u64 line_alloc_bytes = 0, line_free_bytes = 0, line_live_bytes = 0;
+  std::chrono::steady_clock::time_point last_line{};
+};
+
+struct HeapState {
+  std::mutex mutex;
+  // Ranges from the game's compiled memory config (the boot printout and the heap objects).
+  std::array<Region, 2> regions{{{"VideoNL", 0xEF4DF000, 0xFD2DF000},
+                                 {"GlobalPP", 0xA33D0080, 0xADED0000}}};
+  u64 failures = 0;
+  Region* Find(u32 ptr) {
+    for (Region& r : regions) {
+      if (ptr >= r.start && ptr < r.end) return &r;
+    }
+    return nullptr;
+  }
+};
+HeapState& Heaps() {
+  static HeapState state;
+  return state;
+}
+
+// A guest string for a log line, or "-"; anything that isn't printable ASCII is shown as "?".
+std::string LogName(u8* base, u32 address) {
+  if (!address) return "-";
+  std::string s = GuestString(base, address, 64);
+  for (char& c : s) {
+    if (c < 0x20 || c > 0x7E) c = '?';
+  }
+  return s;
+}
+
+std::string CategoryName(u8* base, u32 category) {
+  if (category >= kCategoryCount) return "?";
+  return LogName(base, static_cast<u32>(REX_LOAD_U32(kCategoryNames + category * 4)));
+}
+
+// The caller chain from a hooked function's entry: lr, then the saved LR of each frame up the
+// back chain (the 360 compilers store it at back_chain - 8).
+void GuestCallers(PPCContext& ctx, u8* base, u32 (&out)[4]) {
+  out[0] = static_cast<u32>(ctx.lr);
+  u32 frame = ctx.r1.u32;
+  for (int i = 1; i < 4; ++i) {
+    // Only follow frames just above this one: a stack is contiguous, and this never reads
+    // outside it.
+    const u32 next = frame ? static_cast<u32>(REX_LOAD_U32(frame)) : 0;
+    if (next <= frame || next - ctx.r1.u32 > 0x100000 || (next & 3)) {
+      out[i] = 0;
+      frame = 0;
+      continue;
+    }
+    frame = next;
+    out[i] = static_cast<u32>(REX_LOAD_U32(frame - 8));
+  }
+}
+
+void LogRegion(u8* base, Region& r, const char* why, size_t top) {
+  struct Group {
+    u64 bytes = 0;
+    u32 blocks = 0;
+    u32 largest = 0;
+  };
+  std::unordered_map<u32, Group> by_category;
+  std::unordered_map<std::string, Group> groups;
+  for (const auto& [ptr, b] : r.live) {
+    auto add = [&](Group& g) {
+      g.bytes += b.size;
+      ++g.blocks;
+      g.largest = std::max(g.largest, b.size);
+    };
+    add(by_category[b.category]);
+    add(groups[std::format("{} [{}] {:08X}<{:08X}<{:08X}<{:08X}", b.name,
+                           CategoryName(base, b.category), b.callers[0], b.callers[1],
+                           b.callers[2], b.callers[3])]);
+  }
+  REXLOG_WARN("nhllegacy: heap {} {}: live {:.1f} MB of {:.1f} MB in {} blocks (peak {:.1f} MB, "
+              "allocs {}, frees {}, nested allocations left out {})",
+              r.label, why, r.live_bytes / 1048576.0, (r.end - r.start) / 1048576.0,
+              r.live.size(), r.peak_bytes / 1048576.0, r.allocs, r.frees, r.nested);
+  auto sorted = [](auto& map) {
+    std::vector<std::pair<typename std::decay_t<decltype(map)>::key_type, Group>> v(map.begin(),
+                                                                                    map.end());
+    std::sort(v.begin(), v.end(),
+              [](const auto& a, const auto& b) { return a.second.bytes > b.second.bytes; });
+    return v;
+  };
+  for (const auto& [cat, g] : sorted(by_category)) {
+    if (g.bytes < (256u << 10)) break;
+    REXLOG_WARN("nhllegacy: heap {}   {:8.2f} MB {:6} blocks  category {} {}", r.label,
+                g.bytes / 1048576.0, g.blocks, static_cast<int>(cat), CategoryName(base, cat));
+  }
+  const auto by_group = sorted(groups);
+  for (size_t i = 0; i < std::min(top, by_group.size()); ++i) {
+    const auto& [key, g] = by_group[i];
+    REXLOG_WARN("nhllegacy: heap {}   {:8.2f} MB {:6} blocks (largest {:9}) {}", r.label,
+                g.bytes / 1048576.0, g.blocks, g.largest, key);
+  }
+}
+
+// Guest memory as hex words, 8 per line.
+void LogGuestWords(u8* base, const char* what, u32 address, u32 bytes) {
+  for (u32 off = 0; off < bytes; off += 32) {
+    std::string line;
+    for (u32 i = off; i < std::min(bytes, off + 32); i += 4) {
+      line += std::format(" {:08X}", static_cast<u32>(REX_LOAD_U32(address + i)));
+    }
+    REXLOG_WARN("nhllegacy: heap {} {:08X}+{:03X}:{}", what, address, off, line);
+  }
+}
+
+// The heap object at a failure: its header, and the start of each sub-allocator.
+void LogHeapObject(u8* base, u32 heap) {
+  LogGuestWords(base, "object", heap, 0xA0);
+  const u32 count = static_cast<u32>(REX_LOAD_U32(heap + 12));
+  for (u32 i = 0; i < count && i < 8; ++i) {
+    const u32 sub = static_cast<u32>(REX_LOAD_U32(heap + 16 + i * 4));
+    if (sub) LogGuestWords(base, "sub-allocator", sub, 0x100);
+  }
+}
+
+// RAII note for the hooks that only describe an allocation.
+struct NoteScope {
+  NoteScope(PPCContext& ctx, u8* base, u32 name, u32 category) {
+    AllocNote& n = t_alloc_note;
+    if (n.depth++ == 0) {
+      n.name = name;
+      n.category = category;
+      GuestCallers(ctx, base, n.callers);
+    } else {
+      if (n.category == 0xFFFFFFFF) n.category = category;
+      if (!n.name) n.name = name;
+    }
+  }
+  ~NoteScope() {
+    AllocNote& n = t_alloc_note;
+    if (--n.depth == 0) n = AllocNote{};
+  }
+};
+
+}  // namespace
+
+REX_HOOK_RAW(sub_828A10C8) {
+  if (!HeapLogEnabled()) {
+    __imp__sub_828A10C8(ctx, base);
+    return;
+  }
+  NoteScope note(ctx, base, ctx.r5.u32, 0xFFFFFFFF);
+  __imp__sub_828A10C8(ctx, base);
+}
+
+REX_HOOK_RAW(sub_82E53E80) {
+  if (!HeapLogEnabled()) {
+    __imp__sub_82E53E80(ctx, base);
+    return;
+  }
+  NoteScope note(ctx, base, ctx.r5.u32, ctx.r4.u32);
+  __imp__sub_82E53E80(ctx, base);
+}
+
+REX_HOOK_RAW(sub_827136F8) {
+  if (!HeapLogEnabled()) {
+    __imp__sub_827136F8(ctx, base);
+    return;
+  }
+  const u32 heap = ctx.r3.u32;
+  const u32 size = ctx.r4.u32;
+  const AllocNote note = t_alloc_note;
+  u32 callers[4];
+  if (note.depth) {
+    std::copy(std::begin(note.callers), std::end(note.callers), callers);
+  } else {
+    GuestCallers(ctx, base, callers);
+  }
+  __imp__sub_827136F8(ctx, base);
+  const u32 ptr = ctx.r3.u32;
+  HeapState& s = Heaps();
+  if (ptr == 0) {
+    std::lock_guard lock(s.mutex);
+    if (++s.failures > 3) return;
+    REXLOG_WARN("nhllegacy: heap allocation failed: size {} category {} {} name {} heap object "
+                "{:08X} callers {:08X}<{:08X}<{:08X}<{:08X}",
+                size, static_cast<int>(note.category), CategoryName(base, note.category),
+                LogName(base, note.name), heap, callers[0], callers[1], callers[2], callers[3]);
+    for (Region& r : s.regions) LogRegion(base, r, "at failure", 40);
+    if (s.failures == 1) LogHeapObject(base, heap);
+    return;
+  }
+  std::lock_guard lock(s.mutex);
+  Region* r = s.Find(ptr);
+  if (!r) return;
+  if (auto above = r->live.upper_bound(ptr); above != r->live.begin()) {
+    const auto& [start, block] = *std::prev(above);
+    if (start != ptr && ptr - start < block.size) {
+      ++r->nested;
+      return;
+    }
+  }
+  auto [it, inserted] = r->live.try_emplace(ptr);
+  if (!inserted) r->live_bytes -= it->second.size;  // freed by a path this doesn't see
+  it->second = Block{size, note.category, {}, LogName(base, note.name)};
+  std::copy(std::begin(callers), std::end(callers), it->second.callers);
+  r->live_bytes += size;
+  r->peak_bytes = std::max(r->peak_bytes, r->live_bytes);
+  r->line_alloc_bytes += size;
+  ++r->allocs;
+  // A timeline line every 5 s, or every second while the total moves by 1 MB or more.
+  const auto now = std::chrono::steady_clock::now();
+  const u64 moved = r->live_bytes > r->line_live_bytes ? r->live_bytes - r->line_live_bytes
+                                                       : r->line_live_bytes - r->live_bytes;
+  if (now - r->last_line >= std::chrono::seconds(5) ||
+      (now - r->last_line >= std::chrono::seconds(1) && moved >= (1u << 20))) {
+    REXLOG_INFO("nhllegacy: heap {} live {:.1f} MB in {} blocks (+{:.1f} MB -{:.1f} MB; allocs "
+                "{}, frees {})",
+                r->label, r->live_bytes / 1048576.0, r->live.size(),
+                r->line_alloc_bytes / 1048576.0, r->line_free_bytes / 1048576.0, r->allocs,
+                r->frees);
+    r->last_line = now;
+    r->line_alloc_bytes = r->line_free_bytes = 0;
+    r->line_live_bytes = r->live_bytes;
+  }
+  if (r->live_bytes >= r->next_high) {
+    while (r->next_high <= r->live_bytes) r->next_high += 16ull << 20;
+    LogRegion(base, *r, "new high", 25);
+  }
+}
+
+REX_HOOK_RAW(sub_82714390) {
+  if (HeapLogEnabled()) {
+    const u32 ptr = ctx.r3.u32;
+    HeapState& s = Heaps();
+    std::lock_guard lock(s.mutex);
+    if (Region* r = ptr ? s.Find(ptr) : nullptr) {
+      if (auto it = r->live.find(ptr); it != r->live.end()) {
+        r->live_bytes -= it->second.size;
+        r->line_free_bytes += it->second.size;
+        r->live.erase(it);
+        ++r->frees;
+      }
+    }
+  }
+  __imp__sub_82714390(ctx, base);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Read throttle (--nhllegacy.read_mbps, default 60, 2026-12-11).
+//
+// GlobalPP fills during the Winter Classic load with file images (rendering/*.rx2 and the
+// loader's read buffers) that wait to be turned into textures: the loader reads faster than the
+// workers consume. On the console a read takes real time; here it is a memory copy. Without a
+// limit, 7 of 13 Winter Classic match loads crashed (the D3D resource above failing in
+// GlobalPP) and nearly every load had cancelled requests (the load poll fix); with 30, 60 or
+// 120 MB/s, 17 of 17 loaded with neither. 60 keeps a margin and costs about a second per load
+// (a match load reads about 67 MB). Each read is charged against one shared bandwidth budget
+// (a single device) before it runs; reads keep their order, only their start is delayed.
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+::PPCFunc* KernelExport(const char* name, ::PPCFunc* self) {
+  ::PPCFunc* found = nullptr;
+  for (const rex::kernel::ExportEntry& e :
+       rex::kernel::GetExports(rex::kernel::ExportModule::kXboxkrnl)) {
+    if (e.name == name) found = e.fn;
+  }
+  if (!found || found == self) {
+    REXLOG_CRITICAL("nhllegacy: the SDK's {} isn't in the kernel export table", name);
+    std::abort();
+  }
+  return found;
+}
+
+// --nhllegacy.read_log: reads by thread, every 5 s.
+struct ReadStats {
+  u64 count = 0, bytes = 0, largest = 0, waited_us = 0, longest_wait_us = 0;
+};
+
+std::string ThreadName() {
+  thread_local std::string name = [] {
+    PWSTR desc = nullptr;
+    std::string out;
+    if (SUCCEEDED(GetThreadDescription(GetCurrentThread(), &desc)) && desc) {
+      for (PWSTR c = desc; *c; ++c) out.push_back(*c < 128 ? static_cast<char>(*c) : '?');
+      LocalFree(desc);
+    }
+    return out.empty() ? std::format("t{}", GetCurrentThreadId()) : out;
+  }();
+  return name;
+}
+
+void LogRead(u32 bytes, u64 waited_us) {
+  static const bool on = nhllegacy::GetSettings().read_log.Get();
+  if (!on) return;
+  using clock = std::chrono::steady_clock;
+  static std::mutex mutex;
+  static std::map<std::string, ReadStats> stats;
+  static clock::time_point window_start = clock::now();
+  std::lock_guard lock(mutex);
+  ReadStats& s = stats[ThreadName()];
+  ++s.count;
+  s.bytes += bytes;
+  s.largest = std::max<u64>(s.largest, bytes);
+  s.waited_us += waited_us;
+  s.longest_wait_us = std::max(s.longest_wait_us, waited_us);
+  const auto now = clock::now();
+  if (now - window_start < std::chrono::seconds(5)) return;
+  for (const auto& [name, t] : stats) {
+    REXLOG_INFO("nhllegacy: reads: {}: {} reads, {:.2f} MB, largest {} KB, held {:.1f} ms "
+                "(longest {:.1f} ms)",
+                name, t.count, t.bytes / 1048576.0, t.largest / 1024, t.waited_us / 1000.0,
+                t.longest_wait_us / 1000.0);
+  }
+  stats.clear();
+  window_start = now;
+}
+
+// Waits until the device would have delivered `bytes` more at read_mbps.
+void ThrottleRead(u32 bytes) {
+  static const u32 mbps = nhllegacy::GetSettings().read_mbps.Get();
+  if (!mbps || !bytes) {
+    LogRead(bytes, 0);
+    return;
+  }
+  using clock = std::chrono::steady_clock;
+  static std::mutex mutex;
+  static clock::time_point device_free{};
+  static u64 window_bytes = 0;
+  static clock::time_point window_start = clock::now();
+  const auto cost = std::chrono::nanoseconds(static_cast<u64>(bytes) * 1000 / mbps);
+  clock::time_point done;
+  {
+    std::lock_guard lock(mutex);
+    const auto now = clock::now();
+    device_free = std::max(device_free, now) + cost;
+    done = device_free;
+    window_bytes += bytes;
+    if (now - window_start >= std::chrono::seconds(5)) {
+      REXLOG_INFO("nhllegacy: read throttle: {:.1f} MB read in the last {:.1f} s (limit {} MB/s)",
+                  window_bytes / 1048576.0,
+                  std::chrono::duration<double>(now - window_start).count(), mbps);
+      window_bytes = 0;
+      window_start = now;
+    }
+  }
+  const auto before = clock::now();
+  std::this_thread::sleep_until(done);
+  LogRead(bytes, done > before ? std::chrono::duration_cast<std::chrono::microseconds>(
+                                     done - before).count()
+                               : 0);
+}
+
+}  // namespace
+
+
+// NtReadFile(r3 = handle, r4 = event, r5 = APC, r6 = APC context, r7 = IO status, r8 = buffer,
+// r9 = length, r10 = offset). NtReadFileScatter has the same layout with a segment list in r8.
+REX_HOOK_RAW(__imp__NtReadFile) {
+  static ::PPCFunc* const original = KernelExport("NtReadFile", &__imp__NtReadFile);
+  ThrottleRead(ctx.r9.u32);
+  original(ctx, base);
+}
+
+REX_HOOK_RAW(__imp__NtReadFileScatter) {
+  static ::PPCFunc* const original =
+      KernelExport("NtReadFileScatter", &__imp__NtReadFileScatter);
+  ThrottleRead(ctx.r9.u32);
+  original(ctx, base);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Swap tracking (--nhllegacy.swap_log, 2026-12-11). Live the Life's Create Pro stalls after
+// "Apply Changes and Continue": the GPU sits in a WAIT_REG_MEM for the word at
+// device[+11028]+4 to read 0, and the render thread spins waiting for ring-buffer space.
+//
+// The game's D3D swap (sub_827F0F38, r3 = device, r4 = front buffer) with no front buffer is a
+// blocking swap: the GPU sets SCRATCH_REG1 (that word) to 1, raises an interrupt whose callback
+// is sub_827F0D88 (r3 = front buffer | interval << 8 | flags), then waits for the word to read 0.
+// The callback clears it at once, or queues the swap (device +16980, head +17108, tail +17112)
+// for a later vblank; the vblank handler sub_827F0C58 (r3 = device) counts vblanks (+16952) and
+// clears the word for each queued swap whose target vblank has come.
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+bool SwapLogEnabled() {
+  static const bool on = nhllegacy::GetSettings().swap_log.Get();
+  return on;
+}
+
+std::atomic<u32> g_swap_device{0};
+
+std::string SwapState(u8* base, u32 device) {
+  if (!device) return "device unknown";
+  const u32 block = static_cast<u32>(REX_LOAD_U32(device + 11028));
+  return std::format("vblank={} last_target={} mode={} queue {}..{} word={:08X}",
+                     static_cast<u32>(REX_LOAD_U32(device + 16952)),
+                     static_cast<u32>(REX_LOAD_U32(device + 16960)),
+                     static_cast<u32>(REX_LOAD_U32(device + 16972)),
+                     static_cast<u32>(REX_LOAD_U32(device + 17108)),
+                     static_cast<u32>(REX_LOAD_U32(device + 17112)),
+                     block ? static_cast<u32>(REX_LOAD_U32(block + 4)) : 0u);
+}
+
+}  // namespace
+
+REX_HOOK_RAW(sub_827F0F38) {
+  if (ctx.r4.u32 == 0) nhllegacy::FrameTimeOnSwap();
+  if (!SwapLogEnabled() || ctx.r4.u32 != 0) {
+    __imp__sub_827F0F38(ctx, base);
+    return;
+  }
+  const u32 device = ctx.r3.u32, caller = static_cast<u32>(ctx.lr);
+  g_swap_device = device;
+  REXLOG_INFO("nhllegacy: swap (blocking) caller={:08X} {}", caller, SwapState(base, device));
+  __imp__sub_827F0F38(ctx, base);
+}
+
+// The callback's argument: front buffer (bits 12-31) | interval (vblanks, bits 8-11) | a lateness
+// threshold (percent of a vblank, bits 0-7). It queues the swap for vblank last_target +
+// interval (the current one if that has passed, the next if this one is over the threshold
+// gone). --nhllegacy.force_60fps turns an interval of 2 into 1.
+//
+// The game asks for 30 in menus, cutscenes and replays. At 60 those hold 60 frames a second at
+// normal speed: animation follows the clock (cutscenes, menu slides and the match intro line up
+// shot for shot with the game's 30; 2026-12-13). Full-screen movies are the exception: they are
+// 30 fps footage, and forced to 60 their frames bunch, so fewer distinct frames reach the screen
+// than at 30 (36 a second, unevenly). While one plays the game's interval stays.
+namespace nhllegacy {
+bool FullscreenMoviePlaying();  // nhllegacy_vp6.cpp
+}
+
+namespace {
+bool Force60Now(u32 interval) {
+  return interval == 2 && nhllegacy::GetSettings().force_60fps.Get() &&
+         !nhllegacy::FullscreenMoviePlaying();
+}
+}  // namespace
+
+REX_HOOK_RAW(sub_827F0D88) {
+  if (Force60Now((ctx.r3.u32 >> 8) & 0xF)) {
+    ctx.r3.u64 = (ctx.r3.u32 & ~0xF00u) | 0x100u;
+  }
+  if (!SwapLogEnabled()) {
+    __imp__sub_827F0D88(ctx, base);
+    return;
+  }
+  const u32 arg = ctx.r3.u32, device = g_swap_device.load();
+  static std::atomic<u32> flips{0};
+  const bool blocking = (arg & 0xFFFFF000) == 0;
+  const std::string before = blocking ? SwapState(base, device) : std::string();
+  __imp__sub_827F0D88(ctx, base);
+  if (blocking) {
+    REXLOG_INFO("nhllegacy: swap callback arg={:08X} before: {}; after: {}", arg, before,
+                SwapState(base, device));
+  } else if (flips++ < 3) {
+    REXLOG_INFO("nhllegacy: swap callback (flip) arg={:08X}", arg);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// GPU waits (--nhllegacy.gpu_wait_sleep, 2026-12-12). The game's D3D runtime waits for the GPU
+// (ring-buffer space, fences, idle) by calling sub_827E2BC8 in a loop: 32 db16cyc no-ops, then a
+// hang check; 1 means keep waiting. On the console that's a hardware thread idling. Here it is a
+// host thread at 100% of a core for the whole frame, since the render thread mostly waits for the
+// GPU, which waits for vblank. The wait now spins for 50 us, then yields, then sleeps 250 us at a
+// time on a high-resolution timer. A gap of over 1 ms between calls starts a new wait.
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+bool GpuWaitSleepEnabled() {
+  static const bool on = nhllegacy::GetSettings().gpu_wait_sleep.Get();
+  return on;
+}
+
+int64_t QpcNow() {
+  LARGE_INTEGER t;
+  QueryPerformanceCounter(&t);
+  return t.QuadPart;
+}
+
+int64_t QpcPerUs() {
+  static const int64_t per_us = [] {
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    return std::max<int64_t>(1, f.QuadPart / 1000000);
+  }();
+  return per_us;
+}
+
+void SleepUs(int64_t us) {
+  thread_local HANDLE timer = CreateWaitableTimerExW(
+      nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+  if (!timer) {
+    Sleep(0);
+    return;
+  }
+  LARGE_INTEGER due;
+  due.QuadPart = -us * 10;  // relative, 100 ns units
+  if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
+    WaitForSingleObject(timer, INFINITE);
+  }
+}
+
+}  // namespace
+
+REX_HOOK_RAW(sub_827E2BC8) {
+  __imp__sub_827E2BC8(ctx, base);
+  if (ctx.r3.u32 == 0 || !GpuWaitSleepEnabled()) return;
+  thread_local int64_t wait_start = 0, last_call = 0;
+  const int64_t now = QpcNow(), per_us = QpcPerUs();
+  if (now - last_call > 1000 * per_us) wait_start = now;
+  const int64_t waited_us = (now - wait_start) / per_us;
+  if (waited_us < 50) {
+    _mm_pause();
+  } else if (waited_us < 300) {
+    SwitchToThread();
+  } else {
+    SleepUs(250);
+  }
+  last_call = QpcNow();
+}
+
+// The D3D ring-buffer wait (r3 = device, r4 = space needed): spins until the GPU's read pointer
+// (device +11024 points at it) leaves room before the write pointer (+11036).
+REX_HOOK_RAW(sub_827EDAB0) {
+  if (!nhllegacy::FrameTimeEnabled()) {
+    __imp__sub_827EDAB0(ctx, base);
+    return;
+  }
+  const int64_t start = nhllegacy::FrameTimeNow();
+  __imp__sub_827EDAB0(ctx, base);
+  nhllegacy::FrameTimeOnRingWait(start);
+}
+
+REX_HOOK_RAW(sub_827F0C58) {
+  nhllegacy::FrameTimeOnVblank();
+  nhllegacy::VblankLockOnGuestVblank();
+  g_swap_device.store(ctx.r3.u32, std::memory_order_relaxed);
+  if (!SwapLogEnabled()) {
+    __imp__sub_827F0C58(ctx, base);
+    return;
+  }
+  const u32 device = ctx.r3.u32;
+  g_swap_device = device;
+  const u32 head = static_cast<u32>(REX_LOAD_U32(device + 17108));
+  const u32 tail = static_cast<u32>(REX_LOAD_U32(device + 17112));
+  // The queue holds 16 entries of {front buffer, target vblank} at +16980.
+  const u32 entry = device + 16980 + (head & 15) * 8;
+  const u32 entry_buffer = static_cast<u32>(REX_LOAD_U32(entry));
+  const u32 entry_target = static_cast<u32>(REX_LOAD_U32(entry + 4));
+  __imp__sub_827F0C58(ctx, base);
+  static std::atomic<u32> calls{0};
+  static std::atomic<int64_t> last_log{0};
+  ++calls;
+  const int64_t now = std::chrono::duration_cast<std::chrono::seconds>(
+                      std::chrono::steady_clock::now().time_since_epoch())
+                      .count();
+  // A queued blocking swap (no front buffer) is what releases the GPU's wait: log those always.
+  const bool blocking_queued = head != tail && entry_buffer == 0;
+  if (blocking_queued || now - last_log.load() >= 5) {
+    if (!blocking_queued) last_log = now;
+    REXLOG_INFO("nhllegacy: vblank #{}{} {}", calls.load(),
+                head != tail ? std::format(" (queue was {}..{}, head {:08X} for vblank {})", head,
+                                           tail, entry_buffer, entry_target)
+                             : std::string(),
+                SwapState(base, device));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Create Pro (2026-12-11, docs/LOG.md). After "Apply Changes and Continue" the editor saves the
+// pro and takes its hockey card pictures. The picture procedure (sub_8363D750, render thread)
+// starts each stage only while the screenshot manager's ready byte is set. When stage 2
+// finishes, the Be a Pro handler (main thread) posts "ready" and "take stage 8", and the Create
+// Player camera's handler (sub_8336EF90, render thread) posts "not ready". The render thread
+// reads its messages a frame later, so "not ready" lands last and stage 8 waits forever: the
+// editor stalls with no player model. --nhllegacy.createpro_fix (on by default) drops the idle
+// camera's "not ready"; --nhllegacy.createpro_log logs the UI's native calls, ION_CreatePlayer,
+// the picture stages, the manager's commands and the camera's messages.
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+bool CreateProFixEnabled() {
+  static const bool on = nhllegacy::GetSettings().createpro_fix.Get();
+  return on;
+}
+
+bool CreateProLogEnabled() {
+  static const bool on = nhllegacy::GetSettings().createpro_log.Get();
+  return on;
+}
+
+// ION_CreatePlayer's handlers (registered by sub_826EF760): the first 20 calls of each, then
+// every 100th, with the caller, the first arguments and the result.
+void CreateProLog(const char* name, std::atomic<u32>& calls, PPCContext& ctx, u8* base,
+                  void (*original)(PPCContext&, u8*)) {
+  if (!CreateProLogEnabled()) {
+    original(ctx, base);
+    return;
+  }
+  const u32 n = ++calls;
+  const u32 caller = static_cast<u32>(ctx.lr);
+  const u32 r3 = ctx.r3.u32, r4 = ctx.r4.u32, r5 = ctx.r5.u32;
+  original(ctx, base);
+  if (n <= 20 || n % 100 == 0)
+    REXLOG_INFO("nhllegacy: createpro: {} #{} caller={:08X} r3={:08X} r4={:08X} r5={:08X} -> {:08X}",
+                name, n, caller, r3, r4, r5, ctx.r3.u32);
+}
+
+}  // namespace
+
+#define NHLLEGACY_CREATEPRO_HOOK(fn, name)              \
+  REX_HOOK_RAW(fn) {                                    \
+    static std::atomic<u32> calls{0};                   \
+    CreateProLog(name, calls, ctx, base, &__imp__##fn); \
+  }
+
+NHLLEGACY_CREATEPRO_HOOK(sub_826EF918, "CreatePlayer")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EF950, "GetSettingValue")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EF9F8, "SetCurrentSettingValue")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EFA98, "GetAttribute")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EFB40, "SetAttribute")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EFBE0, "ConfirmCategoryChanges")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EFC40, "DiscardCategoryChanges")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EFCA0, "IsRosterFull")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EFD18, "IsPlayerSubmittable")
+NHLLEGACY_CREATEPRO_HOOK(sub_826EFD70, "SubmitPlayer")
+
+// The UI's native calls by name: sub_8247DDF8 registers a native function object (r5) under a
+// name (r4); the APT dispatcher sub_82483F48 runs one (r5, type 9). Logs the first three calls
+// of each name, and every 5 s the names called in that span with their counts.
+namespace {
+
+std::mutex g_native_mutex;
+std::unordered_map<u32, std::string> g_native_names;  // function object -> name
+std::map<std::string, u32> g_native_window;           // name -> calls in this span
+std::unordered_map<std::string, u32> g_native_total;  // name -> calls in all
+int64_t g_native_window_start = 0;
+
+}  // namespace
+
+REX_HOOK_RAW(sub_8247DDF8) {
+  if (CreateProLogEnabled() && ctx.r4.u32 && ctx.r5.u32) {
+    const char* name = reinterpret_cast<const char*>(base + ctx.r4.u32);
+    std::lock_guard lock(g_native_mutex);
+    g_native_names[ctx.r5.u32] = std::string(name, strnlen(name, 96));
+  }
+  __imp__sub_8247DDF8(ctx, base);
+}
+
+REX_HOOK_RAW(sub_82483F48) {
+  if (CreateProLogEnabled() && ctx.r5.u32) {
+    const u32 object = ctx.r5.u32;
+    const u32 type_word = static_cast<u32>(REX_LOAD_U32(object + 4));
+    if ((static_cast<int32_t>(type_word << 25) >> 25) == 9) {
+      std::string name;
+      std::string summary;
+      u32 total = 0;
+      {
+        std::lock_guard lock(g_native_mutex);
+        auto it = g_native_names.find(object);
+        name = it != g_native_names.end()
+                   ? it->second
+                   : std::format("?{:08X}", static_cast<u32>(REX_LOAD_U32(object + 32)));
+        total = ++g_native_total[name];
+        ++g_native_window[name];
+        const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch())
+                                .count();
+        if (g_native_window_start == 0) g_native_window_start = now;
+        if (now - g_native_window_start >= 5000) {
+          for (const auto& [n, c] : g_native_window) summary += std::format(" {}={}", n, c);
+          g_native_window.clear();
+          g_native_window_start = now;
+        }
+      }
+      if (total <= 3) REXLOG_INFO("nhllegacy: ui call: {} (#{})", name, total);
+      if (!summary.empty()) REXLOG_INFO("nhllegacy: ui calls in 5 s:{}", summary);
+    }
+  }
+  __imp__sub_82483F48(ctx, base);
+}
+
+// The hockey card picture procedure ("HockeyCardScreenshotProcedure"): a per-frame state
+// machine, stage at +12 and step at +1472, that starts a stage while the manager's ready byte
+// (+10) is set. Logs each change of stage or step, and every 300th call.
+REX_HOOK_RAW(sub_8363D750) {
+  if (CreateProLogEnabled() && ctx.r3.u32) {
+    static std::atomic<u64> last{~0ull};
+    static std::atomic<u32> calls{0};
+    const u32 self = ctx.r3.u32;
+    const u32 stage = static_cast<u32>(REX_LOAD_U32(self + 12));
+    const u32 step = static_cast<u32>(REX_LOAD_U32(self + 1472));
+    const u64 key = (u64{stage} << 32) | step;
+    const u32 n = ++calls;
+    if (last.exchange(key) != key || n % 300 == 0) {
+      REXLOG_INFO("nhllegacy: createpro: screenshot procedure stage={} step={} ready={} call #{}",
+                  stage, step, static_cast<u32>(REX_LOAD_U8(self + 10)), n);
+    }
+  }
+  __imp__sub_8363D750(ctx, base);
+}
+
+// The screenshot manager's commands, from the ScreenshotMsg channel: 0 starts a stage (the
+// argument), 5 sets the ready byte, 6 clears it.
+REX_HOOK_RAW(sub_8363E548) {
+  if (CreateProLogEnabled() && ctx.r3.u32) {
+    REXLOG_INFO("nhllegacy: createpro: screenshot command {} args={:08X},{:08X}",
+                static_cast<u32>(REX_LOAD_U32(ctx.r3.u32)),
+                static_cast<u32>(REX_LOAD_U32(ctx.r3.u32 + 4)),
+                static_cast<u32>(REX_LOAD_U32(ctx.r3.u32 + 8)));
+  }
+  __imp__sub_8363E548(ctx, base);
+}
+
+// The Create Player camera's ScreenshotMsg handler (vtable 82415D00 +8; the camera is
+// [0x83C31EAC]). It answers any "stage 2-7 done" (8/2..7) with "not ready" (6/14). The camera
+// only takes part in a picture in states 4-7 (+304); while it is idle (0) its update never runs
+// to post "ready" again, so its "not ready" is dropped.
+REX_HOOK_RAW(sub_8336EF90) {
+  const u32 type = ctx.r3.u32 ? static_cast<u32>(REX_LOAD_U32(ctx.r3.u32)) : 0;
+  const u32 sub = ctx.r3.u32 ? static_cast<u32>(REX_LOAD_U32(ctx.r3.u32 + 4)) : 0;
+  const u32 camera = static_cast<u32>(REX_LOAD_U32(0x83C31EAC));
+  const u32 state = camera ? static_cast<u32>(REX_LOAD_U32(camera + 304)) : ~0u;
+  if (CreateProLogEnabled())
+    REXLOG_INFO("nhllegacy: createpro: camera message type={} sub={} state={}", type, sub,
+                static_cast<int32_t>(state));
+  if (CreateProFixEnabled() && type == 8 && sub >= 2 && sub <= 7 && state == 0) {
+    static std::atomic<u32> skipped{0};
+    REXLOG_INFO("nhllegacy: createpro: idle camera's \"not ready\" after picture stage {} dropped (#{})",
+                sub, ++skipped);
+    return;
+  }
+  __imp__sub_8336EF90(ctx, base);
 }

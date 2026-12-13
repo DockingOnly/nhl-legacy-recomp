@@ -1,0 +1,36 @@
+# Explore: Battle for the Cup series-length popup: when after opening does it take A? (2026-12-13)
+# Run by modes.ps1 -Prefix explore -Modes bcpopup.
+wait 65
+press start
+wait 8
+press a
+# The main menu takes longer to appear the more saves there are (about 9 s with the ~20 the
+# mode runs leave); a press before it is ignored.
+wait 14
+press a
+wait 8
+shot 00-play
+press down 5
+wait 2
+press a
+wait 6
+shot 01-menu
+press down 2
+wait 2
+shot 02-item
+press a
+wait 8
+shot 03-entered
+press a
+wait 8
+shot 04-teams
+press right
+wait 2
+shot 05-side
+press a
+shots 6-open 30 0.1
+wait 1
+press a
+shots 7-after 30 0.1
+wait 2
+shot 8-end

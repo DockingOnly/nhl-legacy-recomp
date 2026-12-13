@@ -43,13 +43,26 @@ param(
     # Kill the game this many seconds after the last step (0 = leave it running).
     [int]$KillAfter = 3,
     # The game runs the steps itself with its window minimized; the PC stays usable.
-    [switch]$Background
+    [switch]$Background,
+    # With -Background: keep the window on screen, sent behind other windows, instead of minimized.
+    # A minimized window skips its presents, so frame timing (--nhllegacy.frame_log) needs this.
+    [switch]$Visible,
+    # With -Background: leave the window where it opens, in front (fullscreen frame-timing runs).
+    [switch]$Front,
+    # Run this exe instead of the build (e.g. an unpacked test package from scripts\package.ps1).
+    [string]$GameExe,
+    # Don't pass --game_data_root: the game finds its files itself (next to the exe or in its toml).
+    [switch]$AutoGameRoot,
+    # Run the game on only the first N logical processors (12 is a 6-core CPU with SMT), to see
+    # how it does on a smaller CPU than this one. 0 = all.
+    [int]$Cpus = 0
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 # SDK 0.13 layout: out\build\<configure preset>\<Config>\nhllegacy.exe
 $config = @{ debug = 'Debug'; release = 'Release'; relwithdebinfo = 'RelWithDebInfo' }[($Preset -split '-')[-1]]
 $exe = Join-Path $Root ("out\build\{0}\{1}\nhllegacy.exe" -f ($Preset -replace '-[^-]+$', ''), $config)
+if ($GameExe) { $exe = (Resolve-Path $GameExe).Path }
 if (-not (Test-Path $exe)) { throw "Game not built: $exe" }
 if ($StepsFile) { $Steps += Get-Content $StepsFile | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' } }
 $Steps = @($Steps | ForEach-Object { $_ -split '[;,]' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -97,6 +110,8 @@ public static class AutoWin {
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
     public static void Minimize(IntPtr h) { ShowWindow(h, 7); } // SW_SHOWMINNOACTIVE
+    // HWND_BOTTOM, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    public static void SendToBack(IntPtr h) { SetWindowPos(h, new IntPtr(1), 0, 0, 0, 0, 0x13); }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
     public static void Init() { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
@@ -128,8 +143,8 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $dir = Join-Path $Root "captures\$stamp-$Label"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
-$gameArgs = @("--game_data_root=$(Join-Path $Root 'game\extracted')",
-    "--ui.fullscreen=false", "--ui.window_width=$Width", "--ui.window_height=$Height")
+$gameArgs = @(if (-not $AutoGameRoot) { "--game_data_root=$(Join-Path $Root 'game\extracted')" })
+$gameArgs += @("--ui.fullscreen=false", "--ui.window_width=$Width", "--ui.window_height=$Height")
 if ($TitleMemoryMb -ge 0) { $gameArgs += "--runtime.title_memory_mb=$TitleMemoryMb" }
 if ($RtPath) { $gameArgs += "--gpu.d3d12.render_target_path=$RtPath" }
 if ($Background) {
@@ -146,6 +161,7 @@ $Steps | Set-Content (Join-Path $dir 'steps.txt')
 $p = Start-Process -FilePath $exe -ArgumentList $quoted -WorkingDirectory (Split-Path $exe) -PassThru `
     -RedirectStandardOutput (Join-Path $dir 'nhllegacy.log') -RedirectStandardError (Join-Path $dir 'stderr.txt')
 $t0 = Get-Date
+if ($Cpus -gt 0) { $p.ProcessorAffinity = [IntPtr]([long][math]::Pow(2, $Cpus) - 1) }
 # In -Background runs the game writes steps.log, so this script's own lines go to autoplay.log.
 $logName = if ($Background) { 'autoplay.log' } else { 'steps.log' }
 function Log($msg) { $line = '{0,7:0.0}s {1}' -f ((Get-Date) - $t0).TotalSeconds, $msg; Write-Host $line; Add-Content (Join-Path $dir $logName) $line }
@@ -261,7 +277,13 @@ function Run-Background {
     while ($true) {
         $p.Refresh()
         if (-not $minimized -and -not $p.HasExited -and $p.MainWindowHandle -ne 0) {
-            [AutoWin]::Minimize($p.MainWindowHandle); $minimized = $true; Log 'window minimized'
+            if ($Front) {
+                $minimized = $true; Log 'window left in front'
+            } elseif ($Visible) {
+                [AutoWin]::SendToBack($p.MainWindowHandle); $minimized = $true; Log 'window sent to the back'
+            } else {
+                [AutoWin]::Minimize($p.MainWindowHandle); $minimized = $true; Log 'window minimized'
+            }
         }
         Assert-NotCrashed
         $lines = Read-Lines (Join-Path $dir 'steps.log')

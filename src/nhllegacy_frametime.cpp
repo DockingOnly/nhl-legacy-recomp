@@ -1,0 +1,575 @@
+// nhllegacy - frame timing (--nhllegacy.frame_log, --nhllegacy.frame_csv).
+//
+// Three clocks decide how smooth the game looks:
+//   - the game's frames: its blocking D3D swap (sub_827F0F38), once per frame it finishes;
+//   - the guest vblank: the interrupt the SDK raises (sub_827F0C58 counts it), which the game
+//     paces its swaps on (each swap waits for a later vblank);
+//   - the host presents: IDXGISwapChain::Present, what reaches the screen.
+// This file timestamps all three. Every 5 s it logs their rates and spreads, how many presents
+// each game frame got, and how evenly new game frames reached the screen. With frame_csv it also
+// writes every event to a CSV file.
+//
+// Presents are seen by patching the IDXGISwapChain vtable in dxgi.dll (Present and Present1),
+// found from a throwaway D3D12 swap chain on a hidden window. Every swap chain in the process
+// shares that vtable, so the SDK's is seen too. The recorder is diagnostic only, off by default;
+// the hook is also how refresh_rate=auto (nhllegacy_display.cpp) sees frames reach the screen.
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <d3d12.h>
+#include <dxgi1_4.h>
+#include <tlhelp32.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <format>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <rex/logging/log_category.h>
+
+#include "nhllegacy_settings.h"
+
+#pragma comment(lib, "d3d12.lib")
+#pragma comment(lib, "dxgi.lib")
+
+namespace nhllegacy {
+
+bool DisplayProbing();  // nhllegacy_display.cpp
+void VblankLockOnPresent(int64_t qpc);  // nhllegacy_vblank.cpp
+void DisplayOnShown(int64_t qpc, u32 refresh, u32 present_count);
+
+namespace {
+
+enum class Ev : u8 { kSwap, kVblank, kPresent, kDisplay, kGpuWait };
+
+struct Event {
+  int64_t qpc;
+  Ev type;
+  u32 a;  // present: sync interval; swap: guest vblank count; display: the refresh it showed on
+  u32 b;  // present: flags
+  int64_t dur;  // present: QPC ticks spent inside Present
+  u32 c = 0;    // present: the swap chain's present count for it
+};
+
+std::atomic<bool> g_on{false};
+int64_t g_qpf = 1;
+std::mutex g_mutex;
+std::vector<Event> g_events;
+std::atomic<u32> g_vblanks{0};
+std::atomic<int64_t> g_ring_wait{0};  // QPC ticks the render thread spent waiting for ring space
+std::atomic<u32> g_ring_waits{0};
+
+int64_t Now() {
+  LARGE_INTEGER t;
+  QueryPerformanceCounter(&t);
+  return t.QuadPart;
+}
+
+double Ms(int64_t ticks) { return ticks * 1000.0 / static_cast<double>(g_qpf); }
+
+void Push(const Event& e) {
+  std::lock_guard lock(g_mutex);
+  g_events.push_back(e);
+}
+
+// --- DXGI Present hook ------------------------------------------------------------------------
+
+using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
+using Present1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT,
+                                               const DXGI_PRESENT_PARAMETERS*);
+PresentFn g_present = nullptr;
+Present1Fn g_present1 = nullptr;
+
+// After each present: the swap chain's description once, then the frame statistics, which name
+// the last present that reached the screen, the refresh it went out on and that refresh's time.
+std::atomic<IDXGISwapChain*> g_described{nullptr};
+UINT g_last_present_count = 0;
+
+// Refreshes between consecutive presents reaching the screen, for the vblank lock: on a fixed
+// 120 Hz display a 60 fps frame stays up 2 refreshes; with VRR (G-Sync, FreeSync) the display
+// refreshes when each frame arrives, so 1. Counted over the last 120 consecutive pairs.
+std::atomic<u32> g_one_refresh{0}, g_pairs{0};
+UINT g_vrr_last_count = 0, g_vrr_last_refresh = 0;
+
+void CountRefreshesPerFrame(IDXGISwapChain* self) {
+  DXGI_FRAME_STATISTICS st = {};
+  if (FAILED(self->GetFrameStatistics(&st)) || st.PresentCount == g_vrr_last_count) return;
+  if (st.PresentCount == g_vrr_last_count + 1 && st.PresentRefreshCount > g_vrr_last_refresh) {
+    if (g_pairs.load(std::memory_order_relaxed) >= 120) {
+      g_pairs.store(0, std::memory_order_relaxed);
+      g_one_refresh.store(0, std::memory_order_relaxed);
+    }
+    g_pairs.fetch_add(1, std::memory_order_relaxed);
+    if (st.PresentRefreshCount - g_vrr_last_refresh == 1) {
+      g_one_refresh.fetch_add(1, std::memory_order_relaxed);
+    }
+  }
+  g_vrr_last_count = st.PresentCount;
+  g_vrr_last_refresh = st.PresentRefreshCount;
+}
+
+void AfterPresent(IDXGISwapChain* self, UINT sync, UINT flags, int64_t t0) {
+  if (!(flags & DXGI_PRESENT_TEST)) {
+    VblankLockOnPresent(t0);
+    CountRefreshesPerFrame(self);
+  }
+  const bool probe = DisplayProbing();
+  if ((!g_on && !probe) || (flags & DXGI_PRESENT_TEST)) return;
+  if (g_on) {
+    UINT count = 0;
+    self->GetLastPresentCount(&count);
+    Push({t0, Ev::kPresent, sync, flags, Now() - t0, count});
+  }
+  if (g_on && g_described.exchange(self) != self) {
+    DXGI_SWAP_CHAIN_DESC d = {};
+    self->GetDesc(&d);
+    BOOL fullscreen = FALSE;
+    self->GetFullscreenState(&fullscreen, nullptr);
+    UINT latency = 0;
+    IDXGISwapChain2* chain2 = nullptr;
+    if (SUCCEEDED(self->QueryInterface(IID_PPV_ARGS(&chain2)))) {
+      chain2->GetMaximumFrameLatency(&latency);
+      chain2->Release();
+    }
+    REXLOG_INFO("nhllegacy: frames: swap chain {}x{}, {} buffers, swap effect {}, flags {:X}{}, "
+                "exclusive fullscreen {}, frame latency {}, sync interval {}, present flags {:X}",
+                d.BufferDesc.Width, d.BufferDesc.Height, d.BufferCount,
+                static_cast<int>(d.SwapEffect), d.Flags,
+                (d.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) ? " (tearing allowed)" : "",
+                fullscreen ? "yes" : "no", latency, sync, flags);
+  }
+  DXGI_FRAME_STATISTICS st = {};
+  if (SUCCEEDED(self->GetFrameStatistics(&st)) && st.PresentCount != g_last_present_count) {
+    g_last_present_count = st.PresentCount;
+    if (g_on) {
+      Push({st.SyncQPCTime.QuadPart, Ev::kDisplay, st.PresentRefreshCount, st.PresentCount, 0});
+    }
+    if (probe) DisplayOnShown(st.SyncQPCTime.QuadPart, st.PresentRefreshCount, st.PresentCount);
+  }
+}
+
+HRESULT STDMETHODCALLTYPE HookPresent(IDXGISwapChain* self, UINT sync, UINT flags) {
+  const int64_t t0 = Now();
+  const HRESULT hr = g_present(self, sync, flags);
+  AfterPresent(self, sync, flags, t0);
+  return hr;
+}
+
+HRESULT STDMETHODCALLTYPE HookPresent1(IDXGISwapChain1* self, UINT sync, UINT flags,
+                                       const DXGI_PRESENT_PARAMETERS* params) {
+  const int64_t t0 = Now();
+  const HRESULT hr = g_present1(self, sync, flags, params);
+  AfterPresent(self, sync, flags, t0);
+  return hr;
+}
+
+bool Patch(void** slot, void* hook, void** original) {
+  DWORD old = 0;
+  if (!VirtualProtect(slot, sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) return false;
+  *original = *slot;
+  *slot = hook;
+  VirtualProtect(slot, sizeof(void*), old, &old);
+  return true;
+}
+
+std::string HookPresents() {
+  HWND hwnd = CreateWindowExW(0, L"STATIC", L"nhllegacy-frametime", WS_OVERLAPPEDWINDOW, 0, 0,
+                              64, 64, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+  if (!hwnd) return "no window";
+  std::string result;
+  ID3D12Device* device = nullptr;
+  ID3D12CommandQueue* queue = nullptr;
+  IDXGIFactory2* factory = nullptr;
+  IDXGISwapChain1* chain = nullptr;
+  do {
+    if (FAILED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)))) {
+      result = "D3D12CreateDevice failed";
+      break;
+    }
+    D3D12_COMMAND_QUEUE_DESC qd = {};
+    if (FAILED(device->CreateCommandQueue(&qd, IID_PPV_ARGS(&queue)))) {
+      result = "CreateCommandQueue failed";
+      break;
+    }
+    if (FAILED(CreateDXGIFactory2(0, IID_PPV_ARGS(&factory)))) {
+      result = "CreateDXGIFactory2 failed";
+      break;
+    }
+    DXGI_SWAP_CHAIN_DESC1 sd = {};
+    sd.Width = 64;
+    sd.Height = 64;
+    sd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    sd.SampleDesc.Count = 1;
+    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    sd.BufferCount = 2;
+    sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    if (FAILED(factory->CreateSwapChainForHwnd(queue, hwnd, &sd, nullptr, nullptr, &chain))) {
+      result = "CreateSwapChainForHwnd failed";
+      break;
+    }
+    void** vtable = *reinterpret_cast<void***>(chain);
+    // IDXGISwapChain::Present is slot 8, IDXGISwapChain1::Present1 slot 22.
+    if (!Patch(&vtable[8], reinterpret_cast<void*>(&HookPresent),
+               reinterpret_cast<void**>(&g_present)) ||
+        !Patch(&vtable[22], reinterpret_cast<void*>(&HookPresent1),
+               reinterpret_cast<void**>(&g_present1))) {
+      result = "VirtualProtect failed";
+    }
+  } while (false);
+  if (chain) chain->Release();
+  if (factory) factory->Release();
+  if (queue) queue->Release();
+  if (device) device->Release();
+  DestroyWindow(hwnd);
+  return result;
+}
+
+// --- Stats --------------------------------------------------------------------------------------
+
+struct Spread {
+  size_t n = 0;
+  double mean = 0, median = 0, p99 = 0, max = 0;
+  size_t over = 0;  // intervals over 1.5x the median
+};
+
+Spread SpreadOf(const std::vector<double>& d) {
+  Spread s;
+  if (d.empty()) return s;
+  s.n = d.size();
+  double sum = 0;
+  for (double v : d) sum += v;
+  s.mean = sum / d.size();
+  std::vector<double> sorted = d;
+  std::sort(sorted.begin(), sorted.end());
+  s.median = sorted[sorted.size() / 2];
+  s.p99 = sorted[std::min(sorted.size() - 1, sorted.size() * 99 / 100)];
+  s.max = sorted.back();
+  for (double v : d) s.over += v > 1.5 * s.median;
+  return s;
+}
+
+Spread Intervals(const std::vector<int64_t>& times) {
+  std::vector<double> d;
+  for (size_t i = 1; i < times.size(); ++i) d.push_back(Ms(times[i] - times[i - 1]));
+  return SpreadOf(d);
+}
+
+std::string Text(const Spread& s) {
+  if (!s.n) return "none";
+  return std::format("{:.1f}/s, mean {:.2f} median {:.2f} p99 {:.2f} max {:.2f} ms, {} over "
+                     "1.5x median",
+                     1000.0 / s.mean, s.mean, s.median, s.p99, s.max, s.over);
+}
+
+// --- Threads ------------------------------------------------------------------------------------
+// CPU time per thread over each report period: the thread near 100% is the one that sets the
+// frame rate. Names come from SetThreadDescription (the SDK names guest and host threads).
+
+struct ThreadCpu {
+  std::string name;
+  uint64_t cpu = 0;  // 100 ns units, kernel + user
+};
+std::map<DWORD, ThreadCpu> g_threads;
+
+std::string ThreadName(HANDLE thread) {
+  PWSTR wide = nullptr;
+  std::string name;
+  if (SUCCEEDED(GetThreadDescription(thread, &wide)) && wide) {
+    for (const wchar_t* c = wide; *c; ++c) name.push_back(*c < 128 ? static_cast<char>(*c) : '?');
+    LocalFree(wide);
+  }
+  return name;
+}
+
+std::string ThreadReport(double seconds) {
+  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  if (snap == INVALID_HANDLE_VALUE) return "no snapshot";
+  const DWORD pid = GetCurrentProcessId();
+  std::map<DWORD, ThreadCpu> now;
+  THREADENTRY32 te = {sizeof(te)};
+  for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+    if (te.th32OwnerProcessID != pid) continue;
+    HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, te.th32ThreadID);
+    if (!h) continue;
+    FILETIME c, e, k, u;
+    if (GetThreadTimes(h, &c, &e, &k, &u)) {
+      ThreadCpu t;
+      t.cpu = (static_cast<uint64_t>(k.dwHighDateTime) << 32 | k.dwLowDateTime) +
+              (static_cast<uint64_t>(u.dwHighDateTime) << 32 | u.dwLowDateTime);
+      t.name = ThreadName(h);
+      now[te.th32ThreadID] = t;
+    }
+    CloseHandle(h);
+  }
+  CloseHandle(snap);
+  std::vector<std::pair<double, std::string>> busy;
+  double total = 0;
+  for (auto& [id, t] : now) {
+    auto it = g_threads.find(id);
+    const uint64_t before = it != g_threads.end() ? it->second.cpu : 0;
+    const double pct = (t.cpu - before) / 1e7 / seconds * 100.0;
+    total += pct;
+    if (pct >= 3.0) {
+      busy.push_back({pct, std::format("{} {}", t.name.empty() ? "?" : t.name, id)});
+    }
+  }
+  g_threads = std::move(now);
+  std::sort(busy.rbegin(), busy.rend());
+  std::string text = std::format("{:.0f}% of a core in all;", total);
+  for (size_t i = 0; i < busy.size() && i < 10; ++i) {
+    text += std::format(" {} {:.0f}%{}", busy[i].second, busy[i].first,
+                        i + 1 < busy.size() && i < 9 ? "," : "");
+  }
+  return text;
+}
+
+std::thread g_thread;
+std::mutex g_wake_mutex;
+std::condition_variable g_wake;
+bool g_stop = false;
+FILE* g_csv = nullptr;
+int64_t g_start = 0;
+
+// Totals over the session, logged when the game stops: how much of it ran at 60 or 30 fps, how
+// many game frames came late (over 1.5x their period's median) and how evenly frames showed.
+struct Totals {
+  u32 periods = 0, at60 = 0, at30 = 0, other = 0;
+  u64 frames = 0, late = 0;
+  u64 refreshes[5] = {};
+} g_totals;
+
+void LogTotals(const char* what) {
+  const Totals& t = g_totals;
+  const u64 shown = t.refreshes[0] + t.refreshes[1] + t.refreshes[2] + t.refreshes[3] +
+                    t.refreshes[4];
+  REXLOG_INFO("nhllegacy: frames: {}: {} periods of 5 s: {} at 60 fps, {} at 30, {} mixed or "
+              "other; {} of {} game frames late (over 1.5x the median); refreshes each "
+              "displayed frame stayed up: 1:{} 2:{} 3:{} 4:{} 5+:{} of {}",
+              what, t.periods, t.at60, t.at30, t.other, t.late, t.frames, t.refreshes[0],
+              t.refreshes[1], t.refreshes[2], t.refreshes[3], t.refreshes[4], shown);
+}
+
+// When each recent present was made, by its present count, to time how long it took to reach the
+// screen (present to the refresh it went out on: the frames queued ahead of it, plus the wait
+// for that refresh).
+struct PresentTime {
+  u32 count = 0;
+  int64_t qpc = 0;
+};
+PresentTime g_present_times[64];
+
+void Report(std::vector<Event>& events) {
+  std::vector<int64_t> swaps, vblanks, presents, fresh;
+  std::vector<double> to_screen;  // ms from Present to the refresh it showed on
+  std::vector<double> shown;  // how long each displayed present stayed on screen, ms
+  int64_t last_shown_qpc = 0;
+  u32 refreshes[5] = {};  // refreshes each displayed present stayed on screen: 1, 2, 3, 4, 5+
+  u32 last_refresh = 0, last_count = 0;
+  bool have_display = false;
+  std::vector<u32> per_frame;  // presents each game frame got
+  u32 since_swap = 0;
+  bool new_frame = false;
+  double in_present = 0, in_present_max = 0;
+  for (const Event& e : events) {
+    switch (e.type) {
+      case Ev::kSwap:
+        swaps.push_back(e.qpc);
+        if (new_frame || !swaps.empty()) per_frame.push_back(since_swap);
+        since_swap = 0;
+        new_frame = true;
+        break;
+      case Ev::kVblank:
+        vblanks.push_back(e.qpc);
+        break;
+      case Ev::kDisplay: {
+        const PresentTime& p = g_present_times[e.b % 64];
+        if (p.count == e.b && p.qpc && e.qpc > p.qpc) to_screen.push_back(Ms(e.qpc - p.qpc));
+      }
+        // Only consecutive presents (b = PresentCount) say how long the earlier one stayed up.
+        if (have_display && e.b == last_count + 1 && e.a > last_refresh) {
+          ++refreshes[std::min<u32>(e.a - last_refresh, 5) - 1];
+          shown.push_back(Ms(e.qpc - last_shown_qpc));
+        }
+        have_display = true;
+        last_shown_qpc = e.qpc;
+        last_refresh = e.a;
+        last_count = e.b;
+        break;
+      case Ev::kPresent:
+        g_present_times[e.c % 64] = {e.c, e.qpc};
+        presents.push_back(e.qpc);
+        ++since_swap;
+        if (new_frame) fresh.push_back(e.qpc);
+        new_frame = false;
+        in_present += Ms(e.dur);
+        in_present_max = std::max(in_present_max, Ms(e.dur));
+        break;
+      case Ev::kGpuWait:
+        break;
+    }
+    if (g_csv) {
+      static const char* kNames[] = {"swap", "vblank", "present", "display", "gpuwait"};
+      std::fprintf(g_csv, "%.3f,%s,%u,%u,%.3f\n", Ms(e.qpc - g_start),
+                   kNames[static_cast<int>(e.type)], e.a, e.b, Ms(e.dur));
+    }
+  }
+  if (g_csv) std::fflush(g_csv);
+  u32 hist[5] = {};  // 0, 1, 2, 3, 4+ presents per game frame
+  for (size_t i = 1; i < per_frame.size(); ++i) ++hist[std::min<u32>(per_frame[i], 4)];
+  const Spread game = Intervals(swaps);
+  if (game.n) {
+    const double fps = 1000.0 / game.mean;
+    ++g_totals.periods;
+    if (fps > 57 && fps < 63) {
+      ++g_totals.at60;
+    } else if (fps > 28 && fps < 32) {
+      ++g_totals.at30;
+    } else {
+      ++g_totals.other;
+    }
+    g_totals.frames += game.n;
+    g_totals.late += game.over;
+  }
+  for (int i = 0; i < 5; ++i) g_totals.refreshes[i] += refreshes[i];
+  REXLOG_INFO("nhllegacy: frames: game {}", Text(game));
+  REXLOG_INFO("nhllegacy: frames: vblank {}", Text(Intervals(vblanks)));
+  REXLOG_INFO("nhllegacy: frames: present {}; {:.1f} ms in Present (max {:.2f})",
+              Text(Intervals(presents)), in_present, in_present_max);
+  REXLOG_INFO("nhllegacy: frames: new frame on screen {}", Text(Intervals(fresh)));
+  REXLOG_INFO("nhllegacy: frames: presents per game frame: 0:{} 1:{} 2:{} 3:{} 4+:{}", hist[0],
+              hist[1], hist[2], hist[3], hist[4]);
+  REXLOG_INFO("nhllegacy: frames: on the display {}; refreshes each frame stayed up: 1:{} 2:{} 3:{} "
+              "4:{} 5+:{}",
+              Text(SpreadOf(shown)), refreshes[0], refreshes[1], refreshes[2], refreshes[3],
+              refreshes[4]);
+  if (!to_screen.empty()) {
+    std::sort(to_screen.begin(), to_screen.end());
+    double sum = 0;
+    for (double v : to_screen) sum += v;
+    REXLOG_INFO("nhllegacy: frames: present to screen mean {:.1f} median {:.1f} p99 {:.1f} max "
+                "{:.1f} ms ({} frames)",
+                sum / to_screen.size(), to_screen[to_screen.size() / 2],
+                to_screen[std::min(to_screen.size() - 1, to_screen.size() * 99 / 100)],
+                to_screen.back(), to_screen.size());
+  }
+  const int64_t ring = g_ring_wait.exchange(0);
+  const u32 ring_n = g_ring_waits.exchange(0);
+  REXLOG_INFO("nhllegacy: frames: render thread waited {:.0f} ms for the GPU ({:.0f}%, {} waits)",
+              Ms(ring), Ms(ring) / 50.0, ring_n);
+  REXLOG_INFO("nhllegacy: frames: threads: {}", ThreadReport(5.0));
+  if (g_totals.periods && g_totals.periods % 12 == 0) LogTotals("session so far");
+}
+
+void Run(u32 seconds) {
+  std::unique_lock lock(g_wake_mutex);
+  while (!g_wake.wait_for(lock, std::chrono::seconds(seconds), [] { return g_stop; })) {
+    std::vector<Event> events;
+    {
+      std::lock_guard events_lock(g_mutex);
+      events.swap(g_events);
+    }
+    Report(events);
+  }
+}
+
+std::string RefreshText() {
+  DEVMODEW mode = {};
+  mode.dmSize = sizeof(mode);
+  if (!EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode)) return "unknown";
+  return std::format("{}x{} at {} Hz", mode.dmPelsWidth, mode.dmPelsHeight,
+                     mode.dmDisplayFrequency);
+}
+
+}  // namespace
+
+// Of the last 100-120 consecutive presents that reached the screen, the share that stayed up
+// exactly one refresh, or -1 before there are 100.
+double ShareOfFramesOnOneRefresh() {
+  const u32 pairs = g_pairs.load(std::memory_order_relaxed);
+  if (pairs < 100) return -1;
+  return static_cast<double>(g_one_refresh.load(std::memory_order_relaxed)) / pairs;
+}
+
+void FrameTimeOnSwap() {
+  if (g_on) Push({Now(), Ev::kSwap, g_vblanks.load(), 0, 0});
+}
+
+void FrameTimeOnVblank() {
+  if (!g_on) return;
+  ++g_vblanks;
+  Push({Now(), Ev::kVblank, 0, 0, 0});
+}
+
+bool FrameTimeEnabled() { return g_on; }
+
+// Patches the vtable once, however many callers ask: patching twice would make the hook call
+// itself. Returns the reason it failed, empty when hooked.
+std::string HookPresentsOnce() {
+  static std::mutex mutex;
+  static bool done = false;
+  static std::string result;
+  std::lock_guard lock(mutex);
+  if (!done) {
+    result = HookPresents();
+    done = true;
+  }
+  return result;
+}
+
+int64_t FrameTimeNow() { return Now(); }
+
+void FrameTimeOnRingWait(int64_t start) {
+  const int64_t now = Now();
+  // Only the CSV keeps each wait; the 5 s report sums them.
+  if (g_csv && now - start > g_qpf / 2000) Push({start, Ev::kGpuWait, 0, 0, now - start});
+  g_ring_wait += now - start;
+  ++g_ring_waits;
+}
+
+void StartFrameTime() {
+  const Settings& settings = GetSettings();
+  const std::string csv = settings.frame_csv.Get();
+  if (!settings.frame_log.Get() && csv.empty()) return;
+  LARGE_INTEGER f;
+  QueryPerformanceFrequency(&f);
+  g_qpf = f.QuadPart;
+  g_start = Now();
+  const std::string hooked = HookPresentsOnce();
+  if (!csv.empty()) {
+    g_csv = std::fopen(csv.c_str(), "w");
+    if (g_csv) std::fprintf(g_csv, "ms,event,a,b,dur_ms\n");
+  }
+  REXLOG_INFO("nhllegacy: frame timing on, display {}, presents {}{}", RefreshText(),
+              hooked.empty() ? "hooked" : "not hooked: " + hooked,
+              g_csv ? ", events to " + csv : std::string());
+  g_stop = false;
+  g_on = true;
+  g_thread = std::thread(Run, 5u);
+}
+
+void StopFrameTime() {
+  if (!g_thread.joinable()) return;
+  LogTotals("session");
+  {
+    std::lock_guard lock(g_wake_mutex);
+    g_stop = true;
+  }
+  g_wake.notify_all();
+  g_thread.join();
+  g_on = false;
+  if (g_csv) {
+    std::fclose(g_csv);
+    g_csv = nullptr;
+  }
+}
+
+}  // namespace nhllegacy

@@ -1,0 +1,40 @@
+# Match start: Play Now (smoke-match presses) to the lineups, then Start and 60 s of shots every
+# 0.5 s with no presses, so the intro and first faceoff play out. For the black-skater check.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+wait 10
+shots 1-lineups 2 1
+press start
+shots 1-lineups 1 1
+press start
+# Match start: no presses, the intro plays out; shots every 0.5 s
+shots 2-start 120 0.5

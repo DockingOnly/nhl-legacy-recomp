@@ -1,0 +1,28 @@
+# NHL Legacy Recomp settings. Lines starting with # are notes and are ignored.
+
+[title]
+# Where your game is, if it isn't next to nhllegacy.exe. Either your disc image (.iso) or the
+# extracted disc (the folder with default.xex). Remove the # at the start of the line to use it:
+# game_root = 'D:\Games\NHL Legacy.iso'
+
+[ui]
+# Fullscreen is the default. For a window instead, remove the # at the start of the next line:
+# fullscreen = false
+
+[nhllegacy]
+# Frame timing in the log every 5 s (frame rate, late frames, how evenly frames reach the
+# screen), so a shared log shows how smooth the game ran. Costs next to nothing.
+frame_log = true
+# Sound in the log every 5 s (frames queued, underruns: times the sound ran dry), and the game's
+# file reads by thread, so a log taken when the sound crackles shows why. Costs next to nothing.
+audio_log = true
+read_log = true
+# In fullscreen, a display at 144 or 165 Hz is switched to 120 Hz while the game runs, so every
+# frame shows for the same time; Windows puts your rate back when the game closes. The game
+# first checks the first frames: if G-Sync or FreeSync already shows them evenly, it leaves the
+# display alone. To always keep your rate, change auto to off. A number (60, 120) picks a rate.
+refresh_rate = 'auto'
+
+[log]
+# Keep up to 500 MB of old logs in the logs folder; older ones are deleted.
+folder_budget = 500000000

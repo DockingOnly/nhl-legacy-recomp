@@ -16,12 +16,17 @@ endif ()
 rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_hooks.cpp src/nhllegacy_settings.cpp
-    src/nhllegacy_vp6.cpp)
+set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_display.cpp
+    src/nhllegacy_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_sampler.cpp
+    src/nhllegacy_settings.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(nhllegacy_common OBJECT ${NHLLEGACY_HOST_SOURCES})
 rexglue_setup_host_library(nhllegacy_common)
+# Dock UI (thirdparty/dock-ui, a submodule): the shared liquid-glass look. Only its core (ImGui
+# drawing, theme, fonts) is used: its ReX layer is written for an older SDK's dialog API.
+add_subdirectory(thirdparty/dock-ui)
+target_link_libraries(nhllegacy_common PRIVATE dock_ui)
 
 if (WIN32)
   add_executable(nhllegacy WIN32 src/main.cpp)

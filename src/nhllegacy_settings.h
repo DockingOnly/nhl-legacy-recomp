@@ -41,6 +41,64 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, game_print_log, true,
               "Copy the game's own printf output (sub_83076D88) to the log, such as its "
               "out-of-memory messages");
+  REX_SETTING(u32, read_mbps, 60,
+              "Limit the game's file reads (NtReadFile, NtReadFileScatter) to this many MB/s in "
+              "total, like the console's drive; unlimited reads fill GlobalPP during loads and "
+              "crash Winter Classic (0: off)");
+  REX_SETTING(bool, vblank_lock, true,
+              "Lock the guest vblank (what the game paces its frames on) to the display's own "
+              "refreshes on a 60 or 120 Hz display, so every frame reaches the screen at the "
+              "next refresh; off: the SDK's free-running 60 Hz timer");
+  REX_SETTING(bool, force_60fps, true,
+              "Show every scene at 60 frames a second: the game asks for 30 (a swap every second "
+              "vblank) in replays, cutscenes and menus; this makes those swaps wait for one "
+              "vblank, as in live play. Full-screen movies keep the game's 30");
+  REX_SETTING(bool, read_log, false,
+              "Log the game's file reads every 5 s by thread: count, bytes, largest read and "
+              "the time the read throttle held them (diagnostic)");
+  REX_SETTING(bool, heap_log, false,
+              "Track the game's VideoNL and GlobalPP heaps: log their live totals every few "
+              "seconds and, at each new 16 MB high and when an allocation fails, the live "
+              "blocks by category and by name and caller");
+  REX_SETTING(bool, swap_log, false,
+              "Log the game's blocking swaps (sub_827F0F38 with no front buffer), their "
+              "interrupt callback (sub_827F0D88) and the vblank handler's queue (sub_827F0C58)");
+  REX_SETTING(u32, sample_seconds, 0,
+              "Sample every thread's stack 500 times a second and log the most frequent guest "
+              "call chains per thread every this many seconds (diagnostic; 0: off)");
+  REX_SETTING(bool, createpro_fix, true,
+              "Fix Create Pro stalling after \"Apply Changes and Continue\": drop the idle Create "
+              "Player camera's \"not ready\" message that, arriving a frame late, leaves the "
+              "player's hockey card screenshot waiting forever");
+  REX_SETTING(bool, createpro_log, false,
+              "Log the UI's native calls by name, ION_CreatePlayer's calls, and the hockey card "
+              "pictures Create Pro takes after Apply (stages, commands, camera messages)");
+  REX_SETTING(std::string, refresh_rate, "auto",
+              "In fullscreen, the display refresh rate while the game runs: auto watches the "
+              "first frames and, unless VRR (G-Sync/FreeSync) already shows them evenly, "
+              "switches a rate that isn't a multiple of 60 (144, 165 Hz) to the highest one "
+              "below it that is (120 Hz); a number switches to that rate at once; off leaves "
+              "the display alone");
+  REX_SETTING(bool, gpu_wait_sleep, true,
+              "Let the game's render thread sleep while it waits for the GPU (D3D's spin helper "
+              "sub_827E2BC8) instead of spinning a whole CPU core");
+  REX_SETTING(std::string, menu_script, "",
+              "Test the settings menu without a person: steps separated by ';', each 'wait <s>', "
+              "'open', 'close' or a pad key ('up', 'down', 'left', 'right', 'a', 'b', 'y', 'lb', 'rb'), run in "
+              "order from the start (nhllegacy_menu.cpp)",
+              rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(bool, dump_settings, false,
+              "Log every setting at startup with its value, default, help, range and allowed "
+              "values, then carry on", rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(bool, frame_log, false,
+              "Log frame timing every 5 s: the game's frames (its swaps), the guest vblank, the "
+              "host presents, and how evenly new game frames reached the screen");
+  REX_SETTING(std::string, frame_csv, "",
+              "Also write every swap, vblank and present to this CSV file, for "
+              "analysis outside the game (empty: off)");
+  REX_SETTING(bool, audio_log, false,
+              "Log the audio mix every 5 s: open streams, queued frames, underruns (periods a "
+              "stream had nothing queued, heard as gaps or crackle) and latency");
 };
 
 /** The project's settings. Registered by ConfigureSettings. */
@@ -52,5 +110,15 @@ Settings& GetSettings();
  * override them. Call from the app's OnConfigure.
  */
 [[nodiscard]] rex::Result<void> ConfigureSettings(rex::SettingsRegistry& registry);
+
+/**
+ * Logs which build this is (build-id.txt next to the exe, written by scripts/package.ps1),
+ * whether it runs portable, and where ConfigureSettings looked for the game. Call once the log
+ * is open (OnInit).
+ */
+void LogStartup();
+
+/** What to tell a player whose game files weren't found, for the launch error. */
+std::string GameFilesHelp();
 
 }  // namespace nhllegacy

@@ -44,6 +44,26 @@ Requirements:
 .\out\build\win-amd64\RelWithDebInfo\nhllegacy.exe "--game_data_root=$PWD\game\extracted"
 ```
 
+With no `--game_data_root`, the game looks next to the exe: a `game` folder holding the extracted
+disc (`default.xex`), or a disc image (`.iso`).
+
+## Test builds
+
+```powershell
+pwsh -NoProfile -File .\scripts\package.ps1
+```
+
+This builds, then writes `out\package\NHLLegacyRecomp-test-<date>-<commit>` as a folder, a zip and
+a self-extracting `.exe` (7-Zip), plus a `-symbols.zip` of the PDBs to keep for crash reports. The
+package is portable (`portable.txt`: saves, logs and caches stay in its folder), carries the
+Visual C++ runtime, and includes `README-TESTERS.txt` and `Share Logs.cmd`, which zips the newest
+logs and a system summary for a bug report. Testers bring their own disc image. Every log's first
+lines name the build (`build-id.txt`), where the game files were found and the display
+settings. The package's `nhllegacy.toml` turns on `--nhllegacy.frame_log`, `audio_log` and
+`read_log`, so a shared log also shows the frame rate, late frames, how evenly frames reached the
+screen, sound underruns and the game's reads. The package also carries the shader cache built by
+this PC's runs (`cache\shaders\shareable`).
+
 `Get-Help .\scripts\setup.ps1 -Detailed` (and the same for the other scripts) lists all options. The `game/` folder and everything
 the recompiler generates are ignored by Git.
 
@@ -56,9 +76,15 @@ the recompiler generates are ignored by Git.
 | `scripts/autoplay.ps1`, `scripts/routes/` | Plays the game unattended: keyboard-as-pad routes from launch to a match, with screenshots; stops at a crash |
 | `scripts/run-matrix.ps1`, `scripts/matrix/` | Runs a route under several settings and writes a results table |
 | `scripts/smoke.ps1`, `scripts/shot-check.py`, `tests/smoke.json` | Smoke tests to run after every build: boot to the PLAY menu and Play Now to live play in the background, shots compared with local reference images (`tests/reference/`, ignored) |
+| `scripts/package.ps1`, `scripts/package/` | Makes a portable test build for testers (folder, zip and self-extracting exe; see below) |
 | `scripts/contact-sheet.ps1`, `scripts/compare-shots.ps1` | Tile a run's screenshots, or the same screenshot across runs |
 | `src/nhllegacy_settings.cpp` | The project's settings (`--nhllegacy.*`) and the SDK defaults the game needs |
-| `src/nhllegacy_hooks.cpp` | Host replacements for recompiled functions (the free-list lock) |
+| `src/nhllegacy_hooks.cpp` | Host replacements for recompiled functions (the free-list lock, the sleeping GPU wait, 60 fps in the game's 30 fps scenes) |
+| `src/nhllegacy_frametime.cpp`, `src/nhllegacy_display.cpp`, `src/nhllegacy_vblank.cpp` | Frame timing log (`frame_log`), the fullscreen refresh rate (`refresh_rate`), and the guest vblank locked to the display (`vblank_lock`) |
+| `src/nhllegacy_vp6.cpp` | VP6 movie checks against ffmpeg, and which movies are playing (full-screen ones keep 30 fps) |
+| `src/nhllegacy_menu.cpp` | The F1 settings menu (also Back+Start held 1 s): the player's short list of SDK and game settings, saved to the config file, drawn with Dock UI; `menu_script` tests it without a person |
+| `patches/rexglue-sdk-0.13` | SDK patches the game uses when present: the overlay backdrop blur (frosted glass), right fast readback, an audio dump for diagnostics. How to build the patched SDK is in its README |
+| `thirdparty/dock-ui` | Dock UI, our recomps' shared liquid-glass look (a submodule: `git submodule update --init`); the menu uses its core |
 | `ROADMAP.md` | Milestones to 1.0, with the PC features and how each is tested |
 | `docs/LOG.md` | Development log: findings, fixes and what's open |
 | `docs/SPIKE.md` | The M0 spike: checklist, measurements, the go decision and its log |

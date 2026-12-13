@@ -217,7 +217,9 @@ def check(test, d, a):
             rows.append(f'| {name} | {spec["mode"]} | - | FAIL: size {imgs[0].shape[1]}x{imgs[0].shape[0]} |')
             fails.append(name); continue
         if spec['mode'] == 'exact':
+            # The ignore rectangles as smoke.json has them now, so widening one needs no rebuild.
             mask = np.load(os.path.join(refdir, f'{name}-mask.npy'))
+            mask = mask | ignore_mask(ref.shape, spec.get('ignore'))
             maymove = np.load(os.path.join(refdir, f'{name}-maymove.npy'))
             per = [block_mean(np.abs(i - ref)) for i in imgs]
             blocks = np.minimum.reduce(per)

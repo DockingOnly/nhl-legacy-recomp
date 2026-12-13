@@ -36,7 +36,7 @@ A full game of hockey on the fast path, from launch to the final whistle.
 
 **Status** (details in [docs/LOG.md](docs/LOG.md)):
 - [x] Match renders on `rtv`, launch to live play, controller or scripted.
-- [x] Equipment colours: GPU readback (`readback_resolve=full`), on by default.
+- [x] Equipment colours: GPU readback, on by default (`readback_resolve=fast` since 2026-12-12; was `full`).
 - [x] Live-play crashes: the recompiled free-list pop could hand one job to two threads (ABA).
       A free-list lock is on by default.
 - [x] Runs with no command-line flags (title defaults in `src/nhllegacy_settings.cpp`).
@@ -75,29 +75,47 @@ Everything the game shows and plays is right, in every offline mode.
       place of the boot logo (`scripts/vp6-replace.ps1`). Within 5 of ffmpeg everywhere, except
       the float IDCT's drift in one chroma block of the attract video (max 10, explained in the
       log). The third decoder (player B) never opens offline.
-- [ ] Loading-screen crash (found 2026-12-10): A on the Play Now loading screen, MTL at NYR, read
-      a null result from a request that finished with none. `--nhllegacy.load_poll_fix` (on)
-      reports it as failed, which the game already handles: 8 of 8 runs clean. Left: compare
-      with the console in Canary.
+- [x] Loading-screen crash (found 2026-12-10, cause found 2026-12-11): A on the Play Now loading
+      screen, MTL at NYR, read a null result from a request that finished with none. The
+      requests were cancelled because GlobalPP, the game's general heap, ran out: file reads are
+      a memory copy here, so the loader reads a match's files far faster than the workers turn
+      them into textures. `--nhllegacy.read_mbps` (default 60) paces reads like the console's
+      drive: 3 of 3 runs clean even with `--nhllegacy.load_poll_fix` off, and no cancelled
+      request. The poll fix stays on as a safety net.
 - [x] Fonts: 50 cold launches, 50 clean (2026-12-07). `scripts/matrix/fonts.psd1` boots to the
       PLAY menu 50 times (`run-matrix.ps1 -Background`, about 90 minutes) and
       `scripts/font-check.py` compares each launch's five text screens with the others. No
       garbage glyph on any screen: the existing port's glyph race doesn't show on SDK 0.13, like
       its VP6 corruption.
-- [ ] Audio.
-- [ ] All offline modes (started 2026-12-10): every menu mapped; every online item shows a clear
-      sign-in message and returns to the main menu (no hang). `scripts/modes.ps1` runs one
-      route per mode in the background: Play Now, NHL 94, Battle for the Cup and Winter Classic
-      reach live play; the other seven get through their setup and their routes are being
-      finished. Found: Winter Classic sometimes stops on the game's own out-of-memory break
-      (its 232 MB video heap full while the match loads), likely the same shortage as the
-      loading-screen crash below.
+- [ ] Audio (measured 2026-12-11; listening left): `--nhllegacy.audio_log` samples the mix
+      every 5 s. Across all ten mode routes (708 samples, about an hour), one stream, its queue
+      full (6-8 of 8), latency 42.5-42.7 ms, no refused frames, and underruns only in a launch's
+      first 5 s, before the game starts its audio. Crackle, sync and levels need a listener
+      ([docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)).
+- [ ] All offline modes (started 2026-12-10): every mode reaches live play (2026-12-11, full pass
+      in [docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)): Play Now, NHL 94, Winter Classic, Moments
+      Live, Training (Free Skate), Season, Be a GM, Live the Life, Battle for the Cup, Playoffs
+      and Tournament. `scripts/modes.ps1` runs one route per mode in the background. Season, Be a
+      GM and Tournament sim the calendar to their first game day. Every online item shows a clear
+      sign-in message and returns to the main menu (no hang). Winter Classic's out-of-memory
+      break was GlobalPP running out during the load, fixed by the read limit above. Live the
+      Life's Create Pro stalled after "Apply Changes and Continue": a screenshot message race,
+      fixed by `--nhllegacy.createpro_fix` (on by default; `mode-create-pro.txt` reaches a match
+      through it). Left: a person playing a full game through to the save, and confirming where
+      a created pro is played from.
 - [x] Test suite (2026-12-08): `scripts/smoke.ps1` runs two background tests, about 7 minutes,
       with the PC in use: boot to the PLAY menu (five screens compared block by block) and Play
       Now to live play (lineups and 24 s of play compared loosely, failing on a blank, black or
       frozen picture). Shots are checked against local reference images (`tests/reference/`,
       not in git) by `scripts/shot-check.py`; planted faults (scrambled menu text, a black
       screen, a black rink, a frozen game) all fail. Run it after every build.
+- [x] Test builds (2026-12-11): `scripts/package.ps1` makes a portable package for testers in
+      `out\package\`, as a folder, a zip and one self-extracting exe, with the Visual C++
+      runtime beside the game so nothing needs installing. `portable.txt` keeps saves, logs and
+      caches in the folder; the game finds a disc image or a `game` folder next to the exe; each
+      log names its build. `Share Logs.cmd` zips the newest logs and a system summary, with the
+      Windows user and PC names removed, for bug reports. The PDBs go in a separate symbols zip
+      that stays here, for reading crash reports.
 
 - **VP6 video:** every movie the game can play offline decodes without corruption, checked frame
   by frame against ffmpeg (the existing port's corrupt videos). Any bug found is fixed at its
@@ -119,12 +137,36 @@ Everything the game shows and plays is right, in every offline mode.
 Hockey is fast, so stutter is the first thing players notice. This milestone is about frame
 timing, not just frame rate.
 
+**Status** (started 2026-12-12; details in [docs/LOG.md](docs/LOG.md)):
+- [x] Measure: `--nhllegacy.frame_log` logs the game's frames, the guest vblank, the presents,
+      the refreshes each frame stayed on screen (DXGI frame statistics) and CPU per thread. On
+      in the test package. Live play is 60 fps, and replays and cutscenes 30, by the game's
+      choice. One present per game frame. Present-to-screen time per period (2026-12-13).
+- [x] 60 fps in cutscenes, replays, menus and the match intro (`--nhllegacy.force_60fps`, on by
+      default, Performance > Frame rate): animation follows the clock, checked shot for shot.
+      Full-screen movies keep the game's 30 (2026-12-13).
+- [x] The render thread no longer spins a core while it waits for the GPU
+      (`--nhllegacy.gpu_wait_sleep`): about 180% of a core down to about 105%.
+- [x] Even pacing in fullscreen on 144/165 Hz displays: `--nhllegacy.refresh_rate=auto` runs
+      them at 120 Hz, so every frame shows for exactly 2 refreshes (measured). It first watches
+      the first 120 frames and leaves a VRR display (G-Sync/FreeSync) alone: frames on fixed
+      refreshes are told apart from frames the display waited for (VRR side not yet seen live).
+- [x] GPU readback without waiting (`readback_resolve=fast`): live play uncapped from 79 to
+      128 fps on an RTX 4080, equipment colours unchanged. `scripts/routes/bench-match.txt` and
+      `scripts/bench-summary.py` measure it.
+- [x] Lock the guest vblank to the display (`--nhllegacy.vblank_lock`, on by default): in
+      fullscreen at 60 Hz, present-to-screen went from a median 14 ms (up to 37, drifting) to a
+      steady 2.1 ms; phase error under 1 ms. It stands down on VRR displays (frames on one
+      refresh each in a 120 Hz mode) and on rates not near a multiple of 60 (2026-12-13).
+- [ ] Testers' logs from the new build; the 10-minute PresentMon check on a mid-range GPU.
+
 - Measure the game's real update rate in matches and menus (it may differ between them) and
   present exactly one frame per game frame, at even intervals.
 - Frame pacing modes: vsync, VRR (G-Sync/FreeSync) with a frame cap just under the refresh rate,
   and an uncapped mode for benchmarking.
 - **Shader stutter:** asynchronous shader compilation plus a persistent pipeline cache, and an
-  optional pre-warm on first launch so the first match doesn't hitch.
+  optional pre-warm on first launch so the first match doesn't hitch. (The test package ships the
+  shader cache from the mode routes since 2026-12-13.)
 - Lower input latency: present as soon as a frame is ready, with no extra queued frames.
 - An on-screen performance overlay (fps, frame time graph, GPU time) behind a hotkey.
 - **Done when:** in a 10-minute match on a mid-range GPU (RTX 3060 / RX 6600 class) with vsync,
@@ -132,6 +174,23 @@ timing, not just frame rate.
   frame rate, and PresentMon agrees with the in-game counter.
 
 ## M4: PC features (3–4 weeks)
+
+**Status** (started 2026-12-12):
+- [x] One settings menu, F1 or Back+Start held 1 s (`src/nhllegacy_menu.cpp`): Display (window
+      mode, display, window size, 16:9 or fill, refresh rate, frame counter), Graphics (render
+      resolution 1x-3x, FXAA, anisotropic filtering), Performance, Audio (volume, mute), Controls
+      (vibration, dead zones, keyboard and mouse) and Diagnostics (logs). Keyboard, mouse and
+      controller drive it the same way; changes save to the config file at once. Checked with
+      `menu_script` (scripted pad presses) and window captures.
+- [x] The menu is drawn with Dock UI (`thirdparty/dock-ui`, our shared liquid-glass look): a tab
+      per section, glass rows, pad or keyboard hints. Core layer only; its achievements panel and
+      toasts need its ReX layer ported to this SDK first.
+- [x] Frosted glass: Dock UI's SDK backdrop-blur patch ported to SDK 0.13
+      (`patches/rexglue-sdk-0.13`); test builds ship the patched SDK. D3D12 only.
+- [ ] A person with a controller: the XInput feed inside the menu and the Back+Start chord are
+      untested (the test runs have no pad).
+- [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
+      per channel (the SDK has one gain), achievements, save import.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings

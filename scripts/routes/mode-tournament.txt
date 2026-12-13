@@ -4,7 +4,9 @@ wait 65
 press start
 wait 8
 press a
-wait 8
+# The main menu takes longer to appear the more saves there are (about 9 s with the ~20 the
+# mode runs leave); a press before it is ignored.
+wait 14
 press a
 wait 8
 shot 00-play
@@ -45,33 +47,51 @@ shot 05-save
 press start
 wait 8
 shot 05-named
-# Map the calendar's way out: B, then Start, then the menu it opens.
-press b
-wait 4
-shot 6-b01
-press start
-wait 4
-shot 6-s01
-press down
-wait 4
-shot 6-m01
-press down
-wait 4
-shot 6-m02
-press down
-wait 4
-shot 6-m03
-press down
-wait 4
-shot 6-m04
-press down
-wait 4
-shot 6-m05
-press down
-wait 4
-shot 6-m06
+# Play Next Game is greyed out with no game today: August 1, first game Wednesday August 2. The Game Menu is open on
+# Calendar (A). Right 1 to the first game day; A asks "Simulate up to this day / Cancel" (on
+# Cancel): up, A. A on the day then asks "Play Game / Sim Game / Cancel" (on Cancel): up 2, A.
+# Then, as in Playoffs: Select Jerseys, Game Settings and Starting Lineups (slow to open: A on
+# Advance starts the load). Spare As are harmless on the loading screen.
+press a
+wait 8
+shot 6-cal
+press right 1
+wait 3
+shot 6-day
+press a
+wait 6
+shot 6-sim
+press up
+wait 2
+press a
+wait 15
+shot 6-simmed
+press a
+wait 6
+shot 6-play
+press up 2
+wait 2
+press a
+wait 10
+shot 6-a01
+press a
+wait 10
+shot 6-a02
+press a
+wait 10
+shot 6-a03
+press a
+wait 15
+shot 6-a04
+press a
+wait 15
+shot 6-a05
+press a
+wait 15
+shot 6-a06
+press a
 # Loads take up to about a minute; Start before "Press START" shows is ignored.
-wait 75
+wait 60
 shot 7-load
 press start
 wait 6

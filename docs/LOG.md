@@ -585,3 +585,544 @@ not a blank render target.
   difference in how much the recomp keeps resident), starting from the game's video allocator
   (`sub_828A10C8`) and its category heap (`sub_82E53E80`); log VideoNL use over a Play Now and a
   Winter Classic load. Then run the rewritten mode routes.
+- **Winter Classic's out-of-memory break found and fixed (2026-12-11): file reads were too fast.**
+  `--nhllegacy.heap_log` (new, off by default) tracks the game's heaps: every allocation goes
+  through `sub_827136F8` (heap object, size), with the category and name noted from
+  `sub_82E53E80` (size, category, name) and `sub_828A10C8`, and frees through `sub_82714390`;
+  it logs live totals, the live blocks by category and by name and caller at each 16 MB high,
+  and the heap object at a failure.
+  - The failing request is always the same: 176,425 bytes from the D3D runtime creating a
+    resource (`sub_83069300`, attributes `24830000`, called from a job worker). Its attributes
+    have no physical bit, so the "VIDEO" heap object's VideoNL allocator (`sub_828A63B8`, which
+    only takes flag 0x10) refuses it and it is served from **GlobalPP** (`A33D0080-ADED0000`,
+    171 MB, the game's general heap). VideoNL was never full (172-195 MB of 222 at the
+    failures, with other threads still allocating).
+  - At a failure GlobalPP holds 56 MB of `rendering/*.rx2` texture files (400 blocks) and the
+    loader's read buffers (`824A21C4`, `824A09F4`), against 12 MB (163 blocks) at the same point
+    of a load that passes: the loader had read most of the match's files before the workers
+    turned them into textures. On the console a read takes real time; here it is a memory copy.
+  - `--nhllegacy.read_mbps` (`NtReadFile`/`NtReadFileScatter` override, one shared budget, reads
+    keep their order) tests that. Winter Classic match loads, same route: unlimited 7 of 13
+    crashed (today's baseline 1/3, thread priorities and affinities honoured 1/3, earlier runs
+    5/7), and the load poll fix fired in nearly all; at 30 MB/s 7/7, 60 MB/s 5/5 and 120 MB/s
+    5/5 loaded to live play with **no crash and no cancelled request**. Default now 60 MB/s
+    (half the highest rate tested; a match load reads about 67 MB, so it costs about a second).
+    Captures: `captures/wcx-*-20261211.md`, `captures/heap-20261211-*.md`.
+  - So the "cancelled" load requests (status 6) that `load_poll_fix` handles are the same
+    shortage; the fix stays on as a safety net.
+  - Honouring the game's thread priorities and affinities
+    (`--runtime.ignore_thread_priorities=false`, `--runtime.ignore_thread_affinities=false`)
+    changed nothing (1/3 crashed).
+  - Route: `mode-winter-classic.txt` sometimes left the pad in the middle (Select Teams opens
+    2-25 s after its A press, and presses before that are lost), so those runs never loaded.
+    It now presses right every 3 s across that window; right does nothing on the venue screen.
+  - Checks with the 60 MB/s default: `scripts/smoke.ps1` passes (boot, match); the MTL at NYR
+    loading-screen route (`crash-mtl-at-nyr.txt`), which crashed every time without the poll
+    fix, ran 3 of 3 clean with `--nhllegacy.load_poll_fix=false` and no null-handle poll
+    (`captures/crash-nyr-throttle-20261211.md`).
+- **Fourth pass over the seven rewritten mode routes** (`captures/modes-20261211-d.md`, with the
+  60 MB/s read limit; no crash or warning in any): Training reaches Free Skate and Moments Live
+  reaches live play. Tournament reaches Tournament Central; its Game Menu is Calendar, Coaching
+  Options, Stats Central, EA Sports Media Hub, Customize, Quit Tournament. Be a GM reaches the Be
+  a GM Hub (Montreal, September 2015); Game Menu: GM Tracker, Calendar, GM Options, Coaching
+  Options, Stats Central, EA Sports Media Hub, Customize, Quit Be a GM. Playoffs and Season
+  had one screen more than their routes: Begin Mode asks "Are you sure you want to advance?"
+  (A = Yes), then the save list (A on "Create new ..."), then the name keyboard (Start = Done);
+  with the extra A (`captures/modes-20261211-e.md`) Season reaches Season Mode Central (Game
+  Menu from Calendar to Quit Season Mode). Playoffs goes hub (Play Next Game), Select Jerseys,
+  Game Settings, Starting Lineups (slow to open: A on Advance) to the load; with 15 s per screen
+  and a spare A it **reaches live play** (`captures/modes-20261211-h.md`, Stanley Cup Playoffs,
+  Jets at Ducks). Live the Life still loops in Create Pro:
+  "Apply Changes and Continue" returns to the editor; RB/LB rotate the player, up and Y do
+  nothing, the tabs switch with LT/RT (Player Info, Appearance, Customization, Equipment, and
+  round again), A on Equipment opens Select Stick and B leaves it without the dialog
+  (`scripts/routes/explore-ltl-editor.txt`). The way out of Create Pro is still unknown.
+- **Live the Life's Create Pro stalls** (2026-12-11; `scripts/routes/explore-ltl-stall.txt`
+  holds the stall): after B > "Apply Changes and Continue" the editor stays on Create Player /
+  Equipment with no player model, and B, A and Start do nothing for minutes. Not a hang: the game
+  presents every frame (30 fps), reads only its background trickle, makes no Xam call (with
+  `--log.categories.xam=debug`), and the four load requests Apply starts all finish within a
+  second (`--nhllegacy.load_poll_log=true`). A non-invasive cdb attach (`cdbX64 -pv`) first
+  showed the GPU in a WAIT_REG_MEM and the render thread waiting for ring space; that turned out
+  to be the ordinary per-frame wait. Every swap is a blocking one: the game's D3D swap
+  (`sub_827F0F38`, no front buffer) sets SCRATCH_REG1, raises an interrupt whose callback
+  (`sub_827F0D88`) queues the swap for two vblanks on, and the vblank handler (`sub_827F0C58`)
+  clears the word that releases the GPU. `--nhllegacy.swap_log` (off by default) logs that
+  cycle; it ran normally through the whole stall. The cause is still unknown, and the route no
+  longer needs the editor (below).
+- **Live the Life without the editor:** the New Pro menu (Create Pro, Live the Life, Be a NHL
+  Pro, Be a CHL Pro) has a Live the Life item that starts with a ready-made pro (Riley
+  Reinhart, centre, Montreal): Start in the NHL, Player Bio, Season Expectations, Quick
+  Settings, the save list and the name keyboard, Player Growth, the "New to Be A Pro" pages, the
+  GM's Office (B only), an endorsement offer, the Likeability Summary, a billboard, a
+  three-question pre-game interview and the Coach's Office (B only) lead to Be a Pro Central,
+  with a preseason game that day (Ottawa at Montreal): Start opens the Game Menu on Play Next
+  Game. The two pick-a-pro lists (Be a NHL Pro, Be a CHL Pro) didn't take A.
+- **Playing from the career calendars:** Season, Tournament and Be a GM start a few days before
+  their first game, so Play Next Game is greyed out (and up from Calendar wraps to Quit). The
+  Game Menu is already open when the save's name keyboard closes. Calendar (A), right to the
+  first game day, A: "Simulate up to this day / Cancel" (on Cancel: up, A); then A on the day:
+  "Play Game / Sim Game / Cancel" (on Cancel: up 2, A). Be a GM shows two messages after the
+  simulation (you are now the GM; the salary cap). Season (Ducks vs Sharks), Tournament (Canada
+  vs Germany) and Be a GM (Senators at Canadiens) **reach live play** (`captures/modes-20261211-l.md`,
+  `-n.md`).
+- **Audio, measured** (`--nhllegacy.audio_log`, off by default: the SDK mix's stats every 5 s):
+  one stream, its queue full (8 frames) and about 42.6 ms from submit to the device in every
+  sample, menus and matches alike. Underruns (a period with nothing queued, heard as a gap) only
+  in the first 5 s, while the stream opens at boot (66 and 92), then none: 0 in 87 and 69
+  samples of Be a GM and Live the Life, and no refused frame. Every launch also logs "XMA: Write
+  to unknown register (0601)", which the SDK notes as a harmless write around each context
+  lock, and a failed open of `D:\(null)\cacheaudio.big` after `cache:\` fails (probably the
+  game's optional audio cache on the hard drive's cache partition; nothing seems to miss it). Crackle, sync and levels still
+  need a listener.
+- **Every offline mode reaches a match** (2026-12-11, `captures/modes-20261211-final.md`, checklist
+  in `docs/M2-CHECKLIST.md`). All ten mode routes ran in one background pass with
+  `--nhllegacy.audio_log=true`. All finished without a crash and nine ended in play. Playoffs
+  ended on its Starting Lineups screen: a dropped press put Select Jerseys at 6-a04, so Game
+  Settings never got its A. Two spare As fixed it (A does nothing once the load has started),
+  and the rerun reached play (`20261211-133605-mode-playoffs`). Live the Life's last shots are
+  Be a Pro's bench view with play-by-play to 18:58 of the 1st: the game is under way. Audio:
+  708 samples, with underruns only in each launch's first 5 s.
+- **Boot smoke test failed on the main menu** (2026-12-11), 4 of 4 runs and the same every
+  time; a run at 01:17 the same day had passed. The differences are menu content, not
+  rendering faults:
+  - A light glint on the arena rig. Its brightness over the rig was 58.4 in all 50 runs of
+    12-07, 59.5 at 01:17 and 63.6 in today's runs. It is steady within a day, and the same with
+    the read limit off and with the swap hooks compiled out. Not ruled out: the saves. Every
+    mode route makes a new career save in `%APPDATA%\NHLLegacyRecomp` (83 files by 13:38), and
+    the menu may react to them.
+  - The featured text's page count, 1/2 in the reference against 1/1 now.
+  - The EATRAX song title, a random track.
+
+  These are now ignore regions in `tests/smoke.json`, and `tests/reference/boot` was rebuilt
+  from the same 53 runs. Today's five boot captures pass, with their worst block at 8.4
+  against a limit of 12. The menu items are still compared.
+- **Create Pro's stall found and fixed** (2026-12-11; `--nhllegacy.createpro_fix`, on by
+  default). "Apply Changes and Continue" calls ION_CreatePlayer's SubmitPlayer once. That saves
+  the pro synchronously, and then the editor takes the pro's hockey card pictures before it
+  closes. The UI (the Creation Zone helper script, `boot.big`) is told through
+  `_global.OnScreenShotComplete`, and that message never came.
+  - **The screenshot.** `HockeyCardScreenshotProcedure` (`sub_8363D750`) runs on the render
+    thread as a per-frame state machine: a stage at +12 (2, then 8) and a step at +1472. It
+    starts a stage only while the screenshot manager's ready byte (+10) is set.
+  - **The messages.** The manager (`sub_8363E548`) takes its commands from the game's
+    `ScreenshotMsg` channel: 0 starts a stage, 5 sets ready, 6 clears it. Each thread that
+    listens gets its own copy of a message.
+  - **The race.** When stage 2 finishes, the render thread posts "stage 2 done" (8/2). The Be a
+    Pro handler (`sub_82AA4F88`, main thread) answers with ready (5/14) and "take stage 8"
+    (0/8). The Create Player camera's handler (`sub_8336EF90`, render thread) answers any
+    "stage 2-7 done" with not ready (6/14). The render thread drains its queue only after its
+    vblank wait, a frame later than the main thread, so the camera's not ready arrives last and
+    stage 8 waits forever.
+  - **Why nothing undoes it.** The camera's own update (`sub_8336F070`), which posts ready
+    when its photo is framed, never runs in Create Pro: the camera state (+304 of
+    `[0x83C31EAC]`) stays 0 (idle), and only states 4-7 belong to a photo.
+  - **The fix.** It drops the idle camera's not ready, so both stages finish (stage 8 in half a
+    second). The editor then saves (ProgressSaveFlow), checks the name (FilterProName) and
+    returns to the New Pro > Create Pro position list.
+  - **Verified.** `scripts/routes/mode-create-pro.txt` creates a centre, applies, goes back to
+    New Pro and follows the Live the Life route to Be a Pro Central and a preseason game
+    (Ottawa at Montreal), with play-by-play in the 1st (`20261211-170123-explore-createpro-ltl`).
+  - **Not settled.** Live the Life's Player Bio still shows the ready-made Riley Reinhart, and
+    the Be a NHL Pro list (Pick an NHL Pro: League, Organization, Position, Overall; Y switches
+    to the player list) shows real players by team. Where a created pro is played from, and
+    whether the console also goes back to the position list after Apply, needs a person who
+    knows the game.
+  - **Tools.**
+    - `--nhllegacy.createpro_log=true` logs the UI's native calls by name, every ION_CreatePlayer
+      call, the picture procedure's stages, the manager's commands and the camera's messages.
+    - `--nhllegacy.sample_seconds=N` (`src/nhllegacy_sampler.cpp`) samples every thread's stack
+      500 times a second and logs the most frequent guest call chains every N seconds.
+    - The stall route `scripts/routes/explore-ltl-stall.txt` still reproduces it with
+      `--nhllegacy.createpro_fix=false`.
+- **Tidy-up after Create Pro** (2026-12-11). The investigation's hooks are gone: the Create
+  Player adapter's 27 methods, the UI thread's call counters, SubmitPlayer's body, the commit
+  and roster calls, the Be a Pro message handler, the camera's update and ResolveBackBuffer.
+  What stays, behind `--nhllegacy.createpro_log`: the UI's native calls by name,
+  ION_CreatePlayer's calls, the picture stages, the manager's commands and the camera's
+  messages. Unused route `explore-ltl-chain.txt` removed.
+- **First test build** (2026-12-11, `scripts/package.ps1`,
+  `out\package\NHLLegacyRecomp-test-20261211-3da44feb-dirty`).
+  - **Contents.** The RelWithDebInfo exe and the SDK's DLLs, plus the Visual C++ 14.52 runtime
+    copied beside them: the exe and every SDK DLL import VCRUNTIME140, VCRUNTIME140_1, MSVCP140
+    and MSVCP140_ATOMIC_WAIT, so a PC without the redistributable couldn't start it. Also the
+    licenses (the project's, ReXGlue's and its third-party components').
+  - **Sizes.** 137 MB unpacked, a 45 MB zip, and a 26 MB self-extracting exe that unpacks the
+    folder. The SDK ships only DLLs with import libs, so one exe with nothing beside it isn't
+    possible without building the SDK statically.
+  - **New in the game.**
+    - Portable mode: `portable.txt` next to the exe leaves `app.user_root` at the SDK default
+      (`<exe>/user`).
+    - A default game location: a `game` folder with `default.xex`, or a `.iso` next to the exe
+      or in `game`.
+    - A startup log line naming the build (`build-id.txt`, written by the package script).
+    - A launch error that says where to put the game files.
+  - **Checked.** The self-extracting exe was unpacked silently (`-y -o<dir>`) and the disc
+    image hard-linked beside it. Run with `scripts/autoplay.ps1 -GameExe <exe> -AutoGameRoot`, it
+    found the image, booted from it (the SDK reads the .iso directly) to the title screen, the
+    autosave notice and the first-run question, and kept its save, logs and shader cache in its
+    own folder (`captures/20261211-175821-pkg-iso`).
+  - **Share Logs.** `Share Logs.cmd` ran under Windows PowerShell 5.1 and made a zip with the
+    log, the settings, the build id and a system summary (Windows, CPU, memory, GPU and driver,
+    gamepads). None of the files names the Windows user or the PC.
+
+
+## 2026-12-12: Frame pacing (M3)
+
+Testers (RTX 4070 Ti and RTX 3070) reported frame pacing problems, rubber banding and generally
+poor performance. Nothing could be measured from inside the game, so the first step was a
+recorder.
+
+- **`--nhllegacy.frame_log`** (`src/nhllegacy_frametime.cpp`; off in the build, on in the test
+  package's `nhllegacy.toml`). Every 5 s it logs:
+  - the game's frames (its blocking swap, `sub_827F0F38`);
+  - the guest vblank (`sub_827F0C58`);
+  - the host presents (the `IDXGISwapChain` vtable in dxgi.dll is patched for Present and
+    Present1, found from a throwaway D3D12 swap chain);
+  - what reached the screen: DXGI frame statistics give each displayed present's refresh, so
+    the log counts how many refreshes each frame stayed up;
+  - how long the render thread waited for the GPU (`sub_827EDAB0`, the ring-buffer wait);
+  - CPU per thread (`GetThreadTimes`, with the SDK's thread names).
+
+  Once a minute, and at a normal exit, it also logs a session line: periods at 60 and 30 fps,
+  late frames, and the refresh histogram. `--nhllegacy.frame_csv=<file>` writes every event.
+  The swap chain's description is logged once.
+- **`autoplay.ps1 -Background -Visible`.** A minimized window skips its presents, so pacing needs
+  the window on screen. `-Visible` sends it behind other windows instead of minimizing it. The
+  route still runs inside the game.
+
+What it showed (match.txt, RTX 4080, Ryzen 7 9800X3D, 4K 144 Hz display):
+- **The game itself is steady.**
+  - Live play runs at 60 fps. Goals, replays, cutscenes and the pre-game run at 30 fps, as
+    the game chooses (swap interval 1 or 2), not because it can't keep up.
+  - In live play no frame was over 1.5x the median; p99 was about 18 ms.
+  - The guest vblank is a steady 60 Hz (p99 17.4 ms).
+  - Every game frame gets exactly one present.
+  - The only long frames, 80–150 ms, are at the scene change into the pre-game, with an empty
+    shader cache or a full one alike. Shader compiling is already asynchronous
+    (`gpu.xenos.async_shader_compilation=true`).
+- **Headroom.**
+  - The render thread waits for the GPU 93% of the time.
+  - The game's main thread uses about 12% of a core, the SDK's GPU command thread about 30%.
+  - A 2x2 resolution scale changed nothing.
+  - So on this PC neither the CPU nor the GPU limits the frame rate.
+- **The render thread spins a whole core.** It sat at 98–100% CPU even at 30 fps. The D3D
+  runtime's GPU waits call `sub_827E2BC8` in a loop: 32 `db16cyc` no-ops, then a hang check. On
+  the console that's an idle hardware thread; here it's a host core at 100%, which on a smaller
+  CPU competes with the threads that do the work.
+- **The display judders.**
+  - The SDK presents with sync interval 1 and no tearing flag. The swap chain is flip-discard,
+    3 buffers, created with ALLOW_TEARING.
+  - At 144 Hz without VRR, a 60 fps frame stays up for 2 or 3 refreshes: 13.9 or 20.8 ms, about
+    110 and 85 times in each 5 s. 30 fps scenes alternate between 4 and 5 refreshes.
+  - That uneven motion is the most likely cause of the reported judder and rubber banding on
+    144/165 Hz displays. Not checked on a tester's PC yet.
+
+Changes:
+- **`--nhllegacy.gpu_wait_sleep`** (default on). A hook on `sub_827E2BC8` backs off:
+  - 50 µs of `pause`;
+  - then `SwitchToThread` up to 300 µs;
+  - then 250 µs sleeps on a high-resolution waitable timer.
+
+  A gap of over 1 ms between calls starts a new wait. All seven callers are D3D GPU waits.
+  Results:
+  - The render thread went from 100% of a core to about 10%.
+  - The whole game went from about 180% of a core to about 105%.
+  - Live play stayed at 60 fps with the same p99 (`captures/20261212-085431-perf-sleep`).
+- **`--nhllegacy.refresh_rate`** (default `auto`, `src/nhllegacy_display.cpp`).
+  - In fullscreen, a display whose rate isn't a multiple of 60 is switched to the same
+    resolution at the highest multiple of 60 below its rate. Whole rates (120) come before
+    119.88. The switch happens when the title launches.
+  - The change is `ChangeDisplaySettingsEx(CDS_FULLSCREEN)`: temporary. Windows restores the
+    desktop mode when the process exits, even when it's killed, and `OnShutdown` restores it
+    sooner.
+  - `off` leaves the display alone; a number forces that rate.
+  - Result at 144 → 120 Hz (`captures/20261212-090118-perf-120hz`): every 60 fps frame stayed
+    up exactly 2 refreshes (16.67 ms on screen, p99 = max = 16.67 ms) and every 30 fps frame
+    exactly 4. The desktop was back at 144 Hz afterwards.
+- **Startup lines** for tester logs: the display settings (fullscreen, exclusive, monitor,
+  vsync, frame limit, refresh_rate), the overlay keys (F4 settings, F3 debug overlay with guest
+  fps and a frame-time graph), and the GPU settings that matter for speed.
+- **Test package.** `nhllegacy.toml` turns `frame_log` on and documents `refresh_rate` and
+  windowed mode. `README-TESTERS.txt` has a Smoothness section.
+- **Smoke test.** The boot test failed on a long EATRAX song title, a random track, that ran
+  past its ignore area and was still scrolling out on the Play menu. The area is wider and now
+  on both shots. `shot-check.py` now applies `smoke.json`'s ignore areas at check time as well
+  as when the reference is built, so widening one needs no rebuild.
+
+Not done:
+- VRR can't be detected from the app. With G-Sync/FreeSync on, `auto` still moves a 144 Hz
+  display to 120 Hz, which is harmless. In a window there's no switch, so 144 Hz still judders
+  without windowed VRR.
+- The guest vblank isn't locked to the display. At exactly 120 Hz the 60 Hz timer drifts
+  slowly against it; over a 5-minute run no frame slipped. A 59.94/119.88 Hz display (common
+  on TVs) would repeat a frame about every 17 s; matching `gpu.vblank_rate` to the display's
+  exact rate would fix that.
+- No tester has run this yet. Their CPUs are unknown, and the logs from the next test build
+  will show their frame and thread numbers.
+
+Checks after the changes: all 11 offline-mode routes still reach their match with `gpu_wait_sleep` on
+(captures/mode-20261212-092200.md). Each run used 60-93% of one core in total, against about 180%
+before; 1-3% of game frames were late, nearly all at the pre-game scene change (worst about 175 ms).
+Test build `NHLLegacyRecomp-test-20261212-3da44feb-dirty` was cut with `frame_log = true` and
+`refresh_rate = 'auto'` in its nhllegacy.toml.
+
+### VRR detection for refresh_rate=auto
+
+Testers unfamiliar with PCs shouldn't have to turn the refresh switch off for G-Sync. Windows has
+no call that says whether VRR is active (NVAPI and AMD's ADL each cover one vendor), so `auto`
+now measures instead: the present hook (shared with the frame recorder, patched once) reads each
+present's frame statistics, and for consecutive presents divides the time between them by the
+refreshes between them. On a fixed-rate display that is the refresh period (6.94 ms at 144 Hz)
+within 0.1 ms; with VRR a refresh lasts as long as the game's frame (16.7 or 33.3 ms). After 120
+frames: 90% or more on the period → switch (on its own thread, not the presenting one); 20% or
+less → VRR, left alone; in between it keeps watching up to 1800 frames, then leaves the display.
+A number for refresh_rate still switches at once.
+
+- Replayed on the saved CSVs: the 144 Hz run is 100% on the 6.94 ms period, the 120 Hz run 100%
+  on 8.33 and 0% on 6.94, so the two cases don't overlap.
+- Live, fullscreen on this PC (captures/20261212-105400-perf-vrrprobe): "100% of 120 frames went
+  out on its fixed 6.94 ms refreshes (no VRR)", switched to 120 Hz in the first 5 s; afterwards
+  every 30 fps frame stayed up 4 refreshes. Desktop back at 143.9 Hz after.
+- Not seen: a display with VRR active, here or on a tester's PC. If the game misjudges one as
+  fixed, the cost is a needless switch to 120 Hz, which VRR still handles.
+
+### Overall performance: readback_resolve fast
+
+To see the headroom rather than the 60 fps the game paces itself to, `--gpu.vblank_rate=240`
+lets the game take a new frame every 4.2 ms. `scripts/routes/bench-match.txt` (Play Now, then
+about 3 minutes of live play) and `scripts/bench-summary.py` (frame rate per 5 s report and a
+summary of the live play) compare runs. All on this PC (RTX 4080, 9800X3D), 1280x720 window.
+
+| Run | Live play, uncapped | Render thread waiting for the GPU | Capture |
+|---|---|---|---|
+| `readback_resolve=full` (the old default) | 78.8 fps, slowest 5 s 60.9 | 91% | 20261212-105816-bench-full240 |
+| `readback_resolve=fast` | 127.5 fps, slowest 118.3 | 83% | 20261212-110533-bench-fast240 |
+| fast, `readback_memexport=false` | 125.9 fps | 84% | 20261212-111827-bench-nomemexp |
+| fast, 8 logical CPUs (`autoplay.ps1 -Cpus 8`) | 125.8 fps | 84% | 20261212-112525-bench-cpu8 |
+
+- `full` makes the SDK wait for the GPU at every resolve the CPU reads back, so CPU and GPU take
+  turns instead of overlapping. On this PC live play still had 25% headroom over 60 fps; a GPU
+  half as fast (RTX 3070 class) would fall under 60, which fits the testers' reports. Blur
+  (E:\Dev\blur-recomp) found the same: 7-18 fps with `full`, 30 locked with `fast`.
+- `fast` reads back the previous result without waiting. Helmets, gloves and pads keep their
+  team colours (smoke match passes; checked by eye on 2-play-04 of 20261212-111235-smoke-match).
+  Made the title default.
+- GPU 3D engine with `fast` at about 127 fps: 60-80% busy (performance counters), so about 5 ms
+  of GPU per frame here.
+- The game doesn't use memexport (no change with it off), and 8 CPU threads are enough: the
+  SDK's GPU command thread is the busiest at 55% of a core at 126 fps.
+- The SDK's other GPU defaults already favour speed (direct host resolve, submit on primary
+  buffer end, bindless, tiled shared memory); the startup log now lists every GPU setting that
+  isn't at the SDK default, plus all readback settings, so a tester's log shows them.
+
+## 2026-12-12: Settings menu (M4) and a second performance sweep
+
+**Settings menu.** `src/nhllegacy_menu.cpp` adds an overlay through the SDK's `AddOverlays`
+(F1, `ui.bind.game_settings`; or Back+Start held 1 s, read with `IInputSystem::GetState`). The
+SDK's own F4 overlay lists a few hundred settings by internal name; this is the short list a
+player needs: Display, Graphics, Performance, Audio, Controls, Diagnostics. Each row is a list of
+values, and a value may set several settings (window mode sets `ui.fullscreen` and
+`ui.fullscreen_exclusive`). Writes go to the runtime layer and `ISettingsRegistry::Save` writes
+the config file at once (it drops the file's comments). Rows whose setting the command line or
+the environment holds show "(set at launch)"; rows whose setting doesn't exist (an input driver
+not loaded) are hidden.
+
+- ImGui's navigation owns the arrows and the D-pad and clears its focus for the frame it tries a
+  sideways move, so `IsKeyPressed` on the focused row never saw left/right. The menu reads the
+  raw key state (`GetKeyData`, with typematic repeat) and applies it to the row focused last.
+- The SDK blanks pads while a menu shows and gives ImGui none, so the menu feeds the first XInput
+  pad to ImGui itself. Not tried with a real pad yet.
+- `--nhllegacy.menu_script` (debug) opens the menu and presses pad keys on a timer, through the
+  same feed; with a PrintWindow capture that worked on a window behind others (DPI-aware), it
+  checked navigation, left/right, B to close, and the save (captures/20261212-125425-menu-test).
+- `--nhllegacy.dump_settings` (debug) logs every setting with its default, range, allowed values
+  and help: the list the menu was built from.
+
+**Redrawn with Dock UI.** Before the test build went out the menu moved to Dock UI
+(`thirdparty/dock-ui`, a submodule; https://github.com/DockingOnly/dock-ui), the liquid-glass
+look our other recomps share. Only its core is linked (`dock_ui`: theme, fonts, glass card and
+chips, motion): its ReX layer (toasts, achievements panel, `dock::App`) is written against an
+older SDK's dialog API, and this game has no achievements yet.
+- One glass sheet, a tab per section (LB/RB, Tab, or click; the selected tab's chip glides), a
+  row per setting with its value in a glass well between arrows, the focused row's help under
+  the rows, and key hints in the footer that follow the pad or the keyboard, whichever was used
+  last. Restore defaults (Y, or click) asks for a second press within 3 s.
+- ImGui's navigation is off for the menu (`NoNav`): it moves its own focus from the raw key state,
+  which also ends the sideways-move trouble above.
+- This SDK gives overlays the window's real size, while Dock UI's sizes are pixels at 1080p (its
+  older SDK scaled the overlay). The menu multiplies every size by the window height over 1080
+  (at least 0.9 while the sheet fits) and draws text itself at the scaled size with Dock UI's
+  fonts (`dock::AddFonts` into `IUISystem::GetFonts()`); ImGui 1.92 bakes glyphs at that size, so
+  text stays sharp (checked at 720p and 1080p windows).
+- Without the SDK backdrop-blur patch the glass doesn't frost, and the title screen's legal text
+  read clearly through Dock UI's 62% body; the sheet uses an 86% body. Dock UI washes any tint in
+  at 22%, which turned the sheet maroon with a red accent, so the sheet's tint is the accent
+  halfway to the glass colour. The accent is red (`1.0, 0.34, 0.36`).
+- The pushed Dock UI has no `dock::AccentText` yet (the local dock-ui checkout has it, not
+  committed), so the menu has its own copy.
+- Checked with `menu_script` (new keys `y`, `lb`, `rb`): every tab, changing and restoring a
+  value, the Restore defaults prompt, closing (captures/20261212-134945-dock-menu-test and the
+  three runs after it).
+
+**Frosted glass: the SDK backdrop blur, ported to 0.13.** Dock UI's SDK patch
+(`patches/rexglue/0031`) is written for the older SDK, where the presenter lived in `src/ui/d3d12`
+with intermediate effect textures; 0.13 moved it to `src/gpu/xenos/host`, simplified it, and maps
+ImGui textures straight to `OverlayTexture` pointers. The port
+(`patches/rexglue-sdk-0.13/0001-overlay-backdrop-blur.patch`, applies to v0.13.0) keeps the patch's
+shaders (its fxc bytecode as is) and passes, and adds what 0.13 needs:
+- The game names the blur with a fixed `ImTextureID`, `rex::ui::kOverlayBackdropTexture` (odd, so
+  never a texture's address); `ImGuiOverlay` turns it into the drawer's backdrop texture.
+- Availability travels by virtual calls only (`IOverlayRenderer::IsOverlayBackdropAvailable` ->
+  `UISystem` -> `IUISystem::IsOverlayBackdropAvailable`), so no new DLL exports.
+- The patched SDK is built in its own clone and install (`E:\Dev\rexglue-sdk-0.13-blur`); the stock
+  SDK and its source tree are untouched. The game's build points at it with `CMAKE_PREFIX_PATH`;
+  built with the stock SDK the game has no `REX_UI_HAS_BACKDROP_BLUR` and draws the glass as before.
+- With the blur Dock UI thins the glass's smoke; over the bright title screen that left dim text
+  faint, so the menu adds 30% more smoke on top when the blur is there.
+- Checked on the title screen and the Play menu (captures/20261212-143242-blur-menu-test,
+  20261212-143350-blur-match-test). First mistake on the way: an edit landed inside a nested class
+  of `Presenter` (an indented `protected:` matched); the build caught it.
+
+**Mode routes: the main menu got slower as saves piled up.** The first regression on the final
+build ended 6 of 11 routes in the wrong place (Be a GM went into Live the Life, and so on). Every
+run had lost the same early press: after the autosave notice the main menu now takes about 9 s to
+take input (busy spinner), because the game reads all the saves first, and the mode runs have left
+about 20 (`%APPDATA%\NHLLegacyRecomp`, 216 MB). The routes pressed A at 8 s. Four routes still
+reached play by luck. The routes now wait 14 s there. Same cause as the boot smoke test's spinner
+below. Not a build problem: a capture of the first 40 s (captures/20261212-155928-busy-probe)
+shows it.
+With the longer wait all 11 reach play (captures/mode-final2.md, 16:01-17:13); the test build
+was cut from that build. `scripts/package.ps1` now also reads the SDK path when it was passed on
+the command line (the cache stores it as `rexglue_DIR:UNINITIALIZED`).
+
+**Boot smoke test: the game's busy spinner.** From 13:27 the boot test failed on its main-menu
+shot: the game's own busy spinner (a ring of dots left of the EA logo) still showed, where the
+reference has none; it was gone by the Play menu shot. Not the settings menu (same with the menu
+not installed, a temporary switch since removed) and not readback (same with `full`). The day's
+mode runs rewrote the profile save, and the main menu now works on the saves a little longer.
+Removing the day's saves from a copy (`--app.user_root`) doesn't bring the morning's state back:
+the new profile save replaced the old one. `tests/smoke.json` now ignores that 60x60 spot.
+
+**Sweep** (RTX 4080, uncapped with `--gpu.vblank_rate=240`, `bench-match.txt`):
+
+| Run | Live play | GPU 3D busy | GPU per frame |
+|---|---|---|---|
+| 1x (720p), fast readback | 127.5 fps | 67% | ~5.3 ms |
+| 2x (1440p) | 120.7 fps | 86% | ~7.1 ms |
+| 3x (2160p), FXAA, 16x AF | 88.7 fps | 92% | ~10.4 ms |
+
+An RTX 3070 is about half this card, so 2x fits 60 fps (~14 ms) and 3x doesn't (~21 ms). The
+menu's help and the tester README say so. 2x keeps the equipment colours (smoke match passes,
+captures/20261212-131530-smoke.md).
+
+- Late frames at a real 60 fps are the same with `full` and `fast` readback on this PC (1.5-2% in
+  the mode runs): this PC kept up either way, and what's left is elsewhere.
+- **Open: one 66 ms frame in 30 fps menus every ~6 s** (later every 11-13 s), at the same times
+  from boot in every run (73.7, 79.8, 88.0, 94.0, 100.0 s on the Play menu). The game's blocking
+  swap returns one present late and the next returns at once; the render thread spends the whole
+  frame waiting on the GPU ring, so the SDK's command processor is what runs late, on some
+  content the menu cycles. Not the GPU wait sleep (same with it off), not the texture cache (same
+  with 2/4 GB limits and a 600 s lifetime). `scripts/long-frames.py` lists them from a CSV; the
+  CSV now also has each GPU wait over 0.5 ms. Live play at 60 fps barely shows it.
+
+## 2026-12-12/13: Tester feedback on the 12-12 build
+
+A tester played 47 minutes on an RTX 4070 at 2560x1440, 165 Hz with G-Sync/FreeSync
+(`nhllegacy_001.log`) and reported six things. What each turned out to be, and what changed:
+
+**1. Exit game.** The settings menu has an Exit tab: "Exit game" asks for a second press within
+5 s, hides the window, puts the display's refresh rate back and calls `rex::app::RequestShutdown`.
+Testing it found a shutdown hang that was already there: the Back+Start chord thread called
+`IInputSystem::GetState`, which holds the input lock while the SDL driver runs work on the UI
+thread, while the main thread joined that thread from the UI thread. Polling on the UI thread
+instead hung too (a guest thread holds the same lock while it waits on the UI thread). The chord
+now reads XInput directly. Exit closes the game in about a second, exit code 0.
+
+**2/3. Frame pacing and 30 fps cutscenes.** In the tester's log live play is a clean 60 fps (99%
+of frames under ~19 ms). The dips are the game's own 30 fps scenes (menus, cutscenes, the match
+intro, replays) and the switches between 60 and 30; in 30 fps scenes the presenter also drops and
+doubles a few frames (presents per game frame 0:N 2:N). `--nhllegacy.force_60fps` (now on by
+default, and a Frame rate row under Performance) turns the game's swap interval of 2 into 1 in the
+swap callback `sub_827F0D88`. Checked that nothing plays fast: the match intro lines up shot for
+shot with the game's 30, and menu slides move on the same 0.1 s steps (shot-to-shot differences),
+so animation follows the clock. Full-screen movies (1280x720: the boot logos, the team-logo clip
+before a match) keep the game's 30: forced to 60 their frames bunched (one late, the next at once)
+and only ~36 distinct frames a second reached the screen, worse than 30. The VP6 player's
+open/close hooks (`sub_8278AD30`/`sub_8278AE10`) now log each movie and count the full-screen
+ones; the arena screens' 1024x512 clips in the intro don't count.
+
+**4/5. Black skaters at match start, Winter Classic helmets.** The intro's stalls led here. SDK
+patch 0002 (`patches/rexglue-sdk-0.13`) counts the resolves `readback_resolve=fast` had to wait
+for: in the intro the same range is resolved ~6 times a frame (one steady, ~5 more). Fast used to
+give all of those one shared pair of buffers, so each got some other resolve's picture from the
+frame before, which fits textures built from them coming out black or wrong. Now the n-th
+resolve of a range in a frame has its own buffers and reads the n-th resolve of the frame before;
+only resolves repeated every frame or two read a previous copy, and the rest wait, as `full`
+does. In the intro, waits went from ~1500 per 10 s to 1-2. Winter Classic intro close-ups (helmets,
+gloves, jerseys, goalie masks) match `full`. The black skaters didn't show on this PC with the
+old build either, warm or cold shader cache, so that one waits on the tester.
+A further change was tried and dropped: re-marking the range as GPU-written after fast's copy into
+guest memory, so the GPU would keep its fresh resolve and only the CPU would see the previous one.
+That turned a glove palm grey where `full` has it black: the game builds those textures from
+what the CPU sees.
+
+| `bench-match`, uncapped (`--gpu.vblank_rate=240`), RTX 4080 | Live play |
+|---|---|
+| `full` | 79.0 fps |
+| `fast`, before | 127.5 fps |
+| `fast`, patched | 126.5-128.4 fps |
+
+The shader cache from these runs (`cache\shaders\shareable`, 608 KB of translated shaders and
+90 KB of pipeline descriptions, every mode's routes) now ships in the test package, so a tester's
+first match no longer translates hundreds of shaders while it plays. The tester's log shows
+pipeline compile bursts (up to 393% of a core) in the first match.
+
+**6. Sound glitch on select sides and jersey screens.** Not reproduced. Underruns logged with and
+without the read throttle: none. SDK patch 0003 dumps the final mix (`REX_AUDIO_DUMP`); a
+recording over 10 side switches and 10 jersey changes has no silent gap and no discontinuity.
+Pops at "left" presses and jersey changes are one identical waveform each time (a sound effect).
+The tester's select-sides window had no shader compiling and normal reads (28 MB at the jersey
+screen). The test package now turns on `audio_log` (every 30 s, every 5 s while the sound runs
+dry) and `read_log` (reads per thread every 5 s), so the next report shows what happened.
+
+**Latency and the vblank lock.** The frame log now has present-to-screen time per period (DXGI
+frame statistics against each present's count): ~12 ms in a window at 144 Hz. The guest vblank
+was the SDK's free-running 60.000 Hz timer, which drifts against a real display (this one's 60 Hz
+mode measures 59.974 Hz), so frames queue up and the queue walks. `nhllegacy_vblank.cpp` locks it
+to the display: a thread waits on `IDXGIOutput::WaitForVBlank`, measures the period, and writes
+`gpu.vblank_rate` at the title layer (display rate / k, plus at most 0.5% to pull the guest vblank
+to 2.5-4 ms before a refresh). Fullscreen, `explore-match-start.txt`, frame log:
+
+| Run | Present to screen (median of 5 s means) | Range |
+|---|---|---|
+| 60 Hz, no lock | 14.1 ms | 0.2-36.7 ms |
+| 60 Hz, lock | 2.1 ms | 1.5-3.6 ms (phase error 0.7 ms mean) |
+
+At 120 Hz this display runs G-Sync in fullscreen: each 60 fps frame stays up one refresh, and
+WaitForVBlank's timing follows our presents, so the first lock flapped on and off over 600 times
+in 4 minutes. It now stands down when over 90% of frames stay up one refresh in a mode with 2 or
+more refreshes per guest vblank (the log says so), and once on it lets go only past 1 Hz off a
+multiple of 60. With VRR the display already shows each frame as it arrives.
+
+**Checks after these changes.** Match smoke test: pass. All 11 offline-mode routes finish with
+no crash or warning, and every mode that should reach live play does (Winter Classic too). The
+boot smoke test failed on its main-menu shot, the same with 60 fps menus off: the main menu
+comes up later the more saves there are, and the mode runs had added 14 since the reference
+(52 to 66), so the fixed-time shot caught it still sliding in. With those 14 set aside it passes.
+`modes.ps1` now runs each route on a fresh copy of the saves (`out\mode-saves`, passed as
+`--app.user_root`; `-KeepSaves` for the old behaviour), and the startup log names the save folder
+actually used. Careful when trimming saves: PROFILE, BUILDYOURAI and HOCKEYCARD are rewritten
+under a new timestamp each time, so a new-looking PROFILE is the profile itself; moving it
+starts first-time setup, which also replaces the HUT save with an empty one.
+
+**Slow menu screens (Battle for the Cup).** Twice today the Battle for the Cup route stopped at
+the lineups: an A press at the series-length popup had no effect within 4 s. A short route
+(`explore-bcpopup.txt`) that shoots 10 times a second around that press, 12 runs: the jersey
+screen, which reads 28 MB first (123 reads of up to 256 KB on one thread), comes 0.5-5 s after
+the press, with 60 fps menus on or off. With the read throttle off it came at 0.45, 0.55 and
+2.2 s; with it on at 2.3, 2.6 and over 3.4 s, though the throttle held those reads only 0.49 s in
+all. So most of the wait is the game's own, and the throttle adds about half a second here. The
+route now waits 8 s after that press. Worth asking testers whether menus feel slow to answer;
+the throttle could let short bursts through (a token bucket) if the Winter Classic loads, which
+it protects, still hold with that (17 loads to check).
