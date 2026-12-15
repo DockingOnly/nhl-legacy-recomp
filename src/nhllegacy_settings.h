@@ -98,6 +98,10 @@ class Settings final : public rex::SettingOwner {
               "Fix Create Pro stalling after \"Apply Changes and Continue\": drop the idle Create "
               "Player camera's \"not ready\" message that, arriving a frame late, leaves the "
               "player's hockey card screenshot waiting forever");
+  REX_SETTING(bool, star_fill_fix, true,
+              "Fix the NHL 94 Anniversary star's fill drawing as stripes: its pixel shader floors "
+              "a vertex colour's alpha of 1.0 that the host GPU interpolates to 0.99999994 on "
+              "some rows; the fix tests it for above 0 instead (needs SDK patch 0008)");
   REX_SETTING(bool, createpro_log, false,
               "Log the UI's native calls by name, ION_CreatePlayer's calls, and the hockey card "
               "pictures Create Pro takes after Apply (stages, commands, camera messages)");

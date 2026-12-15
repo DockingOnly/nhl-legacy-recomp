@@ -1,0 +1,117 @@
+# Frame rates past 120 (M4 probe): bench-match.txt, then 30 shots of the HUD clock 4 s apart.
+# Run at --gpu.vblank_rate=144 and =240 (with --nhllegacy.frame_log=true), and once at 60 to
+# compare: the HUD clock should move as much per shot as at 60, and play stay at normal speed.
+# Built 2026-12-15.
+wait 65
+press start
+wait 8
+press a
+# The main menu takes longer to appear the more saves there are (about 9 s with the ~20 the
+# mode runs leave); a press before it is ignored.
+wait 14
+press a
+wait 30
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+wait 10
+press start
+wait 6
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+hold lup 2
+hold lright 2
+hold ldown 2
+hold lleft 2
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+shots clock 30 4

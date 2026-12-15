@@ -103,7 +103,7 @@ confirmed by a tester's livestream the same day. Carried to M3: the NHL 94 star 
 - [x] Shadow banding at higher render resolutions (2026-12-13): the SDK halved the game's 16-tap
       shadow filter at 2x by scaling fetch offsets; off by title default (the game's only fetch
       offsets are that filter). The steps the filter leaves are the game's own, at 1x too.
-      Banding still reported 2026-12-15: carried to M3.
+      Banding still reported 2026-12-15: carried to M3, then M4.
 - [x] All offline modes (2026-12-10 to 2026-12-15): every mode reaches live play (full passes
       2026-12-11 and 2026-12-14 in [docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)): Play Now, NHL 94, Winter Classic, Moments
       Live, Training (Free Skate), Season, Be a GM, Live the Life, Battle for the Cup, Playoffs
@@ -150,7 +150,11 @@ confirmed by a tester's livestream the same day. Carried to M3: the NHL 94 star 
 Hockey is fast, so stutter is the first thing players notice. This milestone is about frame
 timing, not just frame rate.
 
-**Status** (started 2026-12-12; details in [docs/LOG.md](docs/LOG.md)):
+**Status: closed 2026-12-15** (started 2026-12-12 on branch `m3-smooth`, merged to `main`; details
+in [docs/LOG.md](docs/LOG.md)). Final pass on the closing build: all eleven mode routes reach a
+match with 0 warnings, and both smoke tests pass (`captures/modes-20261215-m3close.md`). A tester's
+livestream stood in for the PresentMon check. Carried to M4: heavy stoppage cutscenes at 120 fps,
+the shadow banding, and frame rates past 120 (see M4).
 - [x] Measure: `--nhllegacy.frame_log` logs the game's frames, the guest vblank, the presents,
       the refreshes each frame stayed on screen (DXGI frame statistics) and CPU per thread. On
       in the test package. Live play is 60 fps, and replays and cutscenes 30, by the game's
@@ -183,67 +187,28 @@ timing, not just frame rate.
 - [x] 120 fps (`--nhllegacy.frame_rate=120`, 2026-12-13): the game's vblank at 120, its clock
       still real time; drops to 60 for 10/20/40/80 s when 12 of 120 live frames miss, switches
       live without a restart, and locks to a 120 Hz fullscreen display one refresh per frame.
-      Movies stay at 60. Waiting on testers.
+      Movies stay at 60. Testers' logs held it (2026-12-15, below).
 - [x] The vblank lock stands down for good on a display whose rate keeps moving (tester log 004:
       G-Sync at 117.8-122 Hz, 203 lets-go in 35 min): 5 in a minute turn it off for that
       display. Not reproducible here.
-- [ ] Testers' logs from the new build; the 10-minute PresentMon check on a mid-range GPU.
+- [x] Testers' logs from the 12-14 build (2026-12-15). 004 (RTX 4070, G-Sync at 165 Hz) saw
+      VRR and kept 165 Hz. 005 (RTX 3070, FreeSync at 144 Hz, 76 minutes, no crash) held 120:
+      every 5-second period at 110 frames or more. It also showed two bugs, both fixed:
+      - The VRR probe judged the display from slow boot frames and switched it to 120 Hz, so
+        10% of frames showed twice. It now counts only frames at play speed, and tells the
+        vblank lock when it finds VRR.
+      - The 60/120 choice compared a measured rate with 110 Hz and flipped about 30 times in
+        3 s. It now uses the display mode's rate.
+      The user accepted a tester's livestream for the 10-minute PresentMon check.
 - [x] Carried from M2: Create Pro checked by hand (2026-12-15, a tester's hour-long livestream):
       the created pro plays and its hockey card picture looks right
       ([docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)).
-- [ ] Carried from M2: in NHL 94 Anniversary Mode, the star under the player with the puck draws
-      wrong (reported and reproduced by a tester 2026-12-15, screenshot
-      `captures/20261215-nhl94-star-artifact.png`). The red outline is fine, but its inside shows
-      as even horizontal stripes, ice-white and red, instead of a solid fill.
-      - First guess: the star is a flat decal on the ice, and the stripes look like the two
-        fighting over depth. That would point to how the host path stores the console's 24-bit
-        float depth.
-      - Also check whether it changes with render resolution (1x vs 2x),
-        `readback_resolve=full`, and 60 vs 120 fps.
-      - Compare with Xenia Canary on the same scene.
-- [ ] Carried from M2: banding is still visible in the shadows skaters cast on the ice under
-      them (reported 2026-12-15). M2's fix (2026-12-13) only undid the SDK halving the shadow
-      filter at 2x. What's left was put down to the game itself:
-      - The ice and skater shaders take 16 hard lit-or-not tests of the shadow map (a 4x4 grid)
-        and average them. A soft edge made of 16 hard tests comes in steps, at 1x too.
-      - First, capture it at 1x and 2x to tell which banding it is:
-        - steps along the shadow's edge, which is the filter;
-        - stripes across the shadow or on the skater, which is depth bias ("acne").
-      - If it's the filter, the fix is a PC improvement over the console: make each of the 16
-        tests a filtered comparison (bilinear PCF), which smooths the steps and keeps the
-        shadow's shape. It would go in the 63 pixel shaders that use the filter (this game's
-        only fetch offsets), behind a Graphics setting so the console look stays one click
-        away.
-      - If it's acne, check the slope-scaled depth bias at the render scale (the SDK scales it
-        already).
-- [ ] Heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX 4070). Not started:
-      no performance pass since these measurements. Measured 2026-12-14 on an RTX 4080 at 2x
-      render, GPU time a frame (median): live play 2.5 ms, bench
-      shot 4.5, crowd shots 6.0-6.2, penalty-box split screen 6.8-7.2 (worst 9-10). The budget
-      is 8.3 ms, and new frames on screen fell to 107-115 a second in those scenes. Causes:
-      - Split screen: each half draws a whole scene, with 36 resolves and 34 render-target
-        copies a frame (live play: 13 and 18). Emulating EDRAM is about 40% of the frame:
-        dumps 1.25 ms, copies 1.1 ms.
-      - Shadow maps (cutscenes only, six 768x768 4x MSAA depth targets in the split screen):
-        every resolve dumps all 4 samples, but a depth resolve reads one
-        (SanitizeCopySampleSelect in the SDK's draw_state.cpp).
-      - Crowd shots: mostly the game's own draws (about 5,100 a frame vs 1,650 live), so less to
-        gain.
-
-      Fixes, in order:
-      1. For a depth or single-sample resolve of an MSAA target, dump only the sample it reads.
-      2. Find out why depth is copied into the shadow-map range before it is drawn.
-      3. Forward colour clears the way patch 0006 forwards depth clears (about 12 copies a
-         split-screen frame).
-
-      How to test: `scripts/routes/stoppages.txt` (the fight route, a screenshot about every
-      second through 70 stoppages) with `--nhllegacy.frame_rate=120 --gpu.resolution_scale_x=2
-      --gpu.resolution_scale_y=2 --nhllegacy.frame_log=true --gpu.xenos.gpu_time_log=true
-      --gpu.xenos.gpu_time_log_ms=1000`, then `python scripts/gpu-by-shot.py captures/<run>` for
-      each shot's GPU report. Add `--gpu.xenos.gpu_frame_trace=true` (and `gpu_time_log_ms=3000`)
-      for one traced frame per report. Done when the split screen and crowd shots stay under
-      8.3 ms a frame at p99 on the 4080, and a 4070 tester confirms. `gpu_time_log_ms` and the
-      per-frame GPU time line are in the SDK tree (built) but not yet in a patch file.
+- [x] Carried from M2: the NHL 94 Anniversary star's stripes (2026-12-15). Not depth. The
+      star's pixel shader floors a vertex alpha of 1.0, which the host GPU interpolates to
+      0.99999994 on some rows, so those rows lost the fill. `--nhllegacy.star_fill_fix` (on)
+      makes that one instruction "above 0" through SDK patch 0008, which lets the title change
+      a shader's microcode before it is translated. Checked with the route: the star
+      is solid in all 14 shots that show it (stripes in all of about 70 before).
 
 - Measure the game's real update rate in matches and menus (it may differ between them) and
   present exactly one frame per game frame, at even intervals.
@@ -285,6 +250,56 @@ timing, not just frame rate.
       game's own on-screen prompts are still Xbox (its art).
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.
+- [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
+      4070). Not started: no performance pass since these measurements. Measured 2026-12-14 on
+      an RTX 4080 at 2x render, GPU time a frame (median): live play 2.5 ms, bench shot 4.5,
+      crowd shots 6.0-6.2, penalty-box split screen 6.8-7.2 (worst 9-10). The budget is 8.3 ms,
+      and new frames on screen fell to 107-115 a second in those scenes. Causes:
+      - Split screen: each half draws a whole scene, with 36 resolves and 34 render-target
+        copies a frame (live play: 13 and 18). Emulating EDRAM is about 40% of the frame:
+        dumps 1.25 ms, copies 1.1 ms.
+      - Shadow maps (cutscenes only, six 768x768 4x MSAA depth targets in the split screen):
+        every resolve dumps all 4 samples, but a depth resolve reads one
+        (SanitizeCopySampleSelect in the SDK's draw_state.cpp).
+      - Crowd shots: mostly the game's own draws (about 5,100 a frame vs 1,650 live), so less to
+        gain.
+
+      Fixes, in order:
+      1. For a depth or single-sample resolve of an MSAA target, dump only the sample it reads.
+      2. Find out why depth is copied into the shadow-map range before it is drawn.
+      3. Forward colour clears the way patch 0006 forwards depth clears (about 12 copies a
+         split-screen frame).
+
+      How to test: `scripts/routes/stoppages.txt` (the fight route, a screenshot about every
+      second through 70 stoppages) with `--nhllegacy.frame_rate=120 --gpu.resolution_scale_x=2
+      --gpu.resolution_scale_y=2 --nhllegacy.frame_log=true --gpu.xenos.gpu_time_log=true
+      --gpu.xenos.gpu_time_log_ms=1000`, then `python scripts/gpu-by-shot.py captures/<run>` for
+      each shot's GPU report. Add `--gpu.xenos.gpu_frame_trace=true` (and `gpu_time_log_ms=3000`)
+      for one traced frame per report. Done when the split screen and crowd shots stay under
+      8.3 ms a frame at p99 on the 4080, and a 4070 tester confirms. `gpu_time_log_ms` and the
+      per-frame GPU time line are in the SDK tree (built) but not yet in a patch file.
+- [ ] Carried from M3 (from M2): banding is still visible in the shadows skaters cast on the
+      ice under them (reported 2026-12-15). M2's fix (2026-12-13) only undid the SDK halving
+      the shadow filter at 2x. What's left was put down to the game itself:
+      - The ice and skater shaders take 16 hard lit-or-not tests of the shadow map (a 4x4 grid)
+        and average them. A soft edge made of 16 hard tests comes in steps, at 1x too.
+      - First, capture it at 1x and 2x to tell which banding it is:
+        - steps along the shadow's edge, which is the filter;
+        - stripes across the shadow or on the skater, which is depth bias ("acne").
+      - If it's the filter, the fix is a PC improvement over the console: make each of the 16
+        tests a filtered comparison (bilinear PCF), which smooths the steps and keeps the
+        shadow's shape. It would go in the 63 pixel shaders that use the filter (this game's
+        only fetch offsets), behind a Graphics setting so the console look stays one click
+        away.
+      - If it's acne, check the slope-scaled depth bias at the render scale (the SDK scales it
+        already).
+- [ ] Carried from M3: frame rates past 120 (asked 2026-12-15). First a probe:
+      `scripts/routes/rate-probe.txt` at `--gpu.vblank_rate=144` and `240`, and at 60 to
+      compare. Check that the HUD clock and play keep normal speed, and the GPU time against
+      144's budget of 6.9 ms a frame. Then choose between:
+      - a fixed 144 option, for 144 Hz displays;
+      - an unlocked rate for G-Sync/FreeSync displays, which fits any refresh rate but leaves
+        the game's vblank without a fixed rate.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings

@@ -3,9 +3,21 @@ NHL Legacy Recomp - patch notes
 
 Newest build first. See README-TESTERS.txt for setup, settings and how to report a problem.
 
-Next test build
----------------
+Test build 2026-12-15
+---------------------
 Fixed
+- With FreeSync or G-Sync on a 144 Hz or faster display, the game could still switch the display
+  to 120 Hz. It judged the display from its first frames, which come slowly while the game boots,
+  and below a FreeSync display's lowest rate those look like a fixed refresh rate. It now judges
+  only frames that come at play speed. On the tester's 144 Hz FreeSync display, 1 frame in 10 at
+  120 fps was shown twice, and frames reached the screen 9 ms later than at 60.
+- Right after choosing 120 in the F1 menu, the frame rate could flip between 60 and 120 many
+  times for a few seconds with FreeSync or G-Sync on (one log: 30 times in 3 seconds). The choice
+  now follows the display's set refresh rate, which doesn't move, not one measured from frames.
+- NHL 94 Anniversary Mode: the star under the player with the puck had stripes of ice across its
+  red fill. The game's shader for it rounds down a number that is always exactly 1, and on PC it
+  came out a hair under 1 on some lines of the picture, which rounded to 0 and left them empty.
+  The star is solid now.
 - Body checks were too quiet. Checks are now twice as loud as the game's own level, and nothing
   else changes (boards, puck, skates, crowd and commentary stay as they were). F1 > Audio >
   Check volume sets it from 100% (the game's own level) to 300%, from the next start.
@@ -13,6 +25,9 @@ Fixed
 Please check
 - Listen to a few checks in a match: loud enough now, or too loud? Say which Check volume
   sounds right to you.
+- NHL 94 Anniversary Mode: the star should be solid red inside its outline.
+- With FreeSync or G-Sync: your display should keep its own refresh rate (no black flash a few
+  seconds after the start), and switching between 60 and 120 in F1 should happen once.
 
 Changed
 - EXIT GAME moved from the pause menu to the main menu, under CUSTOMIZE. It asks first (OK /

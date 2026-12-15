@@ -1840,3 +1840,75 @@ presses during transitions; a route timing issue), and it was rerun on the final
 boot and match pass. With the user's answers (a full game played by hand through the save;
 checks were the only listening complaint) and a tester's livestream confirming Create Pro, M2
 is closed. The NHL 94 star decal (tester, 2026-12-15) is carried to M3.
+
+## 2026-12-15: tester logs, two pacing fixes, the NHL 94 star, and M3 closed
+
+**The logs.** 004 (RTX 4070, 2560x1440 at 165 Hz, G-Sync) is an 8-second launch and exit: 120
+fps (game 118/s, p99 10.3 ms), and `refresh_rate=auto` saw VRR (8% of frames on fixed refreshes)
+and left the display at 165 Hz. The user accepts that tester's livestream as M3's PresentMon
+check. 005 (RTX 3070, 1920x1080 at 144 Hz, FreeSync) is 76 minutes with no crash: 25 at 60 fps
+(the default), then 50 at 120 from the settings menu, mostly at console resolution. Game frames
+at 120 were steady: all 601 five-second periods at 110/s or more (589 at 118+), 0.27% of frames
+over 1.5x the median, one audio underrun in the session. What reached the screen wasn't: at 120,
+10% of frames stayed up for 2 refreshes and present-to-screen went from a median 7 ms (at 60) to
+16. Two bugs:
+
+1. **The VRR probe read the boot as a fixed-rate display.** It ran on the first frames, about 9
+   a second while the game booted. Under a VRR display's lowest rate the display repeats each
+   frame on refreshes of its own, at the mode's period, so those frames looked "fixed" (90% of
+   140) and the display was switched to 120 Hz. Four seconds later the vblank lock saw each 60
+   fps frame on one refresh (VRR) and stood down, but the mode had changed: 120 fps at a 120 Hz
+   ceiling has no room, hence the repeated frames and the extra latency. Fix
+   (`src/nhllegacy_display.cpp`): only frames at a game's pace count (at most 3 refreshes and 25
+   ms apart). When the probe finds VRR it now tells the vblank lock, which stands down at once.
+2. **60/120 flipped about 30 times in 3 seconds** when the tester picked 120: `TargetHz` compared
+   the measured refresh rate against 110 Hz, and on a VRR display WaitForVBlank follows our own
+   presents, so the measured rate sat on the line. Fix (`src/nhllegacy_vblank.cpp`): the choice
+   uses the display mode's rate (read once a second), never the measured one; the measured period
+   still drives the lock itself.
+
+Both exits logged "guest thread still running after 2000 ms" (about 2.5 s to close): harmless,
+not changed.
+
+**The NHL 94 star** (carried from M2; a tester's screenshot). The star under the player with the
+puck is one textured quad on the ice: red outline in the texture's x, fill in y, colour from the
+vertices. The route `nhl94-star` reproduced it (stripes of ice across the fill, sometimes no fill
+at all). Not depth: the target is D24S8, not 24-bit float, and
+`depth_float24_convert_in_pixel_shader` and the ROV path both kept the stripes; outline and fill
+are one draw anyway. RenderDoc (`renderdoc-cli capture`, 40 frames at faceoffs and play, the
+autoplay step `rdcapture`) caught striped fills; `debug pixel` on the star's draw shows the cause.
+Its pixel shader (ucode `B688CC0D61CBAF0B`, dumped with `--gpu.xenos.dump_shaders`):
+
+    tfetch2D r0.xy__, r0.xy, tf0
+    floors   r0.__z_, r1.w                         ; vertex alpha: 1 with the puck
+    mad      oC0.___w, r0.zzzz, r0.yyyy, r0.xxxx   ; alpha = outline + floor(a) * fill
+    max      oC0.xyz_, r1.xyzz, r1.xyzz
+
+Every vertex has alpha 1.0, but the host's perspective-correct interpolation gives
+`0x3F7FFFFF` (0.99999994) on some rows: floor makes those 0 and drops the fill there (a filled
+pixel read `0x3F800000`). Fix: SDK patch 0008 (`rex::gpu::SetShaderUcodeFilter`, in rexbase
+because the SDK installs no import library for its GPU module) lets the title change a shader's
+microcode before translation; `src/nhllegacy_shaderfix.cpp` (`--nhllegacy.star_fill_fix`, on)
+turns that one `floors` into `sgts` (x > 0 ? 1 : 0, scalar opcode 13 to 8, same operand), the
+same for the 0 and 1 the game writes and blind to the rounding.
+
+**Checked** (`captures/20261215-012404-nhl94-star-fix`, the same route): the log shows the filter
+change `B688CC0D61CBAF0B` to `B67281DAC68AA38E` as the match loads, and the star is solid in all
+14 shots that show it, in play and at faceoffs. The unfixed run (`20261215-003147-nhl94-star-base`)
+had stripes in all of about 70.
+
+Also: a re-configure from Git Bash, where `rc` isn't on PATH but LLVM's `llvm-rc` is, makes CMake
+4.4 feed clang's preprocessed output and depfile flags to the cached rc.exe, which reads neither
+(the boot art resource failed to build). `CMakeLists.txt` puts rc.exe's own rule back in that
+case.
+
+**Past 120.** The user asked whether 144 fps is possible, then moved the question to M4: probe
+144 and an unlocked rate first (`scripts/routes/rate-probe.txt`: `bench-match` and 30 shots of
+the HUD clock, at `--gpu.vblank_rate=144` and `240`), then choose between them.
+
+**M3 closing pass** (the build with both pacing fixes, the star fix and SDK patches 0001-0008,
+on `m3-smooth`): smoke boot and match pass (`captures/20261215-013202-smoke.md`); all eleven mode
+routes are done with 0 warnings and every one reaches a match, checked by its last shots
+(`captures/modes-20261215-m3close.md`). With the tester logs and the user's acceptance of a
+tester's livestream for the PresentMon check, M3 is closed. Carried to M4: heavy stoppage
+cutscenes at 120 fps, the shadow banding on the ice, and frame rates past 120.

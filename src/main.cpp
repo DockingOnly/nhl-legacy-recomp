@@ -36,6 +36,7 @@ void SetMovieHeap(rex::kernel::ISystemHeap* heap);  // nhllegacy_vp6.cpp, 60 fps
 void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input);  // nhllegacy_menu.cpp
 void UninstallSettingsMenu();
 void ShowSplash(rex::ui::IUISystem& ui);  // nhllegacy_bootart.cpp, --nhllegacy.boot_art
+void InstallShaderFixes();  // nhllegacy_shaderfix.cpp, --nhllegacy.star_fill_fix
 }
 
 // Developer: NHLLEGACY_PIX_CAPTURER names PIX's WinPixGpuCapturer.dll, loaded here before anything
@@ -91,6 +92,7 @@ class NhllegacyApp : public rex::app::TitleApp {
     if (auto result = TitleApp::OnTitleLaunch(title); !result) {
       return result;
     }
+    nhllegacy::InstallShaderFixes();
     nhllegacy::ApplyRefreshRate();
     nhllegacy::SetMovieHeap(&title.GetGuestHeap());
     {

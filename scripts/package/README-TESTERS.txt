@@ -4,6 +4,47 @@ NHL Legacy Recomp - test build
 A PC port of NHL Legacy Edition (Xbox 360), made by static recompilation. This is a test build:
 expect bugs, and please report them (see "Reporting a problem" below).
 
+TEST ME (RTX 4070, 2560x1440, 165 Hz with G-Sync)
+-------------------------------------------------
+This build is for you first. Your logs show your setup (fullscreen, 1440p render, FXAA, 4x
+texture filtering, 120 fps, G-Sync at 165 Hz), so this list is written for it. Keep your usual
+settings unless a step says otherwise. For each step, a few words, a screenshot or a clip is
+plenty. Run Share Logs at the end.
+
+Please play at least one full game this time. Your last log was an 8-second launch, so we have
+nothing new on long play at 120 on your PC.
+
+1. Startup with G-Sync. Your display should stay at 165 Hz: no black flash a few seconds after
+   the game starts. Your monitor's on-screen info should show the refresh rate following the
+   game (about 120 in play). In the last build, a FreeSync display at 144 Hz was wrongly
+   switched to 120 Hz.
+2. Switching between 60 and 120. In F1 > Display > Frame rate, go 60 -> 120 -> 60 -> 120 during
+   a match. Each change should happen once, smoothly. In the last build, one tester's game
+   flipped between 60 and 120 about 30 times in 3 seconds right after picking 120.
+3. A full game at 120: three periods, through the post-game screens and the save. How does play
+   feel next to 60? Is it smooth, and does the stick answer as fast as at 60? ("120 felt
+   sluggish" was your note on an older build.) If you can, play one period with your streaming
+   software off and one with it on, and say which was which: capture can change frame pacing.
+4. Heavy scenes at 120: the penalty-box close-up after a fight, bench shots, crowd shots at
+   stoppages. These can still dip below 120 at 1440p render on cards like yours (our RTX 4080
+   does at 2x in the split-screen ones); speeding them up is our next job. Tell us how often you
+   notice it and whether it bothers you.
+5. Cutscene pans at 120 and at 60: the close-ups before faceoffs and after goals and whistles.
+   Look for anything that still steps or wobbles, or a player who lags behind the camera.
+6. NHL 94 Anniversary Mode: the star under the player with the puck should now be solid red
+   inside its outline, with no stripes of ice across it. Look at it in play and at faceoffs, at
+   120 and at 60. A screenshot if anything is off.
+7. Checks: Audio > Check volume starts at 200%. Is that loud enough, or too loud? Which value
+   sounds right to you?
+8. Exiting: EXIT GAME in the main menu (under CUSTOMIZE), and F1 > Exit. Say if closing takes
+   long.
+9. Shadows under the skaters: if you still see banding or steps on the ice, take a screenshot at
+   your 1440p render, then one at 720p (F1 > Graphics > Render resolution) of the same kind of
+   scene. The pair tells us which of two causes it is.
+10. Anything else that looks wrong: helmets, gloves and pads in team colours, the ice, text.
+
+When you're done, run Share Logs and send the zip with your notes.
+
 You need
 --------
 - Windows 10 or 11, 64-bit, and a graphics card with DirectX 12.
@@ -82,8 +123,9 @@ A display rate that isn't a multiple of 60 can't show 60 frames evenly:
 - In fullscreen (the default), a 144 or 165 Hz display is switched to 120 Hz while the game runs,
   so each frame shows for exactly two refreshes. Your own rate comes back when the game closes.
   The screen may go black for a moment a few seconds after the game starts while it switches.
-- With G-Sync or FreeSync there's nothing to set: the game watches its first frames, sees that
-  they already reach the screen evenly, and leaves the display alone. The log says which it chose.
+- With G-Sync or FreeSync there's nothing to set: the game watches its first frames at play
+  speed, sees that they already reach the screen evenly, and leaves the display alone. The log
+  says which it chose.
 - In a window, frames follow your desktop's refresh rate. At 144 Hz that judders unless G-Sync or
   FreeSync is on for windowed games. Fullscreen avoids it.
 - F3 shows the frame rate and a frame-time graph.

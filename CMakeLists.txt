@@ -18,7 +18,7 @@ rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 # Host sources. src/main.cpp stays on the executable.
 set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
     src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_online.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
-    src/nhllegacy_settings.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
+    src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(nhllegacy_common OBJECT ${NHLLEGACY_HOST_SOURCES})
@@ -50,6 +50,15 @@ if (WIN32)
        "NHLLEGACY_SPLASH RCDATA \"@NHLLEGACY_SPLASH@\"\nNHLLEGACY_LANGUAGE_BG RCDATA \"@NHLLEGACY_LANGUAGE_BG@\"\n"
        @ONLY)
   target_sources(nhllegacy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc")
+  # A configure from a shell without rc on PATH but with llvm-rc on it (Git Bash with LLVM
+  # installed) makes CMake feed clang's preprocessed output and depfile flags to the cached
+  # rc.exe, which reads neither. rc.exe preprocesses for itself.
+  if (CMAKE_RC_COMPILE_OBJECT MATCHES "cmake_llvm_rc" AND NOT CMAKE_RC_COMPILER MATCHES "llvm-rc")
+    set(CMAKE_RC_COMPILE_OBJECT "<CMAKE_RC_COMPILER> <DEFINES> <INCLUDES> <FLAGS> /fo <OBJECT> <SOURCE>")
+    unset(CMAKE_DEPFILE_FLAGS_RC)
+    unset(CMAKE_NINJA_DEP_TYPE_RC)
+    set(CMAKE_NINJA_CMCLDEPS_RC 0)
+  endif ()
   set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc" PROPERTIES
                               OBJECT_DEPENDS "${NHLLEGACY_BOOT_ART}")
 endif ()

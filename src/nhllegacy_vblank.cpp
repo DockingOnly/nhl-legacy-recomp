@@ -57,6 +57,7 @@
 
 namespace nhllegacy {
 double ShareOfFramesOnOneRefresh();  // nhllegacy_frametime.cpp
+bool DisplayFoundVrr();              // nhllegacy_display.cpp
 }
 
 #pragma comment(lib, "dxgi.lib")
@@ -134,11 +135,13 @@ bool SetRate(rex::SettingBase* rate, double hz) {
       .has_value();
 }
 
-// The frame rate wanted on a display at `display_hz`: 120 with frame_rate=120 on a display that can
-// show it.
-int TargetHz(double display_hz) {
+// The frame rate wanted on a display whose mode is `mode_hz`: 120 with frame_rate=120 on a display
+// that can show it. The mode's rate, not the measured one: on a VRR display WaitForVBlank follows
+// our own presents, and a measured rate sitting at the line flipped 60/120 about 30 times in 3 s
+// (tester log 005, 2026-12-14, FreeSync at "110 Hz" in a 120 Hz mode).
+int TargetHz(double mode_hz) {
   if (GetSettings().frame_rate.Get() < 120) return 60;
-  return display_hz >= 110.0 ? 120 : 60;
+  return mode_hz >= 110.0 ? 120 : 60;
 }
 
 void Run() {
@@ -160,6 +163,7 @@ void Run() {
   HMONITOR monitor = nullptr;
   IDXGIOutput* output = nullptr;
   double period = 0;       // the display's refresh period, seconds (measured)
+  double mode_hz = 60;      // the display mode's rate, read once a second
   int64_t last_vblank = 0;  // QPC of the last display vblank seen
   int misfits = 0;          // vblank intervals in a row that fit no whole number of periods
   bool locked = false;
@@ -218,6 +222,7 @@ void Run() {
         let_go.clear();
         low_hz = 1e9, high_hz = 0;
       }
+      mode_hz = ModeHz(m);
       if (rate->GetLayer() > rex::SettingLayer::kTitle) {
         REXLOG_INFO("nhllegacy: vblank lock: off, gpu.vblank_rate was set to {}",
                     rate->GetText());
@@ -225,7 +230,7 @@ void Run() {
       }
     }
     if (!output) {
-      target = TargetHz(ModeHz(monitor));
+      target = TargetHz(mode_hz);
       g_guest_hz.store(target);
       unlock("no display output");
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -254,14 +259,14 @@ void Run() {
     last_vblank = t;
 
     const double display_hz = 1.0 / period;
-    target = TargetHz(display_hz);
+    target = TargetHz(mode_hz);
     g_guest_hz.store(target);
     if (target != reported_target) {
       if (reported_target || target != 60) {
         REXLOG_INFO("nhllegacy: frame rate {} ({})", target,
                     target == 120 ? "frame_rate=120"
                     : GetSettings().frame_rate.Get() < 120 ? "frame_rate=60"
-                    : std::format("the display is at {:.0f} Hz", display_hz));
+                    : std::format("the display is at {:.0f} Hz", mode_hz));
       }
       reported_target = target;
       if (locked) {
@@ -276,6 +281,12 @@ void Run() {
     if (unsteady) {
       run_free();
       continue;
+    }
+    if (!vrr && nhllegacy::DisplayFoundVrr()) {
+      // refresh_rate=auto's first frames already showed VRR (nhllegacy_display.cpp).
+      REXLOG_INFO("nhllegacy: vblank lock: off, the display uses VRR (G-Sync or FreeSync)");
+      unlock("VRR");
+      vrr = true;
     }
     const int k = static_cast<int>(std::lround(display_hz / target));
     if (k < 1 || std::abs(display_hz / k - target) > (locked ? 1.0 : 0.6)) {

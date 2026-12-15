@@ -79,7 +79,8 @@ of `D:\(null)\cacheaudio.big`, probably the game's optional audio cache.
 ## Carried to M3
 
 - **NHL 94 star decal**: the star under the player with the puck shows horizontal stripes
-  inside its outline (tester, 2026-12-15); in ROADMAP.md under M3.
+  inside its outline (tester, 2026-12-15); in ROADMAP.md under M3. Fixed in M3 the same day
+  (`--nhllegacy.star_fill_fix`, `docs/LOG.md` 2026-12-15).
 - **Menus the routes don't visit**: rosters, Customize, Game Manual, the in-game pause menu
   and replays.
 

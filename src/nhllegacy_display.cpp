@@ -47,6 +47,7 @@ bool g_restored = false;  // the game is closing: switch no more
 // refresh_rate=auto watching the first frames reach the screen. The fields after `probing` are
 // set before it turns on and then used only by the thread that presents.
 std::atomic<bool> g_probing{false};
+std::atomic<bool> g_vrr{false};  // the probe found VRR: the vblank lock has nothing to lock to
 struct Probe {
   std::wstring device;
   DEVMODEW mode = {};  // the mode to switch to
@@ -117,15 +118,23 @@ bool Switch(const std::wstring& device, DEVMODEW mode, const std::string& where,
 
 bool DisplayProbing() { return g_probing.load(std::memory_order_relaxed); }
 
+bool DisplayFoundVrr() { return g_vrr.load(std::memory_order_relaxed); }
+
 // Called by the present hook (nhllegacy_frametime.cpp) with each new frame statistic.
 void DisplayOnShown(int64_t qpc, u32 refresh, u32 present_count) {
   if (!g_probing) return;
   Probe& p = g_probe;
-  // Only consecutive presents, and not across a load, where the gap says nothing.
-  if (p.have && present_count == p.last_count + 1 && refresh > p.last_refresh) {
+  // Only consecutive presents at a game's pace: at most 3 refreshes and 25 ms apart. Slower
+  // frames (the boot's first seconds, a load) say nothing: under a VRR display's lowest rate it
+  // repeats each frame on refreshes of its own, at the mode's period, so they look fixed (tester
+  // log 005, 2026-12-14: a 3070's FreeSync display at 144 Hz saw 9 boot frames a second, 90% of
+  // them "fixed", and was switched to 120 Hz; at 120 fps that ceiling then showed 10% of frames
+  // twice).
+  const u32 refreshes = refresh - p.last_refresh;
+  if (p.have && present_count == p.last_count + 1 && refresh > p.last_refresh && refreshes <= 3) {
     const double ms = (qpc - p.last_qpc) / p.qpc_per_ms;
-    if (ms > 0 && ms < 100) {
-      const double per_refresh = ms / (refresh - p.last_refresh);
+    if (ms > 0 && ms < 25) {
+      const double per_refresh = ms / refreshes;
       if (std::abs(per_refresh - p.period_ms) < 0.3) {
         ++p.fixed;
       } else {
@@ -152,6 +161,7 @@ void DisplayOnShown(int64_t qpc, u32 refresh, u32 present_count) {
         .detach();
   } else if (fixed_pct <= 20) {
     g_probing = false;
+    g_vrr = true;
     REXLOG_INFO("nhllegacy: display {}: frames already reach it evenly ({}% of {} on its fixed "
                 "{:.2f} ms refreshes; VRR such as G-Sync or FreeSync), so it stays at {} Hz",
                 p.where, fixed_pct, seen, p.period_ms, p.hz);

@@ -10,6 +10,20 @@ reproduced here, needs a tester to confirm.
 ## Next test build (not built yet)
 
 ### Fixed
+- **VRR displays switched to 120 Hz anyway** (tester; can't be reproduced here, no VRR display).
+  Log 005 (RTX 3070, FreeSync 144 Hz): `refresh_rate=auto` judged the display from about 9 boot
+  frames a second, which a VRR display below its lowest rate shows on fixed refreshes, so it
+  switched to 120 Hz; at 120 fps 10% of frames then showed twice and present-to-screen went from
+  7 to 16 ms. The probe now counts only consecutive presents at most 3 refreshes and 25 ms apart,
+  and when it finds VRR it turns the vblank lock off at once. `src/nhllegacy_display.cpp`.
+- **60/120 flipping after choosing 120** (tester): about 30 switches in 3 s on the same FreeSync
+  display. `TargetHz` compared the measured refresh rate (which follows our own presents on a
+  VRR display) with 110 Hz; it now uses the display mode's rate. `src/nhllegacy_vblank.cpp`.
+- **NHL 94 Anniversary star drawn as stripes** (verified: the `nhl94-star` route, 14 of 14 shots with the star solid; the unfixed build's run had stripes in all of about 70). Its pixel shader
+  (`B688CC0D61CBAF0B`) floors the vertex alpha, 1.0 at every vertex but interpolated to
+  0.99999994 on some rows, so those rows lost the fill. `--nhllegacy.star_fill_fix` (on,
+  `src/nhllegacy_shaderfix.cpp`) turns that `floors` into `sgts` through SDK patch 0008
+  (`rex::gpu::SetShaderUcodeFilter`, a title filter on shader microcode before translation).
 - **Body checks too quiet** (verified by measurement; tester to listen). The game's mixer plays
   checks through five impact voices set low (7,500-15,000 of 32,767). `--nhllegacy.check_volume`
   (default 200%, F1 > Audio > Check volume, 100-300%, applies at the next start) scales just
