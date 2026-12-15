@@ -67,7 +67,10 @@ A full game of hockey on the fast path, from launch to the final whistle.
 
 Everything the game shows and plays is right, in every offline mode.
 
-**Status** (started 2026-12-05 on branch `m2-correct`; details in [docs/LOG.md](docs/LOG.md)):
+**Status: closed 2026-12-15** (started 2026-12-05 on branch `m2-correct`, merged to `main`;
+details in [docs/LOG.md](docs/LOG.md)). Final pass on the closing build: all eleven mode routes
+and both smoke tests clean ([docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)). Create Pro was
+confirmed by a tester's livestream the same day. Carried to M3: the NHL 94 star decal (see M3).
 - [x] VP6 video (2026-12-10): all 49 movies, and the alpha planes of the 39 that have them,
       match ffmpeg frame by frame. `--nhllegacy.vp6_dump_dir` dumps every frame the game decodes
       (players A and C), `scripts/vp6-check.py` compares them block by block, and the movies the
@@ -87,19 +90,21 @@ Everything the game shows and plays is right, in every offline mode.
       `scripts/font-check.py` compares each launch's five text screens with the others. No
       garbage glyph on any screen: the existing port's glyph race doesn't show on SDK 0.13, like
       its VP6 corruption.
-- [ ] Audio (measured 2026-12-11; listening left): `--nhllegacy.audio_log` samples the mix
+- [x] Audio (measured 2026-12-11, listened 2026-12-14): `--nhllegacy.audio_log` samples the mix
       every 5 s. Across all ten mode routes (708 samples, about an hour), one stream, its queue
       full (6-8 of 8), latency 42.5-42.7 ms, no refused frames, and underruns only in a launch's
       first 5 s, before the game starts its audio. Crackle, sync and levels need a listener
       ([docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)). 2026-12-13: an XMA decoder bug (SDK
       patch 0004) made every new voice start with a slice of an old one (the pause-menu and
       jersey-screen glitches) and cut the attack off every one-shot (quiet hits); fixed, measured
-      clean, waiting on the tester's ears.
+      clean. Listening, the one complaint left was quiet body checks: the game's mixer sets its five
+      check impact voices low (7,500-15,000 of 32,767), so `--nhllegacy.check_volume` (default
+      200%, Audio > Check volume) scales just those voices, nothing else (2026-12-15).
 - [x] Shadow banding at higher render resolutions (2026-12-13): the SDK halved the game's 16-tap
       shadow filter at 2x by scaling fetch offsets; off by title default (the game's only fetch
       offsets are that filter). The steps the filter leaves are the game's own, at 1x too.
-- [ ] All offline modes (started 2026-12-10): every mode reaches live play (2026-12-11, full pass
-      in [docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)): Play Now, NHL 94, Winter Classic, Moments
+- [x] All offline modes (2026-12-10 to 2026-12-15): every mode reaches live play (full passes
+      2026-12-11 and 2026-12-14 in [docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)): Play Now, NHL 94, Winter Classic, Moments
       Live, Training (Free Skate), Season, Be a GM, Live the Life, Battle for the Cup, Playoffs
       and Tournament. `scripts/modes.ps1` runs one route per mode in the background. Season, Be a
       GM and Tournament sim the calendar to their first game day. Every online item shows a clear
@@ -107,8 +112,9 @@ Everything the game shows and plays is right, in every offline mode.
       break was GlobalPP running out during the load, fixed by the read limit above. Live the
       Life's Create Pro stalled after "Apply Changes and Continue": a screenshot message race,
       fixed by `--nhllegacy.createpro_fix` (on by default; `mode-create-pro.txt` reaches a match
-      through it). Left: a person playing a full game through to the save, and confirming where
-      a created pro is played from.
+      through it). A full game was played by hand with a controller, through to the save
+      (2026-12-14), and a tester's livestream showed a created pro playing, with a good hockey
+      card picture (2026-12-15).
 - [x] Test suite (2026-12-08): `scripts/smoke.ps1` runs two background tests, about 7 minutes,
       with the PC in use: boot to the PLAY menu (five screens compared block by block) and Play
       Now to live play (lineups and 24 s of play compared loosely, failing on a blank, black or
@@ -194,6 +200,33 @@ timing, not just frame rate.
       - Also check whether it changes with render resolution (1x vs 2x),
         `readback_resolve=full`, and 60 vs 120 fps.
       - Compare with Xenia Canary on the same scene.
+- [ ] Heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX 4070). Measured
+      2026-12-14 on an RTX 4080 at 2x render, GPU time a frame (median): live play 2.5 ms, bench
+      shot 4.5, crowd shots 6.0-6.2, penalty-box split screen 6.8-7.2 (worst 9-10). The budget
+      is 8.3 ms, and new frames on screen fell to 107-115 a second in those scenes. Causes:
+      - Split screen: each half draws a whole scene, with 36 resolves and 34 render-target
+        copies a frame (live play: 13 and 18). Emulating EDRAM is about 40% of the frame:
+        dumps 1.25 ms, copies 1.1 ms.
+      - Shadow maps (cutscenes only, six 768x768 4x MSAA depth targets in the split screen):
+        every resolve dumps all 4 samples, but a depth resolve reads one
+        (SanitizeCopySampleSelect in the SDK's draw_state.cpp).
+      - Crowd shots: mostly the game's own draws (about 5,100 a frame vs 1,650 live), so less to
+        gain.
+
+      Fixes, in order:
+      1. For a depth or single-sample resolve of an MSAA target, dump only the sample it reads.
+      2. Find out why depth is copied into the shadow-map range before it is drawn.
+      3. Forward colour clears the way patch 0006 forwards depth clears (about 12 copies a
+         split-screen frame).
+
+      How to test: `scripts/routes/stoppages.txt` (the fight route, a screenshot about every
+      second through 70 stoppages) with `--nhllegacy.frame_rate=120 --gpu.resolution_scale_x=2
+      --gpu.resolution_scale_y=2 --nhllegacy.frame_log=true --gpu.xenos.gpu_time_log=true
+      --gpu.xenos.gpu_time_log_ms=1000`, then `python scripts/gpu-by-shot.py captures/<run>` for
+      each shot's GPU report. Add `--gpu.xenos.gpu_frame_trace=true` (and `gpu_time_log_ms=3000`)
+      for one traced frame per report. Done when the split screen and crowd shots stay under
+      8.3 ms a frame at p99 on the 4080, and a 4070 tester confirms. `gpu_time_log_ms` and the
+      per-frame GPU time line are in the SDK tree (built) but not yet in a patch file.
 
 - Measure the game's real update rate in matches and menus (it may differ between them) and
   present exactly one frame per game frame, at even intervals.

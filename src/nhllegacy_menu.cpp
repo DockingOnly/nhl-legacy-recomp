@@ -300,6 +300,10 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   s = "Audio";
   rows.push_back({s, "Volume", "The game's overall volume.",
                   Percent("apu.gain", {0, 10, 25, 50, 75, 100, 125, 150, 200}, 0.01)});
+  rows.push_back({s, "Check volume",
+                  "How loud body checks are, against the game's own level. Only checks change: "
+                  "boards, puck, skates and the crowd stay as they are.",
+                  Percent("nhllegacy.check_volume", {100, 125, 150, 200, 250, 300}, 1), true});
   rows.push_back({s, "Mute", "Silence the game.", {Off("apu.mute"), On("apu.mute")}});
   rows.push_back({s, "Mute in the background",
                   "Silence the game while another window is in front.",

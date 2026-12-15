@@ -5,6 +5,15 @@ Newest build first. See README-TESTERS.txt for setup, settings and how to report
 
 Next test build
 ---------------
+Fixed
+- Body checks were too quiet. Checks are now twice as loud as the game's own level, and nothing
+  else changes (boards, puck, skates, crowd and commentary stay as they were). F1 > Audio >
+  Check volume sets it from 100% (the game's own level) to 300%, from the next start.
+
+Please check
+- Listen to a few checks in a match: loud enough now, or too loud? Say which Check volume
+  sounds right to you.
+
 Changed
 - EXIT GAME moved from the pause menu to the main menu, under CUSTOMIZE. It asks first (OK /
   Cancel), then closes the game. The pause menu in a match is the game's own again: its Exit

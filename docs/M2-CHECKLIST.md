@@ -13,10 +13,18 @@ pwsh -NoProfile -Command "& .\scripts\modes.ps1 -Extra '--nhllegacy.audio_log=tr
 didn't crash. Then check the last shots by eye: each route ends with `8-play-01..08`, 3 s
 apart, which should show a match being played.
 
-## Last full pass: 2026-12-11
+## Last full pass: 2026-12-14, the M2 closing build
 
-`captures/modes-20261211-final.md`. Playoffs was rerun after a route fix:
-`captures/modes-20261211-playoffs.md`.
+`captures/modes-20261214-m2close.md` (last shots: `captures/modes-20261214-m2close-sheet.png`),
+120 fps patches and Exit Game on the main menu included. All eleven routes ran to the end with
+no crash or warning. Ten ended where they should (live play; Live the Life and Create Pro on the
+Be a Pro play-by-play screen). Season's two Down presses in the Career menu were dropped, so it
+went into Live the Life > Create Pro instead; rerun on the final build (with check volume),
+`captures/m2close-season.log`, see `docs/LOG.md`. Smoke tests: both pass
+(`captures/20261214-234404-smoke.md`, and again on the final build).
+
+The first full pass, 2026-12-11: `captures/modes-20261211-final.md`. Playoffs was rerun after a
+route fix: `captures/modes-20261211-playoffs.md`.
 
 | Mode | Menu path | Route | Reached | Capture |
 |---|---|---|---|---|
@@ -55,17 +63,23 @@ play).
 Every launch logs the SDK's known-harmless XMA register 0x601 warning. It also logs a failed open
 of `D:\(null)\cacheaudio.big`, probably the game's optional audio cache.
 
-## Still needs a person
+## Checked by a person
 
-- **Listen**: crackle or pops, music and crowd levels, commentary over play, sound in sync with
-  the picture (goal horn, hits, whistles). The numbers above can't hear these.
-- **Play a full game** in at least one mode, with a controller: three periods, then the
-  post-game screens, and the save back into Season, Be a GM or Live the Life.
+- **Listened** (2026-12-14): the one complaint was quiet body checks. Fixed by
+  `--nhllegacy.check_volume` (default 200%), which scales the game's five check impact voices
+  and nothing else (`src/nhllegacy_mixer.cpp`, `docs/LOG.md` 2026-12-15).
+- **Played a full game** with a controller, through the post-game screens and the save
+  (2026-12-14).
 - **Create Pro**: the stall after "Apply Changes and Continue" is fixed
   (`--nhllegacy.createpro_fix`, see `docs/LOG.md`, 2026-12-11). After Apply the editor returns
   to the position list, and Live the Life still starts with the ready-made Riley Reinhart.
   Checked by hand 2026-12-15 (a tester livestreamed about an hour of Create Pro): the created
   pro plays and its hockey card picture looks right.
+
+## Carried to M3
+
+- **NHL 94 star decal**: the star under the player with the puck shows horizontal stripes
+  inside its outline (tester, 2026-12-15); in ROADMAP.md under M3.
 - **Menus the routes don't visit**: rosters, Customize, Game Manual, the in-game pause menu
   and replays.
 

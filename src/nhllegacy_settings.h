@@ -87,6 +87,13 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, sample_host, false,
               "With sample_seconds: also log each sampled thread's hottest host functions in any "
               "module (the SDK, the driver, Windows), by self time and by time inside them");
+  REX_SETTING(u32, check_volume, 200,
+              "Body checks' volume in percent of the game's own level: scales the five impact "
+              "voices of its mixer's body-collision bus (ch_hardImpact_v and the rest, each up "
+              "to the mixer's cap); other effects are not changed. The game sets them at boot, "
+              "so a change applies at the next start");
+  REX_SETTING(bool, mixer_log, false,
+              "Log every level the game sets in its audio mixer (sub_82D6D670), by name");
   REX_SETTING(bool, createpro_fix, true,
               "Fix Create Pro stalling after \"Apply Changes and Continue\": drop the idle Create "
               "Player camera's \"not ready\" message that, arriving a frame late, leaves the "

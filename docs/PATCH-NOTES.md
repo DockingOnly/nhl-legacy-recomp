@@ -9,6 +9,13 @@ reproduced here, needs a tester to confirm.
 
 ## Next test build (not built yet)
 
+### Fixed
+- **Body checks too quiet** (verified by measurement; tester to listen). The game's mixer plays
+  checks through five impact voices set low (7,500-15,000 of 32,767). `--nhllegacy.check_volume`
+  (default 200%, F1 > Audio > Check volume, 100-300%, applies at the next start) scales just
+  those five; boards, puck, skates, crowd and commentary are unchanged. `src/nhllegacy_mixer.cpp`;
+  `--nhllegacy.mixer_log` logs every mixer level the game sets.
+
 ### Changed
 - **EXIT GAME moved from the pause menu to the main menu** (verified): the in-match pause menu is
   the game's own again (Resume Game ... Game Manual, Exit; Exit quits the match to the main menu

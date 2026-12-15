@@ -1799,3 +1799,44 @@ EXIT GAME still selected; Up, A on Ok closes the game, exit code 0, 3.6 s after 
 Play Now match (`captures/20261214-222232-pausecheck`): the pause menu is Resume Game, Instant
 Replay, Box Score, Team Management, Settings, Pull Home Goalie, Game Manual, Exit, with no EXIT
 GAME.
+
+## 2026-12-15: check volume, and M2 closed
+
+**Quiet checks (the user's listening note).** The game's sound is an EA audio script with a mixer
+of 295 levels (0-32767): buses `sm_*`, voices `ch_*`, skate layers `skt_*_vol`. Every level goes
+through `sub_82D6D670(index, value)`, a switch that clamps the value and sets the script's
+global variable (`sub_8256F140`); each case names its entry in the game's symbol table at
+`83A48728` (name, script id) for its error message, which is how the indexes were named. The
+same ids are in `audioboot2.big` (`sfx.abk` and the other banks), grouped by bus. The game sets
+every level once at boot (`sub_82D81440`, from its tuning; logged with the new
+`--nhllegacy.mixer_log`), and after that only `m_sfx_v`, with the SFX Volume setting
+(32767, then 26213 at 7 of 10).
+
+Checks play through `sm_playerCollision_v` (32767) > `sm_bodyCollision_v` (22500) > the impact
+voices `ch_hardImpact_v` 7500, `ch_mediumImpact_v` 9600, `ch_hFImpact_v` 10000,
+`ch_contactMedium_v` 12000, `ch_sharpContact_v` 15000. Boards (31000), puck (29500) and fights
+(20000) have buses of their own. Scaling the body bus would raise contact and jostle foley and
+the stick's hits on boards, glass and ice too, and it can only go up 46% before the cap, so
+`--nhllegacy.check_volume` (`src/nhllegacy_mixer.cpp`, default 200, Audio > Check volume,
+applies at the next start) scales only the five impact voices. The game's own volume table
+(`82051734`) has all seven groups (commentary, menu music, arena music, SFX, crowd, rink speech,
+goal horn) 0-10, default 7: raising SFX would raise every effect.
+
+Measured with a 6-channel dump (`SDL_AUDIO_DRIVER=dummy SDL_AUDIO_CHANNELS=6
+REX_AUDIO_DUMP=...`, `-Extra --apu.mute=false`), the bench match at 100 and 200%, live play
+200-400 s, `scripts/audio-peaks.py`: the log shows the five voices doubled and nothing else
+changed; the centre channel's transients (hits sit there, with the commentary) went from a
+median of -13.3 to -9.0 dBFS, the fronts' RMS about +2 dB, no clipping (centre peak -2.1 dBFS).
+Different matches, so the numbers are indicative; the levels are exact.
+
+Not this: the stereo fold (ITU, centre at 0.707 under the fronts, LFE dropped) is standard, and
+the 12-13 XMA fix already gave each hit its attack back. Whether 120 fps weakens impacts (the
+game updates twice as often) wasn't measured; the complaint started on a 60 fps build.
+
+**M2 closing pass** (build with every commit through `b445713`, plus this change): all eleven
+mode routes done, 0 warnings (`captures/modes-20261214-m2close.md`). Season's Down presses in
+the Career menu were dropped, so the route went into Live the Life > Create Pro (menus drop
+presses during transitions; a route timing issue), and it was rerun on the final build. Smoke
+boot and match pass. With the user's answers (a full game played by hand through the save;
+checks were the only listening complaint) and a tester's livestream confirming Create Pro, M2
+is closed. The NHL 94 star decal (tester, 2026-12-15) is carried to M3.

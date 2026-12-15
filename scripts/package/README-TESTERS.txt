@@ -35,7 +35,7 @@ for the settings menu. It has a tab for each group:
 - Graphics: render resolution (720p as on the console, or 1440p/2160p for a sharper picture),
   anti-aliasing (FXAA) and texture filtering.
 - Performance (graphics readback, shaders, CPU use), Audio
-  (volume, mute), Controls (vibration, stick dead zones, keyboard and mouse) and Diagnostics
+  (volume, check volume, mute), Controls (vibration, stick dead zones, keyboard and mouse) and Diagnostics
   (open the logs folder, share logs).
 - Exit: closes the game and goes back to the desktop (press Exit twice). The game's own main
   menu has an EXIT GAME item too, under CUSTOMIZE (it asks first).
