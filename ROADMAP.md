@@ -251,33 +251,27 @@ the shadow banding, and frame rates past 120 (see M4).
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.
 - [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
-      4070). Not started: no performance pass since these measurements. Measured 2026-12-14 on
-      an RTX 4080 at 2x render, GPU time a frame (median): live play 2.5 ms, bench shot 4.5,
-      crowd shots 6.0-6.2, penalty-box split screen 6.8-7.2 (worst 9-10). The budget is 8.3 ms,
-      and new frames on screen fell to 107-115 a second in those scenes. Causes:
-      - Split screen: each half draws a whole scene, with 36 resolves and 34 render-target
-        copies a frame (live play: 13 and 18). Emulating EDRAM is about 40% of the frame:
-        dumps 1.25 ms, copies 1.1 ms.
-      - Shadow maps (cutscenes only, six 768x768 4x MSAA depth targets in the split screen):
-        every resolve dumps all 4 samples, but a depth resolve reads one
-        (SanitizeCopySampleSelect in the SDK's draw_state.cpp).
-      - Crowd shots: mostly the game's own draws (about 5,100 a frame vs 1,650 live), so less to
-        gain.
+      4070). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
+      penalty-box split screen went from 80% GPU busy to 70%, a frame's GPU time from a median of
+      6.5-6.7 ms (worst 9.2) to 5.9 (worst 7.3), crowd shots from 5.5-5.9 ms to 4.1-4.4; every
+      5-second period at 116 frames a second or more. Left: a 4070 tester's check. What 0009 did:
+      1. A depth or other sample-0 resolve of an MSAA target dumps only that sample (split-screen
+         dumps from about 150 to 92 ms of GPU time a second).
+      2. Why depth is copied into the shadow-map range: the game clears the 768x768 map as two
+         rectangles in an 800-pixel pitch, so no one draw covers the range and the old contents
+         are copied first. Transfers now leave out the part a clear covers, but the game draws an
+         8-pixel strip first, so the shadow maps gain little (its 640x360 targets do).
+      3. Colour clears are forwarded the way patch 0006 forwards depth clears: 700-1,000 copies a
+         second become clears.
 
-      Fixes, in order:
-      1. For a depth or single-sample resolve of an MSAA target, dump only the sample it reads.
-      2. Find out why depth is copied into the shadow-map range before it is drawn.
-      3. Forward colour clears the way patch 0006 forwards depth clears (about 12 copies a
-         split-screen frame).
-
-      How to test: `scripts/routes/stoppages.txt` (the fight route, a screenshot about every
-      second through 70 stoppages) with `--nhllegacy.frame_rate=120 --gpu.resolution_scale_x=2
-      --gpu.resolution_scale_y=2 --nhllegacy.frame_log=true --gpu.xenos.gpu_time_log=true
-      --gpu.xenos.gpu_time_log_ms=1000`, then `python scripts/gpu-by-shot.py captures/<run>` for
-      each shot's GPU report. Add `--gpu.xenos.gpu_frame_trace=true` (and `gpu_time_log_ms=3000`)
-      for one traced frame per report. Done when the split screen and crowd shots stay under
-      8.3 ms a frame at p99 on the 4080, and a 4070 tester confirms. `gpu_time_log_ms` and the
-      per-frame GPU time line are in the SDK tree (built) but not yet in a patch file.
+      The late frames that remain (about 2% over 1.5x the median, the same before and after)
+      aren't GPU time: the GPU is idle part of those frames. How to test:
+      `scripts/routes/stoppages.txt` (the fight route, a screenshot about every second through 70
+      stoppages; a fight doesn't always happen) with `--nhllegacy.frame_rate=120
+      --gpu.resolution_scale_x=2 --gpu.resolution_scale_y=2 --nhllegacy.frame_log=true
+      --gpu.xenos.gpu_time_log=true --gpu.xenos.gpu_time_log_ms=1000`, then
+      `python scripts/gpu-by-shot.py captures/<run>`. Add `--gpu.xenos.gpu_frame_trace=true` (and
+      `gpu_time_log_ms=3000`) for one traced frame per report.
 - [ ] Carried from M3 (from M2): banding is still visible in the shadows skaters cast on the
       ice under them (reported 2026-12-15). M2's fix (2026-12-13) only undid the SDK halving
       the shadow filter at 2x. What's left was put down to the game itself:

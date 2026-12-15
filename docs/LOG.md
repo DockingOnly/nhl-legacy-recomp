@@ -1912,3 +1912,48 @@ routes are done with 0 warnings and every one reaches a match, checked by its la
 (`captures/modes-20261215-m3close.md`). With the tester logs and the user's acceptance of a
 tester's livestream for the PresentMon check, M3 is closed. Carried to M4: heavy stoppage
 cutscenes at 120 fps, the shadow banding on the ice, and frame rates past 120.
+
+## 2026-12-15 (night): M4's heavy scenes at 120, SDK patch 0009
+
+M4 work runs on branch `m4-pc`. First open item: the stoppage scenes at 120 fps and 2x on the RTX
+4080 (`scripts/routes/stoppages.txt`, 1-second GPU reports, `scripts/gpu-by-shot.py`).
+
+**Baseline** (`captures/20261215-030023-stoppages-base`). The penalty-box split screen: 80% GPU
+busy, a frame's GPU time a median 6.5-6.7 ms, p90 7.2-7.5, worst 9.15 ms (6 frames over 8.33 in
+the whole run), 36 resolves a frame; dumps 147-156 and transfers 130-136 ms of GPU time a
+second. Crowd shots: 5.5-5.9 ms. Every 5-second period held 118+ frames a second (one at 111
+during boot); 2.2% of frames were over 1.5x the median.
+
+**Three fixes, SDK patch 0009** (each behind its own `gpu.xenos` setting, on):
+
+1. `dump_sample0_only`. A resolve that reads only sample 0 of an MSAA target (all depth
+   resolves) dumps only that sample. The dump shader's threads in the lower half of each 40x16
+   group (and the right half for 4x) return at once; the rest take sample 0 of the whole group's
+   pixels. About a quarter of the split screen's dumps are those (the shadow maps).
+2. `cutout_overwritten_transfers`. Why depth is copied into the shadow-map range before it is
+   drawn: the 768x768 4x MSAA map sits in an 800-pixel pitch (20 tiles), so its clear never
+   covers the whole range and 0006's skip doesn't apply; the old contents of 1,440 tiles (color
+   and depth of other targets) were copied in. A clear now leaves its rectangle out of the
+   transfers. A traced run that logs each clear's rectangle (`gpu_frame_trace` shows "overwrites
+   ...") showed the game clears in pieces: the shadow map as 760..768 first, then 0..760; full
+   screens as rows 352..360 first, then the rest. Only the first draw's piece can be left out
+   (it is where the transfer happens), so the shadow maps gain little; the 640x360 targets cleared
+   big piece first do.
+3. `forward_color_clears`. Most transfers in the split screen were 4x to 2x, colour and depth,
+   right after a 4x clear. 0006 already forwards the depth. The colour clear's pixel shader
+   (`A4A965C189287B99`) is `alloc; exec_end: max oC0, r0, r0`: it passes interpolator 0 on, so
+   the CPU vertex estimator (which already runs the vertex shader for the clear's bounds) now
+   records interpolator 0 when every vertex has the same one, and a transfer out of that range
+   into another `k_8_8_8_8` target becomes a `ClearRenderTargetView` with it. 700-1,000 a second
+   in heavy scenes. (The first build missed the `alloc` before the `exec` and forwarded none.)
+
+**After** (`captures/20261215-033727-stoppages-fix123c`; `-fix123b` had no fight): split screen
+70% busy, median 5.9 ms, p90 6.0, worst 7.27, dumps 91-93 and transfers 117 ms a second; crowd
+shots 4.1-4.4 ms. Periods all at 116+ frames a second; frames over 1.5x the median 1,078 (1,119
+before). Those late frames aren't GPU time: the GPU sits idle in part of each, so they come from
+the CPU side (command processor or guest), a separate look. Screenshots of the split screen and
+live play look the same as before (shadows, ice reflections, the penalty-box cards).
+
+The SDK tree had the 1 s report (`gpu_time_log_ms`) and the per-frame line built but in no patch;
+both are in 0009. Patches 0001-0009 applied to a clean SDK checkout give the working tree
+exactly.
