@@ -1,0 +1,104 @@
+diff --git a/src/gpu/xenos/host/d3d12/d3d12_settings.h b/src/gpu/xenos/host/d3d12/d3d12_settings.h
+index c241178..c782c73 100644
+--- a/src/gpu/xenos/host/d3d12/d3d12_settings.h
++++ b/src/gpu/xenos/host/d3d12/d3d12_settings.h
+@@ -62,6 +62,11 @@ class D3D12Settings : public SettingOwner {
+               "texture costs about 0.25 ms to create, which adds up when a scene's textures are "
+               "first seen. 0 creates each texture on its own",
+               Range{0, 1024}, kRequiresRestart);
++  REX_SETTING(bool, async_depth_only_pipelines, true,
++              "With async_shader_compilation, also create the pipelines of draws without a pixel "
++              "shader (shadow maps, depth passes) in the background and skip those draws until "
++              "they are ready, instead of creating them while the frame waits. Draws whose vertex "
++              "shader exports to memory are never skipped");
+   REX_SETTING(bool, allow_tearing, true, "Allow variable refresh rate and tearing");
+   REX_SETTING(bool, debug, false, "Enable Direct3D 12 and DXGI debug layer", kInitOnly);
+   REX_SETTING(bool, break_on_error, false, "Break on Direct3D 12 validation errors");
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index ac500c3..37ccdd1 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -2360,6 +2360,9 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+   if (pipeline_cache_->GetD3D12PipelineByHandle(pipeline_handle) == nullptr) {
+     return true;
+   }
++  // A creation thread may have finished the pipeline, and its root signature, after
++  // ConfigurePipeline read the root signature.
++  root_signature = pipeline_cache_->GetRootSignatureByHandle(pipeline_handle);
+ 
+   // Updating textures may bind pipelines.
+   u32 used_texture_mask =
+diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+index df7b2bf..5772161 100644
+--- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
++++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+@@ -844,8 +844,15 @@ bool PipelineCache::ConfigurePipeline(
+   REX_ASSERT(pipeline_handle_out != nullptr);
+   REX_ASSERT(root_signature_out != nullptr);
+ 
+-  bool use_async = command_processor_.GetXenosSettings().async_shader_compilation.Get() &&
+-                   !creation_threads_.empty() && pixel_shader != nullptr;
++  // Depth-only draws (no pixel shader) are queued too, unless the vertex shader exports to
++  // memory: a skipped draw loses its memory writes. The caller analyzed the vertex shader.
++  bool use_async =
++      command_processor_.GetXenosSettings().async_shader_compilation.Get() &&
++      !creation_threads_.empty() &&
++      (pixel_shader != nullptr ||
++       (command_processor_.GetD3D12Settings().async_depth_only_pipelines.Get() &&
++        vertex_shader->GetShader().IsUcodeAnalyzed() &&
++        !vertex_shader->GetShader().GetMemExportEMWritten()));
+ 
+   // Edge flags are not supported as polygon primitives are not.
+   REX_ASSERT(register_file_.Get<xenos::reg::SQ_PROGRAM_CNTL>().vs_export_mode !=
+@@ -2835,7 +2842,8 @@ bool PipelineCache::PrepareRuntimeDescriptionForQueuedCreation(
+     return translation->IsValid();
+   };
+ 
+-  if (pipeline->pending_vertex_shader) {
++  bool vertex_pending = pipeline->pending_vertex_shader != nullptr;
++  if (vertex_pending) {
+     D3D12Shader::D3D12Translation* pending_vertex = pipeline->pending_vertex_shader;
+     pipeline->pending_vertex_shader = nullptr;
+     if (!translate_pending_shader(pending_vertex, "vertex")) {
+@@ -2843,6 +2851,22 @@ bool PipelineCache::PrepareRuntimeDescriptionForQueuedCreation(
+     }
+   }
+ 
++  // A depth-only pipeline's root signature was made before its vertex shader's texture and
++  // sampler bindings were known (the pixel shader branch below redoes it otherwise).
++  if (vertex_pending && !pipeline->pending_pixel_shader && !runtime_description.pixel_shader) {
++    bool tessellated = Shader::IsHostVertexShaderTypeDomain(
++        DXBCShaderTranslator::Modification(runtime_description.vertex_shader->GetModification())
++            .vertex.host_vertex_shader_type);
++    ID3D12RootSignature* root_signature = command_processor_.GetRootSignature(
++        static_cast<const DXBCShader*>(&runtime_description.vertex_shader->GetShader()), nullptr,
++        tessellated);
++    if (!root_signature) {
++      return false;
++    }
++    runtime_description.root_signature = root_signature;
++    pipeline->root_signature.store(root_signature, std::memory_order_release);
++  }
++
+   if (pipeline->pending_pixel_shader) {
+     D3D12Shader::D3D12Translation* pending_pixel = pipeline->pending_pixel_shader;
+     pipeline->pending_pixel_shader = nullptr;
+diff --git a/src/gpu/xenos/d3d12/pipeline_cache.h b/src/gpu/xenos/d3d12/pipeline_cache.h
+index a9ad98b..360521a 100644
+--- a/src/gpu/xenos/d3d12/pipeline_cache.h
++++ b/src/gpu/xenos/d3d12/pipeline_cache.h
+@@ -108,6 +108,14 @@ class PipelineCache {
+   ID3D12PipelineState* GetD3D12PipelineByHandle(void* handle) const {
+     return reinterpret_cast<const Pipeline*>(handle)->state.load(std::memory_order_acquire);
+   }
++  /**
++   * A queued pipeline's root signature is final once GetD3D12PipelineByHandle returns it, as the
++   * creation thread stores the root signature first.
++   */
++  ID3D12RootSignature* GetRootSignatureByHandle(void* handle) const {
++    return reinterpret_cast<const Pipeline*>(handle)->root_signature.load(
++        std::memory_order_acquire);
++  }
+ 
+  private:
+   REX_PACKED_STRUCT(ShaderStoredHeader, {

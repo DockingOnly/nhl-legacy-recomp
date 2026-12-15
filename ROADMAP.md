@@ -396,15 +396,19 @@ latency, the performance overlay, and VRR checked on real displays.
         from 76 and 101 ms on screen to 57 and 63 ms. The route ends with 5 heaps (320 MB).
         - Left in those two frames: the guest data upload (22 ms for 67 MB: 10.7 ms copying,
           5.8 ms making 16 more 2 MB upload pages, the rest marking ranges valid), and about
-          36 ms that isn't texture work, mostly first-sight shader translation (11 shadow
-          shaders logged in 25 ms; see shader stutter below). Both are once per session, at
-          the opening.
+          36 ms that isn't texture work. Not shaders, as first thought: the 11 shadow shaders
+          logged are the ucode filter's first look each session, and on a warm cache nothing is
+          translated or compiled there (shader stutter below). At 180 s it's creating render
+          targets (13-17 ms), resolves (9-12 ms) and the render target cache's own pipelines
+          (5-6 ms, now made at boot, SDK patch 0017); at 185 s about 24 ms outside the draws,
+          not broken down yet. Both are once per session, at the opening.
         - A second run on the build without the timing log: opening frames 61 and 66 ms.
         - Cuts late over the route: 4 of 49 before, 7 of 46 and 8 of 36 with it (the count
           swings from run to run). Apart from the opening, each late one has under 1.5 ms of
           texture work; they come from elsewhere (binding, shaders).
-      - **Left:** 3-4 ms of `UpdateBindings` in 3,000-4,900-draw crowd shots, first-sight
-        shaders, and whatever else makes the late cut frames above.
+      - **Left:** 3-4 ms of `UpdateBindings` in 3,000-4,900-draw crowd shots, the opening
+        frames' render targets and resolves, and whatever else makes the late cut frames above.
+        (First-sight shaders: done, see shader stutter below.)
       - **Next: crowd-shot binding.**
         - Profile `UpdateBindings` in a crowd shot, with `gpu_time_log` off (its timestamps are
           `EndQuery` calls too): the runs with it on replayed about 600,000 constant buffer binds
@@ -425,6 +429,47 @@ latency, the performance overlay, and VRR checked on real displays.
       - Keep the pipeline cache between runs, so each player's own games fill it.
       - A pre-warm on first launch (and after a driver change) from the shipped cache, behind
         the boot splash.
+      - **What SDK 0.13 already does (2026-12-15, evening):** most of the above. With
+        `gpu.xenos.async_shader_compilation` (on), the D3D12 pipeline cache makes a draw's
+        pipeline on its creation threads (3/4 of the logical CPUs, 12 here) and skips the draw
+        until it's ready. `store_shaders` (on) keeps the translated shaders and the pipeline
+        descriptions in `<cache_root>/shaders/shareable` (`454109EC.xsh`, `.rtv.d3d12.xpso`),
+        so each player's games fill it. At boot it translates the stored shaders and makes the
+        stored pipelines before the game draws: 453 shaders in 11 ms and 291 pipelines in
+        75 ms, with the driver's own cache warm. Two gaps: draws with no pixel shader (shadow
+        maps, depth passes) had their pipelines made while the frame waited, and the render
+        target cache's own pipelines were made on first use every session.
+      - **Measured** (a temporary per-frame log of pipeline work,
+        `captures/20261215-152040-shaders-empty`, its diff saved there; stoppages, 2x, 120 fps):
+        on an empty cache the match's opening made 257 pipelines.
+        - 227 of them on the creation threads: 900 ms of their time, with 3,048 draws skipped
+          meanwhile.
+        - 30 depth-only ones while the frame waited: 14.4 ms, 12.2 of it in one frame.
+        - 27 vertex shaders translated on the command processor: 3.1 ms.
+        - After the opening only 1 more. On the same cache the second time: none.
+      - **Depth-only pipelines done (SDK patch 0016, `gpu.d3d12.async_depth_only_pipelines`,
+        on).** They are queued like the rest, unless the vertex shader writes to memory. On an
+        empty cache no pipeline is made and no shader translated while a frame waits. A shadow
+        can be missing for a frame or two the first time it's drawn.
+      - **Render target pipelines done (SDK patch 0017).** The render target cache's transfer
+        and dump pipelines are recorded in `454109EC.rtv.d3d12.xrtp` and made at boot (22 in
+        6 ms). Before, a route made 15 (16 ms) on the go, 7 of them in the match's first
+        frame: 5-6 ms, and 34.5 ms on an empty cache. The test package ships the file with
+        the other two.
+      - **Numbers** (frames over 25 ms on screen after the lineups; cuts with a late frame):
+        - Empty cache before: 79, 88 and 38 ms; 6 of 30.
+        - Empty cache with 0016 and 0017: 79 and 71 ms; 6 of 43.
+        - Warm before: 59-60 and 61-64 ms; 5 of 51 and 8 of 58.
+        - Warm with 0017: 54 and 65 ms; 5 of 51.
+        - Two runs had one 300-400 ms pause where the game kept swapping but nothing was
+          presented. A run from before these patches had two (2 s and 0.6 s), so it's host
+          presentation, not shaders. Not looked into yet.
+      - **Left:** the empty-cache opening is still 15-25 ms over the warm one. The creation
+        threads compile the opening's 144 pipelines at once (54 and 90 in two frames), and
+        meanwhile the command processor's own driver work in those frames (render target
+        pipelines, copies) takes several times longer. For testers this is only what the
+        routes never drew. The warm opening (54-65 ms) isn't shaders; see the cut hitches
+        above.
       - **Done when:** the stoppages route on an empty cache is no worse at cuts than the second
         run, and a first match after a fresh install shows no frame over 1.5x the median.
 - [ ] Carried from M3 (added 2026-12-15): lower input latency. Present as soon as a frame is

@@ -54,7 +54,8 @@ Copy-Item $exe.FullName $dest
 Get-ChildItem $build -Filter *.dll | Copy-Item -Destination $dest
 
 # The shader cache this PC built over every mode the routes play (shaders translated from the
-# game's and the pipeline descriptions; the same on any GPU, the driver compiles them at boot).
+# game's, the pipeline descriptions and the render target pipelines' keys, SDK patch 0017; the
+# same on any GPU, the driver compiles them at boot).
 # Without it a tester's first match compiles hundreds of shaders while it plays, and with
 # background compilation on, draws whose shaders aren't ready yet are skipped: whole skaters
 # showed black until theirs finished (tester log, 2026-12-12). Not in git: derived from the game.
@@ -62,7 +63,7 @@ $shaders = Join-Path $build 'cache\shaders\shareable'
 if (Test-Path $shaders) {
     $shaderDest = Join-Path $dest 'cache\shaders\shareable'
     New-Item -ItemType Directory -Force $shaderDest | Out-Null
-    Get-ChildItem $shaders -File | Where-Object { $_.Name -match '\.(xsh|rtv\.d3d12\.xpso)$' } |
+    Get-ChildItem $shaders -File | Where-Object { $_.Name -match '\.(xsh|rtv\.d3d12\.(xpso|xrtp))$' } |
         Copy-Item -Destination $shaderDest
 } else {
     Write-Warning "No shader cache at ${shaders}: testers' first matches will compile shaders while they play"
