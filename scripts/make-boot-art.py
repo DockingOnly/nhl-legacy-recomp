@@ -17,9 +17,13 @@
       arena and the old logo, from the movie), so it is built from your copy of the game into
       generated/ (git-ignored, like the recompiled code) and never committed: no game files go
       in the repository. CMake embeds it when it exists; without it the intro keeps its logo.
+  assets/boot/title-logo.png        -> assets/boot/*.xpr and generated/boot-art/*.xpr
+      The old logo everywhere else the game shows it (ELSEWHERE: 16 textures in other movies):
+      the user's art alone where the old logo was alone (assets/boot/), else the game's art with
+      the new logo in the old one's place (generated/boot-art/, never committed).
 
 Each game image is an APT movie's XPR2 resource holding one DXT5 texture, tiled, with every
-16-bit word byte-swapped (endian 8in16). The hook replaces the texels as the game loads the
+16-bit word byte-swapped (endian 8in16); a few elsewhere are 8888, each 32-bit word swapped. The hook replaces the texels as the game loads the
 XPR2, so each replacement keeps the original's header and size; only the texels change.
 
 - The language select's background is 2048x1024 with the picture in the top-left 1280x720; the
@@ -42,7 +46,8 @@ Usage:
   python scripts/make-boot-art.py [--game game/extracted] [--preview <dir>]
 
 --preview writes PNGs of the originals and the replacements (decoded from the game format) to
-<dir>: use the scratchpad. Needs numpy and Pillow (DDS DXT5 saving: Pillow 11.2+).
+<dir>: use the scratchpad. Needs numpy, Pillow (DDS DXT5 saving: Pillow 11.2+) and OpenCV
+(opencv-python: SIFT and inpainting, for ELSEWHERE).
 """
 
 import argparse
@@ -554,6 +559,258 @@ def check_cpp(table: dict[str, tuple[int, int]]) -> None:
             raise SystemExit(f'{CPP.name}: {name} is {m and m.group(1)}, the script uses {value}')
 
 
+# ---- Elsewhere in the game ---------------------------------------------------------------------
+#
+# The old logo is in more of the game's menus than the press start screen and the main menu. A
+# sweep of every APT texture in the game data (all 29600, decoded and matched against the old
+# logo with SIFT, 2026-12-15) found the ones in ELSEWHERE; the movies have it only in the intro,
+# and the Games on Demand splash (ddpsplash.big) only shows on the DDP edition (gIsDDP), so it
+# stays. The new logo goes where the old one was: stacked where the old one is stacked, else in
+# the main menu's wide layout, fitted inside the old logo's box. How the old one goes:
+#   'clear'  the texture is the old logo alone on transparency: the new texture is the new logo
+#            alone, built from the user's art only, so it is committed (assets/boot/).
+#   'keep'   on transparency beside other art (the HUT tutorial's shield): the old logo's texels
+#            are made transparent, then the new logo is drawn.
+#   'paint'  on a picture (the manual's covers, a world map, a pack card): the old logo's texels
+#            are painted over from around them (OpenCV's inpaint), then the new logo is drawn.
+# 'keep' and 'paint' textures hold the game's own art, so they are built from your copy of the
+# game into generated/boot-art/ and never committed; CMake embeds what it finds there. Each file
+# is named after its resource (NHLLEGACY_SCENARIO_LOGO -> scenario-logo.xpr), and CMakeLists.txt
+# lists the resources (NHLLEGACY_ELSEWHERE).
+# The old logo's texels are found by fitting the main menu's old logo (menu.big "118", the same
+# art) to the texture: SIFT matches, a similarity transform (RANSAC), and its alpha warped over.
+# RECOMP is light silver over a dark background, and the user's navy over a light one.
+
+ELSEWHERE = [
+    # resource, archive, movie, file, layout, mode
+    # (subscreenscenariomodedescription.big's file "20" is the same texture as "17": one entry.)
+    ('NHLLEGACY_SCENARIO_LOGO',  'boot.big',    'subscreenscenariomodedescription.big', '17', 'stacked', 'clear'),
+    ('NHLLEGACY_MESSAGE_LOGO',   'boot.big',    'subscreendynamicmsg.big',              '15', 'stacked', 'clear'),
+    ('NHLLEGACY_COACH_LOGO',     'cache.big',   'coachgraphic4.big',                    '2',  'wide',    'clear'),
+    ('NHLLEGACY_REEBOK_LOGO',    'cache.big',   'reebok02.big',                         '2',  'wide',    'clear'),
+    ('NHLLEGACY_SIM_LOGO',       'cache.big',   'simintervention.big',                  '65', 'wide',    'clear'),
+    ('NHLLEGACY_HUT_TUTORIAL',   'cache.big',   'tutorial_0.big',                       '4',  'wide',    'keep'),
+    ('NHLLEGACY_HUT_TUTORIAL_FR', 'cache.big',  'tutorial_0.big',                       '6',  'wide',    'keep'),
+    ('NHLLEGACY_MANUAL_1',       'nocache.big', 'igm_01.big',                           '2',  'wide',    'paint'),
+    ('NHLLEGACY_MANUAL_2',       'nocache.big', 'igm_01.big',                           '4',  'wide',    'paint'),
+    ('NHLLEGACY_MANUAL_3',       'nocache.big', 'igm_01.big',                           '6',  'wide',    'paint'),
+    ('NHLLEGACY_MANUAL_4',       'nocache.big', 'igm_01.big',                           '8',  'wide',    'paint'),
+    ('NHLLEGACY_MANUAL_5',       'nocache.big', 'igm_01.big',                           '10', 'wide',    'paint'),
+    ('NHLLEGACY_MANUAL_6',       'nocache.big', 'igm_01.big',                           '12', 'wide',    'paint'),
+    ('NHLLEGACY_MANUAL_7',       'nocache.big', 'igm_01.big',                           '14', 'wide',    'paint'),
+    ('NHLLEGACY_WORLD_MAP',      'cache.big',   '1_4.big',                              '2',  'wide',    'paint'),
+    ('NHLLEGACY_PACK_CARD',      'cache.big',   'packs_category_0_en.big',              '2',  'wide',    'paint'),
+]
+LIGHT = 140          # mean luma under the logo above which RECOMP stays the user's navy
+FORMATS = {0x14: ('DXT5', 1, 4), 0x06: ('8888', 4, 2)}   # bytes a texel, log2 of the tiled element
+
+
+def read_anywhere(game: Path, archive: str, movie: str, file: str) -> bytes:
+    """The file from the first copy of the movie that has it (some archives hold a movie twice)."""
+    with open(game / archive, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        for name, off, size in archives.eb_entries(m):
+            if name == movie:
+                files = archives.bigf_files(bytes(m[off:off + size]))
+                if file in files:
+                    return files[file]
+    raise SystemExit(f'{movie} file {file} not found in {archive}')
+
+
+def texture_info(xpr: bytes) -> tuple[int, int, int]:
+    """(w, h, format) of an XPR2 holding one tiled DXT5 or 8888 texture, texels right after HEADER."""
+    header_size, data_size, count = struct.unpack('>III', xpr[4:16])
+    kind, offset = struct.unpack('>4sI', xpr[16:24])
+    assert xpr[:4] == b'XPR2' and count == 1 and kind == b'TX2D' and header_size + 12 == HEADER
+    d0, d1, d2 = struct.unpack('>3I', xpr[12 + offset + 0x1C:12 + offset + 0x28])
+    w, h, fmt = (d2 & 0x1FFF) + 1, ((d2 >> 13) & 0x1FFF) + 1, d1 & 0x3F
+    assert fmt in FORMATS and d1 >> 12 == 0 and d0 >> 31 == 1, (hex(d0), hex(d1))
+    assert (d1 >> 6) & 3 == (1 if fmt == 0x14 else 2), 'endian: 8in16 for DXT5, 8in32 for 8888'
+    assert data_size == w * h * FORMATS[fmt][1] == len(xpr) - HEADER, 'one level, no mips'
+    return w, h, fmt
+
+
+def decode_texture(xpr: bytes) -> Image.Image:
+    w, h, fmt = texture_info(xpr)
+    if fmt == 0x14:
+        return from_game(xpr[HEADER:], w, h)
+    texels = np.frombuffer(xpr[HEADER:], np.uint8).reshape(-1, 4)[:, ::-1]     # 8in32: B G R A
+    return Image.fromarray(texels[tiled_index(w, h, 2).reshape(-1)].reshape(h, w, 4)[..., [2, 1, 0, 3]].copy(), 'RGBA')
+
+
+def encode_texture(img: Image.Image, fmt: int) -> bytes:
+    if fmt == 0x14:
+        return to_game(img)
+    w, h = img.size
+    linear = np.asarray(img.convert('RGBA'))[..., [2, 1, 0, 3]].reshape(-1, 4)
+    tiled = np.empty_like(linear)
+    tiled[tiled_index(w, h, 2).reshape(-1)] = linear
+    return tiled[:, ::-1].tobytes()
+
+
+def grey(img: Image.Image) -> np.ndarray:
+    a = np.asarray(img.convert('RGBA')).astype(np.float64)
+    rgb = a[..., :3] * a[..., 3:] / 255 + 128 * (1 - a[..., 3:] / 255)
+    return np.clip(rgb @ [0.299, 0.587, 0.114], 0, 255).astype(np.uint8)
+
+
+def old_logo_alpha(old_wide: Image.Image, img: Image.Image) -> np.ndarray:
+    """The old logo's alpha over the texture: the menu's old logo fitted by SIFT and RANSAC."""
+    import cv2
+    sift = cv2.SIFT_create()
+    tk, td = sift.detectAndCompute(grey(old_wide), None)
+    ik, idesc = sift.detectAndCompute(grey(img), None)
+    matches = cv2.BFMatcher(cv2.NORM_L2).knnMatch(td, idesc, k=2)
+    good = [a for a, *b in matches if b and a.distance < 0.75 * b[0].distance]
+    src = np.float32([tk[a.queryIdx].pt for a in good]); dst = np.float32([ik[a.trainIdx].pt for a in good])
+    m, inliers = cv2.estimateAffinePartial2D(src, dst, method=cv2.RANSAC, ransacReprojThreshold=2.0)
+    assert m is not None and inliers.sum() >= 20, f'old logo not found ({0 if m is None else inliers.sum()} matches)'
+    alpha = np.asarray(old_wide.convert('RGBA'))[..., 3].astype(np.float32)
+    # The texels' centres: warp in pixel-centre coordinates (cv2 maps pixel centres to centres).
+    return cv2.warpAffine(alpha, m, img.size, flags=cv2.INTER_LINEAR), m, int(inliers.sum())
+
+
+def wide_bands(src: Path, recomp: bool):
+    img = Image.open(src).convert('RGBA')
+    return logo_bands(recomp_in_colour(img) if recomp else img)
+
+
+def wide_layer(bands, size: tuple[int, int], box: tuple[float, float, float, float]) -> Image.Image:
+    """The new logo in the main menu's wide layout, fitted inside box, on a transparent layer."""
+    circle, nhl, banner, recomp = bands
+    g1, g2, g3 = (v / MENU_WIDTH for v in MENU_GAPS)          # gaps against the logo's width
+    nhl_ratio = nhl.height / circle.height
+    c = (1 - g1) / (circle.width / circle.height + nhl_ratio * nhl.width / nhl.height)
+    cw, nh = circle.width * c / circle.height, nhl_ratio * c
+    nw, bh = nhl.width * nh / nhl.height, banner.height / banner.width
+    rw = recomp.width / banner.width; rh = recomp.height * rw / recomp.width
+    height = c + g2 + bh + g3 + rh                             # at width 1
+    x0, y0, x1, y1 = box
+    width = min(x1 - x0, (y1 - y0) / height)
+    ox, oy = (x0 + x1 - width) / 2, (y0 + y1 - width * height) / 2
+    parts = [(circle, 0, 0, cw, c), (nhl, cw + g1, (c - nh) / 2, nw, nh), (banner, 0, c + g2, 1, bh),
+             ((recomp), (1 - rw) / 2, c + g2 + bh + g3, rw, rh)]
+    return paste_parts(parts, size, ox, oy, width)
+
+
+def stacked_layer(src: Path, recomp: bool, size: tuple[int, int], box) -> Image.Image:
+    img = Image.open(src).convert('RGBA')
+    img = recomp_in_colour(img) if recomp else img
+    img = img.crop(img.getchannel('A').point(lambda a: 255 if a > 2 else 0).getbbox())
+    x0, y0, x1, y1 = box
+    width = min(x1 - x0, (y1 - y0) * img.width / img.height)
+    return paste_parts([(img, 0, 0, 1, img.height / img.width)], size,
+                       (x0 + x1 - width) / 2, (y0 + y1 - width * img.height / img.width) / 2, width)
+
+
+def paste_parts(parts, size, ox, oy, scale) -> Image.Image:
+    layer = Image.new('RGBA', size, (0, 0, 0, 0))
+    for im, x, y, w, h in parts:
+        tw, th = max(1, round(w * scale)), max(1, round(h * scale))
+        part = im.convert('RGBa').resize((tw, th), Image.LANCZOS).convert('RGBA')
+        layer.alpha_composite(part, (round(ox + x * scale), round(oy + y * scale)))
+    return layer
+
+
+def elsewhere(game: Path, preview: Path | None) -> dict[str, tuple[int, int]]:
+    """Builds every ELSEWHERE texture; returns their table entries (texel bytes, original hash)."""
+    import cv2
+    src = ASSETS / 'title-logo.png'
+    old_wide = decode_texture(read_anywhere(game, 'boot.big', 'menu.big', '118')).crop((0, 0) + MENU_QUAD)
+    table, seen, sheet = {}, {}, []
+    for resource, archive, movie, file, layout, mode in ELSEWHERE:
+        original = read_anywhere(game, archive, movie, file)
+        w, h, fmt = texture_info(original)
+        key = (original[:HEADER], fnv1a64(original[HEADER:]))
+        assert key not in seen, f'{resource}: the same texture as {seen[key]}: list it once'
+        seen[key] = resource
+        img = decode_texture(original)
+        rgba = np.asarray(img).astype(np.float64)
+        if mode == 'clear':
+            a = rgba[..., 3] > 8
+            ys, xs = np.nonzero(a)
+            box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+            base = np.zeros_like(rgba)
+            light = False
+            how = 'the old logo alone'
+        else:
+            warped, m, n = old_logo_alpha(old_wide, img)
+            ys, xs = np.nonzero(warped > 8)
+            box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+            if mode == 'keep':
+                base = rgba.copy()                                       # the old logo's texels go
+                base[cv2.dilate((warped > 8).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0, 3] = 0
+                light = False
+            else:
+                mask = cv2.dilate((warped > 8).astype(np.uint8), np.ones((5, 5), np.uint8))
+                rgb = cv2.inpaint(np.ascontiguousarray(rgba[..., :3].astype(np.uint8)), mask, 7, cv2.INPAINT_TELEA)
+                base = np.dstack([rgb.astype(np.float64), rgba[..., 3]])
+                light = float((base[box[1]:box[3], box[0]:box[2], :3] @ [0.299, 0.587, 0.114]).mean()) > LIGHT
+            how = f'old logo fitted by {n} matches, scale {np.hypot(m[0, 0], m[0, 1]):.3f}'
+        layer = (stacked_layer(src, not light, (w, h), box) if layer_is_stacked(layout)
+                 else wide_layer(wide_bands(src, not light), (w, h), box))
+        out = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8), 'RGBA')
+        out.alpha_composite(layer)
+        out = bleed(out) if mode != 'paint' else out
+        texels = encode_texture(out, fmt)
+        xpr = original[:HEADER] + texels
+        decoded = decode_texture(xpr)
+        quality = psnr(out, decoded, (w, h), 'RGBA')
+        assert quality > 27, f'{resource}: round trip too lossy: {quality:.1f} dB'
+        folder = ASSETS if mode == 'clear' else GENERATED
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / elsewhere_file(resource)).write_bytes(xpr)
+        table[resource] = (len(texels), key[1])
+        print(f'{resource}: {movie} "{file}" {w}x{h} {FORMATS[fmt][0]}, {mode}, {how}, logo box {box}, '
+              f'RECOMP {"navy" if light else "silver"}, round trip {quality:.1f} dB, -> {folder.relative_to(ROOT)}')
+        if preview:
+            pad = 12
+            crop = (max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad))
+            sheet.append((resource, img.crop(crop), decoded.crop(crop)))
+    if preview and sheet:
+        elsewhere_sheet(sheet, preview / 'elsewhere.png')
+    return table
+
+
+def elsewhere_file(resource: str) -> str:
+    return resource.removeprefix('NHLLEGACY_').lower().replace('_', '-') + '.xpr'
+
+
+def check_cmake() -> None:
+    """CMakeLists.txt embeds every ELSEWHERE resource: it lists them in NHLLEGACY_ELSEWHERE."""
+    text = (ROOT / 'CMakeLists.txt').read_text(encoding='utf-8')
+    m = re.search(r'set\(NHLLEGACY_ELSEWHERE([^)]*)\)', text)
+    found = m.group(1).split() if m else None
+    want = [resource for resource, *_ in ELSEWHERE]
+    if found != want:
+        raise SystemExit(f'CMakeLists.txt: NHLLEGACY_ELSEWHERE is {found}, the script builds {want}')
+
+
+def layer_is_stacked(layout: str) -> bool:
+    assert layout in ('stacked', 'wide'), layout
+    return layout == 'stacked'
+
+
+def elsewhere_sheet(rows, path: Path) -> None:
+    """Old and new side by side, each scaled to 300 px tall at most, on grey (alpha shows)."""
+    tiles = []
+    for name, a, b in rows:
+        z = min(3.0, 300 / a.height, 420 / a.width)
+        pair = []
+        for im in (a, b):
+            bg = Image.new('RGBA', im.size, (70, 74, 86, 255)); bg.alpha_composite(im)
+            pair.append(bg.convert('RGB').resize((round(im.width * z), round(im.height * z)), Image.LANCZOS))
+        t = Image.new('RGB', (pair[0].width * 2 + 30, pair[0].height + 24), 'white')
+        t.paste(pair[0], (0, 24)); t.paste(pair[1], (pair[0].width + 30, 24))
+        from PIL import ImageDraw
+        ImageDraw.Draw(t).text((4, 4), name, fill=(0, 0, 0))
+        tiles.append(t)
+    W = max(t.width for t in tiles); H = sum(t.height + 8 for t in tiles)
+    s = Image.new('RGB', (W, H), (235, 235, 235)); y = 0
+    for t in tiles:
+        s.paste(t, (0, y)); y += t.height + 8
+    s.save(path)
+
+
 # Every texture the hook replaces: the C++ table (kReplacements) lists the same resources.
 REPLACEMENTS = [
     # resource,               archive,         movie,                       file, size,        source,                 build,      out
@@ -641,9 +898,11 @@ def main() -> None:
     splash = Image.open(ASSETS / 'splash.webp').convert('RGB')
     splash.save(ASSETS / 'splash.jpg', quality=95, subsampling=0)
     print(f'splash.jpg: {(ASSETS / "splash.jpg").stat().st_size} bytes, {splash.size[0]}x{splash.size[1]}')
+    table.update(elsewhere(args.game, args.preview))
     check_cpp(table)
     check_menu_cpp(records, menu_scale)
-    print(f'{CPP.name}: table, intro format and menu record match')
+    check_cmake()
+    print(f'{CPP.name}: table, intro format and menu record match; CMakeLists.txt lists the rest')
 
 
 if __name__ == '__main__':

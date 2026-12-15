@@ -41,11 +41,12 @@ rexglue_setup_target(nhllegacy)
 target_link_libraries(nhllegacy PRIVATE nhllegacy_common)
 
 # Boot art (src/nhllegacy_bootart.cpp): the splash, the language select's background, and the
-# new logo for the press start screen, the main menu and the intro movie, built by
-# scripts/make-boot-art.py, go into the exe as resources. assets/boot/ holds what is built from
-# the user's art alone (committed); generated/boot-art/ what also holds the game's own pixels,
-# built from your copy of the game and never committed (the intro's model): it is embedded when
-# it exists (rerun the configure after building it), and without it the intro keeps its logo.
+# new logo for the press start screen, the main menu, the intro movie and the rest of the game,
+# built by scripts/make-boot-art.py, go into the exe as resources. assets/boot/ holds what is
+# built from the user's art alone (committed); generated/boot-art/ what also holds the game's own
+# pixels, built from your copy of the game and never committed (the intro's model, and the
+# textures where the logo sits on the game's art): each is embedded when it exists (rerun the
+# configure after building them), and without it that place keeps the old logo.
 if (WIN32)
   set(NHLLEGACY_BOOT_ART "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/splash.jpg"
       "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/bootflow-clouds.xpr"
@@ -61,6 +62,34 @@ if (WIN32)
   else ()
     message(STATUS "nhllegacy: no ${NHLLEGACY_INTRO_LOGO}: the intro keeps its own logo "
                    "(python scripts/make-boot-art.py builds it from your copy of the game)")
+  endif ()
+  # The old logo elsewhere in the game (the script's ELSEWHERE, same order): each resource's file
+  # is its name in lower case (NHLLEGACY_SCENARIO_LOGO -> scenario-logo.xpr), in assets/boot/
+  # when it is the user's art alone, else in generated/boot-art/. A missing one stays the game's.
+  set(NHLLEGACY_ELSEWHERE NHLLEGACY_SCENARIO_LOGO NHLLEGACY_MESSAGE_LOGO NHLLEGACY_COACH_LOGO
+      NHLLEGACY_REEBOK_LOGO NHLLEGACY_SIM_LOGO NHLLEGACY_HUT_TUTORIAL NHLLEGACY_HUT_TUTORIAL_FR
+      NHLLEGACY_MANUAL_1 NHLLEGACY_MANUAL_2 NHLLEGACY_MANUAL_3 NHLLEGACY_MANUAL_4 NHLLEGACY_MANUAL_5
+      NHLLEGACY_MANUAL_6 NHLLEGACY_MANUAL_7 NHLLEGACY_WORLD_MAP NHLLEGACY_PACK_CARD)
+  set(NHLLEGACY_ELSEWHERE_MISSING "")
+  foreach (name IN LISTS NHLLEGACY_ELSEWHERE)
+    string(REPLACE "NHLLEGACY_" "" stem "${name}")
+    string(TOLOWER "${stem}" stem)
+    string(REPLACE "_" "-" stem "${stem}")
+    foreach (dir assets/boot generated/boot-art)
+      if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${dir}/${stem}.xpr")
+        list(APPEND NHLLEGACY_BOOT_ART "${CMAKE_CURRENT_SOURCE_DIR}/${dir}/${stem}.xpr")
+        list(APPEND NHLLEGACY_BOOT_ART_NAMES ${name})
+        break ()
+      endif ()
+    endforeach ()
+    if (NOT name IN_LIST NHLLEGACY_BOOT_ART_NAMES)
+      list(APPEND NHLLEGACY_ELSEWHERE_MISSING ${stem})
+    endif ()
+  endforeach ()
+  if (NHLLEGACY_ELSEWHERE_MISSING)
+    list(JOIN NHLLEGACY_ELSEWHERE_MISSING ", " missing)
+    message(STATUS "nhllegacy: these keep the old logo: ${missing} "
+                   "(python scripts/make-boot-art.py builds them from your copy of the game)")
   endif ()
   set(NHLLEGACY_BOOT_ART_RC "")
   foreach (name file IN ZIP_LISTS NHLLEGACY_BOOT_ART_NAMES NHLLEGACY_BOOT_ART)

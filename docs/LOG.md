@@ -2239,3 +2239,71 @@ fine with that (it goes soon after the menu opens).
   where the 1x reference is 1.5 off), so it is the 2x path for UI textures, not the logo.
 - Smoke: the boot test's `2-title`, `4-main-menu` and `5-play-menu` references have the old
   logo: rebuild the boot reference.
+
+## 2026-12-15 (afternoon): the new logo in the rest of the game
+
+The user asked for the old logo to go wherever the game shows it. Three sweeps of the game data:
+
+- **APT textures** (every XPR2 in every movie of every archive: 29,600, all decoded): SIFT
+  against the old logo's three layouts (stacked, wide, the banner alone), each hit checked by
+  eye. Besides the press start screen and the main menu, the old logo is in 17 more files
+  (16 distinct textures: the scenario mode description's files "17" and "20" are one texture),
+  and the Games on Demand splash (below).
+- **Movies** (the 49 .vp6): only `ealogo.vp6`, the intro (done). `attract_eng`/`attract_fre`
+  and `newfeatures` end on the NHL 15 logo, a different logo, left alone.
+- **Render textures** (.rx2: chunked LZX around RenderWare 4 rasters; 25,025 of 29,171 rasters
+  decoded and searched, the rest normal maps and tiny ones): only the game's own boot splash
+  (boot.big `texlib_0`/`texlib_5` 1280x720 and `texlib_1`/`texlib_6` 640x480 DXT1, the old
+  clouds with the stacked logo), which the user's splash already covers from launch until the
+  language select, so it is left alone. Other old logos there (NHL 13 in `texlib_3`, the
+  "EA NHL14" and "EA NHL" board ads in the arenas) are other games' logos.
+
+`make-boot-art.py` builds the 16 (its table `ELSEWHERE`), and the same APT image hook and table
+(`kReplacements`) swap them in at load. The new logo takes the old one's place: stacked where
+it was stacked, else in the main menu's wide layout, fitted inside the old logo's box. Three
+ways, by what is around the old logo:
+
+| Texture (movie, file) | Size | How |
+|---|---|---|
+| scenario mode description (`subscreenscenariomodedescription` "17") | 512x512 DXT5 | clear, stacked |
+| dynamic message (`subscreendynamicmsg` "15") | 256x256 DXT5 | clear, stacked |
+| coach graphic (`coachgraphic4` "2") | 512x256 8888 | clear |
+| Reebok (`reebok02` "2") | 512x128 8888 | clear |
+| sim intervention (`simintervention` "65") | 256x128 DXT5 | clear |
+| HUT tutorial, English and French (`tutorial_0` "4", "6") | 512x512 DXT5 | keep |
+| game manual covers, 7 languages (`igm_01` "2"-"14") | 1024x1024 DXT5 | paint |
+| world map (`1_4` "2") | 1024x512 8888 | paint |
+| HUT pack card (`packs_category_0_en` "2") | 256x512 8888 | paint |
+
+- **clear**: the texture is the old logo alone on transparency, so the new one is the user's
+  logo alone (`assets/boot/`, committed, like the title and menu logos).
+- **keep**: the old logo sits on transparency beside other art (the HUT tutorial's shield): its
+  texels go transparent, then the new logo is drawn.
+- **paint**: the old logo is on a picture: its texels are painted over from around them (OpenCV
+  inpaint, Telea), then the new logo is drawn. RECOMP is the user's navy on the manual's light
+  grey and light silver elsewhere.
+
+The keep and paint textures hold the game's own art, so they go to `generated/boot-art/` (never
+committed) and CMake embeds each when it is there (`NHLLEGACY_ELSEWHERE`; the configure names
+any it lacks, and those stay the game's). The old logo's texels are found by fitting the main
+menu's old logo to the texture (SIFT, a similarity transform by RANSAC: 27-125 matches, scales
+0.52-2.20), and its alpha warped over. The 8888 textures are tiled 8in32 (B G R A per 32-bit word
+before the swap); the script reads and writes both formats. The hook now hashes a texture once
+even when several entries share its header (the manual's seven covers do).
+
+In game (the worktree's Release build, 1x, on a copy of the saves):
+
+- `captures/20261215-145311-logo-elsewhere` (Play Now to the opening lineups): the loading
+  screen's "What's New!" panel loads the dynamic message subscreen; `NHLLEGACY_MESSAGE_LOGO`
+  replaced, the stacked logo clean on the panel.
+- `captures/20261215-145649-logo-manual` (main menu, then Back: the game manual):
+  `NHLLEGACY_MANUAL_3` replaced (the English cover is file "6"); the cover shows the new logo,
+  RECOMP in navy, the painted gradient unbroken.
+- Not reached: the scenario mode description (a loading screen subscreen for scenario modes),
+  the coach and sim intervention graphics, the Reebok ad (the jersey code unlock screen) and the
+  world map. HUT's tutorial and pack card need EA's servers (`docs/HUT-SPIKE.md`). All go
+  through the same match on header and texel hash as the two above.
+
+The Games on Demand splash (`ddpsplash.big`, the light-theme stacked logo on ice) is loaded only
+when the press start script's `gIsDDP` is set (the digital edition's welcome): every boot run so
+far shows the arena press start screen, never this, so it is left alone.
