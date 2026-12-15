@@ -127,6 +127,19 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, audio_log, false,
               "Log the audio mix every 5 s: open streams, queued frames, underruns (periods a "
               "stream had nothing queued, heard as gaps or crackle) and latency");
+  REX_SETTING(bool, online, false,
+              "HUT spike: present player 1 as signed in to Xbox LIVE with a working network, "
+              "and send every EA server lookup (DNS, LIVE title servers) to online_server, where "
+              "server/nhl_server.py answers; nothing reaches EA");
+  REX_SETTING(std::string, online_server, "127.0.0.1",
+              "IPv4 address of the local Blaze server that every lookup resolves to when "
+              "online is on");
+  REX_SETTING(bool, online_keep_xuid, false,
+              "Online, keep the profile's own XUID instead of an online-style one (0x0009...): "
+              "the saves are tied to it");
+  REX_SETTING(bool, net_log, false,
+              "Log the game's DNS lookups and connects even with online off (online logs them "
+              "always)");
   REX_SETTING(bool, boot_art, true,
               "Show the PC splash at launch and the PC background on the language select "
               "(off: the game's own boot)");

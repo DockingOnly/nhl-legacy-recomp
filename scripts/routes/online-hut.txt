@@ -1,0 +1,33 @@
+# HUT spike (2026-12-14): PLAY > Hockey Ultimate Team with --nhllegacy.online and
+# server/nhl_server.py running. Shots every few seconds to see how far the EA sign-in gets.
+#   autoplay.ps1 -StepsFile scripts\routes\online-hut.txt -Background -Extra '--nhllegacy.online=true'
+wait 65
+shot 00-title
+press start
+wait 8
+shot 01-after-start
+press a
+wait 8
+shot 02-main
+press a
+wait 8
+shot 03-play
+press down
+wait 2
+shot 04-hut-selected
+press a
+wait 3
+shot 05-hut-3s
+wait 5
+shot 06-hut-8s
+wait 7
+shot 07-hut-15s
+wait 15
+shot 08-hut-30s
+wait 30
+shot 09-hut-60s
+press a
+wait 10
+shot 10-after-a
+wait 20
+shot 11-after-a-30s
