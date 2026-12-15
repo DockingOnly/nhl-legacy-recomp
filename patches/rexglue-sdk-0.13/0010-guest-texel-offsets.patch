@@ -1,0 +1,83 @@
+diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+index 4c7c09b..df7b2bf 100644
+--- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
++++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+@@ -81,6 +81,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
+   options.use_switch = settings.dxbc_switch.Get();
+   options.fuzzy_alpha_epsilon = settings.use_fuzzy_alpha_epsilon.Get();
+   options.scaled_texture_offsets = settings.draw_resolution_scaled_texture_offsets.Get();
++  options.guest_texel_offsets = settings.draw_resolution_guest_texel_offsets.Get();
+   return options;
+ }
+ 
+diff --git a/src/gpu/xenos/host/d3d12/d3d12_settings.h b/src/gpu/xenos/host/d3d12/d3d12_settings.h
+index de20a1c..19adee8 100644
+--- a/src/gpu/xenos/host/d3d12/d3d12_settings.h
++++ b/src/gpu/xenos/host/d3d12/d3d12_settings.h
+@@ -47,6 +47,10 @@ class D3D12Settings : public SettingOwner {
+   REX_SETTING(bool, dxbc_source_map, false, "Generate source maps for DXBC");
+   REX_SETTING(bool, draw_resolution_scaled_texture_offsets, true,
+               "Scale texture offsets with draw resolution");
++  REX_SETTING(bool, draw_resolution_guest_texel_offsets, false,
++              "With unscaled texture offsets, a 2D fetch with offsets from a resolution-scaled "
++              "texture reads one host texel per guest texel, so filters that weight their taps "
++              "by the position within a guest texel stay continuous");
+   REX_SETTING(bool, native_stencil_value_output_intel, false,
+               "Native stencil value output for Intel");
+   REX_SETTING(std::string, render_target_path, "",
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index 42eadba..98b27a6 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+@@ -51,6 +51,9 @@ struct DXBCOptions {
+   bool use_switch = true;
+   bool fuzzy_alpha_epsilon = false;
+   bool scaled_texture_offsets = true;
++  // With scaled_texture_offsets off, 2D fetches with offsets from resolution-scaled textures
++  // snap their coordinates to the guest texel grid (one host texel per guest texel).
++  bool guest_texel_offsets = false;
+ };
+ 
+ class DXBCShaderTranslator : public ShaderTranslator {
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
+index 27e47fc..a4d7e52 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
+@@ -936,6 +936,37 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+             dxbc::Dest::R(coord_and_sampler_temp, normalized_components_without_offsets & 0b011),
+             coord_operand);
+       }
++      // Offsets in guest texels on a resolution-scaled texture: a shader that weights its taps by
++      // the position within a guest texel (a PCF shadow filter: frac(coord * size) and point
++      // taps at +-0.5 and +-1.5) expects every tap to change texel where that fraction wraps.
++      // Point taps on the host grid change texel inside a guest texel too, so the result jumps
++      // there. Snap to the guest grid: one host texel per guest texel, the one at (or just past)
++      // its centre, kept off the host texel edges.
++      if (options_.guest_texel_offsets && instr.dimension == xenos::FetchOpDimension::k2D &&
++          normalized_components_with_unscaled_offsets &&
++          (draw_resolution_scale_x_ > 1 || draw_resolution_scale_y_ > 1)) {
++        REX_ASSERT((size_needed_components & 0b0011) == 0b0011);
++        a_.OpAnd(dxbc::Dest::R(coord_and_sampler_temp, 0b1000),
++                 LoadSystemConstant(SystemConstants::Index::kTexturesResolutionScaled,
++                                    offsetof(SystemConstants, textures_resolution_scaled),
++                                    dxbc::Src::kXXXX),
++                 dxbc::Src::LU(static_cast<u32>(1) << tfetch_index));
++        a_.OpIf(true, dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kWWWW));
++        a_.OpMul(dxbc::Dest::R(coord_and_sampler_temp, 0b0011),
++                 dxbc::Src::R(coord_and_sampler_temp), dxbc::Src::R(size_and_is_3d_temp));
++        a_.OpRoundNI(dxbc::Dest::R(coord_and_sampler_temp, 0b0011),
++                     dxbc::Src::R(coord_and_sampler_temp));
++        a_.OpAdd(dxbc::Dest::R(coord_and_sampler_temp, 0b0011),
++                 dxbc::Src::R(coord_and_sampler_temp),
++                 dxbc::Src::LF((static_cast<f32>(draw_resolution_scale_x_ / 2) + 0.5f) /
++                                   static_cast<f32>(draw_resolution_scale_x_),
++                               (static_cast<f32>(draw_resolution_scale_y_ / 2) + 0.5f) /
++                                   static_cast<f32>(draw_resolution_scale_y_),
++                               0.0f, 0.0f));
++        a_.OpDiv(dxbc::Dest::R(coord_and_sampler_temp, 0b0011),
++                 dxbc::Src::R(coord_and_sampler_temp), dxbc::Src::R(size_and_is_3d_temp));
++        a_.OpEndIf();
++      }
+       if (instr.dimension == xenos::FetchOpDimension::k3DOrStacked) {
+         REX_ASSERT((size_needed_components & 0b1100) == 0b1100);
+         if (normalized_components_with_offsets & 0b100) {

@@ -49,7 +49,7 @@ void DisplayOnShown(int64_t qpc, u32 refresh, u32 present_count);
 
 namespace {
 
-enum class Ev : u8 { kSwap, kVblank, kPresent, kDisplay, kGpuWait };
+enum class Ev : u8 { kSwap, kVblank, kPresent, kDisplay, kGpuWait, kCut };
 
 struct Event {
   int64_t qpc;
@@ -59,6 +59,8 @@ struct Event {
   int64_t dur;  // present: QPC ticks spent inside Present
   u32 c = 0;    // present: the swap chain's present count for it
 };
+// cut: a = why (1 turn, 2 move, 3 lens, 4 not finite or not rigid), b = 1 when the camera steps
+// at the logic rate (cutscenes), 0 when it changes every drawn frame (live play).
 
 std::atomic<bool> g_on{false};
 int64_t g_qpf = 1;
@@ -345,6 +347,7 @@ struct Totals {
   u32 periods = 0, at120 = 0, at60 = 0, at30 = 0, other = 0;
   u64 frames = 0, late = 0;
   u64 refreshes[5] = {};
+  u64 cuts = 0, cuts_late = 0;
 } g_totals;
 
 void LogTotals(const char* what) {
@@ -353,9 +356,11 @@ void LogTotals(const char* what) {
                     t.refreshes[4];
   REXLOG_INFO("nhllegacy: frames: {}: {} periods of 5 s: {} at 120 fps, {} at 60, {} at 30, {} "
               "mixed or other; {} of {} game frames late (over 1.5x the median); refreshes each "
-              "displayed frame stayed up: 1:{} 2:{} 3:{} 4:{} 5+:{} of {}",
+              "displayed frame stayed up: 1:{} 2:{} 3:{} 4:{} 5+:{} of {}; camera cuts {}, {} "
+              "with a late frame",
               what, t.periods, t.at120, t.at60, t.at30, t.other, t.late, t.frames, t.refreshes[0],
-              t.refreshes[1], t.refreshes[2], t.refreshes[3], t.refreshes[4], shown);
+              t.refreshes[1], t.refreshes[2], t.refreshes[3], t.refreshes[4], shown, t.cuts,
+              t.cuts_late);
 }
 
 // When each recent present was made, by its present count, to time how long it took to reach the
@@ -368,7 +373,7 @@ struct PresentTime {
 PresentTime g_present_times[64];
 
 void Report(std::vector<Event>& events) {
-  std::vector<int64_t> swaps, vblanks, presents, fresh;
+  std::vector<int64_t> swaps, vblanks, presents, fresh, cuts;
   std::vector<double> to_screen;  // ms from Present to the refresh it showed on
   std::vector<double> shown;  // how long each displayed present stayed on screen, ms
   int64_t last_shown_qpc = 0;
@@ -415,9 +420,12 @@ void Report(std::vector<Event>& events) {
         break;
       case Ev::kGpuWait:
         break;
+      case Ev::kCut:
+        cuts.push_back(e.qpc);
+        break;
     }
     if (g_csv) {
-      static const char* kNames[] = {"swap", "vblank", "present", "display", "gpuwait"};
+      static const char* kNames[] = {"swap", "vblank", "present", "display", "gpuwait", "cut"};
       std::fprintf(g_csv, "%.3f,%s,%u,%u,%.3f\n", Ms(e.qpc - g_start),
                    kNames[static_cast<int>(e.type)], e.a, e.b, Ms(e.dur));
     }
@@ -443,6 +451,33 @@ void Report(std::vector<Event>& events) {
   }
   for (int i = 0; i < 5; ++i) g_totals.refreshes[i] += refreshes[i];
   REXLOG_INFO("nhllegacy: frames: game {}", Text(game));
+  if (!cuts.empty() && game.n) {
+    // A cut's frames: the game frames that end within 4 frames' time after it. One over 1.5x the
+    // median there is a late frame at the cut; the rest of the period's late frames are elsewhere.
+    const double late_ms = 1.5 * game.median;
+    u32 cut_late = 0;
+    double cut_worst = 0;
+    std::vector<bool> at_cut(swaps.size(), false);
+    for (int64_t c : cuts) {
+      double worst = 0;
+      for (size_t i = 1; i < swaps.size(); ++i) {
+        if (swaps[i] < c) continue;
+        if (Ms(swaps[i] - c) > 4.5 * game.median) break;
+        at_cut[i] = true;
+        worst = std::max(worst, Ms(swaps[i] - swaps[i - 1]));
+      }
+      cut_late += worst > late_ms;
+      cut_worst = std::max(cut_worst, worst);
+    }
+    u32 late_elsewhere = 0;
+    for (size_t i = 1; i < swaps.size(); ++i)
+      late_elsewhere += !at_cut[i] && Ms(swaps[i] - swaps[i - 1]) > late_ms;
+    g_totals.cuts += cuts.size();
+    g_totals.cuts_late += cut_late;
+    REXLOG_INFO("nhllegacy: frames: camera cuts {}: {} with a late frame (worst {:.1f} ms); late "
+                "frames away from cuts {}",
+                cuts.size(), cut_late, cut_worst, late_elsewhere);
+  }
   REXLOG_INFO("nhllegacy: frames: vblank {}", Text(Intervals(vblanks)));
   REXLOG_INFO("nhllegacy: frames: present {}; {:.1f} ms in Present (max {:.2f})",
               Text(Intervals(presents)), in_present, in_present_max);
@@ -528,6 +563,10 @@ std::string HookPresentsOnce() {
 }
 
 int64_t FrameTimeNow() { return Now(); }
+
+void FrameTimeOnCut(u32 reason, bool stepped) {
+  if (g_on) Push({Now(), Ev::kCut, reason, stepped ? 1u : 0u, 0});
+}
 
 void FrameTimeOnRingWait(int64_t start) {
   const int64_t now = Now();

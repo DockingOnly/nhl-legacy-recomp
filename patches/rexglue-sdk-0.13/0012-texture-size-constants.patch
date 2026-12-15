@@ -1,0 +1,199 @@
+diff --git a/include/rex/gpu/shader_ucode_filter.h b/include/rex/gpu/shader_ucode_filter.h
+index c12c30e..f848fa8 100644
+--- a/include/rex/gpu/shader_ucode_filter.h
++++ b/include/rex/gpu/shader_ucode_filter.h
+@@ -40,4 +40,23 @@ REX_API void SetShaderUcodeFilter(ShaderUcodeFilter filter);
+ /** The filter set, or null. */
+ REX_API ShaderUcodeFilter GetShaderUcodeFilter();
+ 
++/** Defined when the SDK has SetShaderTextureSizeConstants. */
++#define REX_GPU_HAS_TEXTURE_SIZE_CONSTANTS 1
++
++/**
++ * Marks a pixel shader (by the ucode hash the filter got) that does its own texel math on the
++ * texture at `fetch_constant`: it multiplies texture coordinates by float constants that hold the
++ * texture's size, for example the bilinear weights of a percentage-closer shadow filter made of
++ * point fetches. When that texture is drawn at a higher resolution, the GPU multiplies each float
++ * constant component of the shader that equals the texture's guest width or height by the draw
++ * resolution scale on that axis, so the math follows the host texels the fetches read. Only the
++ * Direct3D 12 command processor applies it.
++ *
++ * Usually called from the ucode filter, which sees each shader before it is drawn.
++ */
++REX_API void SetShaderTextureSizeConstants(uint64_t ucode_hash, uint32_t fetch_constant);
++
++/** The fetch constant marked for the shader, or false when it is not marked. */
++REX_API bool GetShaderTextureSizeConstants(uint64_t ucode_hash, uint32_t* fetch_constant);
++
+ }  // namespace rex::gpu
+diff --git a/src/base/shader_ucode_filter.cpp b/src/base/shader_ucode_filter.cpp
+index 101a8bd..5dbd9b7 100644
+--- a/src/base/shader_ucode_filter.cpp
++++ b/src/base/shader_ucode_filter.cpp
+@@ -8,6 +8,8 @@
+  */
+ 
+ #include <atomic>
++#include <mutex>
++#include <unordered_map>
+ 
+ #include <rex/gpu/shader_ucode_filter.h>
+ 
+@@ -15,6 +17,9 @@ namespace rex::gpu {
+ 
+ namespace {
+ std::atomic<ShaderUcodeFilter> g_shader_ucode_filter{nullptr};
++std::mutex g_texture_size_constants_mutex;
++std::unordered_map<uint64_t, uint32_t> g_texture_size_constants;
++std::atomic<bool> g_texture_size_constants_any{false};
+ }  // namespace
+ 
+ void SetShaderUcodeFilter(ShaderUcodeFilter filter) {
+@@ -25,4 +30,23 @@ ShaderUcodeFilter GetShaderUcodeFilter() {
+   return g_shader_ucode_filter.load(std::memory_order_acquire);
+ }
+ 
++void SetShaderTextureSizeConstants(uint64_t ucode_hash, uint32_t fetch_constant) {
++  std::lock_guard<std::mutex> lock(g_texture_size_constants_mutex);
++  g_texture_size_constants[ucode_hash] = fetch_constant;
++  g_texture_size_constants_any.store(true, std::memory_order_release);
++}
++
++bool GetShaderTextureSizeConstants(uint64_t ucode_hash, uint32_t* fetch_constant) {
++  if (!g_texture_size_constants_any.load(std::memory_order_acquire)) {
++    return false;
++  }
++  std::lock_guard<std::mutex> lock(g_texture_size_constants_mutex);
++  auto it = g_texture_size_constants.find(ucode_hash);
++  if (it == g_texture_size_constants.end()) {
++    return false;
++  }
++  *fetch_constant = it->second;
++  return true;
++}
++
+ }  // namespace rex::gpu
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index bedb509..483ec93 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -34,6 +34,7 @@
+ #include <rex/xenos/format.h>
+ #include <rex/xenos/state.h>
+ #include <rex/logging/log_category.h>
++#include <rex/gpu/shader_ucode_filter.h>
+ #include <rex/memory/endian.h>
+ #include "gpu/xenos/host/d3d12/d3d12_presenter.h"
+ #include "gpu/xenos/host/present_policy.h"
+@@ -4440,6 +4441,42 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
+     std::memset(current_float_constant_map_pixel_, 0, sizeof(current_float_constant_map_pixel_));
+   }
+ 
++  // Texture size constants the title marked (rex/gpu/shader_ucode_filter.h): scaled with their
++  // texture when it is drawn at a higher resolution, so the shader's texel math follows the host
++  // texels. The constants buffer depends on the guest size and scale, so a change rebuilds it.
++  if (pixel_shader != size_constants_shader_) {
++    size_constants_shader_ = pixel_shader;
++    size_constants_fetch_ = UINT32_MAX;
++    u32 fetch_constant;
++    if (pixel_shader &&
++        gpu::GetShaderTextureSizeConstants(pixel_shader->GetUcodeDataHash(), &fetch_constant) &&
++        fetch_constant < 32) {
++      size_constants_fetch_ = fetch_constant;
++    }
++  }
++  u32 size_constants_width = 0, size_constants_height = 0;
++  u32 size_constants_scale_x = 1, size_constants_scale_y = 1;
++  u64 size_constants_key = 0;
++  if (size_constants_fetch_ != UINT32_MAX &&
++      ((system_constants_.textures_resolution_scaled >> size_constants_fetch_) & 1)) {
++    xenos::TextureFetch fetch = regs.GetTextureFetch(size_constants_fetch_);
++    if (fetch.dimension == xenos::DataDimension::k2DOrStacked) {
++      size_constants_width = fetch.size_2d.width + 1;
++      size_constants_height = fetch.size_2d.height + 1;
++      size_constants_scale_x = texture_cache_->GetDrawResolutionScaleX();
++      size_constants_scale_y = texture_cache_->GetDrawResolutionScaleY();
++      size_constants_key = (static_cast<u64>(size_constants_width) << 40) |
++                           (static_cast<u64>(size_constants_height) << 16) |
++                           (size_constants_scale_x << 8) | size_constants_scale_y;
++    }
++  }
++  if (size_constants_key_ != size_constants_key) {
++    size_constants_key_ = size_constants_key;
++    if (float_constant_count_pixel) {
++      cbuffer_binding_float_pixel_.up_to_date = false;
++    }
++  }
++
+   if (!cbuffer_binding_system_.up_to_date) {
+     u8* system_constants = constant_buffer_pool_->Request(
+         frame_current_, sizeof(system_constants_), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT,
+@@ -4487,6 +4524,10 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
+     if (pixel_shader != nullptr) {
+       const Shader::ConstantRegisterMap& float_constant_map_pixel =
+           pixel_shader->GetConstantRegisterMap();
++      // Each marked shader's scaled components are logged once, to check them against its ucode.
++      const bool size_constants_log =
++          size_constants_key &&
++          size_constants_logged_.insert(pixel_shader->GetUcodeDataHash()).second;
+       for (u32 i = 0; i < 4; ++i) {
+         u64 float_constant_map_entry = float_constant_map_pixel.float_bitmap[i];
+         u32 float_constant_index;
+@@ -4496,6 +4537,28 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
+                       &regs[std::to_underlying(xenos::Register::SHADER_CONSTANT_256_X) + (i << 8) +
+                             (float_constant_index << 2)],
+                       4 * sizeof(f32));
++          if (size_constants_key) {
++            f32 constant[4];
++            std::memcpy(constant, float_constants, sizeof(constant));
++            for (u32 j = 0; j < 4; ++j) {
++              u32 scale = 1;
++              if (constant[j] == static_cast<f32>(size_constants_width)) {
++                scale = size_constants_scale_x;
++              } else if (constant[j] == static_cast<f32>(size_constants_height)) {
++                scale = size_constants_scale_y;
++              }
++              if (scale == 1) {
++                continue;
++              }
++              if (size_constants_log) {
++                REXGPU_INFO("Shader {:016X}: texture size constant c{}.{} {} times {}",
++                            pixel_shader->GetUcodeDataHash(), (i << 6) | float_constant_index,
++                            "xyzw"[j], constant[j], scale);
++              }
++              constant[j] *= static_cast<f32>(scale);
++            }
++            std::memcpy(float_constants, constant, sizeof(constant));
++          }
+           float_constants += 4 * sizeof(f32);
+         }
+       }
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index 8fdcc65..f1b590b 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -19,6 +19,7 @@
+ #include <deque>
+ #include <mutex>
+ #include <thread>
++#include <unordered_set>
+ #include <memory>
+ #include <optional>
+ #include <string>
+@@ -824,6 +825,16 @@ class D3D12CommandProcessor : public CommandProcessor {
+   u64 current_float_constant_map_vertex_[4];
+   u64 current_float_constant_map_pixel_[4];
+ 
++  /**
++   * Texture size constants of the last pixel shader (rex/gpu/shader_ucode_filter.h): the shader,
++   * its marked fetch constant (UINT32_MAX for none), the shader hashes already logged, and what the
++   * pixel float constants were last built with (0 for no scaling, else the guest size and scale).
++   */
++  const D3D12Shader* size_constants_shader_ = nullptr;
++  u32 size_constants_fetch_ = UINT32_MAX;
++  std::unordered_set<u64> size_constants_logged_;
++  u64 size_constants_key_ = 0;
++
+   struct ConstantBufferBinding {
+     D3D12_GPU_VIRTUAL_ADDRESS address;
+     bool up_to_date;

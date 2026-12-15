@@ -39,6 +39,7 @@ void VblankLockOnGuestVblank();  // nhllegacy_vblank.cpp
 bool FrameTimeEnabled();
 int64_t FrameTimeNow();
 void FrameTimeOnRingWait(int64_t start);
+void FrameTimeOnCut(u32 reason, bool stepped);
 }  // namespace nhllegacy
 
 // ---------------------------------------------------------------------------------------------
@@ -1517,10 +1518,16 @@ void SmoothViewList(uint8_t* base, u32 src_addr) {
   if (std::memcmp(&raw, &s.hist.Newest(), sizeof(raw)) != 0) {
     s.per_frame = now - s.t_change < g_frame.dt * 1.5;
     s.t_change = now;
+    const char* cut = ViewCutReason(s.hist.Newest(), raw);
+    if (cut) {
+      // For frame_log / frame_csv: late frames lined up with camera cuts.
+      const u32 code = cut[0] == 't' ? 1 : cut[0] == 'm' ? 2 : cut[0] == 'l' ? 3 : 4;
+      nhllegacy::FrameTimeOnCut(code, !s.per_frame);
+    }
     if (s.per_frame)
       s.hist.Reset(raw, now);
     else
-      s.hist.PushStep(raw, g_steps.OnStep(now), ViewCutReason(s.hist.Newest(), raw) != nullptr, g_steps.period);
+      s.hist.PushStep(raw, g_steps.OnStep(now), cut != nullptr, g_steps.period);
   }
   if (!nhllegacy::GetSettings().smooth_cutscene_camera.Get() || s.per_frame) return;
   int ia, ib;

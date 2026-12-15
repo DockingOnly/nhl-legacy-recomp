@@ -1957,3 +1957,206 @@ live play look the same as before (shadows, ice reflections, the penalty-box car
 The SDK tree had the 1 s report (`gpu_time_log_ms`) and the per-frame line built but in no patch;
 both are in 0009. Patches 0001-0009 applied to a clean SDK checkout give the working tree
 exactly.
+
+## 2026-12-15 (late morning): M4's shadow banding is ours, SDK patch 0010; an XMA crash, 0011
+
+**What the game's shadow filter does.** Read from the ice shader's microcode
+(`074E9B385595E074`, one of 62 with the filter) and its constants, logged from the draw with a
+temporary SDK log line (removed): the 16 taps of the shadow map (slot 15, 768x768, point
+filtered) are compared with the pixel's depth, then weighted, not averaged. With
+`f = frac(coord * c253.x + c254.y)`, `c253.x = 768` and `c254.y = 0.5` (compiler literals), the
+corners get `(1-fu)(1-fv)` and so on, the edges `(1-f)` or `f`, the middle four 1. That is a 3x3
+bilinear PCF, continuous at 1x: each tap changes texel exactly where its weight is 0. M2's note
+that the steps are the game's own, at 1x too, was wrong. (A RenderDoc capture of live play at 1x
+came first; pixel history doesn't take the game's 2x MSAA targets and the shader search misses
+most shaders, so the constants came from the log.)
+
+**Why 2x bands.** At 2x the map is 1536x1536 and the taps (offsets in console texels since M2's
+title default) are point samples of host texels. A tap changes host texel halfway through a
+console texel, where its weight is anything but 0, so the result jumps there. Across a penumbra
+that is a grid of stripes, which reads as banding or dither, and a stick narrower than a console
+texel shows as 3-4 copies.
+
+**Fix: `gpu.d3d12.draw_resolution_guest_texel_offsets`** (SDK patch 0010, off by default; title
+default on). With unscaled offsets, a 2D fetch with offsets from a resolution-scaled texture
+snaps its coordinate to the guest texel grid: `(floor(c * size) + k) / size`, with
+`k = (floor(s / 2) + 0.5) / s`, the host texel at or just past the guest texel's centre and off
+its edges. Four ALU instructions per fetch, emitted only in shaders with offset fetches and only
+above 1x; the texture's resolution-scaled bit gates it at run time. The filter then reads the
+2x map exactly as the console reads its 768 map (the 2x map's extra detail goes unused).
+
+**Checked.**
+- `scripts/shadow-filter-sim.py` runs the game's exact filter (weights, literals and the SDK's
+  1.5/1024 offset rounding) on a skater blob and a thin stick rasterized at 1x, 2x and 3x, as the
+  SDK sampled them before and with the fix (`out/interp/shadow-filter-sim.png`). Largest step
+  between neighbouring receiver samples (16 a texel): 1x 0.021; 2x before 0.243 and 4,600 steps
+  over 0.05; 3x before 0.313 and 5,798; 2x and 3x after 0.021 and none.
+- In the game, at 2x: Play Now in a 2560x1440 window, option off and on
+  (`captures/20261215-104545-win2x-guesttexel-false`, `-104954-...-true`), and Winter Classic
+  (`captures/20261215-105911-mode-winter-classic`, `-110353-...`). Shadows look right with it on;
+  at those camera distances the bands weren't plain to see either way, and frames can't be
+  matched (the AI drifts), so the simulation is the measurement. Another window covered most of
+  the "on" Play Now captures.
+  (Correction, midday: those two Play Now runs rendered at 1x. The scale arguments reached the
+  game joined into one, `'2,--gpu.resolution_scale_y=2,...' is not a 32 bit integer, so it is
+  ignored`, so they compared 1x with 1x. The Winter Classic pair and the camera-cut runs were at
+  2x.)
+- Not done: a sharper option that runs the filter on the host grid (`getWeights2D` in place of
+  the shader's `frc`, through the ucode filter, with scaled offsets), using the 2x map's detail;
+  its penumbra would be half as wide.
+
+**Crash: XMA divide by zero (SDK patch 0011).** The Play Now run with the option off crashed at
+237 s, as a movie opened: `INT_DIVIDE_BY_ZERO` in `rexkernel`, `RingBuffer::SetReadOffset` from
+`XMAContext::PrepareOutputRingBuffer`, from `XMAEnableContext`. The game kicked a context whose
+output buffer was valid with 0 blocks; the ring buffer wraps offsets modulo the size. The
+decoder's own check for 0 blocks came after that. `Work()` now skips such a kick like an invalid
+buffer and logs it once. Not reproduced on purpose; the later runs (Winter Classic twice, the
+smoke tests) didn't log it.
+
+Smoke tests (boot, match) pass with both (`captures/20261215-111000-smoke.md`). Patches 0001-0011
+applied to a clean SDK checkout give the working tree exactly.
+
+## 2026-12-15 (midday): detailed shadows at 2x, SDK patch 0012
+
+**What a tester saw.** Watching the camera-cut runs (2x, patch 0010 on), the tester asked about
+"strange shadows". 0010 reads one host texel per console texel: smooth, but the console's coarse
+768 shape on a 2x picture. Next to this morning's run of the same route the outlines were square
+steps and legs and sticks smeared (`out/interp/shadow-before-now-2x.png`). Asked whether to keep
+that shape or use the 2x map's detail, the tester chose the detail.
+
+**The weights' 768 is a literal, in one of several places.** Each of the 62 shaders computes
+`frac(coord * 768 + 0.5)`, but the 768 sits in different constants (`c253.x`, `c254.x`, `c255.x`,
+`c246.z`, `c247.w`, `c253.w` ...) and reaches the coordinate in four ways: a vector `mul`, a
+`mad` that adds the 0.5 too, two scalar `mulsc`, or `maxs` into the previous-scalar register then
+`muls_prev`. Rewriting one instruction into a `getWeights2D` fetch fits only the first form, and a
+fetch can't replace an ALU slot paired with another scalar operation.
+
+**Fix: scale the size constant (SDK patch 0012, `nhllegacy.shadow_detail`, on by default).**
+- SDK: `rex::gpu::SetShaderTextureSizeConstants(hash, fetch_constant)` next to the ucode filter.
+  For a marked pixel shader whose texture is resolution-scaled, the D3D12 command processor
+  multiplies each float constant component equal to the texture's guest width or height by the
+  render scale on that axis as it builds the pixel constants buffer, logs each shader's scaled
+  components once, and rebuilds the buffer when the size or scale changes.
+- Title (`src/nhllegacy_shaderfix.cpp`): the ucode filter walks each pixel shader's control flow
+  with the SDK's `rex/xenos/ucode.h` and marks it when one fetch constant has 2D fetches at all
+  16 offset pairs of -1.5, -0.5, 0.5 and 1.5. Found by fetches, not hashes, so shaders not
+  dumped yet (other arenas, modes) are covered.
+- The weights then follow the host texels the taps read: the console's filter on the 1536 map.
+  It covers 3x3 host texels, 1.5x1.5 console texels, so the penumbra is half as wide as the
+  console's: sharper shadows, with the 2x map's detail.
+- `gpu.d3d12.draw_resolution_guest_texel_offsets` (0010) stays, off by default, for the console's
+  shape; the title default that turned it on is gone. With both on the shadows would band again.
+
+**Checked.**
+- Simulation (`scripts/shadow-filter-sim.py`, now with a detail mode): largest step between
+  neighbouring samples 0.042 at 2x detail and 0.063 at 3x, two and three times 1x's 0.021 as
+  the weights follow two and three times as many texels, and no jumps (steps over 0.05 times
+  that factor). Before: 4,600 at 2x, 5,798 at 3x.
+- Play Now at 2x in a 2560x1440 window (`captures/20261215-113839-shadow2x-detail`): 15 shaders
+  marked, 11 drawn; each logged exactly one scaled component, 768 times 2, and it is the literal
+  its microcode multiplies the coordinate by (`python scripts/shadow-ucode-scan.py --log
+  captures/20261215-113839-shadow2x-detail/nhllegacy.log`: 11 OK, 0 to check). Close-ups of live
+  play: soft edges, separate legs, no stripe grid.
+- The same route with 0010's console shape (`captures/20261215-114341-shadow2x-console`, nothing
+  marked): square texel blocks across every shadow. Side by side, zoomed 3x, skaters at the same
+  distance (frames drift between runs): `out/interp/shadow-detail-vs-console-2x.png`. A stick's
+  shadow can still show as two or three faint strands: the stick is about one texel wide in the
+  map, the game's own aliasing.
+- Smoke tests (boot, match; 1x) pass (`captures/20261215-114927-smoke.md`). At 1x the match
+  marked 15 shaders and scaled none: the shadow map isn't resolution-scaled there, so nothing
+  changes.
+
+## 2026-12-15 (midday): what a camera cut costs
+
+M4 took over M3's camera-cut hitches. Cuts go into `frame_csv` now (event `cut`: a = 1 turn,
+2 move, 3 lens, 4 other; b = 1 for a stepped cut), the 5 s report counts cuts with a late frame,
+and `scripts/cut-frames.py` lines late frames (over 1.5x the median of the 240 frames around
+them) up with cuts.
+
+- Stoppages at 2x, 120 fps, twice on one fresh shader cache (`out/cutcache`): first run 12 of 44
+  cuts with a late frame (worst 35.5, 30.6, 24.0 ms), second run 7 of 45 (worst 17.5 ms). The
+  worst are first-sight pipeline compiles; the rest repeat every time.
+- They aren't GPU time. In the second with the 327 s cut the GPU was busy at most 7.15 ms a
+  frame, but one frame took 18.6 ms from its first command list to swap; after each such cut
+  the render thread waits 13-15 ms for the GPU once, against 5-8 ms.
+- A temporary SDK log of each fast-readback wait (`READBACKDBG`, not in any patch) on the same
+  route (`captures/20261215-115544-cuts-rbdbg`, 15 of 53 cuts late): 13 of the 17 late frames
+  at cuts hold 11-22 waits, 0.2-4 ms each, 7-15 ms in all. Always the same ranges: three
+  768x768 shadow maps (`1C022000`, `1C262000`, `1C4A2000`), the 640x360 and 320x192 scratch
+  targets and the 1280x720 frames. Either they resume after 10-20 frames without rendering (the
+  shot change) or a scene resolves a range more times a frame than before, so its later
+  occurrences are new keys. Fast readback lets only resolves repeated every frame or two read
+  the previous copy (patch 0002); the others drain the GPU, once per resolve.
+- Next: defer those waits to the next point the CPU can see GPU progress and complete them with
+  one drain (ROADMAP, M4).
+
+## 2026-12-15 (afternoon): deferred readback waits, SDK patch 0013
+
+**Change.** With `readback_resolve=fast`, a resolve not repeated every frame or two had to wait
+for the GPU at once, draining it once per resolve. `gpu.xenos.readback_defer_waits` (on) queues
+those and completes them all with one wait just before the game could see the GPU got past them:
+a scratch register write, `MEM_WRITE`, `REG_TO_MEM`, `COND_WRITE`, `EVENT_WRITE_SHD`/`_EXT`/`_ZPD`,
+`INTERRUPT`, `XE_SWAP`, a `WAIT_REG_MEM` that has to wait, or running out of commands. A slot still
+to be copied isn't reused, and a later copy into the same range waits for the earlier one. The
+temporary `READBACKDBG` log is gone.
+
+**Measured** (stoppages, 2x, 120 fps, warm cache `out/cutcache`, back to back):
+
+| | defer on | defer off |
+|---|---|---|
+| Cuts with a late frame | 10 of 51 | 12 of 51 |
+| Worst frame at a cut | 24.6 ms | 25.3 ms |
+| Resolves needing fresh data | 256 | 252 |
+| GPU waits for them | about 100 | 252 |
+| Readback wait over the route | 148 ms | 157 ms |
+
+(`captures/20261215-121835-cuts-defer-on`, `captures/20261215-122552-cuts-defer-off`.) The
+deferred readbacks are completed at scratch register writes (most), events and idle, 2-3 at a
+time: the game fences right after a few resolves, so there's little to batch. The deferral is
+correct and harmless (smoke tests pass, `captures/20261215-123334-smoke.md`) but isn't the fix.
+
+**What a late cut frame is.** A temporary per-frame log of the command processor's time by step
+(frames over 12 ms; `captures/20261215-124001-cuts-cpdbg`, the instrumentation is
+`cpdbg-instrumentation.diff` there):
+- Cuts at 236, 338 and 390 s (18-24 ms frames): 6.4-7.7 ms waiting on one readback drain (the
+  10 s report puts it under "resolve readback"), and 3-4 ms in `UpdateBindings` for 3,000-4,900
+  draws (crowd shots). Draw setup otherwise 1-2 ms, resolves under 1 ms.
+- The first cut of a stoppage (180 s, frames of 93 and 129 ms): 36 and 87 ms in
+  `RequestTextures`, first-sight texture loads, plus 16 ms of render target work.
+- The many 16.7 ms frames with 13 ms of guest memory waits are the 60 fps stretches, not hitches.
+
+So the remaining drain costs about 7 ms because the fence follows the resolves at once and waits
+for a whole frame of queued GPU work. Removing it means completing the fence asynchronously
+(ROADMAP, M4).
+
+## 2026-12-15 (afternoon): async fences, patch 0013 part 2
+
+**Change** (`gpu.xenos.readback_async_fences`, on; folded into patch 0013). When deferred
+readbacks are due, the command processor ends the submission and hands them to the readback copy
+thread instead of waiting: the thread waits for the GPU's fence, copies them into guest memory,
+and only then makes the writes that followed visible. A scratch register write (its register
+value, which the title reads as a register, and its memory writeback), `MEM_WRITE` and
+`EVENT_WRITE_SHD` are queued behind the copies while any are in flight. `REG_TO_MEM`,
+`COND_WRITE`, `REG_RMW`, `EVENT_WRITE_EXT`/`_ZPD`, `INTERRUPT` and a `WAIT_REG_MEM` on a register
+wait for the queue first. Swaps and running out of commands only hand off. The deferred
+readbacks' slots are kept from reuse and eviction until copied.
+
+**Measured** (stoppages, 2x, 120 fps, warm cache, back to back;
+`captures/20261215-125301-cuts-async-on`, `captures/20261215-130010-cuts-async-off`):
+
+| | async on | async off |
+|---|---|---|
+| Command processor's readback waits | 0 ms | 130 ms |
+| Cuts with a late frame | 9 of 50 | 14 of 44 |
+| Worst frames at cuts | 21.7, 14.6, 14.5 ms | 22.7, 18.9, 18.2 ms |
+| Waits for a queued fence write | 0 | - |
+
+The 21.7 ms cut is the first of a stoppage (first-sight texture loads). Frame time median 8.30 ms
+and p99.9 16.2 ms, as before. The off run had fewer 60 fps replay stretches (44 cuts), so its
+count of frames over 12.5 ms isn't comparable.
+
+**Smoke tests pass** (`captures/20261215-130742-smoke.md`); the match handed 61 batches to the
+copy thread with 194 fence writes queued behind them and never had to wait for one.
+
+**Left at cuts:** first-sight texture loads at a stoppage's first cut, and 3-4 ms of
+`UpdateBindings` in crowd shots of 3,000-4,900 draws.

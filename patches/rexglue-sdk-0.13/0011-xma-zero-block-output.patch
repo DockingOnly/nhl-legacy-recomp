@@ -1,0 +1,22 @@
+diff --git a/src/kernel/xma/context.cpp b/src/kernel/xma/context.cpp
+index acb7608..96ed4f5 100644
+--- a/src/kernel/xma/context.cpp
++++ b/src/kernel/xma/context.cpp
+@@ -95,6 +95,17 @@ bool XMAContext::Work() {
+   if (!data.output_buffer_valid) {
+     return true;
+   }
++  // A kick can come while the output buffer is valid but has no blocks (seen once in NHL Legacy
++  // live play, as a movie opened): the ring buffer would wrap its offsets modulo 0. Nothing can be
++  // written, so treat it like an invalid buffer.
++  if (!data.output_buffer_block_count) {
++    static bool logged = false;
++    if (!logged) {
++      logged = true;
++      REXAPU_WARN("XMAContext {}: kicked with a valid output buffer of 0 blocks; skipped", GetID());
++    }
++    return true;
++  }
+ 
+   memory::RingBuffer output_rb = PrepareOutputRingBuffer(&data);
+ 

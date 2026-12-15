@@ -360,11 +360,28 @@ latency, the performance overlay, and VRR checked on real displays.
         cuts, 7-15 ms in all: the shadow maps, the 640x360 and 320x192 scratch targets and the
         1280x720 frames resume after 10-20 frames without rendering, or resolve more times a
         frame than before (new occurrence keys), and fast readback drains the GPU once for each.
-      - **Next:** defer those waits. Queue the readbacks that must wait and complete them with
-        one GPU wait at the next point the CPU can see the GPU's progress (scratch register
-        writeback, `MEM_WRITE`, `COND_WRITE`, the `EVENT_WRITE` family, interrupts, swap, the
-        ring read pointer), instead of one drain per resolve. The CPU still never sees a stale
-        picture. Check glove team colours (the game builds them from what the CPU reads).
+      - **Deferred waits done (2026-12-15, afternoon; SDK patch 0013,
+        `gpu.xenos.readback_defer_waits`, on).** Those readbacks are queued and completed with
+        one GPU wait just before the game could see the GPU got past them. It works but barely
+        moves the numbers: the game fences with a scratch register after 2-3 resolves, so 256
+        fresh readbacks became about 100 waits instead of 252, and the wait time over the route
+        went from 157 to 148 ms. Cuts late: 10 of 51 with it, 12 of 51 without (worst 24.6 and
+        25.3 ms). Smoke tests (equipment colours) pass.
+      - **What a late cut frame is made of** (a temporary per-frame log of the command
+        processor, `captures/20261215-124001-cuts-cpdbg`): about 7 ms waiting on the one drain
+        left (the fence comes right after the resolves, so it waits for a whole frame of queued
+        GPU work), plus 3-4 ms binding in 3,000-4,900-draw crowd shots. The first cut of a
+        stoppage instead has 36-87 ms of texture loads (first sight, texture cache, not
+        pipelines).
+      - **Async fences done (2026-12-15, afternoon; patch 0013, `gpu.xenos.readback_async_fences`,
+        on).** The command processor no longer waits: it hands the copies to the readback copy
+        thread, which waits for the GPU and copies, and the fence writes that follow reach the
+        game only after them. Stoppages, 2x, 120 fps, back to back: readback waits 130 ms -> 0,
+        cuts late 9 of 50 (14 of 44 without); worst cut frames 21.7 (a stoppage's first cut,
+        texture loads), then 14.6 and 14.5 ms, against 22.7, 18.9 and 18.2 without. No queued
+        fence write ever had to be waited for. Smoke tests: see the log.
+      - **Left:** the first cut of a stoppage (first-sight texture loads, 36-87 ms in the
+        texture cache), and 3-4 ms of `UpdateBindings` in 3,000-4,900-draw crowd shots.
       - **Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
         over the stoppages route, and a tester confirms on their PC.
 - [ ] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.

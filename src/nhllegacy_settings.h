@@ -102,6 +102,13 @@ class Settings final : public rex::SettingOwner {
               "Fix the NHL 94 Anniversary star's fill drawing as stripes: its pixel shader floors "
               "a vertex colour's alpha of 1.0 that the host GPU interpolates to 0.99999994 on "
               "some rows; the fix tests it for above 0 instead (needs SDK patch 0008)");
+  REX_SETTING(bool, shadow_detail, true,
+              "Smooth, detailed shadows above 1x render resolution: the game's 16-tap shadow "
+              "filter weights its taps by the pixel's place within a shadow map texel, from the "
+              "map's size (768) in a float constant; the GPU scales that constant with the map, "
+              "so the weights follow the larger map's texels. Off, 2x shadows band (SDK patches "
+              "0008 and 0012; gpu.d3d12.draw_resolution_guest_texel_offsets gives the console's "
+              "coarser shape instead)");
   REX_SETTING(bool, createpro_log, false,
               "Log the UI's native calls by name, ION_CreatePlayer's calls, and the hockey card "
               "pictures Create Pro takes after Apply (stages, commands, camera messages)");
