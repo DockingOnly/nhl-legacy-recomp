@@ -44,6 +44,11 @@ constexpr TitleDefault kTitleDefaults[] = {
      "shadow map, 63 pixel shaders); scaling them shrank the filter to half its size at 2x render "
      "resolution, squeezing the shadow edges' steps into a dither-like pattern (docs/LOG.md "
      "2026-12-13 night)"},
+    {"gpu.xenos.clear_memory_page_state", "false",
+     "on, every page the CPU wrote was uploaded to the GPU again each frame, about 3 times what "
+     "the CPU changes: 0.5 ms of GPU copies a frame and 13% of a core on the GPU thread at 120 "
+     "fps. CPU writes through all three physical views are watched, so the GPU copy stays "
+     "current without it (docs/LOG.md 2026-12-14)"},
     {"ui.cursor_timeout", "3",
      "the game has no mouse control, so an idle cursor shouldn't sit over the rink; the "
      "controller hides it at once (nhllegacy_menu.cpp)"},

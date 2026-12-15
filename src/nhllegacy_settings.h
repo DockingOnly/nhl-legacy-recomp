@@ -56,18 +56,10 @@ class Settings final : public rex::SettingOwner {
               "Frames a second in live play: 60 (as on the console) or 120 (the guest vblank runs "
               "at 120; needs a display at 120 Hz or faster, or VRR, else 60). Scenes the game "
               "made for 30 follow force_60fps at the same rate");
-  REX_SETTING(bool, frame_rate_fallback, true,
-              "With frame_rate=120: when live play can't keep 120 (12 of the last 120 frames "
-              "missed a vblank, under about 108 fps), run at 60 for a while, then try 120 again "
-              "after 10, 20, 40 and every 80 s");
   REX_SETTING(bool, force_60fps, true,
               "Show every scene at 60 frames a second: the game asks for 30 (a swap every second "
               "vblank) in replays, cutscenes and menus; this makes those swaps wait for one "
               "vblank, as in live play");
-  REX_SETTING(bool, force_60fps_fallback, true,
-              "With force_60fps: when a scene the game made for 30 can't keep 60 (8 of the last "
-              "60 frames missed a vblank, under about 53 fps, as in the penalty-box cutscene), "
-              "keep the game's steady 30 until the scene ends instead of an uneven 40-55");
   REX_SETTING(bool, movie_interpolation, true,
               "Play full-screen movies (the boot logos, the pre-match intro) at 60 with "
               "force_60fps: a motion-compensated frame goes between each two of the movie's 30 "
@@ -82,9 +74,19 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, swap_log, false,
               "Log the game's blocking swaps (sub_827F0F38 with no front buffer), their "
               "interrupt callback (sub_827F0D88) and the vblank handler's queue (sub_827F0C58)");
+  REX_SETTING(bool, smooth_cutscene_camera, true,
+              "Cutscene cameras and players move only when the game logic steps (about 30 times a "
+              "second); blend what is drawn between steps so pans and skaters move on every drawn "
+              "frame (about 40 ms behind the game, which a cutscene can't feel)");
   REX_SETTING(u32, sample_seconds, 0,
               "Sample every thread's stack 500 times a second and log the most frequent guest "
               "call chains per thread every this many seconds (diagnostic; 0: off)");
+  REX_SETTING(std::string, sample_threads, "",
+              "With sample_seconds: sample only threads whose name contains one of these "
+              "comma-separated parts (such as \"GPU Commands,XThread\"), 1000 times a second");
+  REX_SETTING(bool, sample_host, false,
+              "With sample_seconds: also log each sampled thread's hottest host functions in any "
+              "module (the SDK, the driver, Windows), by self time and by time inside them");
   REX_SETTING(bool, createpro_fix, true,
               "Fix Create Pro stalling after \"Apply Changes and Continue\": drop the idle Create "
               "Player camera's \"not ready\" message that, arriving a frame late, leaves the "
@@ -98,6 +100,11 @@ class Settings final : public rex::SettingOwner {
               "switches a rate that isn't a multiple of 60 (144, 165 Hz) to the highest one "
               "below it that is (120 Hz); a number switches to that rate at once; off leaves "
               "the display alone");
+  REX_SETTING(bool, flip_queue, true,
+              "Let the emulated GPU work on the next frame while the last one waits for its "
+              "display flip. The game's D3D stalls the GPU after every swap until the flip; here "
+              "that stall moves to just before the next swap, so flips still land on the vblank "
+              "the game asked for but the GPU isn't idle meanwhile (nhllegacy_hooks.cpp)");
   REX_SETTING(bool, gpu_wait_sleep, true,
               "Let the game's render thread sleep while it waits for the GPU (D3D's spin helper "
               "sub_827E2BC8) instead of spinning a whole CPU core");

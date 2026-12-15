@@ -22,6 +22,10 @@ read_log = true
 # first checks the first frames: if G-Sync or FreeSync already shows them evenly, it leaves the
 # display alone. To always keep your rate, change auto to off. A number (60, 120) picks a rate.
 refresh_rate = 'auto'
+# Cutscene camera pans and players are drawn part way between the game's own steps (about 30 a
+# second), so they move on every frame, about 40 ms behind the game. To see them step as on the
+# console, remove the # at the start of the next line:
+# smooth_cutscene_camera = false
 
 [log]
 # Keep up to 500 MB of old logs in the logs folder; older ones are deleted.

@@ -1,0 +1,620 @@
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index deee263..641be8e 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -14,7 +14,9 @@
+ #include <chrono>
+ #include <cstdarg>
+ #include <cstring>
++#include <mutex>
+ #include <sstream>
++#include <unordered_map>
+ #include <utility>
+ 
+ #include <rex/bit.h>
+@@ -60,7 +62,7 @@ D3D12CommandProcessor::D3D12CommandProcessor(D3D12XenosGraphicsDriver* graphics_
+       deferred_command_list_(*this) {
+   driver_readback_memexport_ = &GetD3D12Settings().readback_memexport;
+ }
+-D3D12CommandProcessor::~D3D12CommandProcessor() = default;
++D3D12CommandProcessor::~D3D12CommandProcessor() { StopReadbackCpuCopyThread(); }
+ 
+ const D3D12Settings& D3D12CommandProcessor::GetD3D12Settings() const {
+   return static_cast<const D3D12XenosGraphicsDriver*>(graphics_system_)->GetD3D12Settings();
+@@ -1556,6 +1558,7 @@ void D3D12CommandProcessor::ShutdownContext() {
+   AwaitAllQueueOperationsCompletion();
+   InvalidateAllVertexBufferResidency();
+   ShutdownOcclusionQueryResources();
++  StopReadbackCpuCopyThread();
+ 
+   gpu::d3d12::objects::ReleaseAndNull(readback_buffer_);
+   readback_buffer_size_ = 0;
+@@ -2847,12 +2850,6 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+     return true;
+   }
+ 
+-  GpuTimeMark(kGpuTimeReadback);
+-  if (gpu_work_trace_ == 2) {
+-    GpuWorkTrace(std::format("readback {:08X}+{}", written_address, written_length));
+-  }
+-  ++gpu_work_.readbacks;
+-  gpu_work_.readback_bytes += written_length;
+   bool is_scaled = texture_cache_->IsDrawResolutionScaled();
+   u64 resolve_key = BuildReadbackResolveKey(written_address, written_length);
+   // The n-th resolve of this range in this frame (n from 0) gets buffers of its own, so a range a
+@@ -2892,8 +2889,32 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+       (readback_mode == ReadbackResolveMode::kFast && steady) ||
+       readback_mode == ReadbackResolveMode::kSome;
+ 
++  // A range resolved every frame is read back at most once per readback_steady_interval_ms; the
++  // CPU keeps the copy it has in between, as it would have had last frame's.
++  if (readback_mode == ReadbackResolveMode::kFast && steady) {
++    const u32 interval_ms = GetXenosSettings().readback_steady_interval_ms.Get();
++    const auto now = std::chrono::steady_clock::now();
++    if (interval_ms && rb.last_steady_readback != std::chrono::steady_clock::time_point{} &&
++        now - rb.last_steady_readback < std::chrono::milliseconds(interval_ms)) {
++      ++gpu_work_.readbacks_skipped;
++      return true;
++    }
++    rb.last_steady_readback = now;
++  } else {
++    rb.last_steady_readback = {};
++  }
++
++  GpuTimeMark(kGpuTimeReadback);
++  if (gpu_work_trace_ == 2) {
++    GpuWorkTrace(std::format("readback {:08X}+{}", written_address, written_length));
++  }
++  ++gpu_work_.readbacks;
++  gpu_work_.readback_bytes += written_length;
++
+   u32 write_index = rb.current_index;
+   u32 size = AlignReadbackBufferSize(written_length);
++  // The copy thread may still be reading this slot's last data.
++  AwaitReadbackCpuCopies(rb.cpu_copy_ticket[write_index]);
+ 
+   if (size > rb.sizes[write_index]) {
+     // The copy queue may still be writing the old buffer.
+@@ -3186,7 +3207,14 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+       rb.mapped_data[read_index]) {
+     u8* destination = GetPhysicalForWrite(physical_memory_, written_address, written_length);
+     if (destination) {
+-      std::memcpy(destination, static_cast<u8*>(rb.mapped_data[read_index]), written_length);
++      if (use_delayed_sync && GetXenosSettings().readback_copy_thread.Get()) {
++        rb.cpu_copy_ticket[read_index] =
++            QueueReadbackCpuCopy(destination, rb.mapped_data[read_index], written_length);
++      } else {
++        // In order after any queued copies: the CPU may read this one as soon as it's here.
++        AwaitReadbackCpuCopies(readback_cpu_copies_queued_);
++        std::memcpy(destination, static_cast<u8*>(rb.mapped_data[read_index]), written_length);
++      }
+     }
+   }
+ 
+@@ -3194,6 +3222,57 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+   return true;
+ }
+ 
++u64 D3D12CommandProcessor::QueueReadbackCpuCopy(u8* dest, const void* source, u32 length) {
++  std::unique_lock lock(readback_cpu_copy_mutex_);
++  if (!readback_cpu_copy_thread_.joinable()) {
++    readback_cpu_copy_stop_ = false;
++    readback_cpu_copy_thread_ = std::thread([this] {
++      SetThreadDescription(GetCurrentThread(), L"GPU Readback Copy");
++      std::unique_lock lock(readback_cpu_copy_mutex_);
++      for (;;) {
++        readback_cpu_copy_work_cv_.wait(
++            lock, [this] { return readback_cpu_copy_stop_ || !readback_cpu_copies_.empty(); });
++        if (readback_cpu_copies_.empty()) {
++          return;  // stopping, nothing left
++        }
++        const ReadbackCpuCopy copy = readback_cpu_copies_.front();
++        readback_cpu_copies_.pop_front();
++        lock.unlock();
++        std::memcpy(copy.dest, copy.source, copy.length);
++        lock.lock();
++        readback_cpu_copies_done_.fetch_add(1);
++        readback_cpu_copy_done_cv_.notify_all();
++      }
++    });
++  }
++  readback_cpu_copies_.push_back({dest, static_cast<const u8*>(source), length});
++  const u64 ticket = ++readback_cpu_copies_queued_;
++  lock.unlock();
++  readback_cpu_copy_work_cv_.notify_one();
++  return ticket;
++}
++
++void D3D12CommandProcessor::AwaitReadbackCpuCopies(u64 ticket) {
++  if (readback_cpu_copies_done_.load() >= ticket) {
++    return;
++  }
++  std::unique_lock lock(readback_cpu_copy_mutex_);
++  readback_cpu_copy_done_cv_.wait(lock,
++                                  [&] { return readback_cpu_copies_done_.load() >= ticket; });
++}
++
++void D3D12CommandProcessor::StopReadbackCpuCopyThread() {
++  {
++    std::lock_guard lock(readback_cpu_copy_mutex_);
++    readback_cpu_copy_stop_ = true;
++  }
++  readback_cpu_copy_work_cv_.notify_one();
++  if (readback_cpu_copy_thread_.joinable()) {
++    readback_cpu_copy_thread_.join();
++  }
++  readback_cpu_copy_stop_ = false;
++}
++
+ void D3D12CommandProcessor::CheckSubmissionFence(u64 await_submission) {
+   if (await_submission >= submission_current_) {
+     if (submission_open_) {
+@@ -3740,14 +3819,16 @@ void D3D12CommandProcessor::GpuTimeHarvest() {
+       uploads.requested_pages, uploads.read_ahead_pages, uploads.too_large);
+   const GpuWorkCounts& w = gpu_work_;
+   const SharedMemory::CpuWriteStats cpu_writes = shared_memory_->TakeCpuWriteStats();
+-  REXGPU_INFO("GPU time: CPU writes invalidated {} pages of GPU data in {} calls", cpu_writes.pages,
+-              cpu_writes.calls);
++  REXGPU_INFO("GPU time: CPU writes invalidated {} pages of GPU data in {} calls ({} were "
++              "valid); {} pages uploaded while valid",
++              cpu_writes.pages, cpu_writes.calls, cpu_writes.valid_pages,
++              cpu_writes.reuploaded_pages);
+   REXGPU_INFO(
+       "GPU time detail: dumps {:.0f}, transfers {:.0f}, clears {:.0f}, readback {:.0f} ms; {} "
+       "resolves ({} copies; {} dumps of {} rectangles, {} dispatches, {} tiles at 1x), {} clears; "
+       "{} transfer passes: {} transfers, {} rectangles, {:.1f} Mpixels, {} draws, {} stencil-bit "
+       "transfers, {} skipped as overwritten, {} cleared to a cleared value ({} clears); {} "
+-      "readbacks ({:.1f} MB, {} downscaled)",
++      "readbacks ({:.1f} MB, {} downscaled), {} steady ones skipped",
+       ms(s.ticks[kGpuTimeDumps]), ms(s.ticks[kGpuTimeTransfers]), ms(s.ticks[kGpuTimeClears]),
+       ms(s.ticks[kGpuTimeReadback]), w.resolves, w.copies, w.dump_calls, w.dump_rectangles,
+       w.dump_dispatches, w.dump_tiles, w.clears, w.transfer_calls, w.transfers,
+@@ -3755,7 +3836,16 @@ void D3D12CommandProcessor::GpuTimeHarvest() {
+       w.stencil_bit_transfers, render_target_cache_->TakeFullOverwriteSkips(),
+       render_target_cache_->TakeUniformDepthTransfers(), w.uniform_depth_clears, w.readbacks,
+       double(w.readback_bytes) / (1024.0 * 1024.0),
+-      w.downscales);
++      w.downscales, w.readbacks_skipped);
++  const D3D12TextureCache::LoadStats loads = texture_cache_->TakeLoadStats(12);
++  std::string top_loads;
++  for (const auto& [count, what] : loads.top) top_loads += std::format("; {} {}", what, count);
++  REXGPU_INFO("GPU time: {} texture loads ({} scaled), {:.1f} Mtexels: barriers {:.0f}, load "
++              "{:.0f}, copy {:.0f} ms{}",
++              loads.loads, loads.scaled_loads, double(loads.texels) / 1.0e6,
++              ms(s.ticks[kGpuTimeTextureBarriers]), ms(s.ticks[kGpuTimeTextureLoad]),
++              ms(s.ticks[kGpuTimeTextureCopy]), top_loads);
++  REXGPU_INFO("GPU time: replayed commands: {}", deferred_command_list_.TakeCommandCountText());
+   gpu_work_ = {};
+   gpu_work_trace_ = GetXenosSettings().gpu_frame_trace.Get() ? 1 : 0;
+   gpu_time_stats_ = {};
+@@ -5108,6 +5198,9 @@ void D3D12CommandProcessor::EvictOldReadbackBuffers(
+       if (readback.buffers[i] && readback.submission_written[i] && !IsReadbackSlotDone(readback, i)) {
+         evict = false;  // the copy queue may still be writing it
+       }
++      if (readback.cpu_copy_ticket[i] > readback_cpu_copies_done_.load()) {
++        evict = false;  // the copy thread may still be reading it
++      }
+     }
+     if (!evict) {
+       ++it;
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index baef0ff..dbcf5f4 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -14,7 +14,11 @@
+ #include <algorithm>
+ #include <array>
+ #include <atomic>
++#include <chrono>
++#include <condition_variable>
+ #include <deque>
++#include <mutex>
++#include <thread>
+ #include <memory>
+ #include <optional>
+ #include <string>
+@@ -88,6 +92,9 @@ class D3D12CommandProcessor : public CommandProcessor {
+     kGpuTimeTransfers,  // EDRAM ownership transfers between host render targets
+     kGpuTimeClears,     // resolve clears
+     kGpuTimeReadback,   // resolve readback: downscale and copy to the CPU
++    kGpuTimeTextureBarriers,  // texture loads: waiting at their barriers
++    kGpuTimeTextureLoad,      // texture loads: the load (untiling) dispatch
++    kGpuTimeTextureCopy,      // texture loads: copying the loaded data into the texture
+     kGpuTimeTagCount,
+   };
+   GpuTimeTag GpuTimeCurrentTag() const { return gpu_time_tag_; }
+@@ -97,7 +104,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+     u64 resolves = 0, copies = 0, dump_calls = 0, dump_rectangles = 0, dump_dispatches = 0,
+         dump_tiles = 0, clears = 0, transfer_calls = 0, transfers = 0, transfer_rectangles = 0,
+         transfer_pixels = 0, transfer_draws = 0, stencil_bit_transfers = 0, readbacks = 0,
+-        readback_bytes = 0, downscales = 0, uniform_depth_clears = 0;
++        readback_bytes = 0, downscales = 0, uniform_depth_clears = 0, readbacks_skipped = 0;
+   };
+   GpuWorkCounts& GpuWork() { return gpu_work_; }
+   // gpu_time_log also traces one frame after each report: render target binds, transfers,
+@@ -477,6 +484,11 @@ class D3D12CommandProcessor : public CommandProcessor {
+     // Written by the readback copy queue: done when readback_copy_fence_ reaches
+     // submission_written, rather than the submission fence.
+     bool via_copy_queue[kReadbackSlots] = {};
++    // The last copy into guest memory read from each slot (readback_copy_thread): the slot isn't
++    // written, resized or released until that copy is done.
++    u64 cpu_copy_ticket[kReadbackSlots] = {};
++    // readback_steady_interval_ms: when this range was last read back while steady.
++    std::chrono::steady_clock::time_point last_steady_readback{};
+     u32 current_index = 0;
+     u64 last_used_frame = 0;
+   };
+@@ -498,6 +510,26 @@ class D3D12CommandProcessor : public CommandProcessor {
+     u32 length;
+   };
+   std::vector<ReadbackCopy> readback_copies_pending_;
++
++  // gpu.xenos.readback_copy_thread: frame-late readbacks are copied from the readback buffers
++  // into guest memory on a thread of their own, in order. Readbacks the CPU waits for are still
++  // copied here, after the queued ones.
++  u64 QueueReadbackCpuCopy(u8* dest, const void* source, u32 length);
++  void AwaitReadbackCpuCopies(u64 ticket);
++  void StopReadbackCpuCopyThread();
++  struct ReadbackCpuCopy {
++    u8* dest;
++    const u8* source;
++    u32 length;
++  };
++  std::thread readback_cpu_copy_thread_;
++  std::mutex readback_cpu_copy_mutex_;
++  std::condition_variable readback_cpu_copy_work_cv_;
++  std::condition_variable readback_cpu_copy_done_cv_;
++  std::deque<ReadbackCpuCopy> readback_cpu_copies_;
++  u64 readback_cpu_copies_queued_ = 0;
++  std::atomic<u64> readback_cpu_copies_done_{0};
++  bool readback_cpu_copy_stop_ = false;
+   Microsoft::WRL::ComPtr<ID3D12CommandQueue> readback_copy_queue_;
+   Microsoft::WRL::ComPtr<ID3D12Fence> readback_copy_fence_;
+   Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> readback_copy_list_;
+diff --git a/src/gpu/xenos/d3d12/deferred_command_list.cpp b/src/gpu/xenos/d3d12/deferred_command_list.cpp
+index 8920f07..ab64a10 100644
+--- a/src/gpu/xenos/d3d12/deferred_command_list.cpp
++++ b/src/gpu/xenos/d3d12/deferred_command_list.cpp
+@@ -27,6 +27,39 @@ void DeferredCommandList::Reset() {
+   command_stream_.Clear();
+ }
+ 
++std::string DeferredCommandList::TakeCommandCountText() {
++  static const char* const kNames[kCommandKindCount] = {
++      "ClearDepthStencilView", "ClearRenderTargetView", "ClearUnorderedAccessViewUint",
++      "CopyBufferRegion", "CopyResource", "CopyTexture", "CopyTextureRegion", "Dispatch",
++      "DrawIndexedInstanced", "DrawInstanced", "BeginQuery", "EndQuery", "ResolveQueryData",
++      "IASetIndexBuffer", "IASetPrimitiveTopology", "IASetVertexBuffers", "OMSetBlendFactor",
++      "OMSetRenderTargets", "OMSetStencilRef", "OMSetFrontAndBackStencilRef", "ResourceBarrier",
++      "RSSetScissorRect", "RSSetViewport", "SetComputeRoot32BitConstants",
++      "SetGraphicsRoot32BitConstants", "SetComputeRootConstantBufferView",
++      "SetGraphicsRootConstantBufferView", "SetComputeRootDescriptorTable",
++      "SetGraphicsRootDescriptorTable", "SetComputeRootShaderResourceView",
++      "SetGraphicsRootShaderResourceView", "SetComputeRootSignature", "SetGraphicsRootSignature",
++      "SetComputeRootUnorderedAccessView", "SetGraphicsRootUnorderedAccessView",
++      "SetDescriptorHeaps", "SetPipelineState", "SetPipelineStateHandle", "SetSamplePositions",
++      "BeginDebugMarker", "EndDebugMarker", "InsertDebugMarker"};
++  std::vector<std::pair<u64, size_t>> list;
++  u64 total = 0;
++  for (size_t i = 0; i < kCommandKindCount; ++i) {
++    if (command_counts_[i]) list.push_back({command_counts_[i], i});
++    total += command_counts_[i];
++    command_counts_[i] = 0;
++  }
++  std::sort(list.rbegin(), list.rend());
++  std::string text = std::to_string(total);
++  for (const auto& [count, kind] : list) {
++    text += ", ";
++    text += kNames[kind];
++    text += " ";
++    text += std::to_string(count);
++  }
++  return text;
++}
++
+ void DeferredCommandList::Execute(ID3D12GraphicsCommandList* command_list,
+                                   ID3D12GraphicsCommandList1* command_list_1) {
+ #if REXGPU_FINE_GRAINED_DRAW_SCOPES
+@@ -42,6 +75,7 @@ void DeferredCommandList::Execute(ID3D12GraphicsCommandList* command_list,
+     const CommandHeader& header = *reinterpret_cast<const CommandHeader*>(stream);
+     stream += kCommandHeaderSizeElements;
+     stream_remaining -= kCommandHeaderSizeElements;
++    ++command_counts_[size_t(header.command)];
+     switch (header.command) {
+       case Command::kD3DClearDepthStencilView: {
+         auto& args = *reinterpret_cast<const ClearDepthStencilViewHeader*>(stream);
+diff --git a/src/gpu/xenos/d3d12/deferred_command_list.h b/src/gpu/xenos/d3d12/deferred_command_list.h
+index 08c8985..2f53fee 100644
+--- a/src/gpu/xenos/d3d12/deferred_command_list.h
++++ b/src/gpu/xenos/d3d12/deferred_command_list.h
+@@ -14,6 +14,7 @@
+ #include <algorithm>
+ #include <cstdint>
+ #include <cstring>
++#include <string>
+ #include <vector>
+ 
+ #include <rex/assert.h>
+@@ -36,6 +37,9 @@ class DeferredCommandList {
+   size_t StreamSize() const { return command_stream_.Size(); }
+   void Execute(ID3D12GraphicsCommandList* command_list, ID3D12GraphicsCommandList1* command_list_1);
+ 
++  // gpu_time_log: the commands Execute replayed since the last call, by kind, most first.
++  std::string TakeCommandCountText();
++
+   D3D12_RECT* ClearDepthStencilViewAllocatedRects(D3D12_CPU_DESCRIPTOR_HANDLE depth_stencil_view,
+                                                   D3D12_CLEAR_FLAGS clear_flags, FLOAT depth,
+                                                   UINT8 stencil, UINT num_rects) {
+@@ -512,6 +516,8 @@ class DeferredCommandList {
+     kEndDebugMarker,
+     kInsertDebugMarker,
+   };
++  static constexpr size_t kCommandKindCount = size_t(Command::kInsertDebugMarker) + 1;
++  u64 command_counts_[kCommandKindCount] = {};
+ 
+   using Stream = gpu::DeferredStream<Command>;
+   using CommandHeader = Stream::Header;
+diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture_cache.cpp
+index c0da0cc..3e0289b 100644
+--- a/src/gpu/xenos/d3d12/texture_cache.cpp
++++ b/src/gpu/xenos/d3d12/texture_cache.cpp
+@@ -14,6 +14,7 @@
+ #include <cfloat>
+ #include <cstddef>
+ #include <cstring>
++#include <format>
+ #include <memory>
+ #include <utility>
+ 
+@@ -1735,7 +1736,9 @@ bool D3D12TextureCache::LoadHostTextureDataFromResidentMemory(Texture& texture,
+             0, 1, &load_constants.host_offset, offsetof(LoadConstants, host_offset) / sizeof(u32));
+       }
+       REX_ASSERT(copy_buffer_state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
++      command_processor_.GpuTimeSetTag(D3D12CommandProcessor::kGpuTimeTextureBarriers);
+       command_processor_.SubmitBarriers();
++      command_processor_.GpuTimeSetTag(D3D12CommandProcessor::kGpuTimeTextureLoad);
+       command_list.D3DDispatch(group_count_x, group_count_y, load_constants.size_blocks[2]);
+       load_constants.guest_offset += level_array_layer_stride_bytes_scaled;
+       load_constants.host_offset += host_layer_size;
+@@ -1751,7 +1754,9 @@ bool D3D12TextureCache::LoadHostTextureDataFromResidentMemory(Texture& texture,
+   command_processor_.PushTransitionBarrier(copy_buffer, copy_buffer_state,
+                                            D3D12_RESOURCE_STATE_COPY_SOURCE);
+   copy_buffer_state = D3D12_RESOURCE_STATE_COPY_SOURCE;
++  command_processor_.GpuTimeSetTag(D3D12CommandProcessor::kGpuTimeTextureBarriers);
+   command_processor_.SubmitBarriers();
++  command_processor_.GpuTimeSetTag(D3D12CommandProcessor::kGpuTimeTextureCopy);
+   u32 texture_level_count = texture_key.mip_max_level + 1;
+   D3D12_TEXTURE_COPY_LOCATION location_source, location_dest;
+   location_source.pResource = copy_buffer;
+@@ -1794,10 +1799,44 @@ bool D3D12TextureCache::LoadHostTextureDataFromResidentMemory(Texture& texture,
+   }
+ 
+   command_processor_.ReleaseScratchGPUBuffer(copy_buffer, copy_buffer_state);
++  command_processor_.GpuTimeSetTag(D3D12CommandProcessor::kGpuTimeTextures);
++
++  if (command_processor_.GetXenosSettings().gpu_time_log.Get()) {
++    ++load_count_;
++    load_scaled_count_ += texture_resolution_scaled;
++    load_texels_ += u64(width) * height * depth_or_array_size * texture_resolution_scale_x *
++                    texture_resolution_scale_y;
++    const u64 key = u64(texture_key.base_page) | (u64(texture_key.format) << 20) |
++                    (u64(width - 1) << 26) | (u64(height - 1) << 39) |
++                    (u64(std::min(depth_or_array_size - 1, u32(63))) << 52) |
++                    (u64(texture_resolution_scaled) << 58);
++    ++load_counts_[key];
++  }
+ 
+   return true;
+ }
+ 
++D3D12TextureCache::LoadStats D3D12TextureCache::TakeLoadStats(size_t top_count) {
++  LoadStats stats;
++  stats.loads = load_count_;
++  stats.scaled_loads = load_scaled_count_;
++  stats.texels = load_texels_;
++  std::vector<std::pair<u32, u64>> list;
++  for (const auto& [key, count] : load_counts_) list.push_back({count, key});
++  std::sort(list.rbegin(), list.rend());
++  for (size_t i = 0; i < std::min(list.size(), top_count); ++i) {
++    const u64 key = list[i].second;
++    stats.top.push_back(
++        {list[i].first,
++         std::format("{:08X} f{} {}x{}x{}{}", u32(key & 0xFFFFF) << 12, u32(key >> 20) & 63,
++                     u32((key >> 26) & 0x1FFF) + 1, u32((key >> 39) & 0x1FFF) + 1,
++                     u32((key >> 52) & 63) + 1, (key >> 58) & 1 ? " scaled" : "")});
++  }
++  load_count_ = load_scaled_count_ = load_texels_ = 0;
++  load_counts_.clear();
++  return stats;
++}
++
+ void D3D12TextureCache::UpdateHostTextureBindings(u32 fetch_constant_mask) {
+   u32 bindings_remaining = fetch_constant_mask;
+   u32 binding_index;
+diff --git a/src/gpu/xenos/d3d12/texture_cache.h b/src/gpu/xenos/d3d12/texture_cache.h
+index cb35482..a4906a3 100644
+--- a/src/gpu/xenos/d3d12/texture_cache.h
++++ b/src/gpu/xenos/d3d12/texture_cache.h
+@@ -14,6 +14,7 @@
+ #include <array>
+ #include <functional>
+ #include <memory>
++#include <string>
+ #include <unordered_map>
+ #include <utility>
+ #include <vector>
+@@ -103,6 +104,14 @@ class D3D12TextureCache final : public TextureCache {
+    */
+   void RequestTextures(u32 used_texture_mask) override;
+ 
++  // gpu_time_log: texture loads (guest memory to host texture) since the last call, and the most
++  // loaded textures as "address format WxHxD[ scaled] count".
++  struct LoadStats {
++    u64 loads = 0, scaled_loads = 0, texels = 0;
++    std::vector<std::pair<u32, std::string>> top;
++  };
++  LoadStats TakeLoadStats(size_t top_count);
++
+   /**
+    * Reports whether stored texture SRV keys match the current bindings and host shader binding
+    * layout.
+@@ -413,6 +422,10 @@ class D3D12TextureCache final : public TextureCache {
+   u32 FindOrCreateTextureDescriptor(D3D12Texture& texture, xenos::DataDimension dimension,
+                                     bool is_signed, u32 host_swizzle);
+   void ReleaseTextureDescriptor(u32 descriptor_index) noexcept;
++
++  u64 load_count_ = 0, load_scaled_count_ = 0, load_texels_ = 0;
++  // Packed key: base page, format, width - 1, height - 1, depth or array size - 1, scaled.
++  std::unordered_map<u64, u32> load_counts_;
+   D3D12_CPU_DESCRIPTOR_HANDLE GetTextureDescriptorCPUHandle(u32 descriptor_index) const;
+ 
+   /**
+diff --git a/src/gpu/xenos/host/d3d12/d3d12_provider.cpp b/src/gpu/xenos/host/d3d12/d3d12_provider.cpp
+index 00c0e28..e33480e 100644
+--- a/src/gpu/xenos/host/d3d12/d3d12_provider.cpp
++++ b/src/gpu/xenos/host/d3d12/d3d12_provider.cpp
+@@ -9,6 +9,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <atomic>
+ #include <cstdlib>
+ 
+ #include <rex/assert.h>
+@@ -310,6 +311,24 @@ bool D3D12Provider::Initialize(i32 adapter_index_wanted) {
+     if (settings_->break_on_warning.Get()) {
+       d3d12_info_queue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, TRUE);
+     }
++    // With the debug layer, log its warnings and errors as they happen (the first 200).
++    ID3D12InfoQueue1* d3d12_info_queue_1;
++    if (SUCCEEDED(d3d12_info_queue->QueryInterface(IID_PPV_ARGS(&d3d12_info_queue_1)))) {
++      DWORD cookie = 0;
++      d3d12_info_queue_1->RegisterMessageCallback(
++          [](D3D12_MESSAGE_CATEGORY, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id,
++             LPCSTR description, void*) {
++            static std::atomic<int> logged{0};
++            if (severity > D3D12_MESSAGE_SEVERITY_WARNING || logged.fetch_add(1) >= 200) {
++              return;
++            }
++            REXGPU_ERROR("D3D12 debug layer ({}, id {}): {}",
++                         severity <= D3D12_MESSAGE_SEVERITY_ERROR ? "error" : "warning",
++                         int(id), description ? description : "");
++          },
++          D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &cookie);
++      d3d12_info_queue_1->Release();
++    }
+     d3d12_info_queue->Release();
+   }
+ 
+diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
+index d4fc73f..b86248e 100644
+--- a/src/gpu/xenos/pipeline/texture/cache.cpp
++++ b/src/gpu/xenos/pipeline/texture/cache.cpp
+@@ -81,6 +81,7 @@ bool TextureCache::GetConfigDrawResolutionScale(u32 requested_x, u32 requested_y
+ 
+ void TextureCache::ClearCache() {
+   DestroyAllTextures();
++  guest_extents_.clear();
+ }
+ 
+ void TextureCache::CompletedSubmissionUpdated(u64 completed_submission_index) {
+@@ -597,13 +598,22 @@ u32 TextureCache::GetIntegerScaleBits(xenos::TextureFormat guest_format, u32 num
+ 
+ TextureCache::Texture* TextureCache::FindOrCreateTexture(TextureKey key) {
+   if (IsDrawResolutionScaled() && key.tiled && IsScaledResolveSupportedForFormat(key)) {
+-    xenos::GuestTextureLayout scaled_resolve_guest_layout = key.GetGuestLayout();
+-    if ((scaled_resolve_guest_layout.base.level_data_extent_bytes &&
+-         IsRangeScaledResolved(key.base_page << 12,
+-                               scaled_resolve_guest_layout.base.level_data_extent_bytes)) ||
+-        (scaled_resolve_guest_layout.mips_total_extent_bytes &&
+-         IsRangeScaledResolved(key.mip_page << 12,
+-                               scaled_resolve_guest_layout.mips_total_extent_bytes))) {
++    TextureKey extents_key = key;
++    extents_key.scaled_resolve = 0;
++    auto extents_it = guest_extents_.find(extents_key);
++    if (extents_it == guest_extents_.end()) {
++      if (guest_extents_.size() >= 16384) {
++        guest_extents_.clear();
++      }
++      xenos::GuestTextureLayout layout = key.GetGuestLayout();
++      extents_it = guest_extents_
++                       .emplace(extents_key, std::make_pair(layout.base.level_data_extent_bytes,
++                                                            layout.mips_total_extent_bytes))
++                       .first;
++    }
++    const auto [base_extent_bytes, mips_extent_bytes] = extents_it->second;
++    if ((base_extent_bytes && IsRangeScaledResolved(key.base_page << 12, base_extent_bytes)) ||
++        (mips_extent_bytes && IsRangeScaledResolved(key.mip_page << 12, mips_extent_bytes))) {
+       key.scaled_resolve = 1;
+     }
+   }
+diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
+index 8f9ea28..f65a358 100644
+--- a/src/gpu/xenos/pipeline/texture/cache.h
++++ b/src/gpu/xenos/pipeline/texture/cache.h
+@@ -526,6 +526,10 @@ class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
+   u64 current_submission_time_ = 0;
+ 
+   std::unordered_map<TextureKey, std::unique_ptr<Texture>, TextureKey::Hasher> textures_;
++  // With resolution scaling, FindOrCreateTexture checks whether a tiled texture's memory was
++  // scaled-resolved, which needs its guest layout: the base and mips extents in bytes, by key
++  // (scaled_resolve clear), so the layout isn't worked out again each time a binding changes.
++  std::unordered_map<TextureKey, std::pair<u32, u32>, TextureKey::Hasher> guest_extents_;
+ 
+   u64 textures_total_host_memory_usage_ = 0;
+ 
+diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
+index 0639e38..d4dd30f 100644
+--- a/src/gpu/xenos/shared_memory.cpp
++++ b/src/gpu/xenos/shared_memory.cpp
+@@ -319,6 +319,10 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
+       if (i == valid_block_last && (valid_page_last & 63) != 63) {
+         valid_bits &= (static_cast<u64>(1) << ((valid_page_last & 63) + 1)) - 1;
+       }
++      if (!written_by_gpu) {
++        cpu_write_stats_.reuploaded_pages +=
++            rex::BitCount(system_page_flags_valid_[i] & valid_bits);
++      }
+       system_page_flags_valid_[i] |= valid_bits;
+       u64& gpu_written = system_page_flags_valid_and_gpu_written_[i];
+       gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);
+@@ -609,6 +613,7 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
+     if (i == block_last && (page_last & 63) != 63) {
+       invalidate_bits &= (static_cast<u64>(1) << ((page_last & 63) + 1)) - 1;
+     }
++    cpu_write_stats_.valid_pages += rex::BitCount(system_page_flags_valid_[i] & invalidate_bits);
+     system_page_flags_valid_[i] &= ~invalidate_bits;
+     system_page_flags_valid_and_gpu_written_[i] &= ~invalidate_bits;
+   }
+diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
+index a6cdffe..496a26b 100644
+--- a/src/gpu/xenos/shared_memory.h
++++ b/src/gpu/xenos/shared_memory.h
+@@ -64,6 +64,8 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+   // gpu_time_log: CPU writes that invalidated GPU data.
+   struct CpuWriteStats {
+     u64 calls = 0, pages = 0;
++    u64 valid_pages = 0;      // of those, pages that were valid (data the GPU had)
++    u64 reuploaded_pages = 0;  // pages uploaded while already valid
+   };
+   CpuWriteStats TakeCpuWriteStats() {
+     CpuWriteStats stats = cpu_write_stats_;
+diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+index ed6bbb0..0f0c263 100644
+--- a/src/gpu/xenos/xenos_settings.h
++++ b/src/gpu/xenos/xenos_settings.h
+@@ -94,6 +94,14 @@ class XenosSettings : public SettingOwner {
+               "Copy resolve readbacks the CPU gets a frame late (readback_resolve fast) into "
+               "system memory on a copy queue, beside the GPU's other work, rather than on the "
+               "queue that draws");
++  REX_SETTING(u32, readback_steady_interval_ms, 30,
++              "With readback_resolve fast, read back a resolve the title repeats every frame at "
++              "most once in this many milliseconds; guest memory keeps the last copy in between "
++              "(NHL never read those with the CPU in testing). Resolves done once, such as "
++              "equipment colours at load, are read back every time. 0: every frame");
++  REX_SETTING(bool, readback_copy_thread, true,
++              "Copy resolve readbacks the CPU gets a frame late into guest memory on a thread of "
++              "their own, not the command processor's (about 30 MB a frame at 2x)");
+   REX_SETTING(bool, gpu_frame_trace, false,
+               "With gpu_time_log, also log every draw, render target copy and resolve of one "
+               "frame after each report (slows that frame)");

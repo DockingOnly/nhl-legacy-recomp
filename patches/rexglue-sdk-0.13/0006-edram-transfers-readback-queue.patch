@@ -1,0 +1,1557 @@
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index af72289..deee263 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -1559,6 +1559,16 @@ void D3D12CommandProcessor::ShutdownContext() {
+ 
+   gpu::d3d12::objects::ReleaseAndNull(readback_buffer_);
+   readback_buffer_size_ = 0;
++  readback_copies_pending_.clear();
++  readback_copy_allocators_.clear();
++  readback_copy_list_.Reset();
++  readback_copy_queue_.Reset();
++  readback_copy_fence_.Reset();
++  readback_copy_fence_signaled_ = 0;
++  readback_staging_.Reset();
++  readback_staging_head_ = 0;
++  readback_staging_regions_.clear();
++  readback_staging_direct_wait_ = 0;
+   for (auto& resolve_readback_pair : readback_buffers_) {
+     auto& readback = resolve_readback_pair.second;
+     for (u32 i = 0; i < kReadbackSlots; ++i) {
+@@ -2269,10 +2279,47 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+       pixel_shader ? draw_state::GetNormalizedColorMask(regs, pixel_shader->GetWritesColorTargets())
+                    : 0;
+   GpuTimeMark(kGpuTimeRenderTargets);
++  if (is_rasterization_done) {
++    // Clears are drawn as rectangles: for those, how the host maps Z to depth, to know the value
++    // a depth clear writes.
++    RenderTargetCache::HostDepthMapping host_depth_mapping;
++    const RenderTargetCache::HostDepthMapping* host_depth_mapping_ptr = nullptr;
++    if (regs.Get<xenos::reg::VGT_DRAW_INITIATOR>().prim_type ==
++            xenos::PrimitiveType::kRectangleList &&
++        render_target_cache_->GetPath() == RenderTargetCache::Path::kHostRenderTargets) {
++      draw_state::HostViewport clear_viewport;
++      draw_state::GetHostViewport(
++          GetXenosSettings(), regs, texture_cache_->GetDrawResolutionScaleX(),
++          texture_cache_->GetDrawResolutionScaleY(), true, D3D12_VIEWPORT_BOUNDS_MAX,
++          D3D12_VIEWPORT_BOUNDS_MAX, false, normalized_depth_control,
++          render_target_cache_->IsDepthFloat24ConvertedInPixelShader(),
++          true, pixel_shader && pixel_shader->IsDepthWritten(), clear_viewport);
++      host_depth_mapping = {clear_viewport.z_min, clear_viewport.z_max,
++                            clear_viewport.ndc_scale[2], clear_viewport.ndc_offset[2]};
++      host_depth_mapping_ptr = &host_depth_mapping;
++    }
++    render_target_cache_->PrepareFullOverwrite(*vertex_shader, pixel_shader,
++                                               normalized_depth_control, normalized_color_mask,
++                                               host_depth_mapping_ptr);
++  }
+   if (!render_target_cache_->Update(is_rasterization_done, normalized_depth_control,
+                                     normalized_color_mask, *vertex_shader)) {
+     return false;
+   }
++  if (gpu_work_trace_ == 2) {
++    const auto scissor_tl = regs.Get<xenos::reg::PA_SC_WINDOW_SCISSOR_TL>();
++    const auto scissor_br = regs.Get<xenos::reg::PA_SC_WINDOW_SCISSOR_BR>();
++    const auto stencil_ref_mask = regs.Get<xenos::reg::RB_STENCILREFMASK>();
++    GpuWorkTrace(std::format(
++        "draw prim {} count {} vs {:016X} ps {:016X} color mask {:04X} z {}{} func {} stencil {} "
++        "write {:02X} zpass op {} scissor {},{}-{},{}",
++        u32(primitive_type), index_count, vertex_shader->GetUcodeDataHash(),
++        pixel_shader ? pixel_shader->GetUcodeDataHash() : 0, normalized_color_mask,
++        u32(normalized_depth_control.z_enable), normalized_depth_control.z_write_enable ? "w" : "",
++        u32(normalized_depth_control.zfunc), u32(normalized_depth_control.stencil_enable),
++        u32(stencil_ref_mask.stencilwritemask), u32(normalized_depth_control.stencilzpass),
++        u32(scissor_tl.tl_x), u32(scissor_tl.tl_y), u32(scissor_br.br_x), u32(scissor_br.br_y)));
++  }
+ 
+   // Translation precedes the pipeline, which needs the used textures and render target formats.
+   D3D12Shader::D3D12Translation* vertex_shader_translation =
+@@ -2500,6 +2547,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+   // Must not call anything that may change the primitive topology from now on.
+ 
+   GpuTimeMark(kGpuTimeDraws);
++  gpu_work_trace_draws_ += gpu_work_trace_ == 2;
+ 
+   if (primitive_processing_result.index_buffer_type ==
+       PrimitiveProcessor::ProcessedIndexBufferType::kNone) {
+@@ -2762,6 +2810,7 @@ bool D3D12CommandProcessor::IssueCopy() {
+     return false;
+   }
+   GpuTimeMark(kGpuTimeResolves);
++  ++gpu_work_.resolves;
+   ReadbackResolveMode readback_mode =
+       GetReadbackResolveMode(GetD3D12Settings().readback_resolve.Get());
+   if (readback_mode == ReadbackResolveMode::kDisabled) {
+@@ -2798,6 +2847,12 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+     return true;
+   }
+ 
++  GpuTimeMark(kGpuTimeReadback);
++  if (gpu_work_trace_ == 2) {
++    GpuWorkTrace(std::format("readback {:08X}+{}", written_address, written_length));
++  }
++  ++gpu_work_.readbacks;
++  gpu_work_.readback_bytes += written_length;
+   bool is_scaled = texture_cache_->IsDrawResolutionScaled();
+   u64 resolve_key = BuildReadbackResolveKey(written_address, written_length);
+   // The n-th resolve of this range in this frame (n from 0) gets buffers of its own, so a range a
+@@ -2831,10 +2886,18 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+   const bool steady = rb.last_used_frame && (gap == 1 || gap == 2);
+   rb.last_used_frame = frame_current_;
+ 
++  ReadbackResolveMode readback_mode =
++      GetReadbackResolveMode(GetD3D12Settings().readback_resolve.Get());
++  bool use_delayed_sync =
++      (readback_mode == ReadbackResolveMode::kFast && steady) ||
++      readback_mode == ReadbackResolveMode::kSome;
++
+   u32 write_index = rb.current_index;
+   u32 size = AlignReadbackBufferSize(written_length);
+ 
+   if (size > rb.sizes[write_index]) {
++    // The copy queue may still be writing the old buffer.
++    AwaitReadbackSlot(rb, write_index);
+     const gpu::d3d12::D3D12Provider& provider = GetD3D12Provider();
+     ID3D12Device* device = provider.GetDevice();
+     D3D12_RESOURCE_DESC buffer_desc;
+@@ -2865,6 +2928,13 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+     return true;
+   }
+ 
++  // A frame-late readback goes through the copy queue when there's ring space for it.
++  u64 staging_offset = 0;
++  const bool use_copy_queue = use_delayed_sync &&
++                              GetXenosSettings().readback_copy_queue.Get() &&
++                              EnsureReadbackCopyQueue() &&
++                              AllocateReadbackStaging(written_length, staging_offset);
++
+   if (is_scaled) {
+     if (!resolve_downscale_pipeline_ || !resolve_downscale_root_signature_) {
+       return true;
+@@ -2948,9 +3018,15 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+                                             source_offset);
+     u32 aligned_written_length =
+         rex::RoundUpPow2(written_length, static_cast<u32>(D3D12_RAW_UAV_SRV_BYTE_ALIGNMENT));
+-    gpu::d3d12::objects::CreateBufferRawUAV(device, downscale_descriptors[1].first,
+-                                            resolve_downscale_buffer_.Get(), aligned_written_length,
+-                                            0);
++    if (use_copy_queue) {
++      gpu::d3d12::objects::CreateBufferRawUAV(device, downscale_descriptors[1].first,
++                                              readback_staging_.Get(), aligned_written_length,
++                                              staging_offset);
++    } else {
++      gpu::d3d12::objects::CreateBufferRawUAV(device, downscale_descriptors[1].first,
++                                              resolve_downscale_buffer_.Get(),
++                                              aligned_written_length, 0);
++    }
+ 
+     PushUAVBarrier(scaled_resolve_buffer);
+     texture_cache_->TransitionCurrentScaledResolveRange(
+@@ -2977,30 +3053,48 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+         static_cast<UINT>(ResolveDownscaleRootParameter::kDestination),
+         downscale_descriptors[1].second);
+     deferred_command_list_.D3DDispatch(tile_count, 1, 1);
++    ++gpu_work_.downscales;
+ 
+-    PushUAVBarrier(resolve_downscale_buffer_.Get());
+-    PushTransitionBarrier(resolve_downscale_buffer_.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+-                          D3D12_RESOURCE_STATE_COPY_SOURCE);
+-    SubmitBarriers();
+-    deferred_command_list_.D3DCopyBufferRegion(rb.buffers[write_index], 0,
+-                                               resolve_downscale_buffer_.Get(), 0, written_length);
+-    PushTransitionBarrier(resolve_downscale_buffer_.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE,
+-                          D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+-    texture_cache_->TransitionCurrentScaledResolveRange(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+-    SubmitBarriers();
++    if (use_copy_queue) {
++      // The ring is a buffer: promoted from the common state for the dispatch, and back to it
++      // when the command list ends, for the copy queue. Each downscale writes its own range.
++      texture_cache_->TransitionCurrentScaledResolveRange(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
++      SubmitBarriers();
++    } else {
++      PushUAVBarrier(resolve_downscale_buffer_.Get());
++      PushTransitionBarrier(resolve_downscale_buffer_.Get(),
++                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
++                            D3D12_RESOURCE_STATE_COPY_SOURCE);
++      SubmitBarriers();
++      deferred_command_list_.D3DCopyBufferRegion(rb.buffers[write_index], 0,
++                                                 resolve_downscale_buffer_.Get(), 0,
++                                                 written_length);
++      PushTransitionBarrier(resolve_downscale_buffer_.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE,
++                            D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
++      texture_cache_->TransitionCurrentScaledResolveRange(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
++      SubmitBarriers();
++    }
+   } else {
+     shared_memory_->UseAsCopySource();
+     SubmitBarriers();
+     ID3D12Resource* shared_memory_buffer = shared_memory_->GetBuffer();
+-    deferred_command_list_.D3DCopyBufferRegion(rb.buffers[write_index], 0, shared_memory_buffer,
+-                                               written_address, written_length);
++    if (use_copy_queue) {
++      // Into the ring first: the shared memory range may be written again before the copy queue
++      // gets to it.
++      deferred_command_list_.D3DCopyBufferRegion(readback_staging_.Get(), staging_offset,
++                                                 shared_memory_buffer, written_address,
++                                                 written_length);
++    } else {
++      deferred_command_list_.D3DCopyBufferRegion(rb.buffers[write_index], 0,
++                                                 shared_memory_buffer, written_address,
++                                                 written_length);
++    }
++  }
++  if (use_copy_queue) {
++    readback_copies_pending_.push_back({staging_offset, rb.buffers[write_index], written_length});
+   }
++  rb.via_copy_queue[write_index] = use_copy_queue;
+ 
+-  ReadbackResolveMode readback_mode =
+-      GetReadbackResolveMode(GetD3D12Settings().readback_resolve.Get());
+-  bool use_delayed_sync =
+-      (readback_mode == ReadbackResolveMode::kFast && steady) ||
+-      readback_mode == ReadbackResolveMode::kSome;
+   if (readback_mode == ReadbackResolveMode::kFast) {
+     // How many resolves took each path, every 10 s when any had to wait.
+     static u64 waited_same = 0, waited_other = 0, delayed = 0;
+@@ -3043,7 +3137,7 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+           written_length > rb.sizes[i] || !rb.submission_written[i]) {
+         continue;
+       }
+-      if (rb.submission_written[i] <= submission_completed_) {
++      if (IsReadbackSlotDone(rb, i)) {
+         if (newest_done == UINT32_MAX ||
+             rb.submission_written[i] > rb.submission_written[newest_done]) {
+           newest_done = i;
+@@ -3058,7 +3152,7 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+     } else if (oldest_pending != UINT32_MAX) {
+       read_index = oldest_pending;
+       fence_wait_cause_ = 2;
+-      CheckSubmissionFence(rb.submission_written[read_index]);
++      AwaitReadbackSlot(rb, read_index);
+     } else {
+       read_index = (write_index + kReadbackSlots - 1) % kReadbackSlots;  // none yet: a miss below
+     }
+@@ -3408,6 +3502,14 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
+     deferred_command_list_.Execute(command_list_, command_list_1_);
+     command_list_->Close();
+     const auto execute_start = std::chrono::steady_clock::now();
++    if (readback_staging_direct_wait_) {
++      // Ring space this submission overwrites, still being copied out.
++      if (readback_copy_fence_ &&
++          readback_copy_fence_->GetCompletedValue() < readback_staging_direct_wait_) {
++        direct_queue->Wait(readback_copy_fence_.Get(), readback_staging_direct_wait_);
++      }
++      readback_staging_direct_wait_ = 0;
++    }
+     ID3D12CommandList* execute_command_lists[] = {command_list_};
+     direct_queue->ExecuteCommandLists(1, execute_command_lists);
+     wait_stats_.replay += execute_start - replay_start;
+@@ -3427,6 +3529,7 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
+     }
+ 
+     direct_queue->Signal(submission_fence_, submission_current_++);
++    FlushReadbackCopies(submission_current_ - 1);
+ 
+     submission_open_ = false;
+ 
+@@ -3438,6 +3541,14 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
+       shared_memory_->SetSystemPageFlagsValidWithGPUDataWritten();
+     }
+     frame_open_ = false;
++    if (gpu_work_trace_ == 2) {
++      GpuWorkTrace("frame ends");
++      gpu_work_trace_ = 0;
++    } else if (gpu_work_trace_ == 1) {
++      gpu_work_trace_ = 2;
++      gpu_work_trace_draws_ = 0;
++      REXGPU_INFO("GPU frame trace: frame {} begins", frame_current_ + 1);
++    }
+     closed_frame_submissions_[(frame_current_++) % kQueueFrames] = submission_current_ - 1;
+ 
+     if (cache_clear_requested_ && AwaitAllQueueOperationsCompletion()) {
+@@ -3476,6 +3587,11 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
+   return true;
+ }
+ 
++void D3D12CommandProcessor::GpuWorkTrace(std::string_view what) {
++  REXGPU_INFO("GPU frame trace: +{} draws, {}", gpu_work_trace_draws_, what);
++  gpu_work_trace_draws_ = 0;
++}
++
+ void D3D12CommandProcessor::GpuTimeMark(GpuTimeTag tag) {
+   if (!gpu_time_slot_ || tag == gpu_time_tag_) {
+     return;
+@@ -3622,6 +3738,26 @@ void D3D12CommandProcessor::GpuTimeHarvest() {
+       ms(s.ticks[kGpuTimeBarriers]), ms(s.ticks[kGpuTimeOther]), s.lists, s.untimed, s.batches,
+       s.shared, s.buffers, s.textures, s.uav_shared, s.uav_other, s.aliasing, uploads.batches,
+       uploads.requested_pages, uploads.read_ahead_pages, uploads.too_large);
++  const GpuWorkCounts& w = gpu_work_;
++  const SharedMemory::CpuWriteStats cpu_writes = shared_memory_->TakeCpuWriteStats();
++  REXGPU_INFO("GPU time: CPU writes invalidated {} pages of GPU data in {} calls", cpu_writes.pages,
++              cpu_writes.calls);
++  REXGPU_INFO(
++      "GPU time detail: dumps {:.0f}, transfers {:.0f}, clears {:.0f}, readback {:.0f} ms; {} "
++      "resolves ({} copies; {} dumps of {} rectangles, {} dispatches, {} tiles at 1x), {} clears; "
++      "{} transfer passes: {} transfers, {} rectangles, {:.1f} Mpixels, {} draws, {} stencil-bit "
++      "transfers, {} skipped as overwritten, {} cleared to a cleared value ({} clears); {} "
++      "readbacks ({:.1f} MB, {} downscaled)",
++      ms(s.ticks[kGpuTimeDumps]), ms(s.ticks[kGpuTimeTransfers]), ms(s.ticks[kGpuTimeClears]),
++      ms(s.ticks[kGpuTimeReadback]), w.resolves, w.copies, w.dump_calls, w.dump_rectangles,
++      w.dump_dispatches, w.dump_tiles, w.clears, w.transfer_calls, w.transfers,
++      w.transfer_rectangles, double(w.transfer_pixels) / 1.0e6, w.transfer_draws,
++      w.stencil_bit_transfers, render_target_cache_->TakeFullOverwriteSkips(),
++      render_target_cache_->TakeUniformDepthTransfers(), w.uniform_depth_clears, w.readbacks,
++      double(w.readback_bytes) / (1024.0 * 1024.0),
++      w.downscales);
++  gpu_work_ = {};
++  gpu_work_trace_ = GetXenosSettings().gpu_frame_trace.Get() ? 1 : 0;
+   gpu_time_stats_ = {};
+   gpu_time_stats_.since = now;
+ }
+@@ -4791,6 +4927,171 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
+   return true;
+ }
+ 
++bool D3D12CommandProcessor::IsReadbackSlotDone(const ReadbackBuffer& rb, u32 slot) const {
++  u64 written = rb.submission_written[slot];
++  if (rb.via_copy_queue[slot]) {
++    return readback_copy_fence_ && readback_copy_fence_->GetCompletedValue() >= written;
++  }
++  return std::max(submission_completed_, submission_fence_->GetCompletedValue()) >= written;
++}
++
++void D3D12CommandProcessor::AwaitReadbackSlot(const ReadbackBuffer& rb, u32 slot) {
++  u64 written = rb.submission_written[slot];
++  if (!written || !rb.buffers[slot]) {
++    return;
++  }
++  if (!rb.via_copy_queue[slot]) {
++    CheckSubmissionFence(written);
++    return;
++  }
++  if (written >= submission_current_ && submission_open_) {
++    EndSubmission(false);  // submits its copies
++  }
++  AwaitReadbackCopies(written);
++}
++
++void D3D12CommandProcessor::AwaitReadbackCopies(u64 value) {
++  if (!readback_copy_fence_ || !value || readback_copy_fence_->GetCompletedValue() >= value) {
++    return;
++  }
++  if (value > readback_copy_fence_signaled_) {
++    if (submission_open_) {
++      EndSubmission(false);
++    }
++    value = std::min(value, readback_copy_fence_signaled_);
++    if (readback_copy_fence_->GetCompletedValue() >= value) {
++      return;
++    }
++  }
++  if (SUCCEEDED(readback_copy_fence_->SetEventOnCompletion(value, fence_completion_event_))) {
++    const auto wait_start = std::chrono::steady_clock::now();
++    WaitForSingleObject(fence_completion_event_, INFINITE);
++    const auto waited = std::chrono::steady_clock::now() - wait_start;
++    wait_stats_.fence_wait += waited;
++    wait_stats_.fence_by[2] += waited;
++  }
++}
++
++bool D3D12CommandProcessor::EnsureReadbackCopyQueue() {
++  if (readback_copy_queue_) {
++    return true;
++  }
++  if (readback_copy_queue_failed_) {
++    return false;
++  }
++  readback_copy_queue_failed_ = true;
++  ID3D12Device* device = GetD3D12Provider().GetDevice();
++  D3D12_COMMAND_QUEUE_DESC queue_desc = {};
++  queue_desc.Type = D3D12_COMMAND_LIST_TYPE_COPY;
++  queue_desc.Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL;
++  queue_desc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
++  Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
++  Microsoft::WRL::ComPtr<ID3D12Fence> fence;
++  Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
++  Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> list;
++  Microsoft::WRL::ComPtr<ID3D12Resource> staging;
++  D3D12_RESOURCE_DESC staging_desc;
++  gpu::d3d12::objects::FillBufferResourceDesc(staging_desc, kReadbackStagingSize,
++                                              D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
++  if (FAILED(device->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(&queue))) ||
++      FAILED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence))) ||
++      FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY,
++                                            IID_PPV_ARGS(&allocator))) ||
++      FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COPY, allocator.Get(), nullptr,
++                                       IID_PPV_ARGS(&list))) ||
++      FAILED(list->Close()) ||
++      FAILED(device->CreateCommittedResource(
++          &gpu::d3d12::objects::kHeapPropertiesDefault,
++          GetD3D12Provider().GetHeapFlagCreateNotZeroed(), &staging_desc,
++          D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&staging)))) {
++    REXGPU_ERROR("Failed to create the resolve readback copy queue, copying on the main queue");
++    return false;
++  }
++  queue->SetName(L"Resolve readback copy queue");
++  staging->SetName(L"Resolve readback staging ring");
++  readback_copy_queue_ = queue;
++  readback_copy_fence_ = fence;
++  readback_copy_list_ = list;
++  readback_copy_allocators_.push_back({allocator, 0});
++  readback_staging_ = staging;
++  readback_copy_queue_failed_ = false;
++  REXGPU_INFO("Resolve readbacks a frame late are copied on a copy queue ({} MB ring)",
++              kReadbackStagingSize >> 20);
++  return true;
++}
++
++bool D3D12CommandProcessor::AllocateReadbackStaging(u32 length, u64& offset_out) {
++  const u64 ring = kReadbackStagingSize;
++  u64 size = rex::RoundUpPow2(static_cast<u64>(length), u64(256));
++  if (!size || size > ring / 4) {
++    return false;
++  }
++  u64 head = readback_staging_head_;
++  if (head % ring + size > ring) {
++    head = rex::RoundUpPow2(head, ring);
++  }
++  u64 end = head + size;
++  // The data of the last lap this space overwrites must have been copied out: when it is this
++  // submission's own, the ring is full, so this one is copied on the main queue instead.
++  u64 wait = 0;
++  size_t overwritten = 0;
++  for (const ReadbackStagingRegion& region : readback_staging_regions_) {
++    if (region.start + ring >= end) {
++      break;
++    }
++    wait = std::max(wait, region.submission);
++    ++overwritten;
++  }
++  if (wait >= submission_current_) {
++    return false;
++  }
++  readback_staging_regions_.erase(readback_staging_regions_.begin(),
++                                  readback_staging_regions_.begin() + overwritten);
++  if (wait && (!readback_copy_fence_ || readback_copy_fence_->GetCompletedValue() < wait)) {
++    readback_staging_direct_wait_ = std::max(readback_staging_direct_wait_, wait);
++  }
++  if (readback_staging_regions_.empty() ||
++      readback_staging_regions_.back().submission != submission_current_) {
++    readback_staging_regions_.push_back({head, submission_current_});
++  }
++  readback_staging_head_ = end;
++  offset_out = head % ring;
++  return true;
++}
++
++void D3D12CommandProcessor::FlushReadbackCopies(u64 submission) {
++  if (readback_copies_pending_.empty() || !readback_copy_queue_) {
++    readback_copies_pending_.clear();
++    return;
++  }
++  ID3D12Device* device = GetD3D12Provider().GetDevice();
++  Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
++  if (!readback_copy_allocators_.empty() &&
++      readback_copy_allocators_.front().fence_value <= readback_copy_fence_->GetCompletedValue()) {
++    allocator = std::move(readback_copy_allocators_.front().allocator);
++    readback_copy_allocators_.pop_front();
++    allocator->Reset();
++  } else if (FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY,
++                                                   IID_PPV_ARGS(&allocator)))) {
++    REXGPU_ERROR("Failed to create a resolve readback copy command allocator");
++    readback_copies_pending_.clear();
++    return;
++  }
++  readback_copy_list_->Reset(allocator.Get(), nullptr);
++  for (const ReadbackCopy& copy : readback_copies_pending_) {
++    readback_copy_list_->CopyBufferRegion(copy.dest, 0, readback_staging_.Get(),
++                                          copy.source_offset, copy.length);
++  }
++  readback_copy_list_->Close();
++  readback_copies_pending_.clear();
++  readback_copy_queue_->Wait(submission_fence_, submission);
++  ID3D12CommandList* lists[] = {readback_copy_list_.Get()};
++  readback_copy_queue_->ExecuteCommandLists(1, lists);
++  readback_copy_queue_->Signal(readback_copy_fence_.Get(), submission);
++  readback_copy_fence_signaled_ = submission;
++  readback_copy_allocators_.push_back({std::move(allocator), submission});
++}
++
+ void D3D12CommandProcessor::EvictOldReadbackBuffers(
+     std::unordered_map<u64, ReadbackBuffer>& buffer_map) const {
+   if (buffer_map.empty()) {
+@@ -4803,6 +5104,11 @@ void D3D12CommandProcessor::EvictOldReadbackBuffers(
+     ReadbackBuffer& readback = it->second;
+     bool evict =
+         buffer_map.size() > kMaxReadbackBuffers || readback.last_used_frame < eviction_frame_floor;
++    for (u32 i = 0; evict && i < kReadbackSlots; ++i) {
++      if (readback.buffers[i] && readback.submission_written[i] && !IsReadbackSlotDone(readback, i)) {
++        evict = false;  // the copy queue may still be writing it
++      }
++    }
+     if (!evict) {
+       ++it;
+       continue;
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index 548e515..baef0ff 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -70,6 +70,40 @@ class D3D12CommandProcessor : public CommandProcessor {
+   }
+ 
+   u64 GetCurrentSubmission() const { return submission_current_; }
++
++  // gpu.gpu_time_log tags (see GpuTimeMark). The render target cache marks its own steps: a step
++  // marks its tag and puts back the one it found when it ends.
++  enum GpuTimeTag : u8 {
++    kGpuTimeOther,
++    kGpuTimePrimitives,
++    kGpuTimeRenderTargets,
++    kGpuTimeTextures,
++    kGpuTimeUploads,
++    kGpuTimeDraws,
++    kGpuTimeMemexport,
++    kGpuTimeResolves,
++    kGpuTimeSwap,
++    kGpuTimeBarriers,
++    kGpuTimeDumps,      // host render targets copied into the EDRAM buffer for a resolve
++    kGpuTimeTransfers,  // EDRAM ownership transfers between host render targets
++    kGpuTimeClears,     // resolve clears
++    kGpuTimeReadback,   // resolve readback: downscale and copy to the CPU
++    kGpuTimeTagCount,
++  };
++  GpuTimeTag GpuTimeCurrentTag() const { return gpu_time_tag_; }
++  void GpuTimeSetTag(GpuTimeTag tag) { GpuTimeMark(tag); }
++  // Counts of render target work for the gpu_time_log report, reset with it.
++  struct GpuWorkCounts {
++    u64 resolves = 0, copies = 0, dump_calls = 0, dump_rectangles = 0, dump_dispatches = 0,
++        dump_tiles = 0, clears = 0, transfer_calls = 0, transfers = 0, transfer_rectangles = 0,
++        transfer_pixels = 0, transfer_draws = 0, stencil_bit_transfers = 0, readbacks = 0,
++        readback_bytes = 0, downscales = 0, uniform_depth_clears = 0;
++  };
++  GpuWorkCounts& GpuWork() { return gpu_work_; }
++  // gpu_time_log also traces one frame after each report: render target binds, transfers,
++  // resolves and readbacks in order, with the draws between them.
++  bool GpuWorkTracing() const { return gpu_work_trace_ == 2; }
++  void GpuWorkTrace(std::string_view what);
+   u64 GetCompletedSubmission() const { return submission_completed_; }
+ 
+   /**
+@@ -244,19 +278,6 @@ class D3D12CommandProcessor : public CommandProcessor {
+ 
+   // gpu.gpu_time_log: GPU timestamps where the kind of work being recorded changes, read back
+   // once each submission has finished, and summed per kind every 10 s.
+-  enum GpuTimeTag : u8 {
+-    kGpuTimeOther,
+-    kGpuTimePrimitives,
+-    kGpuTimeRenderTargets,
+-    kGpuTimeTextures,
+-    kGpuTimeUploads,
+-    kGpuTimeDraws,
+-    kGpuTimeMemexport,
+-    kGpuTimeResolves,
+-    kGpuTimeSwap,
+-    kGpuTimeBarriers,
+-    kGpuTimeTagCount,
+-  };
+   static constexpr u32 kGpuTimeSlots = 16;
+   static constexpr u32 kGpuTimeSlotQueries = 8192;
+   struct GpuTimeSlot {
+@@ -288,6 +309,9 @@ class D3D12CommandProcessor : public CommandProcessor {
+     u64 batches = 0, shared = 0, buffers = 0, textures = 0, uav_shared = 0, uav_other = 0,
+         aliasing = 0;
+   } gpu_time_stats_;
++  GpuWorkCounts gpu_work_;
++  u8 gpu_work_trace_ = 0;  // 1: trace the next frame; 2: tracing this one
++  u32 gpu_work_trace_draws_ = 0;
+   static constexpr u32 kQueueFrames = 3;
+ 
+   /**
+@@ -391,6 +415,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+   bool CanEndSubmissionImmediately() const;
+   bool AwaitAllQueueOperationsCompletion() {
+     CheckSubmissionFence(submission_current_);
++    AwaitReadbackCopies(readback_copy_fence_signaled_);
+     return submission_completed_ + 1 >= submission_current_;
+   }
+   void LogDeviceRemovalDiagnostics(ID3D12Device* device, HRESULT reason);
+@@ -449,9 +474,51 @@ class D3D12CommandProcessor : public CommandProcessor {
+     void* mapped_data[kReadbackSlots] = {};
+     u64 submission_written[kReadbackSlots] = {};
+     u32 written_size[kReadbackSlots] = {};
++    // Written by the readback copy queue: done when readback_copy_fence_ reaches
++    // submission_written, rather than the submission fence.
++    bool via_copy_queue[kReadbackSlots] = {};
+     u32 current_index = 0;
+     u64 last_used_frame = 0;
+   };
++  bool IsReadbackSlotDone(const ReadbackBuffer& rb, u32 slot) const;
++  void AwaitReadbackSlot(const ReadbackBuffer& rb, u32 slot);
++
++  // Readbacks the CPU gets a frame late (gpu.xenos.readback_copy_queue): the queue that draws
++  // writes the resolved data into a ring in video memory (the downscale, or a copy at 1x), and
++  // after the submission a copy queue moves it into the readback buffer over PCIe, beside the
++  // next frame's drawing. A submission's copies wait for it on the GPU, and the drawing queue
++  // waits for the copy queue only to reuse ring space whose copy is still pending.
++  bool EnsureReadbackCopyQueue();
++  bool AllocateReadbackStaging(u32 length, u64& offset_out);
++  void FlushReadbackCopies(u64 submission);
++  void AwaitReadbackCopies(u64 value);
++  struct ReadbackCopy {
++    u64 source_offset;
++    ID3D12Resource* dest;
++    u32 length;
++  };
++  std::vector<ReadbackCopy> readback_copies_pending_;
++  Microsoft::WRL::ComPtr<ID3D12CommandQueue> readback_copy_queue_;
++  Microsoft::WRL::ComPtr<ID3D12Fence> readback_copy_fence_;
++  Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> readback_copy_list_;
++  struct ReadbackCopyAllocator {
++    Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
++    u64 fence_value;
++  };
++  std::deque<ReadbackCopyAllocator> readback_copy_allocators_;
++  u64 readback_copy_fence_signaled_ = 0;
++  bool readback_copy_queue_failed_ = false;
++  static constexpr u32 kReadbackStagingSize = 128u << 20;
++  Microsoft::WRL::ComPtr<ID3D12Resource> readback_staging_;
++  // Ring offsets counted from the start, never wrapped; the ring position is modulo its size.
++  u64 readback_staging_head_ = 0;
++  struct ReadbackStagingRegion {
++    u64 start;
++    u64 submission;
++  };
++  std::deque<ReadbackStagingRegion> readback_staging_regions_;
++  // The copy queue fence value the next submission waits for before it overwrites ring space.
++  u64 readback_staging_direct_wait_ = 0;
+   void EvictOldReadbackBuffers(std::unordered_map<u64, ReadbackBuffer>& buffer_map) const;
+ 
+   bool InitializeOcclusionQueryResources();
+diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
+index 7f114ad..9112def 100644
+--- a/src/gpu/xenos/d3d12/render_target_cache.cpp
++++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
+@@ -143,6 +143,26 @@ D3D12RenderTargetCache::~D3D12RenderTargetCache() {
+   Shutdown(true);
+ }
+ 
++namespace {
++// gpu.gpu_time_log: tags the GPU time of one step of the render target cache, then puts back the
++// tag that was current.
++class GpuTimeStep {
++ public:
++  GpuTimeStep(D3D12CommandProcessor& command_processor, D3D12CommandProcessor::GpuTimeTag tag)
++      : command_processor_(command_processor),
++        previous_(command_processor.GpuTimeCurrentTag()) {
++    command_processor_.GpuTimeSetTag(tag);
++  }
++  ~GpuTimeStep() { command_processor_.GpuTimeSetTag(previous_); }
++  GpuTimeStep(const GpuTimeStep&) = delete;
++  GpuTimeStep& operator=(const GpuTimeStep&) = delete;
++
++ private:
++  D3D12CommandProcessor& command_processor_;
++  D3D12CommandProcessor::GpuTimeTag previous_;
++};
++}  // namespace
++
+ bool D3D12RenderTargetCache::Initialize() {
+   const gpu::d3d12::D3D12Provider& provider = command_processor_.GetD3D12Provider();
+   ID3D12Device* device = provider.GetDevice();
+@@ -1088,6 +1108,14 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
+ 
+   DeferredCommandList& command_list = command_processor_.GetDeferredCommandList();
+ 
++  if (command_processor_.GpuWorkTracing()) {
++    command_processor_.GpuWorkTrace(std::format(
++        "resolve {}x{} to {:08X}+{}{}{}", resolve_info.coordinate_info.width_div_8 * 8,
++        resolve_info.height_div_8 * 8, resolve_info.copy_dest_extent_start,
++        resolve_info.copy_dest_extent_length, resolve_info.IsClearingDepth() ? ", clear depth" : "",
++        resolve_info.IsClearingColor() ? ", clear color" : ""));
++  }
++
+   bool copied = false;
+   if (resolve_info.copy_dest_extent_length) {
+     draw_state::ResolveCopyShaderConstants copy_shader_constants;
+@@ -1197,6 +1225,7 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
+               resolve_copy_pipelines_[static_cast<size_t>(copy_shader)]);
+           command_processor_.SubmitBarriers();
+           command_list.D3DDispatch(copy_group_count_x, copy_group_count_y, 1);
++          ++command_processor_.GpuWork().copies;
+ 
+           if (draw_resolution_scaled) {
+             texture_cache.MarkCurrentScaledResolveRangeUAVWritesCommitNeeded();
+@@ -1232,6 +1261,7 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
+         if (PrepareHostRenderTargetsResolveClear(resolve_info, clear_rectangle,
+                                                  clear_render_targets[0], clear_transfers_[0],
+                                                  clear_render_targets[1], clear_transfers_[1])) {
++          ++command_processor_.GpuWork().clears;
+           u64 clear_values[2];
+           clear_values[0] = resolve_info.rb_depth_clear;
+           clear_values[1] = resolve_info.rb_color_clear |
+@@ -3316,6 +3346,101 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+   DeferredCommandList& command_list = command_processor_.GetDeferredCommandList();
+ 
+   bool resolve_clear_needed = render_target_resolve_clear_values && resolve_clear_rectangle;
++  size_t transfer_count = 0;
++  for (u32 i = 0; i < render_target_count; ++i) {
++    if (render_targets[i]) {
++      transfer_count += render_target_transfers[i].size();
++    }
++  }
++  D3D12CommandProcessor::GpuWorkCounts& gpu_work = command_processor_.GpuWork();
++  if (transfer_count) {
++    ++gpu_work.transfer_calls;
++    gpu_work.transfers += transfer_count;
++  }
++  GpuTimeStep gpu_time_step(command_processor_, resolve_clear_needed
++                                                    ? D3D12CommandProcessor::kGpuTimeClears
++                                                    : D3D12CommandProcessor::kGpuTimeTransfers);
++  if (command_processor_.GpuWorkTracing()) {
++    if (resolve_clear_needed) {
++      command_processor_.GpuWorkTrace(std::format(
++          "resolve clear {}x{} at {},{}", resolve_clear_rectangle->width_pixels,
++          resolve_clear_rectangle->height_pixels, resolve_clear_rectangle->x_pixels,
++          resolve_clear_rectangle->y_pixels));
++    }
++    for (u32 i = 0; i < render_target_count; ++i) {
++      if (!render_targets[i]) {
++        continue;
++      }
++      for (const Transfer& transfer : render_target_transfers[i]) {
++        command_processor_.GpuWorkTrace(std::format(
++            "transfer tiles {}-{} to {} from {}{}", transfer.start_tiles, transfer.end_tiles,
++            render_targets[i]->GetKey().GetDebugName(), transfer.source->GetKey().GetDebugName(),
++            transfer.host_depth_source
++                ? " + host depth " + transfer.host_depth_source->GetKey().GetDebugName()
++                : std::string()));
++      }
++    }
++  }
++  // Transfers out of a range a clear set to one depth and stencil value: clear the destination
++  // to it instead of copying (a depth copy is 9 draws without a shader stencil reference).
++  bool any_uniform_depth = false;
++  for (u32 i = 0; i < render_target_count && !any_uniform_depth; ++i) {
++    if (render_targets[i]) {
++      for (const Transfer& transfer : render_target_transfers[i]) {
++        if (transfer.uniform_depth) {
++          any_uniform_depth = true;
++          break;
++        }
++      }
++    }
++  }
++  if (any_uniform_depth) {
++    REX_ASSERT(render_target_count <= rex::CountOf(uniform_depth_remaining_transfers_));
++    for (u32 i = 0; i < render_target_count; ++i) {
++      std::vector<Transfer>& remaining = uniform_depth_remaining_transfers_[i];
++      remaining.clear();
++      RenderTarget* dest_rt = render_targets[i];
++      if (!dest_rt) {
++        continue;
++      }
++      auto& dest_d3d12_rt = *static_cast<D3D12RenderTarget*>(dest_rt);
++      RenderTargetKey dest_rt_key = dest_d3d12_rt.GetKey();
++      for (const Transfer& transfer : render_target_transfers[i]) {
++        if (!transfer.uniform_depth || !dest_rt_key.is_depth) {
++          remaining.push_back(transfer);
++          continue;
++        }
++        Transfer::Rectangle rectangles[Transfer::kMaxRectanglesWithCutout];
++        u32 rectangle_count = transfer.GetRectangles(
++            dest_rt_key.base_tiles, dest_rt_key.GetPitchTiles(), dest_rt_key.msaa_samples, false,
++            rectangles, resolve_clear_needed ? resolve_clear_rectangle : nullptr);
++        if (!rectangle_count) {
++          continue;
++        }
++        command_processor_.PushTransitionBarrier(
++            dest_d3d12_rt.GetResource(),
++            dest_d3d12_rt.SetResourceState(D3D12_RESOURCE_STATE_DEPTH_WRITE),
++            D3D12_RESOURCE_STATE_DEPTH_WRITE);
++        command_processor_.SubmitBarriers();
++        D3D12_RECT* rects = command_list.ClearDepthStencilViewAllocatedRects(
++            dest_d3d12_rt.GetDescriptorDraw().GetHandle(),
++            D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, transfer.uniform_depth_host,
++            static_cast<UINT8>(transfer.uniform_stencil), rectangle_count);
++        for (u32 j = 0; j < rectangle_count; ++j) {
++          const Transfer::Rectangle& rectangle = rectangles[j];
++          rects[j].left = static_cast<LONG>(rectangle.x_pixels * GetDrawResolutionScaleX());
++          rects[j].top = static_cast<LONG>(rectangle.y_pixels * GetDrawResolutionScaleY());
++          rects[j].right = static_cast<LONG>((rectangle.x_pixels + rectangle.width_pixels) *
++                                             GetDrawResolutionScaleX());
++          rects[j].bottom = static_cast<LONG>((rectangle.y_pixels + rectangle.height_pixels) *
++                                              GetDrawResolutionScaleY());
++        }
++        ++gpu_work.uniform_depth_clears;
++      }
++    }
++    render_target_transfers = uniform_depth_remaining_transfers_;
++  }
++
+   D3D12_RECT clear_rect;
+   if (resolve_clear_needed) {
+     // The rectangle is clamped by the common render target cache setup.
+@@ -3808,6 +3933,10 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+           REX_ASSERT(transfer_invocation_rectangle_count != 0);
+           for (u32 j = 0; j < transfer_invocation_rectangle_count; ++j) {
+             const Transfer::Rectangle& transfer_rectangle = transfer_invocation_rectangles[j];
++            ++gpu_work.transfer_rectangles;
++            gpu_work.transfer_pixels += u64(transfer_rectangle.width_pixels) *
++                                        transfer_rectangle.height_pixels *
++                                        GetDrawResolutionScaleX() * GetDrawResolutionScaleY();
+             f32 transfer_rectangle_x0 =
+                 -1.0f + static_cast<f32>(transfer_rectangle.x_pixels) * pixels_to_ndc_x;
+             f32 transfer_rectangle_y0 =
+@@ -3987,6 +4116,8 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+         }
+ 
+         command_processor_.SubmitBarriers();
++        gpu_work.stencil_bit_transfers += static_cast<u32>(is_stencil_bit);
++        gpu_work.transfer_draws += is_stencil_bit ? 8 : 1;
+         for (u32 j = 0; j <= static_cast<u32>(is_stencil_bit) * 7; ++j) {
+           if (is_stencil_bit) {
+             u32 transfer_stencil_bit = static_cast<u32>(1) << j;
+@@ -4164,6 +4295,16 @@ void D3D12RenderTargetCache::SetCommandListRenderTargets(
+   if (!are_current_command_list_render_targets_valid_) {
+     std::copy_n(depth_and_color_render_targets, std::size(current_command_list_render_targets_),
+                 std::begin(current_command_list_render_targets_));
++    if (command_processor_.GpuWorkTracing()) {
++      std::string bound;
++      for (u32 i = 0; i < 1 + xenos::kMaxColorRenderTargets; ++i) {
++        if (depth_and_color_render_targets[i]) {
++          bound += std::format(" [{}{}]", i ? "C" : "D",
++                               depth_and_color_render_targets[i]->GetKey().GetDebugName());
++        }
++      }
++      command_processor_.GpuWorkTrace("bind" + bound);
++    }
+     D3D12_CPU_DESCRIPTOR_HANDLE dsv_handle;
+     if (depth_and_color_render_targets[0]) {
+       dsv_handle = static_cast<const D3D12RenderTarget*>(depth_and_color_render_targets[0])
+@@ -4778,6 +4919,18 @@ bool D3D12RenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_lengt
+   if (dump_rectangles_.empty()) {
+     return true;
+   }
++  GpuTimeStep gpu_time_step(command_processor_, D3D12CommandProcessor::kGpuTimeDumps);
++  D3D12CommandProcessor::GpuWorkCounts& gpu_work = command_processor_.GpuWork();
++  ++gpu_work.dump_calls;
++  gpu_work.dump_rectangles += dump_rectangles_.size();
++  if (command_processor_.GpuWorkTracing()) {
++    std::string dumped;
++    for (const ResolveCopyDumpRectangle& rectangle : dump_rectangles_) {
++      dumped += " [" + rectangle.render_target->GetKey().GetDebugName() + "]";
++    }
++    command_processor_.GpuWorkTrace(std::format("dump tiles {}+{}x{} of{}", dump_base,
++                                                dump_row_length_used, dump_rows, dumped));
++  }
+ 
+   for (const ResolveCopyDumpRectangle& rectangle : dump_rectangles_) {
+     auto& d3d12_rt = *static_cast<D3D12RenderTarget*>(rectangle.render_target);
+@@ -4970,6 +5123,8 @@ bool D3D12RenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_lengt
+         root_parameters_set |= kDumpRootParameterOffsetsBit;
+       }
+       command_processor_.SubmitBarriers();
++      ++gpu_work.dump_dispatches;
++      gpu_work.dump_tiles += u64(dispatch.width_tiles) * dispatch.height_tiles;
+       // Each group covers 40x16 samples times scale, so a 32bpp tile takes two groups at 1x1 scale.
+       command_list.D3DDispatch((dispatch.width_tiles * GetDrawResolutionScaleX())
+                                    << static_cast<u32>(!format_is_64bpp),
+diff --git a/src/gpu/xenos/d3d12/render_target_cache.h b/src/gpu/xenos/d3d12/render_target_cache.h
+index f4f0bc7..6e0e483 100644
+--- a/src/gpu/xenos/d3d12/render_target_cache.h
++++ b/src/gpu/xenos/d3d12/render_target_cache.h
+@@ -62,6 +62,8 @@ class D3D12RenderTargetCache final : public RenderTargetCache {
+ 
+   bool Update(bool is_rasterization_done, xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+               u32 normalized_color_mask, const Shader& vertex_shader) override;
++  // PerformTransfersAndResolveClears: the transfers left after uniform depth ones became clears.
++  std::vector<Transfer> uniform_depth_remaining_transfers_[1 + xenos::kMaxColorRenderTargets];
+ 
+   void InvalidateCommandListRenderTargets() {
+     are_current_command_list_render_targets_valid_ = false;
+diff --git a/src/gpu/xenos/draw_extent_estimator.cpp b/src/gpu/xenos/draw_extent_estimator.cpp
+index 03eacf0..d6b1cfa 100644
+--- a/src/gpu/xenos/draw_extent_estimator.cpp
++++ b/src/gpu/xenos/draw_extent_estimator.cpp
+@@ -12,6 +12,7 @@
+ #include <algorithm>
+ #include <bit>
+ #include <cfloat>
++#include <cmath>
+ #include <cstdint>
+ 
+ #include <rex/bit.h>
+@@ -212,6 +213,138 @@ u32 DrawExtentEstimator::EstimateVertexMaxY(const Shader& vertex_shader) {
+          8;
+ }
+ 
++bool DrawExtentEstimator::EstimateVertexBounds(const Shader& vertex_shader,
++                                               VertexBounds& bounds_out) {
++  const xenos::RegisterFile& regs = register_file_;
++
++  auto vgt_draw_initiator = regs.Get<xenos::reg::VGT_DRAW_INITIATOR>();
++  if (!vgt_draw_initiator.num_indices || vgt_draw_initiator.num_indices > 64) {
++    return false;
++  }
++  if (vgt_draw_initiator.source_select != xenos::SourceSelect::kDMA &&
++      vgt_draw_initiator.source_select != xenos::SourceSelect::kAutoIndex) {
++    return false;
++  }
++  if (xenos::IsMajorModeExplicit(vgt_draw_initiator.major_mode, vgt_draw_initiator.prim_type) &&
++      regs.Get<xenos::reg::VGT_OUTPUT_PATH_CNTL>().path_select ==
++          xenos::VGTOutputPath::kTessellationEnable) {
++    return false;
++  }
++  if (!vertex_shader.IsUcodeAnalyzed() || !ShaderInterpreter::CanInterpretShader(vertex_shader)) {
++    return false;
++  }
++
++  auto vgt_dma_size = regs.Get<xenos::reg::VGT_DMA_SIZE>();
++  const void* index_buffer = nullptr;
++  xenos::Endian index_endian = vgt_dma_size.swap_mode;
++  if (vgt_draw_initiator.source_select == xenos::SourceSelect::kDMA) {
++    u32 index_buffer_base = regs[std::to_underlying(xenos::Register::VGT_DMA_BASE)];
++    if (vgt_draw_initiator.index_size == xenos::IndexFormat::kInt16) {
++      if (index_endian == xenos::Endian::k8in32) {
++        index_endian = xenos::Endian::k8in16;
++      } else if (index_endian == xenos::Endian::k16in32) {
++        index_endian = xenos::Endian::kNone;
++      }
++      index_buffer_base &= ~static_cast<u32>(sizeof(u16) - 1);
++    } else {
++      index_buffer_base &= ~static_cast<u32>(sizeof(u32) - 1);
++    }
++    index_buffer = GetPhysicalToEndForRead(physical_memory_, index_buffer_base);
++    if (!index_buffer) {
++      return false;
++    }
++  }
++  auto pa_su_sc_mode_cntl = regs.Get<xenos::reg::PA_SU_SC_MODE_CNTL>();
++  u32 reset_index = regs.Get<xenos::reg::VGT_MULTI_PRIM_IB_RESET_INDX>().reset_indx;
++  u32 index_offset = regs.Get<xenos::reg::VGT_INDX_OFFSET>().indx_offset;
++  u32 min_index = regs.Get<xenos::reg::VGT_MIN_VTX_INDX>().min_indx;
++  u32 max_index = regs.Get<xenos::reg::VGT_MAX_VTX_INDX>().max_indx;
++
++  auto pa_cl_vte_cntl = regs.Get<xenos::reg::PA_CL_VTE_CNTL>();
++  auto viewport_value = [&](bool enabled, xenos::Register reg, f32 fallback) {
++    return enabled ? regs.Get<f32>(reg) : fallback;
++  };
++  const f32 x_scale = viewport_value(pa_cl_vte_cntl.vport_x_scale_ena,
++                                     xenos::Register::PA_CL_VPORT_XSCALE, 1.0f);
++  const f32 x_offset = viewport_value(pa_cl_vte_cntl.vport_x_offset_ena,
++                                      xenos::Register::PA_CL_VPORT_XOFFSET, 0.0f);
++  const f32 y_scale = viewport_value(pa_cl_vte_cntl.vport_y_scale_ena,
++                                     xenos::Register::PA_CL_VPORT_YSCALE, 1.0f);
++  const f32 y_offset = viewport_value(pa_cl_vte_cntl.vport_y_offset_ena,
++                                      xenos::Register::PA_CL_VPORT_YOFFSET, 0.0f);
++  f32 pixel_offset_x = 0.0f, pixel_offset_y = 0.0f;
++  if (regs.Get<xenos::reg::PA_SU_VTX_CNTL>().pix_center == xenos::PixelCenter::kD3DZero) {
++    pixel_offset_x += 0.5f;
++    pixel_offset_y += 0.5f;
++  }
++  if (pa_su_sc_mode_cntl.vtx_window_offset_enable) {
++    auto window_offset = regs.Get<xenos::reg::PA_SC_WINDOW_OFFSET>();
++    pixel_offset_x += static_cast<f32>(window_offset.window_x_offset);
++    pixel_offset_y += static_cast<f32>(window_offset.window_y_offset);
++  }
++
++  VertexBounds bounds = {FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX, FLT_MAX, -FLT_MAX};
++  u32 vertices = 0;
++  shader_interpreter_.SetShader(vertex_shader);
++  PositionExportSink sink;
++  shader_interpreter_.SetExportSink(&sink);
++  bool ok = true;
++  for (u32 i = 0; i < vgt_draw_initiator.num_indices; ++i) {
++    u32 vertex_index;
++    if (vgt_draw_initiator.source_select == xenos::SourceSelect::kDMA) {
++      if (i >= vgt_dma_size.num_words) {
++        ok = false;
++        break;
++      }
++      vertex_index = vgt_draw_initiator.index_size == xenos::IndexFormat::kInt16
++                         ? static_cast<const u16*>(index_buffer)[i]
++                         : static_cast<const u32*>(index_buffer)[i];
++      vertex_index = xenos::GPUSwap(vertex_index, index_endian) & 0xFFFFFF;
++      if (pa_su_sc_mode_cntl.multi_prim_ib_ena && vertex_index == reset_index) {
++        ok = false;
++        break;
++      }
++    } else {
++      vertex_index = i;
++    }
++    vertex_index =
++        std::min(max_index, std::max(min_index, (vertex_index + index_offset) & 0xFFFFFF));
++    sink.Reset();
++    shader_interpreter_.GetTempRegisters()[0] = static_cast<f32>(vertex_index);
++    shader_interpreter_.Execute();
++    if ((sink.vertex_kill_.has_value() && (sink.vertex_kill_.value() & ~(UINT32_C(1) << 31))) ||
++        (sink.written_mask_ & 0b1111) != 0b1111) {
++      ok = false;
++      break;
++    }
++    f32 x = sink.position_[0], y = sink.position_[1], z = sink.position_[2],
++        w = sink.position_[3];
++    if (!(w > 0.0f) || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) {
++      ok = false;
++      break;
++    }
++    if (!pa_cl_vte_cntl.vtx_xy_fmt) {
++      x /= w;
++      y /= w;
++    }
++    x = x * x_scale + x_offset + pixel_offset_x;
++    y = y * y_scale + y_offset + pixel_offset_y;
++    bounds.left = std::min(bounds.left, x);
++    bounds.right = std::max(bounds.right, x);
++    bounds.top = std::min(bounds.top, y);
++    bounds.bottom = std::max(bounds.bottom, y);
++    bounds.clip_z_min = std::min(bounds.clip_z_min, z / w);
++    bounds.clip_z_max = std::max(bounds.clip_z_max, z / w);
++    ++vertices;
++  }
++  shader_interpreter_.SetExportSink(nullptr);
++  if (!ok || !vertices) {
++    return false;
++  }
++  bounds_out = bounds;
++  return true;
++}
++
+ u32 DrawExtentEstimator::EstimateMaxY(bool try_to_estimate_vertex_max_y,
+                                       const Shader& vertex_shader) {
+   REX_PROFILE_SCOPE("gpu");
+diff --git a/src/gpu/xenos/draw_extent_estimator.h b/src/gpu/xenos/draw_extent_estimator.h
+index 0b0062d..eaef033 100644
+--- a/src/gpu/xenos/draw_extent_estimator.h
++++ b/src/gpu/xenos/draw_extent_estimator.h
+@@ -11,6 +11,7 @@
+ 
+ #pragma once
+ 
++#include <bit>
+ #include <cstdint>
+ #include <optional>
+ 
+@@ -48,7 +49,44 @@ class DrawExtentEstimator {
+    */
+   u32 EstimateMaxY(bool try_to_estimate_vertex_max_y, const Shader& vertex_shader);
+ 
++  /**
++   * The bounding box of the current draw's vertices in pixels (render target space: viewport,
++   * pixel center and window offset applied; right and bottom exclusive), and the range of their
++   * Z / W in clip space. False when any vertex can't be processed on the CPU or is killed.
++   */
++  struct VertexBounds {
++    f32 left, top, right, bottom;
++    f32 clip_z_min, clip_z_max;
++  };
++  bool EstimateVertexBounds(const Shader& vertex_shader, VertexBounds& bounds_out);
++
+  private:
++  class PositionExportSink : public ShaderInterpreter::ExportSink {
++   public:
++    void Export(xenos::ucode::ExportRegister export_register, const f32* value,
++                u32 value_mask) override {
++      if (export_register == xenos::ucode::ExportRegister::kVSPosition) {
++        for (u32 i = 0; i < 4; ++i) {
++          if (value_mask & (1u << i)) {
++            position_[i] = value[i];
++            written_mask_ |= 1u << i;
++          }
++        }
++      } else if (export_register == xenos::ucode::ExportRegister::kVSPointSizeEdgeFlagKillVertex) {
++        if (value_mask & 0b0100) {
++          vertex_kill_ = std::bit_cast<u32>(value[2]);
++        }
++      }
++    }
++    void Reset() {
++      written_mask_ = 0;
++      vertex_kill_.reset();
++    }
++    u32 written_mask_ = 0;
++    f32 position_[4] = {};
++    std::optional<u32> vertex_kill_;
++  };
++
+   class PositionYExportSink : public ShaderInterpreter::ExportSink {
+    public:
+     void Export(xenos::ucode::ExportRegister export_register, const f32* value,
+diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipeline/render_target/cache.cpp
+index 4f14f18..074301c 100644
+--- a/src/gpu/xenos/pipeline/render_target/cache.cpp
++++ b/src/gpu/xenos/pipeline/render_target/cache.cpp
+@@ -298,6 +298,7 @@ void RenderTargetCache::InitializeCommon() {
+ void RenderTargetCache::DestroyAllRenderTargets() noexcept {
+   ownership_ranges_.clear();
+   render_targets_.clear();
++  uniform_depth_.clear();
+ }
+ 
+ void RenderTargetCache::ShutdownCommon() noexcept {
+@@ -305,6 +306,7 @@ void RenderTargetCache::ShutdownCommon() noexcept {
+ }
+ 
+ void RenderTargetCache::ClearCache() {
++  uniform_depth_.clear();
+   if (!render_targets_.empty()) {
+     std::unordered_set<RenderTargetKey, RenderTargetKey::Hasher> used_render_targets;
+     for (const auto& ownership_range_pair : ownership_ranges_) {
+@@ -339,11 +341,207 @@ void RenderTargetCache::BeginFrame() {
+   ResetAccumulatedRenderTargets();
+ }
+ 
++void RenderTargetCache::PrepareFullOverwrite(const Shader& vertex_shader,
++                                             const Shader* pixel_shader,
++                                             xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
++                                             u32 normalized_color_mask,
++                                             const HostDepthMapping* host_depth_mapping) {
++  next_update_full_overwrite_ = {};
++  if (!settings_.skip_overwritten_transfers.Get() || GetPath() != Path::kHostRenderTargets) {
++    return;
++  }
++  const xenos::RegisterFile& regs = GetRegisterFile();
++
++  // One rectangle, drawn whole: not culled, filled, and no pixel or sample left out.
++  auto vgt_draw_initiator = regs.Get<xenos::reg::VGT_DRAW_INITIATOR>();
++  if (vgt_draw_initiator.prim_type != xenos::PrimitiveType::kRectangleList ||
++      vgt_draw_initiator.num_indices != 3) {
++    return;
++  }
++  auto pa_su_sc_mode_cntl = regs.Get<xenos::reg::PA_SU_SC_MODE_CNTL>();
++  if (pa_su_sc_mode_cntl.cull_front || pa_su_sc_mode_cntl.cull_back ||
++      pa_su_sc_mode_cntl.poly_mode != xenos::PolygonModeEnable::kDisabled) {
++    return;
++  }
++  auto rb_colorcontrol = regs.Get<xenos::reg::RB_COLORCONTROL>();
++  if (rb_colorcontrol.alpha_to_mask_enable ||
++      (rb_colorcontrol.alpha_test_enable &&
++       rb_colorcontrol.alpha_func != xenos::CompareFunction::kAlways)) {
++    return;
++  }
++  if (pixel_shader && pixel_shader->DoesKillPixels()) {
++    return;
++  }
++
++  u32 rt_bits = 0;
++  // Depth and stencil: both written, whatever was there (depth always passes and is written, the
++  // stencil test always passes and replaces or zeroes all 8 bits, on both faces).
++  if (normalized_depth_control.z_enable || normalized_depth_control.stencil_enable) {
++    auto stencil_overwritten = [](xenos::CompareFunction func, xenos::StencilOp zpass,
++                                  u32 write_mask) {
++      return func == xenos::CompareFunction::kAlways &&
++             (zpass == xenos::StencilOp::kReplace || zpass == xenos::StencilOp::kZero) &&
++             (write_mask & 0xFF) == 0xFF;
++    };
++    xenos::reg::RB_STENCILREFMASK stencil_ref_mask_bf;
++    stencil_ref_mask_bf.value = regs[std::to_underlying(xenos::Register::RB_STENCILREFMASK_BF)];
++    if (normalized_depth_control.z_enable && normalized_depth_control.z_write_enable &&
++        normalized_depth_control.zfunc == xenos::CompareFunction::kAlways &&
++        normalized_depth_control.stencil_enable &&
++        stencil_overwritten(normalized_depth_control.stencilfunc,
++                            normalized_depth_control.stencilzpass,
++                            regs.Get<xenos::reg::RB_STENCILREFMASK>().stencilwritemask) &&
++        (!normalized_depth_control.backface_enable ||
++         stencil_overwritten(normalized_depth_control.stencilfunc_bf,
++                             normalized_depth_control.stencilzpass_bf,
++                             stencil_ref_mask_bf.stencilwritemask))) {
++      rt_bits |= 1;
++    } else {
++      // A depth buffer in use that keeps some of its contents still needs them, which is fine,
++      // but the draw is then no clear; color alone is still judged below.
++    }
++  }
++  // Color: every channel written, no blending.
++  for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
++    u32 rt_mask = (normalized_color_mask >> (4 * i)) & 0b1111;
++    if (!rt_mask) {
++      continue;
++    }
++    xenos::ColorRenderTargetFormat color_format =
++        regs.Get<xenos::reg::RB_COLOR_INFO>(xenos::reg::RB_COLOR_INFO::kRTRegisterIndices[i])
++            .color_format;
++    u32 all_channels =
++        (UINT32_C(1) << xenos::GetColorRenderTargetFormatComponentCount(color_format)) - 1;
++    if ((rt_mask & all_channels) != all_channels) {
++      continue;
++    }
++    auto blend = regs.Get<xenos::reg::RB_BLENDCONTROL>(
++        xenos::reg::RB_BLENDCONTROL::kRTRegisterIndices[i]);
++    if (blend.color_srcblend != xenos::BlendFactor::kOne ||
++        blend.color_destblend != xenos::BlendFactor::kZero ||
++        blend.color_comb_fcn != xenos::BlendOp::kAdd ||
++        blend.alpha_srcblend != xenos::BlendFactor::kOne ||
++        blend.alpha_destblend != xenos::BlendFactor::kZero ||
++        blend.alpha_comb_fcn != xenos::BlendOp::kAdd) {
++      continue;
++    }
++    rt_bits |= UINT32_C(1) << (1 + i);
++  }
++  if (!rt_bits) {
++    return;
++  }
++
++  DrawExtentEstimator::VertexBounds bounds;
++  if (!draw_extent_estimator_.EstimateVertexBounds(vertex_shader, bounds)) {
++    return;
++  }
++  auto pa_cl_clip_cntl = regs.Get<xenos::reg::PA_CL_CLIP_CNTL>();
++  if (!pa_cl_clip_cntl.clip_disable) {
++    // Depth clipping would drop the rectangle; X and Y clipping limits it to the viewport.
++    f32 z_min = pa_cl_clip_cntl.dx_clip_space_def ? 0.0f : -1.0f;
++    if (bounds.clip_z_min < z_min || bounds.clip_z_max > 1.0f) {
++      return;
++    }
++    auto pa_cl_vte_cntl = regs.Get<xenos::reg::PA_CL_VTE_CNTL>();
++    f32 x_scale = pa_cl_vte_cntl.vport_x_scale_ena
++                      ? std::abs(regs.Get<f32>(xenos::Register::PA_CL_VPORT_XSCALE))
++                      : 1.0f;
++    f32 x_offset = pa_cl_vte_cntl.vport_x_offset_ena
++                       ? regs.Get<f32>(xenos::Register::PA_CL_VPORT_XOFFSET)
++                       : 0.0f;
++    f32 y_scale = pa_cl_vte_cntl.vport_y_scale_ena
++                      ? std::abs(regs.Get<f32>(xenos::Register::PA_CL_VPORT_YSCALE))
++                      : 1.0f;
++    f32 y_offset = pa_cl_vte_cntl.vport_y_offset_ena
++                       ? regs.Get<f32>(xenos::Register::PA_CL_VPORT_YOFFSET)
++                       : 0.0f;
++    f32 pixel_offset_x = 0.0f, pixel_offset_y = 0.0f;
++    if (regs.Get<xenos::reg::PA_SU_VTX_CNTL>().pix_center == xenos::PixelCenter::kD3DZero) {
++      pixel_offset_x = pixel_offset_y = 0.5f;
++    }
++    if (pa_su_sc_mode_cntl.vtx_window_offset_enable) {
++      auto window_offset = regs.Get<xenos::reg::PA_SC_WINDOW_OFFSET>();
++      pixel_offset_x += static_cast<f32>(window_offset.window_x_offset);
++      pixel_offset_y += static_cast<f32>(window_offset.window_y_offset);
++    }
++    bounds.left = std::max(bounds.left, x_offset - x_scale + pixel_offset_x);
++    bounds.right = std::min(bounds.right, x_offset + x_scale + pixel_offset_x);
++    bounds.top = std::max(bounds.top, y_offset - y_scale + pixel_offset_y);
++    bounds.bottom = std::min(bounds.bottom, y_offset + y_scale + pixel_offset_y);
++  }
++  // Scissors, with the window offset where it applies.
++  auto window_offset = regs.Get<xenos::reg::PA_SC_WINDOW_OFFSET>();
++  auto window_scissor_tl = regs.Get<xenos::reg::PA_SC_WINDOW_SCISSOR_TL>();
++  auto window_scissor_br = regs.Get<xenos::reg::PA_SC_WINDOW_SCISSOR_BR>();
++  i32 scissor_left = static_cast<i32>(window_scissor_tl.tl_x);
++  i32 scissor_top = static_cast<i32>(window_scissor_tl.tl_y);
++  i32 scissor_right = static_cast<i32>(window_scissor_br.br_x);
++  i32 scissor_bottom = static_cast<i32>(window_scissor_br.br_y);
++  if (!window_scissor_tl.window_offset_disable) {
++    scissor_left += window_offset.window_x_offset;
++    scissor_top += window_offset.window_y_offset;
++    scissor_right += window_offset.window_x_offset;
++    scissor_bottom += window_offset.window_y_offset;
++  }
++  auto screen_scissor_tl = regs.Get<xenos::reg::PA_SC_SCREEN_SCISSOR_TL>();
++  auto screen_scissor_br = regs.Get<xenos::reg::PA_SC_SCREEN_SCISSOR_BR>();
++  scissor_left = std::max(scissor_left, static_cast<i32>(screen_scissor_tl.tl_x));
++  scissor_top = std::max(scissor_top, static_cast<i32>(screen_scissor_tl.tl_y));
++  scissor_right = std::min(scissor_right, static_cast<i32>(screen_scissor_br.br_x));
++  scissor_bottom = std::min(scissor_bottom, static_cast<i32>(screen_scissor_br.br_y));
++
++  // Whole pixels covered, rounded inwards.
++  FullOverwrite full_overwrite;
++  full_overwrite.rt_bits = rt_bits;
++  full_overwrite.left = std::max(static_cast<i32>(std::ceil(bounds.left)), scissor_left);
++  full_overwrite.top = std::max(static_cast<i32>(std::ceil(bounds.top)), scissor_top);
++  full_overwrite.right = std::min(static_cast<i32>(std::floor(bounds.right)), scissor_right);
++  full_overwrite.bottom = std::min(static_cast<i32>(std::floor(bounds.bottom)), scissor_bottom);
++  if (full_overwrite.left >= full_overwrite.right || full_overwrite.top >= full_overwrite.bottom) {
++    return;
++  }
++
++  // The value depth and stencil get, for transfers out of them to become clears: one Z for every
++  // vertex, no depth bias, unorm24 depth (stored as the host writes it), the stencil reference or
++  // zero, the same on both faces.
++  if ((rt_bits & 1) && host_depth_mapping && settings_.forward_depth_clears.Get() &&
++      bounds.clip_z_min == bounds.clip_z_max && !pa_su_sc_mode_cntl.poly_offset_front_enable &&
++      !pa_su_sc_mode_cntl.poly_offset_back_enable && !pa_su_sc_mode_cntl.poly_offset_para_enable &&
++      !(pixel_shader && pixel_shader->IsDepthWritten()) &&
++      regs.Get<xenos::reg::RB_DEPTH_INFO>().depth_format ==
++          xenos::DepthRenderTargetFormat::kD24S8) {
++    auto stencil_ref_mask = regs.Get<xenos::reg::RB_STENCILREFMASK>();
++    xenos::reg::RB_STENCILREFMASK stencil_ref_mask_bf;
++    stencil_ref_mask_bf.value = regs[std::to_underlying(xenos::Register::RB_STENCILREFMASK_BF)];
++    auto stencil_result = [](xenos::StencilOp zpass, u32 ref) {
++      return zpass == xenos::StencilOp::kZero ? 0u : (ref & 0xFF);
++    };
++    u32 stencil =
++        stencil_result(normalized_depth_control.stencilzpass, stencil_ref_mask.stencilref);
++    if (!normalized_depth_control.backface_enable ||
++        stencil_result(normalized_depth_control.stencilzpass_bf,
++                       stencil_ref_mask_bf.stencilref) == stencil) {
++      f32 z_ndc = bounds.clip_z_min * host_depth_mapping->ndc_scale + host_depth_mapping->ndc_offset;
++      f32 depth = host_depth_mapping->z_min +
++                  z_ndc * (host_depth_mapping->z_max - host_depth_mapping->z_min);
++      depth = std::clamp(depth, std::min(host_depth_mapping->z_min, host_depth_mapping->z_max),
++                         std::max(host_depth_mapping->z_min, host_depth_mapping->z_max));
++      if (std::isfinite(depth)) {
++        full_overwrite.depth_value_known = true;
++        full_overwrite.depth_host = depth;
++        full_overwrite.stencil = stencil;
++      }
++    }
++  }
++  next_update_full_overwrite_ = full_overwrite;
++}
++
+ bool RenderTargetCache::Update(bool is_rasterization_done,
+                                xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+                                u32 normalized_color_mask, const Shader& vertex_shader) {
+   const xenos::RegisterFile& regs = GetRegisterFile();
+   bool interlock_barrier_only = GetPath() == Path::kPixelShaderInterlock;
++  const FullOverwrite full_overwrite = std::exchange(next_update_full_overwrite_, {});
+ 
+   auto rb_surface_info = regs.Get<xenos::reg::RB_SURFACE_INFO>();
+   xenos::MSAASamples msaa_samples = rb_surface_info.msaa_samples;
+@@ -556,8 +754,39 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+   for (u32 i = 0; i < edram_bases_sorted_count; ++i) {
+     const std::pair<u32, u32>& rt_base_index = edram_bases_sorted[i];
+     u32 rt_bit_index = rt_base_index.second;
+-    ChangeOwnership(rt_keys[rt_bit_index], 0, rt_lengths_tiles[i],
+-                    interlock_barrier_only ? nullptr : &last_update_transfers_[rt_bit_index]);
++    std::vector<Transfer>* transfers =
++        interlock_barrier_only ? nullptr : &last_update_transfers_[rt_bit_index];
++    // Drawn to, so no longer one value (a clear records it again below).
++    if (!uniform_depth_.empty()) {
++      ForgetUniformDepth(rt_keys[rt_bit_index]);
++    }
++    bool skipped = false;
++    if (transfers && ((full_overwrite.rt_bits >> rt_bit_index) & 1)) {
++      // Fully overwritten when the rectangle covers every row of the range across the pitch.
++      const RenderTargetKey& rt_key = rt_keys[rt_bit_index];
++      u32 rt_pitch_tiles = rt_key.GetPitchTiles();
++      u32 rows_tiles = (rt_lengths_tiles[i] + rt_pitch_tiles - 1) / rt_pitch_tiles;
++      i32 height_pixels = static_cast<i32>(
++          rows_tiles * (xenos::kEDRAMTileHeightSamples >>
++                        static_cast<u32>(rt_key.msaa_samples >= xenos::MSAASamples::k2X)));
++      if (full_overwrite.left <= 0 && full_overwrite.top <= 0 &&
++          full_overwrite.right >= static_cast<i32>(rt_key.GetWidth()) &&
++          full_overwrite.bottom >= height_pixels) {
++        transfers = nullptr;
++        skipped = true;
++        ++full_overwrite_skips_;
++      }
++    }
++    ChangeOwnership(rt_keys[rt_bit_index], 0, rt_lengths_tiles[i], transfers);
++    if (skipped && rt_bit_index == 0 && full_overwrite.depth_value_known) {
++      const RenderTargetKey& rt_key = rt_keys[0];
++      u32 end_tiles = rt_key.base_tiles + rt_lengths_tiles[i];
++      if (end_tiles <= xenos::kEDRAMTileCount) {
++        uniform_depth_.push_back(
++            {rt_key, rt_key.base_tiles, end_tiles, full_overwrite.depth_host,
++             full_overwrite.stencil});
++      }
++    }
+   }
+ 
+   if (interlock_barrier_only) {
+@@ -940,6 +1169,7 @@ bool RenderTargetCache::PrepareHostRenderTargetsResolveClear(
+   if (depth_render_target) {
+     ChangeOwnership(depth_render_target_key, depth_clear_start_tiles_base_relative,
+                     depth_clear_length_tiles, &depth_transfers_out, &clear_rectangle);
++    ForgetUniformDepth(depth_render_target_key);  // the resolve clears part of it
+   }
+   color_render_target_out = color_render_target;
+   color_transfers_out.clear();
+@@ -1098,6 +1328,17 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
+             if (transfer_host_depth_source == transfer_source) {
+               transfer_host_depth_source = RenderTargetKey();
+             }
++            const UniformDepth* uniform = nullptr;
++            if (dest.is_depth && dest.GetDepthFormat() == xenos::DepthRenderTargetFormat::kD24S8 &&
++                transfer_host_depth_source.IsEmpty()) {
++              for (const UniformDepth& u : uniform_depth_) {
++                if (u.rt == transfer_source && u.start_tiles <= it->first &&
++                    u.end_tiles >= transfer_end_tiles) {
++                  uniform = &u;
++                  break;
++                }
++              }
++            }
+             if (!transfers_append_out->empty() &&
+                 transfers_append_out->back().end_tiles == it->first &&
+                 transfers_append_out->back().source->GetKey() == transfer_source &&
+@@ -1105,7 +1346,8 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
+                  transfer_host_depth_source.IsEmpty()) &&
+                 (transfer_host_depth_source.IsEmpty() ||
+                  transfers_append_out->back().host_depth_source->GetKey() ==
+-                     transfer_host_depth_source)) {
++                     transfer_host_depth_source) &&
++                transfers_append_out->back().uniform_depth == (uniform != nullptr)) {
+               transfers_append_out->back().end_tiles = transfer_end_tiles;
+             } else {
+               auto transfer_source_rt_it = render_targets_.find(transfer_source);
+@@ -1119,11 +1361,17 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
+                     transfer_host_depth_source_rt_it != render_targets_.end()) {
+                   REX_ASSERT(!(transfer_host_depth_source_rt_it != render_targets_.end() &&
+                                !transfer_host_depth_source_rt_it->second));
+-                  transfers_append_out->emplace_back(
++                  Transfer& transfer = transfers_append_out->emplace_back(
+                       it->first, transfer_end_tiles, transfer_source_rt_it->second.get(),
+                       transfer_host_depth_source_rt_it != render_targets_.end()
+                           ? transfer_host_depth_source_rt_it->second.get()
+                           : nullptr);
++                  if (uniform) {
++                    transfer.uniform_depth = true;
++                    transfer.uniform_depth_host = uniform->depth_host;
++                    transfer.uniform_stencil = uniform->stencil;
++                    ++uniform_depth_transfers_;
++                  }
+                 }
+               }
+             }
+diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
+index 0ac22e1..a3f3515 100644
+--- a/src/gpu/xenos/pipeline/render_target/cache.h
++++ b/src/gpu/xenos/pipeline/render_target/cache.h
+@@ -137,6 +137,29 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+                       xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+                       u32 normalized_color_mask, const Shader& vertex_shader);
+ 
++  /**
++   * For the next Update (gpu.xenos.skip_overwritten_transfers): finds the render targets the
++   * current draw writes in every sample of a rectangle whatever they held, as a full-screen clear
++   * drawn as a rectangle list does, and the rectangle. Update then changes the ownership of the
++   * EDRAM those render targets use without transferring the old contents into them, when the
++   * rectangle covers all of it. A guest that clears EDRAM at 4x MSAA (fewer pixels to fill) and
++   * then draws at 2x or 1x would otherwise copy the whole range into the 4x render target first,
++   * for the clear to overwrite.
++   */
++  /** How the host maps clip space Z / W of a draw to a depth buffer value. */
++  struct HostDepthMapping {
++    f32 z_min, z_max;
++    f32 ndc_scale, ndc_offset;
++  };
++  void PrepareFullOverwrite(const Shader& vertex_shader, const Shader* pixel_shader,
++                            xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
++                            u32 normalized_color_mask,
++                            const HostDepthMapping* host_depth_mapping = nullptr);
++  /** Transfers turned into clears since the last call. */
++  u64 TakeUniformDepthTransfers() { return std::exchange(uniform_depth_transfers_, 0); }
++  /** Ownership changes that skipped their transfers since the last call. */
++  u64 TakeFullOverwriteSkips() { return std::exchange(full_overwrite_skips_, 0); }
++
+   /**
+    * Returns a mask where bit 0 is set when a depth render target is bound on the host and bits 1
+    * and up are set for bound color render targets. The mask has one bit per bound render target.
+@@ -247,6 +270,12 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+     u32 end_tiles;
+     RenderTarget* source;
+     RenderTarget* host_depth_source;
++    // The source range holds one depth and stencil value a clear wrote
++    // (gpu.xenos.forward_depth_clears): a host may clear the destination to it instead of copying.
++    // A host that doesn't still copies from source.
++    bool uniform_depth = false;
++    f32 uniform_depth_host = 0.0f;
++    u32 uniform_stencil = 0;
+     Transfer(u32 start_tiles, u32 end_tiles, RenderTarget* source, RenderTarget* host_depth_source)
+         : start_tiles(start_tiles),
+           end_tiles(end_tiles),
+@@ -498,6 +527,31 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+ 
+   DrawExtentEstimator draw_extent_estimator_;
+ 
++  struct FullOverwrite {
++    u32 rt_bits = 0;  // 1 << 0 depth, 1 << (1 + i) color render target i
++    // Pixels at the draw's MSAA, in render target space, right and bottom exclusive.
++    i32 left = 0, top = 0, right = 0, bottom = 0;
++    // The depth and stencil every sample gets, when known.
++    bool depth_value_known = false;
++    f32 depth_host = 0.0f;
++    u32 stencil = 0;
++  };
++  FullOverwrite next_update_full_overwrite_;
++  u64 full_overwrite_skips_ = 0;
++  // Depth render targets a clear set to one value over a tile range, and nothing has drawn to
++  // since: transfers out of them become clears of the destination.
++  struct UniformDepth {
++    RenderTargetKey rt;
++    u32 start_tiles, end_tiles;
++    f32 depth_host;
++    u32 stencil;
++  };
++  std::vector<UniformDepth> uniform_depth_;
++  u64 uniform_depth_transfers_ = 0;
++  void ForgetUniformDepth(RenderTargetKey rt) {
++    std::erase_if(uniform_depth_, [rt](const UniformDepth& u) { return u.rt == rt; });
++  }
++
+   struct OwnershipRange {
+     u32 end_tiles;
+     /** Last using render target, a key as pixel shader interlock has no host render targets. */
+diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
+index b2f77ab..0639e38 100644
+--- a/src/gpu/xenos/shared_memory.cpp
++++ b/src/gpu/xenos/shared_memory.cpp
+@@ -614,6 +614,8 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
+   }
+ 
+   FireWatchesLocked(page_first, page_last, false);
++  ++cpu_write_stats_.calls;
++  cpu_write_stats_.pages += page_last - page_first + 1;
+ 
+   return PhysicalRange{page_first << page_size_log2_, (page_last - page_first + 1)
+                                                           << page_size_log2_};
+diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
+index 99c4ccd..a6cdffe 100644
+--- a/src/gpu/xenos/shared_memory.h
++++ b/src/gpu/xenos/shared_memory.h
+@@ -61,6 +61,16 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+   }
+   void InvalidateAllPages();
+ 
++  // gpu_time_log: CPU writes that invalidated GPU data.
++  struct CpuWriteStats {
++    u64 calls = 0, pages = 0;
++  };
++  CpuWriteStats TakeCpuWriteStats() {
++    CpuWriteStats stats = cpu_write_stats_;
++    cpu_write_stats_ = {};
++    return stats;
++  }
++
+   using GlobalWatchCallback = void (*)(void* context, u32 address_first, u32 address_last,
+                                        bool invalidated_by_gpu);
+   using GlobalWatchHandle = void*;
+@@ -226,6 +236,7 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+   std::vector<u64> requested_pages_previous_;
+   std::vector<std::pair<u32, u32>> read_ahead_ranges_;
+   UploadStats upload_stats_;
++  CpuWriteStats cpu_write_stats_;
+ 
+   // Members below are guarded by the memory watch lock.
+ 
+diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+index d51105b..ed6bbb0 100644
+--- a/src/gpu/xenos/xenos_settings.h
++++ b/src/gpu/xenos/xenos_settings.h
+@@ -90,6 +90,13 @@ class XenosSettings : public SettingOwner {
+               "When a draw needs guest memory the CPU has written, also upload the other written "
+               "pages that draws used in this frame or the last, in the same copy, so later draws "
+               "don't each stop the host GPU for an upload of their own");
++  REX_SETTING(bool, readback_copy_queue, true,
++              "Copy resolve readbacks the CPU gets a frame late (readback_resolve fast) into "
++              "system memory on a copy queue, beside the GPU's other work, rather than on the "
++              "queue that draws");
++  REX_SETTING(bool, gpu_frame_trace, false,
++              "With gpu_time_log, also log every draw, render target copy and resolve of one "
++              "frame after each report (slows that frame)");
+   REX_SETTING(bool, gpu_time_log, false,
+               "Log every 10 s how long the host GPU spent on each kind of work (GPU timestamps "
+               "around draws, render target copies, texture loads, uploads, resolves and swaps)");
+@@ -115,6 +122,12 @@ class XenosSettings : public SettingOwner {
+               "Use R16G16B16A16_UNORM for gamma render targets (more accurate than sRGB)");
+   REX_SETTING(bool, snorm16_render_target_full_range, true,
+               "Use full range for SNORM16 render targets");
++  REX_SETTING(bool, skip_overwritten_transfers, true,
++              "Skip EDRAM ownership transfers into host render targets that the draw overwrites "
++              "completely (clears drawn as a full-screen rectangle)");
++  REX_SETTING(bool, forward_depth_clears, true,
++              "When a draw clears depth and stencil to one value, and that EDRAM is next used by a "
++              "render target of another layout, clear it to the value rather than copying it");
+   REX_SETTING(bool, direct_host_resolve, true,
+               "Resolve from host render targets to shared memory when possible");
+   REX_SETTING(bool, texture_3d_to_2d, true, "Sample 3D textures as 2D textures");

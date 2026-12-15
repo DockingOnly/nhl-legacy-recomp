@@ -1,0 +1,64 @@
+# Pre-game cinematic shots frame by frame: Play Now to Starting Lineups (as replays.txt), then
+# Start and no presses, so the pre-game plays out, with a 1 s burst of every frame each 12 s.
+# Measure the camera's motion per frame with scripts/burst-motion.py. Run with
+# --gpu.xenos.readback_steady_interval_ms=0 and --gpu.xenos.readback_copy_thread=false, so each
+# swap's frontbuffer is that frame's.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 02-lineups
+press start
+wait 4
+burst c01 120 1
+wait 10
+burst c02 120 1
+wait 10
+burst c03 120 1
+wait 10
+burst c04 120 1
+wait 10
+burst c05 120 1
+wait 10
+burst c06 120 1
+wait 10
+burst c07 120 1
+wait 10
+burst c08 120 1
+wait 10
+burst c09 120 1
+wait 10
+burst c10 120 1
+shot 03-after

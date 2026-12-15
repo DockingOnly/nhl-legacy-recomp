@@ -20,8 +20,7 @@
 // --nhllegacy.frame_rate=120 (2026-12-13) runs the guest vblank at 120: live play then makes 120
 // different frames a second (checked frame by frame), and the clock still follows real time. The
 // lock works the same way against 120 (a 120 Hz display: every refresh; 240 Hz: every second).
-// On a display under 110 Hz it stays at 60, and while frame_rate_fallback holds (live play
-// couldn't keep 120, nhllegacy_hooks.cpp) it runs at 60. Unlocked, it writes 120 itself.
+// On a display under 110 Hz it stays at 60. Unlocked, it writes 120 itself.
 //
 // Displays whose rate isn't within 0.6 Hz of a multiple of 60 (144, 165 Hz) are left on the SDK's
 // own timer (once locked, it lets go past 1 Hz, so a rate measured near the edge doesn't flap).
@@ -73,7 +72,6 @@ std::thread g_thread;
 std::atomic<HWND> g_window{nullptr};
 std::atomic<int64_t> g_guest_vblank_qpc{0};
 std::atomic<int64_t> g_present_qpc{0};  // the game's latest present (the SDK's Present call)
-std::atomic<bool> g_rate_fallback{false};  // frame_rate_fallback holds 60 (nhllegacy_hooks.cpp)
 std::atomic<int> g_guest_hz{60};           // the frame rate the guest vblank is set up for
 
 double QpcPerSecond() {
@@ -137,9 +135,9 @@ bool SetRate(rex::SettingBase* rate, double hz) {
 }
 
 // The frame rate wanted on a display at `display_hz`: 120 with frame_rate=120 on a display that can
-// show it, unless the fallback holds 60.
+// show it.
 int TargetHz(double display_hz) {
-  if (GetSettings().frame_rate.Get() < 120 || g_rate_fallback.load()) return 60;
+  if (GetSettings().frame_rate.Get() < 120) return 60;
   return display_hz >= 110.0 ? 120 : 60;
 }
 
@@ -263,7 +261,6 @@ void Run() {
         REXLOG_INFO("nhllegacy: frame rate {} ({})", target,
                     target == 120 ? "frame_rate=120"
                     : GetSettings().frame_rate.Get() < 120 ? "frame_rate=60"
-                    : g_rate_fallback.load() ? "live play couldn't keep 120"
                     : std::format("the display is at {:.0f} Hz", display_hz));
       }
       reported_target = target;
@@ -381,8 +378,6 @@ void Run() {
 void VblankLockOnPresent(int64_t qpc) { g_present_qpc.store(qpc, std::memory_order_relaxed); }
 
 void VblankLockOnGuestVblank() { g_guest_vblank_qpc.store(Qpc(), std::memory_order_relaxed); }
-
-void SetFrameRateFallback(bool hold) { g_rate_fallback.store(hold); }
 
 int GuestFrameRate() { return g_guest_hz.load(std::memory_order_relaxed); }
 

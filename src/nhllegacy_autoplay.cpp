@@ -553,8 +553,10 @@ class Route {
     } else if (op == "shots") {
       if (w.size() == 4 && Number(w[2], n) && Number(w[3], n)) return rex::Ok();
     } else if (op == "burst") {
-      if (w.size() == 3 && Number(w[2], n) && n >= 2 && n <= 240) return rex::Ok();
-    } else if (op == "rdcapture") {
+      if ((w.size() == 3 || (w.size() == 4 && Number(w[3], n) && n >= 1)) && Number(w[2], n) &&
+          n >= 2 && n <= 240)
+        return rex::Ok();
+    } else if (op == "rdcapture" || op == "pixcapture") {
       if (w.size() == 2) return rex::Ok();
     } else if (op == "set") {
       if (w.size() == 3 && rex::GetSettingsRegistry().Find(w[1])) return rex::Ok();
@@ -599,10 +601,12 @@ class Route {
     return rex::Ok();
   }
 
-  // `burst <name> <count>`: the frontbuffer at each of the next <count> swaps. Logs how much each
-  // differs from the one before (mean absolute difference over RGB, 0-255) and writes every
-  // fourth one, so frames the game drew twice show as a 0.
-  rex::Result<void> BurstShots(std::stop_token& stop, const std::string& name, int count) {
+  // `burst <name> <count> [every]`: the frontbuffer at each of the next <count> swaps. Logs how
+  // much each differs from the one before (mean absolute difference over RGB, 0-255) and writes
+  // every <every>th one (default 4), so frames the game drew twice show as a 0. <name>-times.txt
+  // gets each swap's time in ms from the first, for measuring motion frame by frame.
+  rex::Result<void> BurstShots(std::stop_token& stop, const std::string& name, int count,
+                               int every) {
     {
       std::lock_guard lock(g_burst.mutex);
       g_burst.records.clear();
@@ -641,8 +645,12 @@ class Route {
         if (mad == 0.0) ++same;
         diffs += std::format(" {:.2f}@{:.1f}", mad, (times[i] - times[i - 1]) * 1000.0);
       }
-      if (i % 4 == 0) WriteBmp(dir_ / std::format("{}-{:03d}.bmp", name, i), img);
+      if (i % every == 0) WriteBmp(dir_ / std::format("{}-{:03d}.bmp", name, i), img);
       prev = std::move(img);
+    }
+    if (std::ofstream t(dir_ / std::format("{}-times.txt", name)); t && !times.empty()) {
+      for (size_t i = 0; i < times.size(); ++i)
+        t << std::format("{} {:.3f}\n", i, (times[i] - times.front()) * 1000.0);
     }
     Log(std::format("burst {}: {} swaps over {:.0f} ms, {} identical to the one before; "
                     "difference@ms:{}",
@@ -677,9 +685,11 @@ class Route {
         Sleep(stop, every);
       }
     } else if (op == "burst") {
-      return BurstShots(stop, w[1], int(std::stod(w[2])));
+      return BurstShots(stop, w[1], int(std::stod(w[2])), w.size() > 3 ? int(std::stod(w[3])) : 4);
     } else if (op == "rdcapture") {
       RenderDocCapture(w[1]);
+    } else if (op == "pixcapture") {
+      PixCapture(w[1]);
     } else if (op == "set") {
       // At the title layer: not saved, and a value from the command line still wins.
       auto found = rex::GetSettingsRegistry().Find(w[1]);
@@ -707,6 +717,24 @@ class Route {
     api->SetLogFilePathTemplate(path.c_str());  // the capture path, in the 1.0 API
     api->TriggerCapture();
     Log(std::format("rdcapture {}: capturing the next frame to {}_*.rdc", name, path));
+  }
+
+  // pixcapture <name>: when PIX's GPU capturer is loaded (NHLLEGACY_PIX_CAPTURER), capture the
+  // next frame to <autoplay dir>/<name>.wpix. Logs and does nothing otherwise.
+  void PixCapture(const std::string& name) {
+    HMODULE module = GetModuleHandleA("WinPixGpuCapturer.dll");
+    using CaptureNextFrames = HRESULT(WINAPI*)(PCWSTR, UINT32);
+    auto capture = module ? reinterpret_cast<CaptureNextFrames>(
+                                GetProcAddress(module, "CaptureNextFrame"))
+                          : nullptr;
+    if (!capture) {
+      Log(std::format("pixcapture {}: PIX's GPU capturer isn't loaded", name));
+      return;
+    }
+    const fs::path path = fs::path(AutoplayDir()) / (name + ".wpix");
+    const HRESULT hr = capture(path.wstring().c_str(), 1);
+    Log(std::format("pixcapture {}: capturing the next frame to {} (0x{:08X})", name,
+                    path.string(), u32(hr)));
   }
 
   void Log(const std::string& text) {

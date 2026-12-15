@@ -15,6 +15,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <functional>
@@ -803,21 +804,109 @@ void WaitForNextVblank(u8* base, u32 device) {
 
 }  // namespace
 
+// ---------------------------------------------------------------------------------------------
+// The flip queue (--nhllegacy.flip_queue, 2026-12-13). A blocking swap (sub_827F0F38) puts this in
+// the device's command buffer: SCRATCH_REG1 = 1 (written back to a word in memory, the "flip
+// pending" flag), a wait for that word to read 1, the swap itself (sub_827EDBA8: its interrupt
+// runs the swap callback sub_827F0D88, which queues the flip for a vblank), then a WAIT_REG_MEM
+// for the word to read 0. The vblank handler clears the word when it flips. So the GPU stops after
+// every swap until the frame is on screen, and the whole next frame has to go through the SDK's
+// command processor within one refresh after that: on the console the stall kept the GPU off the
+// buffer being scanned out, here it only takes away the overlap. Profiled on a 9800X3D with the
+// guest vblank at 240: the command processor spent ~30% of the time in that wait and was never
+// short of commands; any frame that took it over a refresh missed its vblank, which at 120 fps on
+// a slower CPU dropped a frame.
+//
+// With the queue the trailing wait becomes a NOP and the same wait goes in front of the NEXT swap's
+// "flip pending" write instead: the command processor works on frame N+1 while frame N waits for
+// its flip, and only N+1's own swap waits for N's flip, so a swap's target vblank is still
+// counted from the flip before it. The SDK copies the front buffer when it handles the swap, so
+// nothing on the host reads the buffer the next frame resolves into. Commands are only rewritten
+// before the game hands them to the GPU (no ring submission, sub_827ED650, since the swap packet).
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+constexpr u32 kPm4WaitRegMem = 0xC0043C00;  // type 3, WAIT_REG_MEM, 5 dwords
+constexpr u32 kPm4Nop5 = 0xC0041000;        // type 3, NOP, 5 dwords
+constexpr u32 kWaitMemoryEqual = 0x13;
+
+thread_local u32 t_ring_submits = 0;          // sub_827ED650 calls on this thread
+thread_local u32 t_ring_submits_at_swap = 0;  // ... when the last swap packet was written
+std::atomic<u32> g_flip_wait_owed{0};  // the flip word's address (with its endian bits), or 0
+std::atomic<u64> g_flip_queue_frames{0}, g_flip_queue_skipped{0};
+
+// Writes WAIT_REG_MEM (memory word `word` == 0) at the device's command cursor, after making room
+// the way the game does (sub_827ED9A8 submits the segment when the cursor is past its limit).
+void EmitFlipWait(PPCContext& ctx, u8* base, u32 device, u32 word) {
+  if (static_cast<u32>(REX_LOAD_U32(device + 48)) > static_cast<u32>(REX_LOAD_U32(device + 56))) {
+    const PPCContext saved = ctx;
+    ctx.r3.u64 = device;
+    sub_827ED9A8(ctx, base);
+    ctx = saved;
+  }
+  u32 cursor = static_cast<u32>(REX_LOAD_U32(device + 48));
+  for (u32 dword : {kPm4WaitRegMem, kWaitMemoryEqual, word, 0u, 0xFFFFFFFFu, 0x100u}) {
+    cursor += 4;
+    REX_STORE_U32(cursor, dword);
+  }
+  REX_STORE_U32(device + 48, cursor);
+}
+
+// After a blocking swap: turns its trailing flip wait into a NOP and owes it to the next swap.
+void QueueFlipWait(u8* base, u32 device) {
+  const u32 end = static_cast<u32>(REX_LOAD_U32(device + 48));
+  const u32 word = static_cast<u32>(REX_LOAD_U32(end - 12));
+  const bool found = static_cast<u32>(REX_LOAD_U32(end - 20)) == kPm4WaitRegMem &&
+                     static_cast<u32>(REX_LOAD_U32(end - 16)) == kWaitMemoryEqual &&
+                     static_cast<u32>(REX_LOAD_U32(end - 8)) == 0 &&
+                     static_cast<u32>(REX_LOAD_U32(end - 4)) == 0xFFFFFFFFu &&
+                     static_cast<u32>(REX_LOAD_U32(end)) == 0x100u;
+  if (!found || t_ring_submits != t_ring_submits_at_swap) {
+    // Not the expected tail, or the commands may already be with the GPU: leave them as they are.
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+      REXLOG_WARN("nhllegacy: flip queue: swap left as it was ({})",
+                  found ? "the commands were already submitted" : "no flip wait at its end");
+    }
+    ++g_flip_queue_skipped;
+    return;
+  }
+  REX_STORE_U32(end - 20, kPm4Nop5);
+  for (u32 at = end - 16; at <= end; at += 4) REX_STORE_U32(at, 0u);
+  g_flip_wait_owed.store(word);
+  if (g_flip_queue_frames++ == 0) {
+    REXLOG_INFO("nhllegacy: flip queue: on (flip word {:08X})", word);
+  }
+}
+
+}  // namespace
+
+REX_HOOK_RAW(sub_827ED650) {
+  ++t_ring_submits;
+  __imp__sub_827ED650(ctx, base);
+}
+
+REX_HOOK_RAW(sub_827EDBA8) {
+  __imp__sub_827EDBA8(ctx, base);
+  t_ring_submits_at_swap = t_ring_submits;
+}
+
 REX_HOOK_RAW(sub_827F0F38) {
-  if (ctx.r4.u32 == 0) nhllegacy::FrameTimeOnSwap();
-  if (ctx.r4.u32 == 0 && PaceMovieSwaps()) {
-    WaitForNextVblank(base, ctx.r3.u32);
-    __imp__sub_827F0F38(ctx, base);
-    return;
+  const u32 device = ctx.r3.u32;
+  const bool blocking = ctx.r4.u32 == 0;
+  if (blocking) nhllegacy::FrameTimeOnSwap();
+  if (blocking && PaceMovieSwaps()) WaitForNextVblank(base, device);
+  if (blocking && SwapLogEnabled()) {
+    g_swap_device = device;
+    REXLOG_INFO("nhllegacy: swap (blocking) caller={:08X} {}", static_cast<u32>(ctx.lr),
+                SwapState(base, device));
   }
-  if (!SwapLogEnabled() || ctx.r4.u32 != 0) {
-    __imp__sub_827F0F38(ctx, base);
-    return;
-  }
-  const u32 device = ctx.r3.u32, caller = static_cast<u32>(ctx.lr);
-  g_swap_device = device;
-  REXLOG_INFO("nhllegacy: swap (blocking) caller={:08X} {}", caller, SwapState(base, device));
+  // Any swap first waits for the flip the last one still owes (whatever the setting is now).
+  if (const u32 word = g_flip_wait_owed.exchange(0)) EmitFlipWait(ctx, base, device, word);
+  const bool queue = blocking && REX_LOAD_U32(device + 24584) == 0 &&
+                     nhllegacy::GetSettings().flip_queue.Get();
   __imp__sub_827F0F38(ctx, base);
+  if (queue) QueueFlipWait(base, device);
 }
 
 // The callback's argument: front buffer (bits 12-31) | interval (vblanks, bits 8-11) | a lateness
@@ -833,194 +922,23 @@ REX_HOOK_RAW(sub_827F0F38) {
 namespace nhllegacy {
 bool FullscreenMoviePlaying();      // nhllegacy_vp6.cpp
 void MovieOnSwap(u32 interval);     // nhllegacy_vp6.cpp
-int GuestFrameRate();               // nhllegacy_vblank.cpp: 60 or 120
-void SetFrameRateFallback(bool hold);  // nhllegacy_vblank.cpp
 }
 
 namespace {
 
-// --nhllegacy.force_60fps_fallback (2026-12-13 tester report): a scene the game made for 30 can
-// cost more than a 60th of a second a frame. The penalty-box cutscene draws two players side by
-// side (about 1800 draws, 3.5 million vertices a frame); on an RTX 4070 at 1440p it ran at about
-// 50 fps, frames alternating between one and two vblanks, which the frame graph shows as a
-// sawtooth and the eye as judder, worse than the game's steady 30. So while the game asks for
-// 30, each forced frame is checked against the guest vblank counter: one that comes two or more
-// vblanks after the last missed its vblank. (Time between swaps doesn't show it: at 50 fps they
-// are 20 ms apart, under 1.5 vblanks, yet every fifth frame stays up two refreshes.) When 8 of
-// the last 60 forced frames missed (under about 53 fps), the scene keeps the game's 30 until it
-// ends: the game asks for another interval, as live play's 60 does, or a second passes with no
-// swap, as in a load. Menus stay at interval 2 for minutes, so a heavy moment there would hold
-// them at 30 too: after 10 s held it tries 60 again (a second of watching, then 30 again if the
-// scene is still heavy), then after 20, 40 and every 80 s while the same scene lasts.
-class Force60Fallback {
- public:
-  // The game asked for `interval` at guest vblank `vblank`; true when this swap should be made to
-  // wait one vblank only.
-  bool Force(u32 interval, bool movie, u32 vblank) {
-    std::lock_guard lock(mutex_);
-    const u32 second = u32(nhllegacy::GuestFrameRate());  // guest vblanks a second
-    const bool gap = have_last_ && vblank - last_ > second;
-    if (interval != 2 || movie || gap) {
-      tries_ = 0;  // a new scene
-      if (holding_) {
-        REXLOG_INFO("nhllegacy: force_60fps: back to full rate ({})",
-                    interval != 2 ? "the game asked for another interval"
-                                  : movie ? "a movie" : "a pause between scenes");
-      }
-      Reset();
-    }
-    if (interval != 2 || movie) {
-      have_last_ = false;
-      return interval == 2;  // a movie: as before (its own pacing, nhllegacy_vp6.cpp)
-    }
-    if (const u32 hold = (10u * second) << std::min(tries_, 3);
-        holding_ && vblank - held_since_ > hold) {
-      REXLOG_INFO("nhllegacy: force_60fps: trying {} again after {} s at {}", second,
-                  hold / second, second / 2);
-      ++tries_;
-      Reset();
-    }
-    if (holding_) {
-      last_ = vblank, have_last_ = true;
-      return false;
-    }
-    if (have_last_) {
-      const bool missed = vblank - last_ >= 2;
-      missed_ += missed - window_[next_];
-      window_[next_] = missed;
-      next_ = (next_ + 1) % kWindow;
-      filled_ = std::min(filled_ + 1, kWindow);
-      if (filled_ == kWindow && missed_ >= kTrip) {
-        holding_ = true;
-        held_since_ = vblank;
-        ++fallbacks_;
-        REXLOG_INFO("nhllegacy: force_60fps: {} of the last {} frames missed a vblank in a "
-                    "scene the game made for half rate; keeping its {} until the scene ends ({} "
-                    "so far)",
-                    missed_, kWindow, second / 2, fallbacks_);
-      }
-    }
-    last_ = vblank, have_last_ = true;
-    return !holding_;
-  }
-
- private:
-  static constexpr int kWindow = 60, kTrip = 8;
-  void Reset() {
-    holding_ = false;
-    window_.fill(false);
-    next_ = filled_ = missed_ = 0;
-  }
-  std::mutex mutex_;
-  u32 last_ = 0, held_since_ = 0;
-  bool have_last_ = false;
-  std::array<bool, kWindow> window_{};
-  int next_ = 0, filled_ = 0, missed_ = 0;
-  bool holding_ = false;
-  int fallbacks_ = 0;
-  int tries_ = 0;  // retries in this scene
-};
-
-Force60Fallback g_force60_fallback;
-
-// --nhllegacy.frame_rate_fallback: at frame_rate=120, live play (the game asks for interval 1)
-// that can't keep 120 judders between one and two vblanks a frame. When 12 of the last 120 frames
-// missed a vblank (under about 108 fps), the guest vblank goes back to 60 (nhllegacy_vblank.cpp),
-// where every frame makes it; after 10 s it tries 120 again, then after 20, 40 and every 80 s.
-// Five minutes at 120 without a miss starts the count over. Times are real time: a vblank's
-// length changes with the rate.
-class RateFallback {
- public:
-  void OnSwap(u32 interval, u32 vblank) {
-    const auto& settings = nhllegacy::GetSettings();
-    std::lock_guard lock(mutex_);
-    if (settings.frame_rate.Get() < 120 || !settings.frame_rate_fallback.Get()) {
-      if (holding_) Release("back to the setting (frame_rate or its fallback changed)");
-      tries_ = 0;
-      return;
-    }
-    using Clock = std::chrono::steady_clock;
-    const Clock::time_point now = Clock::now();
-    if (holding_) {
-      const auto hold = std::chrono::seconds(10 << std::min(tries_, 3));
-      if (now - held_since_ > hold) {
-        ++tries_;
-        Release(std::format("trying 120 again after {} s at 60", hold.count()).c_str());
-        good_since_ = now;
-      }
-      return;
-    }
-    if (nhllegacy::GuestFrameRate() != 120 || interval != 1) {
-      have_last_ = false;  // not live play at 120: nothing to judge
-      return;
-    }
-    if (have_last_ && vblank - last_ < 8) {  // a longer gap is a load or a pause
-      const bool missed = vblank - last_ >= 2;
-      missed_ += missed - window_[next_];
-      window_[next_] = missed;
-      next_ = (next_ + 1) % kWindow;
-      filled_ = std::min(filled_ + 1, kWindow);
-      if (missed) good_since_ = now;
-      if (filled_ == kWindow && missed_ >= kTrip) {
-        holding_ = true;
-        held_since_ = now;
-        ++fallbacks_;
-        REXLOG_INFO("nhllegacy: frame rate: {} of the last {} frames in play missed a vblank at "
-                    "120; running at 60 for {} s ({} so far)",
-                    missed_, kWindow, 10 << std::min(tries_, 3), fallbacks_);
-        nhllegacy::SetFrameRateFallback(true);
-        Reset();
-      } else if (tries_ && now - good_since_ > std::chrono::minutes(5)) {
-        tries_ = 0;
-      }
-    }
-    last_ = vblank, have_last_ = true;
-  }
-
- private:
-  static constexpr int kWindow = 120, kTrip = 12;
-  void Release(const char* why) {
-    holding_ = false;
-    have_last_ = false;
-    Reset();
-    REXLOG_INFO("nhllegacy: frame rate: {}", why);
-    nhllegacy::SetFrameRateFallback(false);
-  }
-  void Reset() {
-    window_.fill(false);
-    next_ = filled_ = missed_ = 0;
-  }
-  std::mutex mutex_;
-  u32 last_ = 0;
-  bool have_last_ = false;
-  std::array<bool, kWindow> window_{};
-  int next_ = 0, filled_ = 0, missed_ = 0;
-  bool holding_ = false;
-  int fallbacks_ = 0, tries_ = 0;
-  std::chrono::steady_clock::time_point held_since_{}, good_since_{};
-};
-
-RateFallback g_rate_fallback;
-
-bool Force60Now(u32 interval, u32 vblank) {
+bool Force60Now(u32 interval) {
   const auto& settings = nhllegacy::GetSettings();
   if (!settings.force_60fps.Get()) return false;
   const bool movie = nhllegacy::FullscreenMoviePlaying();
-  if (settings.force_60fps_fallback.Get()) {
-    if (!g_force60_fallback.Force(interval, movie, vblank)) return false;
-  }
   return interval == 2 && (settings.movie_interpolation.Get() || !movie);
 }
 }  // namespace
 
 REX_HOOK_RAW(sub_827F0D88) {
-  const u32 vblank_device = g_swap_device.load(std::memory_order_relaxed);
-  const u32 vblank = vblank_device ? static_cast<u32>(REX_LOAD_U32(vblank_device + 16952)) : 0;
   const u32 asked = (ctx.r3.u32 >> 8) & 0xF;
-  if (Force60Now(asked, vblank)) {
+  if (Force60Now(asked)) {
     ctx.r3.u64 = (ctx.r3.u32 & ~0xF00u) | 0x100u;
   }
-  g_rate_fallback.OnSwap(asked, vblank);
   nhllegacy::MovieOnSwap((ctx.r3.u32 >> 8) & 0xF);
   if (!SwapLogEnabled()) {
     __imp__sub_827F0D88(ctx, base);
@@ -1314,4 +1232,440 @@ REX_HOOK_RAW(sub_8336EF90) {
     return;
   }
   __imp__sub_8336EF90(ctx, base);
+}
+
+// Cutscene smoothing (--nhllegacy.smooth_cutscene_camera). Game logic steps about 30 times a
+// second. In live play the camera and the players are worked out on the render thread for every
+// drawn frame, but in cutscenes both are set by logic, so at 120 fps a pan or a skater moved on
+// every 4th drawn frame only. Here the drawn camera views (sub_8267F778) and the players' skeletons
+// (sub_833676B8) are blended between logic values on one shared clock; a camera cut is shown as a
+// cut, and anything that changes on every drawn frame (live play) is passed through untouched.
+namespace {
+
+float LoadF(const uint8_t* p) {
+  u32 v;
+  std::memcpy(&v, p, 4);
+  v = _byteswap_ulong(v);
+  float f;
+  std::memcpy(&f, &v, 4);
+  return f;
+}
+
+void StoreF(uint8_t* p, float f) {
+  u32 v;
+  std::memcpy(&v, &f, 4);
+  v = _byteswap_ulong(v);
+  std::memcpy(p, &v, 4);
+}
+
+bool RigidRows(const float* m) {
+  for (int r = 0; r < 3; ++r) {
+    const float n = m[r * 4] * m[r * 4] + m[r * 4 + 1] * m[r * 4 + 1] + m[r * 4 + 2] * m[r * 4 + 2];
+    if (!(std::fabs(n - 1.f) < 0.02f)) return false;
+  }
+  for (int a = 0; a < 3; ++a)
+    for (int b = a + 1; b < 3; ++b)
+      if (!(std::fabs(m[a * 4] * m[b * 4] + m[a * 4 + 1] * m[b * 4 + 1] + m[a * 4 + 2] * m[b * 4 + 2]) < 0.02f))
+        return false;
+  return true;
+}
+
+// Quaternion (x, y, z, w) of the 3x3 in rows 0-2, columns 0-2 (r[i][j] = m[i * 4 + j]).
+void RowsToQuat(const float* m, float q[4]) {
+  const float r00 = m[0], r01 = m[1], r02 = m[2], r10 = m[4], r11 = m[5], r12 = m[6], r20 = m[8], r21 = m[9],
+              r22 = m[10];
+  const float tr = r00 + r11 + r22;
+  if (tr > 0) {
+    const float s = std::sqrt(tr + 1.f) * 2;
+    q[3] = 0.25f * s;
+    q[0] = (r21 - r12) / s;
+    q[1] = (r02 - r20) / s;
+    q[2] = (r10 - r01) / s;
+  } else if (r00 > r11 && r00 > r22) {
+    const float s = std::sqrt(1.f + r00 - r11 - r22) * 2;
+    q[3] = (r21 - r12) / s;
+    q[0] = 0.25f * s;
+    q[1] = (r01 + r10) / s;
+    q[2] = (r02 + r20) / s;
+  } else if (r11 > r22) {
+    const float s = std::sqrt(1.f + r11 - r00 - r22) * 2;
+    q[3] = (r02 - r20) / s;
+    q[0] = (r01 + r10) / s;
+    q[1] = 0.25f * s;
+    q[2] = (r12 + r21) / s;
+  } else {
+    const float s = std::sqrt(1.f + r22 - r00 - r11) * 2;
+    q[3] = (r10 - r01) / s;
+    q[0] = (r02 + r20) / s;
+    q[1] = (r12 + r21) / s;
+    q[2] = 0.25f * s;
+  }
+}
+
+void QuatToRows(const float q[4], float* m) {
+  const float x = q[0], y = q[1], z = q[2], w = q[3];
+  m[0] = 1 - 2 * (y * y + z * z);
+  m[1] = 2 * (x * y - z * w);
+  m[2] = 2 * (x * z + y * w);
+  m[4] = 2 * (x * y + z * w);
+  m[5] = 1 - 2 * (x * x + z * z);
+  m[6] = 2 * (y * z - x * w);
+  m[8] = 2 * (x * z - y * w);
+  m[9] = 2 * (y * z + x * w);
+  m[10] = 1 - 2 * (x * x + y * y);
+}
+
+// Degrees between two rigid 3x3s.
+float RotationStepDeg(const float* a, const float* b) {
+  float qa[4], qb[4];
+  RowsToQuat(a, qa);
+  RowsToQuat(b, qb);
+  const float d = std::fabs(qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3]);
+  return 2.f * std::acos(std::min(1.f, d)) * 57.29578f;
+}
+
+void BlendMatrix(const float* a, const float* b, float t, float* out) {
+  if (RigidRows(a) && RigidRows(b)) {
+    float qa[4], qb[4];
+    RowsToQuat(a, qa);
+    RowsToQuat(b, qb);
+    float d = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+    if (d < 0) {
+      for (float& v : qb) v = -v;
+      d = -d;
+    }
+    float q[4];
+    float n = 0;
+    for (int i = 0; i < 4; ++i) {
+      q[i] = qa[i] + (qb[i] - qa[i]) * t;
+      n += q[i] * q[i];
+    }
+    n = 1.f / std::sqrt(n);
+    for (float& v : q) v *= n;
+    for (int i = 0; i < 16; ++i) out[i] = a[i] + (b[i] - a[i]) * t;
+    QuatToRows(q, out);
+    return;
+  }
+  for (int i = 0; i < 16; ++i) out[i] = a[i] + (b[i] - a[i]) * t;
+}
+
+double NowSeconds() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// The view list sub_8267F778 copies into the renderer (r3 + 336) from a temporary that
+// sub_83669BA0 has just built (r4): 13 entries of 176 bytes from +144, each two 4x4 matrices
+// (+16: camera, rigid; +80: projection) and four floats (+144: field of view, 0, near, far). In the
+// pre-game entry 0 is the main camera, 1-3 mirrored reflection views, 8 the 2D screen view.
+constexpr u32 kViewEntries = 13;
+constexpr u32 kViewFirst = 144;
+constexpr u32 kViewStride = 176;
+
+// Logic steps come about 30.5 times a second, so at 120 fps most last 4 drawn frames and some 3 (at
+// 144 fps: 4 or 5). Blending each step over the frames it happened to get moves the picture
+// unevenly, so the camera and the players share one clock fitted to the steps, and each drawn frame
+// shows the game as it was a fixed delay ago (a step and a bit): every frame then moves the same
+// share of a step, and the camera and the players stay in step with each other.
+struct FrameClock {
+  double now = 0, dt = 1.0 / 120;
+};
+FrameClock g_frame;
+
+double FrameNow() {
+  const double t = NowSeconds();
+  return (g_frame.now > 0 && t - g_frame.now < 0.05) ? g_frame.now : t;
+}
+
+struct StepClock {
+  double t = 0;             // fitted time of the newest logic step
+  double period = 1.0 / 30;
+  double last_seen = -1;
+  bool have = false;
+  // A stream that changes once per logic step reports it; another stream seeing the same step a
+  // frame later gets the same time.
+  double OnStep(double now) {
+    if (have && now - last_seen < 0.5 * period) return t;
+    if (have) {
+      const double n = std::max(1.0, std::round((now - t) / period));
+      const double pred = t + n * period;
+      const double err = now - pred;
+      if (n <= 8 && std::fabs(err) < 0.45 * period) {
+        t = pred + 0.1 * err;
+        period = std::clamp(period + 0.01 * err / n, 1.0 / 45, 1.0 / 20);
+      } else {
+        t = now;
+      }
+    } else {
+      t = now;
+      have = true;
+    }
+    last_seen = now;
+    return t;
+  }
+  double Delay() const { return period + 1.25 * g_frame.dt; }
+};
+StepClock g_steps;
+
+// The last three logic values of one stream. cut: the value starts a new shot, so nothing is
+// blended into it from the value before.
+template <class V>
+struct StepHistory {
+  V v[3];
+  double t[3] = {0, 0, 0};
+  bool cut[3] = {false, false, false};
+  int n = 0;
+  void Reset(const V& x, double when) {
+    v[0] = x;
+    t[0] = when;
+    cut[0] = false;
+    n = 1;
+  }
+  void Push(const V& x, double when, bool c) {
+    if (n == 3) {
+      std::swap(v[0], v[1]);
+      std::swap(v[1], v[2]);
+      t[0] = t[1], t[1] = t[2];
+      cut[0] = cut[1], cut[1] = cut[2];
+      n = 2;
+    }
+    v[n] = x;
+    t[n] = when;
+    cut[n] = c;
+    ++n;
+  }
+  // A value that stopped changing held until the step before this one.
+  void PushStep(const V& x, double when, bool c, double period) {
+    if (n > 0 && t[n - 1] < when - 1.5 * period) {
+      V held = v[n - 1];
+      Push(held, when - period, false);
+    }
+    Push(x, when, c);
+  }
+  const V& Newest() const { return v[n - 1]; }
+  // The two values to show at time r and how far between them.
+  void Pick(double r, int& a, int& b, float& f) const {
+    a = b = n - 1;
+    f = 0.f;
+    if (r <= t[0]) {
+      a = b = 0;
+      return;
+    }
+    for (int i = 1; i < n; ++i) {
+      if (r < t[i]) {
+        a = i - 1;
+        b = cut[i] ? i - 1 : i;
+        const double span = t[i] - t[i - 1];
+        f = (b == a || span <= 1e-6) ? 0.f : static_cast<float>((r - t[i - 1]) / span);
+        return;
+      }
+    }
+  }
+};
+
+struct ViewSnap {
+  float m[kViewEntries][2][16];
+  float f[kViewEntries][4];
+};
+
+struct ViewSmoothState {
+  StepHistory<ViewSnap> hist;
+  bool per_frame = true;
+  double t_change = 0;
+};
+ViewSmoothState g_view;
+
+void ReadViewSnap(const uint8_t* src, ViewSnap& v) {
+  for (u32 e = 0; e < kViewEntries; ++e) {
+    const uint8_t* p = src + kViewFirst + e * kViewStride;
+    for (int k = 0; k < 2; ++k)
+      for (int i = 0; i < 16; ++i) v.m[e][k][i] = LoadF(p + 16 + k * 64 + i * 4);
+    for (int i = 0; i < 4; ++i) v.f[e][i] = LoadF(p + 144 + i * 4);
+  }
+}
+
+// A camera cut: the main camera (entry 0) turns more than 12 degrees, moves more than 4 units or
+// changes its field of view or clip planes by more than a quarter in one logic step.
+const char* ViewCutReason(const ViewSnap& a, const ViewSnap& b) {
+  const float* ma = a.m[0][0];
+  const float* mb = b.m[0][0];
+  for (int i = 0; i < 16; ++i)
+    if (!std::isfinite(ma[i]) || !std::isfinite(mb[i])) return "not finite";
+  if (!RigidRows(ma) || !RigidRows(mb)) return "not rigid";
+  if (RotationStepDeg(ma, mb) > 12.f) return "turn";
+  const float dx = mb[12] - ma[12], dy = mb[13] - ma[13], dz = mb[14] - ma[14];
+  if (dx * dx + dy * dy + dz * dz > 16.f) return "move";
+  for (int i = 0; i < 4; ++i) {
+    const float fa = a.f[0][i], fb = b.f[0][i];
+    if (!std::isfinite(fa) || !std::isfinite(fb)) return "not finite";
+    if (std::fabs(fb - fa) > 0.25f * std::max(std::fabs(fa), std::fabs(fb)) + 1e-6f) return "lens";
+  }
+  return nullptr;
+}
+
+void SmoothViewList(uint8_t* base, u32 src_addr) {
+  auto& s = g_view;
+  if (src_addr < 0x40000000u) return;
+  uint8_t* src = base + src_addr;
+  const double now = FrameNow();
+  ViewSnap raw;
+  ReadViewSnap(src, raw);
+  if (s.hist.n == 0) {
+    s.hist.Reset(raw, now);
+    s.t_change = now;
+    return;
+  }
+  if (std::memcmp(&raw, &s.hist.Newest(), sizeof(raw)) != 0) {
+    s.per_frame = now - s.t_change < g_frame.dt * 1.5;
+    s.t_change = now;
+    if (s.per_frame)
+      s.hist.Reset(raw, now);
+    else
+      s.hist.PushStep(raw, g_steps.OnStep(now), ViewCutReason(s.hist.Newest(), raw) != nullptr, g_steps.period);
+  }
+  if (!nhllegacy::GetSettings().smooth_cutscene_camera.Get() || s.per_frame) return;
+  int ia, ib;
+  float tf;
+  s.hist.Pick(now - g_steps.Delay(), ia, ib, tf);
+  if (ia == ib && ia == s.hist.n - 1) return;
+  const ViewSnap& va = s.hist.v[ia];
+  const ViewSnap& vb = s.hist.v[ib];
+  float out[16];
+  for (u32 e = 0; e < kViewEntries; ++e) {
+    uint8_t* p = src + kViewFirst + e * kViewStride;
+    for (int k = 0; k < 2; ++k) {
+      const float* ma = va.m[e][k];
+      const float* mb = vb.m[e][k];
+      bool finite = true;
+      for (int i = 0; i < 16; ++i) finite = finite && std::isfinite(ma[i]) && std::isfinite(mb[i]);
+      if (!finite) continue;
+      if (ia == ib || std::memcmp(ma, mb, sizeof(out)) == 0)
+        std::memcpy(out, ma, sizeof(out));
+      else
+        BlendMatrix(ma, mb, tf, out);
+      if (std::memcmp(out, raw.m[e][k], sizeof(out)) == 0) continue;
+      for (int i = 0; i < 16; ++i) StoreF(p + 16 + k * 64 + i * 4, out[i]);
+    }
+    for (int i = 0; i < 4; ++i) {
+      const float f = va.f[e][i] + (vb.f[e][i] - va.f[e][i]) * tf;
+      if (f != raw.f[e][i]) StoreF(p + 144 + i * 4, f);
+    }
+  }
+}
+
+// Player skeletons in cutscenes. Logic poses each player 30 times a second, into one of two
+// buffers that take turns; once per drawn frame sub_833676B8 copies each of 44 entries' newest pose
+// (type 2 at +12: 174 world-space 4x4 bone matrices, 11136 bytes, from the pointer at +112) into
+// the render thread's own buffer at [obj+17332] + i * 11136. With the camera blended (above) and
+// the players still stepping, a player the camera follows wobbles on screen, so each render copy
+// is blended the same way as the camera, one logic step behind. In live play the poses change every
+// drawn frame and pass through untouched.
+constexpr u32 kPoseEntries = 44;
+constexpr u32 kPoseDescFirst = 10256;
+constexpr u32 kPoseDescStride = 144;
+constexpr u32 kPoseBufPtr = 17332;
+constexpr u32 kBones = 174;
+constexpr u32 kPoseBytes = kBones * 64;
+
+struct PoseSlot {
+  std::vector<uint8_t> raw;
+  StepHistory<std::vector<float>> hist;
+  double t_change = 0;
+  bool have = false, per_frame = true;
+};
+
+struct PoseState {
+  std::array<PoseSlot, kPoseEntries> slots;
+};
+PoseState g_pose;
+
+u32 LoadU32(const uint8_t* p) {
+  return (u32(p[0]) << 24) | (u32(p[1]) << 16) | (u32(p[2]) << 8) | u32(p[3]);
+}
+
+void ReadPose(const uint8_t* p, std::vector<float>& out) {
+  out.resize(kBones * 16);
+  for (u32 i = 0; i < kBones * 16; ++i) out[i] = LoadF(p + i * 4);
+}
+
+bool PoseCut(const std::vector<float>& a, const std::vector<float>& b) {
+  for (u32 i = 0; i < kBones * 16; ++i)
+    if (!std::isfinite(a[i]) || !std::isfinite(b[i])) return true;
+  const float dx = b[12] - a[12], dy = b[13] - a[13], dz = b[14] - a[14];
+  return dx * dx + dy * dy + dz * dz > 16.f;
+}
+
+void SmoothPoses(uint8_t* base, u32 obj) {
+  auto& s = g_pose;
+  const double now = FrameNow();
+  const bool on = nhllegacy::GetSettings().smooth_cutscene_camera.Get();
+  const u32 buf = LoadU32(base + obj + kPoseBufPtr);
+  std::vector<float> pose;
+  for (u32 i = 0; i < kPoseEntries; ++i) {
+    PoseSlot& sl = s.slots[i];
+    const uint8_t* desc = base + obj + kPoseDescFirst + i * kPoseDescStride;
+    const u32 dst = buf + i * kPoseBytes;
+    if (!buf || LoadU32(desc + 12) != 2 || LoadU32(desc + 128) != dst || dst < 0x40000000u || dst >= 0xE0000000u) {
+      sl.have = false;
+      continue;
+    }
+    uint8_t* p = base + dst;
+    if (!sl.have) {
+      sl.raw.assign(p, p + kPoseBytes);
+      ReadPose(p, pose);
+      sl.hist.Reset(pose, now);
+      sl.t_change = now;
+      sl.have = true;
+      sl.per_frame = true;
+      continue;
+    }
+    if (std::memcmp(sl.raw.data(), p, kPoseBytes) != 0) {
+      sl.per_frame = now - sl.t_change < g_frame.dt * 1.5;
+      sl.t_change = now;
+      sl.raw.assign(p, p + kPoseBytes);
+      ReadPose(p, pose);
+      if (sl.per_frame)
+        sl.hist.Reset(pose, now);
+      else
+        sl.hist.PushStep(pose, g_steps.OnStep(now), PoseCut(sl.hist.Newest(), pose), g_steps.period);
+    }
+    if (!on || sl.per_frame) continue;
+    int ia, ib;
+    float tf;
+    sl.hist.Pick(now - g_steps.Delay(), ia, ib, tf);
+    if (ia == ib && ia == sl.hist.n - 1) continue;
+    const std::vector<float>& va = sl.hist.v[ia];
+    const std::vector<float>& vb = sl.hist.v[ib];
+    float m[16];
+    for (u32 k = 0; k < kBones; ++k) {
+      if (ia == ib)
+        std::memcpy(m, &va[k * 16], sizeof(m));
+      else
+        BlendMatrix(&va[k * 16], &vb[k * 16], tf, m);
+      for (int e = 0; e < 16; ++e) StoreF(p + k * 64 + e * 4, m[e]);
+    }
+  }
+}
+
+}  // namespace
+
+REX_HOOK_RAW(sub_833676B8) {
+  const u32 obj = ctx.r3.u32;
+  __imp__sub_833676B8(ctx, base);
+  SmoothPoses(base, obj);
+}
+
+REX_HOOK_RAW(sub_8267F778) {
+  SmoothViewList(base, ctx.r4.u32);
+  __imp__sub_8267F778(ctx, base);
+}
+
+// The start of each drawn frame: the time the cutscene smoothing shows the game at.
+REX_HOOK_RAW(sub_8361D068) {
+  {
+    const double t = NowSeconds();
+    const double dt = t - g_frame.now;
+    if (g_frame.now > 0 && dt > 0.001 && dt < 0.1) g_frame.dt += (dt - g_frame.dt) * 0.1;
+    g_frame.now = t;
+  }
+  __imp__sub_8361D068(ctx, base);
 }

@@ -68,15 +68,16 @@ The game now runs at 60 frames a second everywhere: in play, and also in replays
 menus, where the console drops to 30. Those still play at their normal speed, only smoother.
 Full-screen movies (the logos at boot, the team logos before a match) were made at 30: they now
 play at 60 too, with a new picture made between each two of the movie's own (Display >
-Movie smoothing; off plays them at 30, as made). A scene too heavy for your PC to keep at 60
-(the penalty-box close-up of two players is the heaviest we know) goes back to a steady 30 until
-it ends, which looks smoother than an uneven 40-55. Display > Menus and cutscenes has "Full, even
-if uneven" to turn that off, and "Half (as on the console)" if you prefer the original.
+Movie smoothing; off plays them at 30, as made). Display > Menus and cutscenes has "Half (as on
+the console)" if you prefer the original.
 
 120 frames a second (Display > Frame rate > 120) is new and needs a display at 120 Hz or more and
-a fast PC: live play then runs at 120, at the same speed. When your PC can't keep up, the game
-drops to 60 for a while and tries 120 again later (10 s, then 20, 40, 80). Full-screen movies
-stay at 60. Please tell us how it feels next to 60.
+a fast PC: play, replays, cutscenes and menus then run at 120, at the same speed. There is no
+drop to 60 any more: if your PC can't keep up in a heavy scene, the frame rate dips for that
+moment. Full-screen movies stay at 60. Please tell us how it feels next to 60.
+In cutscenes the game moves the camera and the players only about 30 times a second; the game
+draws them part way between those steps, so pans move on every frame (about 40 ms behind the
+game). To see them step as on the console, set smooth_cutscene_camera = false in nhllegacy.toml.
 A display rate that isn't a multiple of 60 can't show 60 frames evenly:
 - In fullscreen (the default), a 144 or 165 Hz display is switched to 120 Hz while the game runs,
   so each frame shows for exactly two refreshes. Your own rate comes back when the game closes.
@@ -98,6 +99,10 @@ PATCH-NOTES.txt lists what changed in this build and the ones before it.
   Battle for the Cup, Playoff Mode and Tournament Mode.
 - Online modes are not supported; they show a sign-in message and go back to the menu.
 - 60 frames a second in cutscenes, replays and menus (see Smoothness), and a new 120 option.
+- Fixed: 120 frames a second dropping to 60. The CPU and the graphics card were taking turns
+  instead of working at the same time; they now work side by side, and the graphics card does
+  about half the work it did for the same picture. The drop to 60 and the drop to 30 in heavy
+  scenes are gone.
 - EXIT GAME in the game's own main menu, and an Exit tab in the settings menu.
 - Fixed: menu sounds in the pause menu and on the team and jersey screens glitched. Every new
   sound first played a slice of an old one: our sound decoder told the game a buffer was full of

@@ -7,6 +7,11 @@
 #include <mutex>
 #include <thread>
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <rex/apu/audio_system.h>
 #include <rex/app/title_app.h>
 #include <rex/hid/input_system.h>
@@ -32,6 +37,14 @@ void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input);
 void UninstallSettingsMenu();
 void ShowSplash(rex::ui::IUISystem& ui);  // nhllegacy_bootart.cpp, --nhllegacy.boot_art
 }
+
+// Developer: NHLLEGACY_PIX_CAPTURER names PIX's WinPixGpuCapturer.dll, loaded here before anything
+// makes a D3D12 device, so the autoplay route's pixcapture step can take GPU captures.
+static const bool g_pix_capturer = [] {
+  wchar_t path[MAX_PATH];
+  const DWORD n = GetEnvironmentVariableW(L"NHLLEGACY_PIX_CAPTURER", path, MAX_PATH);
+  return n > 0 && n < MAX_PATH && LoadLibraryW(path) != nullptr;
+}();
 
 class NhllegacyApp : public rex::app::TitleApp {
  public:

@@ -10,6 +10,47 @@ Changed
   Cancel), then closes the game. The pause menu in a match is the game's own again: its Exit
   quits the match to the main menu, as on the console.
 
+Test build 2026-12-14, evening
+------------------------------
+Fixed
+- Stuttery camera pans and players in cutscenes, such as the long-lens close-ups before a
+  faceoff. In cutscenes the game only moves the camera and the players about 30 times a second,
+  so at 120 a pan moved on every 4th frame. The game now draws them part way between those steps,
+  so they move a little on every frame. Camera cuts stay instant, and live play is unchanged (it
+  already moves every frame). Cutscenes are now shown about 40 ms behind the game, which you
+  shouldn't be able to feel, as you don't control them.
+
+Please check
+- Cutscene pans and close-ups, before faceoffs and after goals and whistles, at 120 and at 60.
+  Anything that still steps, wobbles, or looks like a player sliding or lagging behind the
+  camera: note where it was and Share Logs. To compare with the old stepping, add
+  smooth_cutscene_camera = false under [nhllegacy] in nhllegacy.toml.
+
+Test build 2026-12-14
+---------------------
+Fixed
+- 120 frames a second dropping to 60. The CPU and the graphics card were taking turns instead
+  of working at the same time, which fits the 13% CPU and under 70% GPU in your report. They now
+  work side by side, and the drop to 60 is gone. On our RTX 4080 at 1440p render, live play,
+  menus, replays and cutscenes hold 120, and so does the penalty-box close-up after a fight (the
+  heaviest scene we know; it ran at about 50 on your PC).
+- Much less work for the graphics card for the same picture. Most of it went into copying the
+  console's video memory around, not into drawing the game. Our card went from about 67% busy in
+  live play to about 35%, which should leave room for 120 on an RTX 4070.
+- Less CPU work per frame too: the emulated graphics chip's thread uses about a third of a core
+  at 120 instead of half.
+
+Removed
+- The drop from 120 to 60 when the PC couldn't keep up, and the drop to a steady 30 in heavy
+  scenes. If your PC can't keep up now, the frame rate just dips for that moment. Display > Menus
+  and cutscenes is now Full rate or Half (as on the console).
+
+Please check
+- 120 fps at your usual settings, in live play and after a fight. If it dips, Share Logs right
+  after: the log records the frame rate every 5 s.
+- Anything that looks wrong or out of date in play: jerseys, helmets, gloves and pads, the ice,
+  the crowd, the scoreboard. The game now re-sends far less to the graphics card each frame.
+
 Test build 2026-12-13, night
 ----------------------------
 Fixed

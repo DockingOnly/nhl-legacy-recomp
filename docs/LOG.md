@@ -1408,6 +1408,322 @@ the Moments Live summary in the other two, as before. Restart prompt: A relaunch
 arguments. The game started with a missing game folder shows its message and closes cleanly; the
 crash seen at that exit happened only with RenderDoc attached.
 
+## 2026-12-13 late: 120 fps everywhere, no fallback
+
+Three test builds missed on 120 fps: the tester saw 13% CPU and under 70% GPU while live play
+dropped to 60. Taken alone this time. The fallbacks are gone, and the GPU work stops waiting on
+itself. All numbers: RTX 4080 + 9800X3D, `bench-match`, windowed, fallbacks off.
+
+**Where the time went.** cdb stack samples with the vblank uncapped (`--gpu.vblank_rate=240`,
+about 125 fps): the render thread waited for the GPU 74-83% of the time. The GPU Commands thread
+ran at 49-67% of a core, about half of that in the `WAIT_REG_MEM` after each swap (the flip word
+at physical `0x1D2DC004`, wait for 0), sleeping in millisecond steps. The read pointer went back
+to the ring once per batch, so the render thread (`sub_827EDAB0`, waiting for ring space) saw
+progress late.
+
+**1. Command processor (SDK patch 0005).** It writes the read pointer back after each packet. A
+`WAIT_REG_MEM` sleeps on an event that the vblank or a new write pointer sets, with microsecond
+timing (`threading::WaitFor`). Uncapped: 124.9 to 132.8 fps.
+
+**2. Flip queue (`nhllegacy.flip_queue`, on).** The trailing flip wait of each blocking swap
+becomes a NOP, and the same wait goes in front of the next swap. The command processor builds
+frame N+1 while N waits for its flip (comment in `nhllegacy_hooks.cpp`). Uncapped: flat 138 fps
+(likely a driver frame cap on this PC: it holds with vsync off too); median frame 7.2 ms, was 8.2.
+
+**3. Resolve readback ring (patch 0005).** Fence waits counted by cause (`cp_wait_log`) at 120,
+2x: 45-51% of the command processor's time waited on host GPU fences, all for resolve readback.
+`fast` waited for the previous frame's copy, so the CPU and the GPU took turns. Now each range
+keeps 4 copies, and the newest finished one is read without waiting. Readback fence waits: 0.
+Average 104.2 to 117.7 fps.
+
+**4. Shared memory upload read-ahead (`gpu.xenos.shared_memory_read_ahead`, patch 0005).** At 2x
+the host GPU was 96-98% busy in the slow scenes (nvidia-smi, and GPU timestamps by kind of work:
+`gpu.xenos.gpu_time_log`). PIX can't read timing counters without admin rights, so the SDK logs
+its own. About 8.2 ms of GPU per frame at 2x and 5.3 ms at 1x. Draws (about 2.2 ms), index
+conversion (0.6 ms) and uploads (0.5 ms) cost the same at both scales: overhead, not pixels.
+Counting barriers showed the shared memory buffer changed state about 560 times a frame. Every
+upload (about 600 a frame) switches it to copy destination and back, and each switch stops the
+GPU pipeline. Now an upload also takes every page that draws used this frame or the last and the
+CPU has written since. Write watches keep it correct: a page written again is uploaded again when
+requested. A/B live in one match at 2x: uploads per frame 600 to about 30; GPU busy 92-95% to
+73-78%; draws 2.5 to 1.2 ms a frame, index conversion 0.45 ms to about 0. The GPU Commands thread
+stays at about 52% of a core both ways. About 1.75x as many pages are copied; that doesn't show.
+
+**Results (fallbacks off).**
+- 2x, all four fixes: 119.9 fps average over the live match, slowest 5 s 118.8, no fence waits;
+  menus and the match intro at 120 too (one 112 at a menu-to-load change).
+- 1x before read-ahead: flat 120.0 (slowest 119.9) with the GPU 63-68% busy.
+
+**Fallbacks removed.** `frame_rate_fallback` (live play to 60 for 10-80 s) and
+`force_60fps_fallback` (half rate until a heavy 30 fps scene ends) are gone, with the menu's
+"Full, even if uneven" choice. A config file that still sets them gets an unknown-setting warning
+and nothing else.
+
+**Tools.** autoplay `pixcapture <name>` takes a PIX GPU capture when `NHLLEGACY_PIX_CAPTURER`
+names `WinPixGpuCapturer.dll` (loaded before the device is made). Without admin rights PIX gives
+the event list but no timings. Frame at 2x in a match: 1287 indexed draws, 273 other draws, 41
+dispatches, 429 buffer copies, 520 barrier calls.
+
+**Regression on this build** (2026-12-14):
+- Smoke tests, at the default 60: boot and match pass (`captures/20261213-235036-smoke.md`).
+- All 11 offline modes at 120 fps and 2x render, each on a save copy, with the frame log: all
+  done, no warnings, no crash (`captures/modes-20261213-120fps.md`). Live play averaged
+  119.6-119.9 fps in every mode, slowest 5 s 114.9-118.2. One report outside play: Winter
+  Classic, 88 fps for 5 s as its loading screen gave way to the outdoor rink (3344 submissions and
+  41832 render-thread waits in that report, against about 1200 and 600), then 120 again.
+- `match-long` at 120 and 2x (`captures/20261214-010917-long120-2x`): 10 minutes of live play
+  with goals, celebrations, close-ups, an intermission and a penalty, 119.8 fps on average,
+  slowest 5 s 109.9 (just after the penalty, a scene change with one 121 ms frame), no crash.
+- The penalty-box close-up after a fight, with the new `scripts/routes/fight.txt` (a double tap of
+  Y at a face-off drops the gloves; no A after the intro, so the scenes play). Two runs at 120 and
+  2x (`captures/20261214-061254-fight-explore`, three fights; `captures/20261214-062143-fight120-2x`,
+  one): every 5 s report holding that scene came in at 106-115 fps (game frames median 9.2-9.5 ms
+  against 8.33), and 120 again right after it. No crash. With `--gpu.xenos.gpu_time_log`, the GPU
+  was busy 96% of the 10 s around the scene (live play 66-68%, menus 13-16%): the 4080 at 2x is
+  the limit there, not the CPU. Of those 9.6 s: resolves 3.0 s, render-target transfers 2.6 s,
+  draws 2.2 s, textures 0.9 s, uploads 0.6 s. In live play resolves and render targets are also
+  2.1 s each out of 6.7, more than the draws (1.3 s). The EDRAM emulation is most of the GPU's
+  work, and the place to cut for this scene on a 4070 at 1440p.
+
+## 2026-12-14: the GPU cost of emulating EDRAM (patch 0006)
+
+The penalty-box close-up held 106-115 fps at 120 and 2x, with the RTX 4080 96% busy. Finer GPU
+timestamps (`gpu_time_log` now splits render targets into dumps, transfers, clears and readback,
+with counts) put live play at 1200 frames per 10 s: transfers 2.07 s (44400 transfers, 59
+Gpixels, 246000 draws), readback 1.57 s (15600 readbacks, 36.5 GB: about 30 MB a frame to
+system memory), dumps 0.3 s, resolve copies 0.2 s. The old "resolves" figure was mostly readback,
+and "render targets" all transfers. The ROV path (`render_target_path=rov`) is worse: draws 4.5-5.8 s.
+
+**What the transfers were.** A traced frame (`gpu_frame_trace`) shows NHL clearing EDRAM with a
+full-screen rectangle at 4x MSAA (vertex shader 1E6883FCCDE1F688, depth and stencil ALWAYS and
+replaced, write mask FF) and then drawing at 2x or 1x. Each clear copied the whole range into the
+4x render target first, for the clear to overwrite (52-58% of the transfer work, weighting depth
+copies by their 9 draws: NVIDIA has no shader stencil reference, so a depth copy is 8 stencil-bit
+draws and 1). Of what was left, 81-82% copied out of a range such a clear had just set to one value.
+
+**Changes** (`patches/rexglue-sdk-0.13/0006-edram-transfers-readback-queue.patch`):
+1. `skip_overwritten_transfers`: before a rectangle draw the render target cache checks that it
+   writes every sample of a render target whatever it held (depth: test ALWAYS and written;
+   stencil ALWAYS, replace or zero, write mask FF, both faces; color: every channel, no blending;
+   no pixel kill, alpha test or alpha to coverage; not culled), and that the rectangle covers
+   the whole range: the vertex shader runs on the CPU (`DrawExtentEstimator::EstimateVertexBounds`)
+   for its bounds, clipped by the viewport and scissors. Then the ownership changes without a copy.
+2. `forward_depth_clears`: for such a depth clear the value is known: one Z for every vertex,
+   through the host viewport (`GetHostViewport`), unorm24 depth, the stencil reference (or 0).
+   The cache remembers the range until the render target is drawn to or resolve-cleared; a
+   transfer out of it is marked, and the D3D12 transfer pass clears the destination to the value
+   (`ClearDepthStencilView` on the transfer's rectangles) instead of drawing 9 times.
+3. `readback_copy_queue`: a readback the CPU gets a frame late downscales into a 128 MB ring in
+   video memory; after the submission a copy queue waits for it on the GPU and copies to the
+   readback buffers, beside the next frame. The drawing queue waits for the copy queue only to
+   reuse ring space still being copied. Readbacks that wait for the GPU (new or after a gap) keep
+   the drawing queue's copy. Same build with it off (`captures/20261214-080111-fight-nocopyq`):
+   live 56-57% busy, heavy scenes dropping to 113 fps; on: 50% and 117. The copy engine slows the
+   drawing queue's uploads and transfers somewhat while it runs, but less than it takes away.
+
+Not kept: two upload read-ahead variants (only pages not yet requested this frame; then only pages
+the CPU wrote before the frame began). Neither cut the 11 MB a frame the read-ahead sends; the
+second made uploads slower. Uploads count more pages than the CPU invalidates, which needs its own
+look. The readback's own copy into guest memory invalidates nothing (counted, 0 pages).
+
+**Result** at 120 fps and 2x on the RTX 4080 (`captures/20261214-082837-fight-final`, and the
+penalty box in `captures/20261214-080715-fight-depthfwd`), GPU busy per 10 s:
+
+| | Before | Transfer skip | + copy queue | + depth forwarding |
+|---|---|---|---|---|
+| Live play | 66-68% | 56-58% | 50-51% | 40-42% |
+| Heaviest 10 s | 96% | 84-88% | 79-80% | 67-74% |
+| Penalty box fps | 106-115 | | 117-118 | 119.5-120 |
+
+Live play per 10 s now: draws 1.4-1.5 s, textures 0.7, uploads 0.7, transfers 0.31, dumps 0.3,
+resolves 0.2, readback 0.15. Every 5 s report of the final run's match held 120.0. Shots match the
+earlier runs (equipment colours, ice, crowd, the penalty-box split screen).
+
+**Regression on this build** (2026-12-14, full SDK install, Release and RelWithDebInfo):
+- Smoke tests at the default 60: boot and match pass (`captures/20261214-083433-smoke.md`).
+- All 11 offline modes at 120 fps and 2x render on save copies, with the frame log
+  (`captures/mode-20261214-084041.md`): all done, no warnings, no crash. Every mode averaged
+  119.8-119.9 fps over its reports above 100, slowest 5 s 114.8-117.1, except Winter Classic's
+  loading screen giving way to the outdoor rink: 97 fps for 5 s (was 88 on the last build), then 120.
+- Live-play shots from every mode (two each) look right: team colours on jerseys and helmets,
+  ice markings and logos, boards, crowd, the NHL 94 rink, the Winter Classic rink.
+
+## 2026-12-14 (later): CPU and GPU overhead pass (patch 0007, page state off)
+
+Asked for one more long pass at frame times and overhead, CPU and GPU. Everything at 120 fps and 2x
+render on the RTX 4080 / Ryzen 7 9800X3D, fight route unless named.
+
+**Where the CPU went.** The game's sampler gained `sample_threads` (sample only threads whose name
+contains one of a comma list, then every 1 ms) and `sample_host` (per thread, the hottest host
+functions, self and inclusive, by module!symbol). The command processor thread ("GPU Commands")
+used 47-58% of a core in live play and waited for the guest about half the time
+(`captures/20261214-100403-prof-cpu`). The rest: the resolve readback's copy into guest memory
+about 14-16% of its samples (memcpy of about 30 MB a frame), the driver recording and replaying
+command lists 13-20%, uploads 7-10%, texture binding 8%. The game's own threads mostly run guest
+code or wait.
+
+**Does the CPU read the readbacks?** A diagnostic made each readback's pages no-access in the
+guest's three physical views after the copy and logged which ranges the CPU then touched
+(`captures/20261214-101502-readwatch`). In a match, 15 ranges are resolved and read back every
+frame (render targets of 240 KB to 3.7 MB) and the CPU never reads or writes any of them. Ranges
+resolved once at match load (equipment colours) are read by the game once per fill. The diagnostic
+itself made the game unstable: two runs ended about 230 s in, one with the device removed
+(`INVALID_CALL` at submission) and one with an access violation in the driver during a command list
+replay (debug layer on, no errors reported). A control run with a 22 ms busy-wait in every swap ran
+412 s without a crash (`captures/20261214-102636-stall-control`), so it was the page protection
+interfering, not a low frame rate. The diagnostic and the stall were removed; a lazy readback that
+waits for a CPU access was not pursued.
+
+**Patch 0007:**
+- `readback_copy_thread` (on): readbacks the CPU gets a frame late are copied into guest memory by a
+  "GPU Readback Copy" thread, in order. A readback slot isn't rewritten or freed until its copy is
+  done, and a readback the CPU needs at once waits for the queued copies first. The GPU thread's
+  waiting went from 49% to 60-61% of its samples and its memcpy from 16% to 6%
+  (`captures/20261214-103512-prof-cp2`).
+- `readback_steady_interval_ms` (30): a range resolved every frame is read back at most once in that
+  time; guest memory keeps the last copy in between. Readbacks fell from about 15,600 to 3,900 per
+  10 s (about 30 MB to 7.6 MB a frame); one-off resolves are read back every time.
+- The texture cache remembers each key's guest extents for the scaled-resolve check instead of
+  working out the guest layout at every texture bind.
+- `gpu_time_log` diagnostics: texture loads by address (with barrier, load and copy GPU time),
+  D3D12 commands replayed by kind, CPU-written pages that were valid and pages uploaded while valid.
+  With `gpu.d3d12.debug`, the debug layer's warnings and errors are logged as they happen.
+
+**Uploads: the page state reset.** Uploads sent about 4.5 million pages per 10 s (0.86 million
+requested, 3.6 million read ahead) while the CPU invalidated only 1.43 million valid pages, and no
+page was uploaded while still valid (`captures/20261214-105813-fight-upl`). The SDK's
+`clear_memory_page_state`, on by default (upstream Xenia has it off), resets every page the GPU
+didn't write to "not valid" at each frame end, so everything the CPU ever wrote was uploaded again
+the next time it was used. CPU writes through all three physical views (0xA0000000, 0xC0000000,
+0xE0000000) are watched by page protection, so the GPU copy stays current without the reset. The
+game now sets it off as a title default (`src/nhllegacy_settings.cpp`). With it off
+(`captures/20261214-110452-fight-nopagereset`): about 1 million pages per 10 s, upload GPU time
+560-600 ms per 10 s down to 54-83, live play 31-34% GPU busy (was 35-36%), and the GPU thread
+from 37-41% to 24-27% of a core. Shots match (menus, lineups, faceoff, fight bars, crowd, boards).
+
+**Looked at and left:**
+- Texture loads: about 1,900 a second, nearly all render targets the game resolves and samples
+  again every frame (a 640x360 target about 3 times a frame, 1280x720 targets twice). Their GPU time
+  is about 0.14 ms a frame for the load and 0.14 for the copy into the texture.
+- Command replay: about 10,400 commands a frame (1,050 indexed and 400 other draws, 3.3 root
+  constant buffer views per draw). The 3,000 timestamp queries a frame in those runs are
+  `gpu_time_log`'s own.
+- `NtSetTimerEx` showed as 2-7% of the GPU thread's samples. Measured on its own, setting and
+  cancelling the high-resolution timer costs 0.4 us; the samples come from the sampler waking on the
+  same clock tick as the thread's wait.
+- The game's main thread spends about 10% of a core reading the time base in its own wait loop
+  (under `sub_82FEC758` and `sub_8289FF38`). A cheaper clock would only make it spin faster.
+
+**Result**, same build, all diagnostics off, before = page reset on, copy thread off, interval 0
+(`captures/20261214-112028-ab-before` and `captures/20261214-112600-ab-after`):
+
+| Live play, per 5 s | Before | After |
+|---|---|---|
+| GPU thread | 47-58% of a core | 25-32% |
+| All threads | 118-150% | 98-137% |
+| Game frames | 120.0, p99 9.0-9.2 ms | 120.0, p99 9.0-9.2 ms |
+
+Frame times don't change: at 120 the game is paced by the emulated vblank and waits for it with the
+GPU thread idle most of the frame. The cut is headroom for slower CPUs and GPUs.
+
+**Regression**, install build (Release and RelWithDebInfo), 120 fps and 2x render:
+- Smoke tests pass (`captures/20261214-113201-smoke.md`).
+- All 11 offline modes finish on save copies with no warnings or crashes
+  (`captures/mode-20261214-113808.md`). Live play from the load on averages 119.6-119.9, slowest
+  5 s 114.4-118.2; the same measure on the patch 0006 regression gave 118.2-119.9, slowest 97.0-118.2.
+  Winter Classic's loading-screen dip is now 114 for 5 s (was 97). The GPU thread uses 29-37% of a
+  core in live play (was 48-52% in the 0006 regression).
+- Shots from every mode look right: menus, lineups, rinks, jerseys, logos, crowd and the sim
+  screens. NHL 94 mode's blue ice is the same on the 0006 build.
+- Fight route (`captures/20261214-125039-fight-0007`): every 5 s report 118-120, no crash, but the
+  opening faceoff dropped before the Y taps and no fight came up. The penalty-box scene on this
+  code is from `captures/20261214-112600-ab-after` (two fights, penalty box and split screen at
+  120.0). One shot there is a plain off-white frame (234-235); the same frame shows in shots from
+  12-10, 12-11 and 12-12, so it is one of the game's own transitions.
+
+## 2026-12-14 (evening): smooth cutscene cameras and players
+
+Tester's first notes on the 12-14 build: long-lens cinematic shots feel stuttery, and their camera
+pans look like they need smoothing.
+
+**Cause.** In live play the camera and the four skeletons nearest the play are worked out on the
+render thread for every drawn frame. In cutscenes both come from game logic, which steps about 30.8
+times a second (32.5 ms). At 120 fps a pan therefore moved on every 4th drawn frame, sometimes the
+3rd, about 12.6 px at a time in the pre-game close-ups (`captures/20261214-160851-cine-smooth2`), and
+the players animate at the same rate.
+
+**Finding where to blend.** `nhllegacy.matscan` (since removed) scanned guest memory for rotation
+matrices and logged which changed on which of 16 drawn frames. Data breakpoints in cdb on the camera
+ones showed the render thread writing them from a view list:
+`sub_8361CAE8` -> `sub_83669BA0` builds 2,864 bytes on the stack, and `sub_8267F778` (reached only
+through vtables) copies it into the renderer at `+336` via `sub_8267F7C8`. The list has 13 entries
+of 176 bytes from `+144`: camera 4x4 at `+16` (rigid), projection 4x4 at `+80`, four floats at `+144`
+(field of view, 0, near, far; long-lens shots have a field of view near 0.04). In the pre-game,
+entry 0 is the main camera, 1-3 are mirrored reflection views and 8 is the 2D screen. The shader
+constants (`sub_8361C390` -> ... -> `sub_82E29CB0`) derive from that list, so blending the
+list reaches every camera consumer. `sub_83618470` is the 2D/UI camera.
+
+Players: `sub_833676B8` (from `sub_83367988`, in the render frame `sub_8361D068`) copies each of 44
+entries' newest pose, once per drawn frame, from the logic buffer (pointer at `+112` of its
+144-byte descriptor at `obj+3120`, type 2 at `+12`) into the render thread's own buffer at
+`[obj+17332] + i * 11136`. That's 174 world-space 4x4 bone matrices, in feet. Logic writes two
+buffers in turn. Live play doesn't call it; its skeletons go through `sub_8335C030` every frame.
+
+**Fix** (`--nhllegacy.smooth_cutscene_camera`, on by default; `nhllegacy_hooks.cpp`):
+- The view list is blended in `sub_8267F778`'s source before the copy: rotations by quaternion,
+  everything else linearly. Each pose is blended in place in the render thread's copy.
+- **Camera alone made it worse.** The background panned on every frame, but the player the camera
+  tracks moved -6, -6, -6, +20 px (`captures/20261214-164332-cine-smooth6`, c05). With the poses
+  blended too, the player holds still on screen.
+- **Blending each step over the frames it happened to get was still uneven.** Steps last 4 drawn
+  frames, but every ~0.6 s only 3 (at 144 fps: 4 or 5), and that frame jumped about twice as far.
+- **Shared clock.** The camera and every pose now share one clock fitted to the logic steps (a
+  lightly filtered phase and period, 32.5 ms). Each frame shows the game as it was a step plus 1.25
+  frames ago, about 43 ms at 120. Each stream keeps its last three values.
+  - Every drawn frame moves the same share of a step (0.25-0.26 at 120), and the camera and the
+    players stay in step with each other.
+  - A camera cut (entry 0 turns more than 12 degrees, moves more than 4 units, or changes a lens
+    value by more than a quarter in one step) is shown as a cut at its own time. So is a player
+    who jumps more than 4 ft.
+  - A value that changes on every drawn frame (live play) passes through untouched.
+- **Snapshot padding.** The first clock build compared camera snapshots that had padding bytes, so
+  the camera looked changed on every frame and passed through. Fixed by dropping the unused byte
+  array that caused the padding.
+
+**Result** (`captures/20261214-174353-cine-final`, 120 fps, 1x, frames c05-000..039 and
+c06-000..039 kept):
+
+| Pre-game shot, motion per drawn frame | No blending | Camera only | Camera, players, shared clock |
+|---|---|---|---|
+| c05 #28 close-up, player | 12.6 px on every 4th frame | -6, -6, -6, +20 | 1-2 px every frame |
+| c06 goalie, net behind | stepped | 4-5 px, one 8 px double | 4-6 px every frame |
+
+- During the pre-game, 117-120 new frames reach the screen each second.
+- Game frames are 120/s with p99 9-10 ms. The single 25-43 ms frames there show up at the same
+  moments without any blending (`captures/20261214-135840-cine120`), so they're the game's own.
+- What's drawn in cutscenes is about 43 ms behind the game; before, it was 0-33 ms (stepping).
+
+**Diagnostics removed** after the investigation: `tick_log`, `matscan`, the 703 call counters,
+the scheduler, present-interval and scene-check loggers, the view-list dump and `dbghelp` in
+`nhllegacy_hooks.cpp`.
+
+**Regression** on the cleaned-up build (`captures/20261214-175144-smoke.md`,
+`captures/mode-20261214-175752.md`, `captures/mode-ltl-rerun.md`):
+- Smoke tests (boot, match at the default 60): pass.
+- All 11 offline modes at 120 fps and 2x render, on save copies: every route finished, no
+  warnings, no crashes. Shots from every mode look right (menus, team colours, ice, the cutscene
+  close-ups in Season, Moments Live and Winter Classic).
+- Average 119.4-119.9 fps per mode, slowest 5 s 111-117, as in the run before the smoothing,
+  except:
+  - Live the Life averaged 109.3 (slowest 62) in the first pass. From 18:20 to 18:29 (the end of
+    Create a Pro and all of Live the Life) the vblank timer thread itself jittered (p99 17-31 ms
+    instead of 8.6) and Present blocked 5-10 times longer, from the boot movies on, before any
+    cutscene ran, with the game under half a core: something else loaded the PC. Run again on its
+    own (`captures/20261214-191002-mode-live-the-life`): average 119.9, slowest 116.2, vblank p99
+    under 9 ms throughout.
+  - Playoffs' slowest 5 s (90.8) is one 1.2 s stall while the route saved the on-screen keyboard
+    shot (`05-keyboard`), an autoplay artifact.
+
 ## 2026-12-14 (night): boot art, a PC splash and new language select clouds
 
 The user's two images (`assets/boot/splash.webp`, `assets/boot/language-clouds.webp`) are now

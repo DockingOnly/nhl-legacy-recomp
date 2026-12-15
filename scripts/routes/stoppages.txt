@@ -1,0 +1,607 @@
+# Stoppage scenes (bench shots, penalty box) for their GPU cost: fight.txt's way in and its
+# Drop Gloves taps, so every stoppage's scenes play out, with a shot about every second (s001,
+# s002 ...). Run with --nhllegacy.frame_log=true --gpu.xenos.gpu_time_log=true
+# --gpu.xenos.gpu_time_log_ms=1000 and line the shots up with the 1 s GPU reports by time.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 02-lineups
+press start
+wait 6
+shot 03-after-start
+press a
+wait 3
+shot 04-faceoff
+press y 2
+shot s001
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s002
+wait 1.0
+shot s003
+press y 2
+shot s004
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s005
+wait 1.0
+shot s006
+press y 2
+shot s007
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s008
+wait 1.0
+shot s009
+press y 2
+shot s010
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s011
+wait 1.0
+shot s012
+press y 2
+shot s013
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s014
+wait 1.0
+shot s015
+press y 2
+shot s016
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s017
+wait 1.0
+shot s018
+press y 2
+shot s019
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s020
+wait 1.0
+shot s021
+press y 2
+shot s022
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s023
+wait 1.0
+shot s024
+press y 2
+shot s025
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s026
+wait 1.0
+shot s027
+press y 2
+shot s028
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s029
+wait 1.0
+shot s030
+press y 2
+shot s031
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s032
+wait 1.0
+shot s033
+press y 2
+shot s034
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s035
+wait 1.0
+shot s036
+press y 2
+shot s037
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s038
+wait 1.0
+shot s039
+press y 2
+shot s040
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s041
+wait 1.0
+shot s042
+press y 2
+shot s043
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s044
+wait 1.0
+shot s045
+press y 2
+shot s046
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s047
+wait 1.0
+shot s048
+press y 2
+shot s049
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s050
+wait 1.0
+shot s051
+press y 2
+shot s052
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s053
+wait 1.0
+shot s054
+press y 2
+shot s055
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s056
+wait 1.0
+shot s057
+press y 2
+shot s058
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s059
+wait 1.0
+shot s060
+press y 2
+shot s061
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s062
+wait 1.0
+shot s063
+press y 2
+shot s064
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s065
+wait 1.0
+shot s066
+press y 2
+shot s067
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s068
+wait 1.0
+shot s069
+press y 2
+shot s070
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s071
+wait 1.0
+shot s072
+press y 2
+shot s073
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s074
+wait 1.0
+shot s075
+press y 2
+shot s076
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s077
+wait 1.0
+shot s078
+press y 2
+shot s079
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s080
+wait 1.0
+shot s081
+press y 2
+shot s082
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s083
+wait 1.0
+shot s084
+press y 2
+shot s085
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s086
+wait 1.0
+shot s087
+press y 2
+shot s088
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s089
+wait 1.0
+shot s090
+press y 2
+shot s091
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s092
+wait 1.0
+shot s093
+press y 2
+shot s094
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s095
+wait 1.0
+shot s096
+press y 2
+shot s097
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s098
+wait 1.0
+shot s099
+press y 2
+shot s100
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s101
+wait 1.0
+shot s102
+press y 2
+shot s103
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s104
+wait 1.0
+shot s105
+press y 2
+shot s106
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s107
+wait 1.0
+shot s108
+press y 2
+shot s109
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s110
+wait 1.0
+shot s111
+press y 2
+shot s112
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s113
+wait 1.0
+shot s114
+press y 2
+shot s115
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s116
+wait 1.0
+shot s117
+press y 2
+shot s118
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s119
+wait 1.0
+shot s120
+press y 2
+shot s121
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s122
+wait 1.0
+shot s123
+press y 2
+shot s124
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s125
+wait 1.0
+shot s126
+press y 2
+shot s127
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s128
+wait 1.0
+shot s129
+press y 2
+shot s130
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s131
+wait 1.0
+shot s132
+press y 2
+shot s133
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s134
+wait 1.0
+shot s135
+press y 2
+shot s136
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s137
+wait 1.0
+shot s138
+press y 2
+shot s139
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s140
+wait 1.0
+shot s141
+press y 2
+shot s142
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s143
+wait 1.0
+shot s144
+press y 2
+shot s145
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s146
+wait 1.0
+shot s147
+press y 2
+shot s148
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s149
+wait 1.0
+shot s150
+press y 2
+shot s151
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s152
+wait 1.0
+shot s153
+press y 2
+shot s154
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s155
+wait 1.0
+shot s156
+press y 2
+shot s157
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s158
+wait 1.0
+shot s159
+press y 2
+shot s160
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s161
+wait 1.0
+shot s162
+press y 2
+shot s163
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s164
+wait 1.0
+shot s165
+press y 2
+shot s166
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s167
+wait 1.0
+shot s168
+press y 2
+shot s169
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s170
+wait 1.0
+shot s171
+press y 2
+shot s172
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s173
+wait 1.0
+shot s174
+press y 2
+shot s175
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s176
+wait 1.0
+shot s177
+press y 2
+shot s178
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s179
+wait 1.0
+shot s180
+press y 2
+shot s181
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s182
+wait 1.0
+shot s183
+press y 2
+shot s184
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s185
+wait 1.0
+shot s186
+press y 2
+shot s187
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s188
+wait 1.0
+shot s189
+press y 2
+shot s190
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s191
+wait 1.0
+shot s192
+press y 2
+shot s193
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s194
+wait 1.0
+shot s195
+press y 2
+shot s196
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s197
+wait 1.0
+shot s198
+press y 2
+shot s199
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s200
+wait 1.0
+shot s201
+press y 2
+shot s202
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s203
+wait 1.0
+shot s204
+press y 2
+shot s205
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s206
+wait 1.0
+shot s207
+press y 2
+shot s208
+hold rup 0.3
+hold rdown 0.3
+wait 0.4
+shot s209
+wait 1.0
+shot s210

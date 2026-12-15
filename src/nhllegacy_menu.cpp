@@ -236,19 +236,14 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   rows.push_back({s, "Frame rate",
                   "60 is the console's rate. 120 needs a display at 120 Hz or faster (in "
                   "fullscreen, Refresh rate Automatic switches a 144 or 165 Hz display to 120) and "
-                  "a fast PC. When the PC can't keep 120, the game runs at 60 for a while, then "
-                  "tries 120 again.",
+                  "a fast PC.",
                   {{"60", {{"nhllegacy.frame_rate", "60"}}},
                    {"120", {{"nhllegacy.frame_rate", "120"}}}}});
   rows.push_back({s, "Menus and cutscenes",
                   "The game shows menus, replays and cutscenes at half its frame rate, as on the "
                   "console. Full rate shows them at 60 (or 120) too: they play at the same "
-                  "speed, only smoother. A scene too heavy for that goes back to half rate until "
-                  "it ends, unless Full, even if uneven is chosen.",
-                  {{"Full rate",
-                    {{"nhllegacy.force_60fps", "true"}, {"nhllegacy.force_60fps_fallback", "true"}}},
-                   {"Full, even if uneven",
-                    {{"nhllegacy.force_60fps", "true"}, {"nhllegacy.force_60fps_fallback", "false"}}},
+                  "speed, only smoother.",
+                  {{"Full rate", {{"nhllegacy.force_60fps", "true"}}},
                    {"Half (as on the console)", {{"nhllegacy.force_60fps", "false"}}}}});
   rows.push_back({s, "Movie smoothing",
                   "The full-screen movies (the logos at start-up, the intro before a match) are "

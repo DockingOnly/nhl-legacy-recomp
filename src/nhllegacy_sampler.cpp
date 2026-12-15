@@ -7,6 +7,10 @@
 // again. Guest functions are host functions here, so a host unwind sees the guest call chain.
 //
 // Diagnostic only: suspending every thread 500 times a second slows the game a little.
+//
+// sample_threads limits it to threads by name (then 1000 a second); sample_host adds, per thread,
+// the host functions in any module (SDK, driver, Windows) with the most samples on top of the
+// stack (self) and anywhere on it (total).
 
 #include <windows.h>
 #include <dbghelp.h>
@@ -73,12 +77,58 @@ std::wstring ThreadName(HANDLE thread) {
   return out;
 }
 
+std::string ModuleOf(uintptr_t address) {
+  HMODULE module = nullptr;
+  if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCWSTR>(address), &module)) {
+    return "?";
+  }
+  wchar_t path[MAX_PATH] = {};
+  GetModuleFileNameW(module, path, MAX_PATH);
+  std::wstring w = path;
+  const size_t slash = w.find_last_of(L"\\/");
+  if (slash != std::wstring::npos) w = w.substr(slash + 1);
+  const size_t dot = w.find_last_of(L'.');
+  if (dot != std::wstring::npos) w = w.substr(0, dot);
+  return std::string(w.begin(), w.end());
+}
+
+std::vector<std::string> SplitFilter(const std::string& text) {
+  std::vector<std::string> parts;
+  size_t start = 0;
+  while (start <= text.size()) {
+    size_t comma = text.find(',', start);
+    if (comma == std::string::npos) comma = text.size();
+    if (comma > start) parts.push_back(text.substr(start, comma - start));
+    start = comma + 1;
+  }
+  return parts;
+}
+
 void Run(int seconds) {
   SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
   SymInitialize(GetCurrentProcess(), nullptr, TRUE);
   const Module exe = ExeModule();
   const DWORD self = GetCurrentThreadId();
   std::unordered_map<uintptr_t, std::string> names;
+  const std::vector<std::string> filter = SplitFilter(GetSettings().sample_threads.Get());
+  const bool host = GetSettings().sample_host.Get();
+  const auto interval = std::chrono::microseconds(filter.empty() ? 2000 : 1000);
+  // Per thread: host function start -> samples with it on top (self) and anywhere (total).
+  std::unordered_map<DWORD, std::unordered_map<uintptr_t, uint32_t>> host_self, host_total;
+  std::unordered_map<uintptr_t, std::string> host_names;
+  auto host_name = [&](uintptr_t start) -> const std::string& {
+    auto it = host_names.find(start);
+    if (it != host_names.end()) return it->second;
+    return host_names.emplace(start, ModuleOf(start) + "!" + SymbolName(start, names))
+        .first->second;
+  };
+  auto function_start = [](uintptr_t rip) {
+    DWORD64 image_base = 0;
+    PRUNTIME_FUNCTION function = RtlLookupFunctionEntry(rip, &image_base, nullptr);
+    return function ? static_cast<uintptr_t>(image_base + function->BeginAddress) : rip;
+  };
 
   // (thread id, waiting, f0, f1, f2) -> samples, where f* are exe-relative return addresses
   // resolved to function starts.
@@ -88,41 +138,61 @@ void Run(int seconds) {
   std::unordered_map<DWORD, uint32_t> thread_samples;
   auto window_start = std::chrono::steady_clock::now();
 
+  // The threads to sample, with open handles: listed again once a second (a snapshot of every
+  // thread on the system is too slow to take for each sample).
+  std::vector<std::pair<DWORD, HANDLE>> sampled;
+  auto listed = std::chrono::steady_clock::time_point{};
   for (;;) {
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-    THREADENTRY32 entry{sizeof(entry)};
-    std::vector<DWORD> ids;
-    if (Thread32First(snapshot, &entry)) {
-      do {
-        if (entry.th32OwnerProcessID == GetCurrentProcessId() && entry.th32ThreadID != self)
-          ids.push_back(entry.th32ThreadID);
-      } while (Thread32Next(snapshot, &entry));
-    }
-    CloseHandle(snapshot);
-
-    for (DWORD id : ids) {
-      HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT |
-                                     THREAD_QUERY_LIMITED_INFORMATION,
-                                 FALSE, id);
-      if (!thread) continue;
-      if (!thread_names.contains(id)) {
+    if (std::chrono::steady_clock::now() - listed >= std::chrono::seconds(1)) {
+      listed = std::chrono::steady_clock::now();
+      for (auto& [id, handle] : sampled) CloseHandle(handle);
+      sampled.clear();
+      HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+      THREADENTRY32 entry{sizeof(entry)};
+      std::vector<DWORD> ids;
+      if (Thread32First(snapshot, &entry)) {
+        do {
+          if (entry.th32OwnerProcessID == GetCurrentProcessId() && entry.th32ThreadID != self)
+            ids.push_back(entry.th32ThreadID);
+        } while (Thread32Next(snapshot, &entry));
+      }
+      CloseHandle(snapshot);
+      for (DWORD id : ids) {
+        HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT |
+                                       THREAD_QUERY_LIMITED_INFORMATION,
+                                   FALSE, id);
+        if (!thread) continue;
         const std::wstring w = ThreadName(thread);
         thread_names[id] = std::string(w.begin(), w.end());
+        const std::string& name = thread_names[id];
+        if (!filter.empty() &&
+            std::none_of(filter.begin(), filter.end(), [&](const std::string& part) {
+              return name.find(part) != std::string::npos;
+            })) {
+          CloseHandle(thread);
+          continue;
+        }
+        sampled.push_back({id, thread});
       }
+    }
+
+    for (auto [id, thread] : sampled) {
       if (SuspendThread(thread) == static_cast<DWORD>(-1)) {
-        CloseHandle(thread);
         continue;
       }
       CONTEXT context{};
       context.ContextFlags = CONTEXT_FULL;
       std::array<uintptr_t, 3> frames{};
-      size_t found = 0;
+      std::array<uintptr_t, 64> rips{};
+      size_t found = 0, depth_found = 0;
       bool waiting = false;
       if (GetThreadContext(thread, &context)) {
         waiting = !(context.Rip >= exe.start && context.Rip < exe.end);
-        for (int depth = 0; depth < 64 && context.Rip && found < frames.size(); ++depth) {
+        for (int depth = 0; depth < 64 && context.Rip && (host || found < frames.size());
+             ++depth) {
           const uintptr_t rip = context.Rip;
-          if (rip >= exe.start && rip < exe.end) {
+          rips[depth_found++] = rip;
+          if (rip >= exe.start && rip < exe.end && found < frames.size()) {
             DWORD64 image_base = 0;
             PRUNTIME_FUNCTION function = RtlLookupFunctionEntry(rip, &image_base, nullptr);
             const uintptr_t start = function ? image_base + function->BeginAddress : rip;
@@ -143,10 +213,22 @@ void Run(int seconds) {
         }
       }
       ResumeThread(thread);
-      CloseHandle(thread);
       if (found) {
         ++counts[{id, waiting, frames[0], frames[1], frames[2]}];
-        ++thread_samples[id];
+      }
+      if (found || (host && depth_found)) ++thread_samples[id];
+      if (host && depth_found) {
+        // Return addresses point after the call: step back one byte to stay in the caller.
+        std::array<uintptr_t, 64> starts{};
+        for (size_t i = 0; i < depth_found; ++i) {
+          starts[i] = function_start(i ? rips[i] - 1 : rips[i]);
+        }
+        ++host_self[id][starts[0]];
+        std::sort(starts.begin(), starts.begin() + depth_found);
+        auto& totals = host_total[id];
+        for (size_t i = 0; i < depth_found; ++i) {
+          if (!i || starts[i] != starts[i - 1]) ++totals[starts[i]];
+        }
       }
     }
 
@@ -171,11 +253,37 @@ void Run(int seconds) {
         REXLOG_INFO("nhllegacy: sampler: thread {:X} {} ({} samples){}", id, thread_names[id],
                     total, line);
       }
+      if (host) {
+        for (auto& [id, self_counts] : host_self) {
+          const uint32_t total = thread_samples[id];
+          if (total < 50) continue;
+          auto top = [&](const std::unordered_map<uintptr_t, uint32_t>& map, size_t n) {
+            // By name: functions without unwind data (leaves) come in as their addresses.
+            std::unordered_map<std::string, uint32_t> by_name;
+            for (const auto& [start, count] : map) by_name[host_name(start)] += count;
+            std::vector<std::pair<uint32_t, std::string>> list;
+            for (auto& [name, count] : by_name) list.push_back({count, name});
+            std::sort(list.rbegin(), list.rend());
+            std::string text;
+            for (size_t i = 0; i < std::min(list.size(), n); ++i) {
+              text += std::format("\n      {:5.1f}% {}", 100.0 * list[i].first / total,
+                                  list[i].second);
+            }
+            return text;
+          };
+          REXLOG_INFO("nhllegacy: sampler: host self, thread {:X} {} ({} samples){}", id,
+                      thread_names[id], total, top(self_counts, 30));
+          REXLOG_INFO("nhllegacy: sampler: host total, thread {:X} {} ({} samples){}", id,
+                      thread_names[id], total, top(host_total[id], 45));
+        }
+        host_self.clear();
+        host_total.clear();
+      }
       counts.clear();
       thread_samples.clear();
       window_start = std::chrono::steady_clock::now();
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    std::this_thread::sleep_for(interval);
   }
 }
 

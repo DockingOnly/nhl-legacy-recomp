@@ -18,6 +18,98 @@ reproduced here, needs a tester to confirm.
   `offlinepause.big`; `scripts/exitmenu-check.py` checks the new patch,
   `scripts/routes/exit-game.txt` runs it.
 
+## Test build 2026-12-14 evening (`NHLLegacyRecomp-test-20261214-1bb10a6c-dirty-b`)
+
+Built from the uncommitted tree on top of `1bb10a6` on `m2-correct`, with SDK patches 0001-0007.
+
+Answer to the tester's first notes on that build: long-lens cinematic shots feel stuttery, and their
+pans need smoothing.
+
+### Fixed
+- **Stuttery cutscene camera pans and players** (verified on the RTX 4080; tester to confirm).
+  In cutscenes the camera and the players come from game logic, which steps about 30.8 times a
+  second, so at 120 fps a pan moved on every 4th drawn frame (sometimes the 3rd) and players
+  animated at 30. The drawn picture now blends between the last two logic steps on one shared clock
+  (`--nhllegacy.smooth_cutscene_camera`, on by default; details in [LOG.md](LOG.md), 2026-12-14
+  evening):
+  - camera pans and players move the same share of a step on every drawn frame; the pre-game
+    close-up that moved 12.6 px on every 4th frame now moves 1-2 px on every frame;
+  - camera cuts and players that jump stay instant;
+  - live play, whose camera and nearest skeletons already change every frame, passes through
+    untouched;
+  - what's drawn in cutscenes is about 43 ms behind the game (was 0-33 ms).
+
+### Checked
+- Smoke tests: pass. All 11 offline modes at 120 fps and 2x render, on save copies: no warnings,
+  no crashes, shots right, 119.4-119.9 fps average and slowest 5 s 111-117, as before the
+  smoothing (Live the Life checked twice: the first pass ran while something else loaded the PC).
+
+### Still to check
+- Bench shots are still heavy (tester's second note): next.
+- The tester's logs from the 12-14 build.
+
+## Test build 2026-12-14 (`NHLLegacyRecomp-test-20261214-1bb10a6c-dirty`)
+
+Built from the uncommitted tree on top of `1bb10a6` on `m2-correct`, with SDK patches 0001-0007.
+
+Answer to "120 fps missed three times": the frame rate now holds by making the CPU and the GPU
+stop waiting on each other, not by dropping to 60.
+
+### Fixed
+- **120 fps dropping to 60, with 13% CPU and under 70% GPU** (verified on the RTX 4080; tester to
+  confirm). Four causes, all of them waits (details in [LOG.md](LOG.md), 2026-12-13 late):
+  - after each frame the emulated GPU sat idle until that frame reached the screen (flip queue);
+  - the CPU got resolve readbacks by waiting for the GPU's last copy (4-copy readback ring);
+  - every upload of CPU-written vertex data stopped the host GPU's pipeline, about 600 times a
+    frame (upload read-ahead: about 30 now);
+  - the command processor slept in millisecond steps and reported ring progress late.
+
+  At 120 fps and 2x render, the live match averages 119.9 fps, slowest 5 s 118.8 (was 104, slowest
+  82). The host GPU is about 75% busy instead of 95%.
+- **Heavy scenes below 120 at 2x render, such as the penalty box after a fight** (verified on the
+  RTX 4080; tester to confirm on the 4070). Most of the GPU's work was emulating the console's
+  render-target memory, not drawing the game (patch 0006, details in [LOG.md](LOG.md),
+  2026-12-14):
+  - full-screen clears no longer copy the old picture in first, only to overwrite it;
+  - after a depth clear, the next render target of another layout is cleared to the same value
+    instead of copied (1 clear instead of 9 draws);
+  - the 30 MB a frame of resolve readback goes to system memory on a copy queue, beside the
+    drawing.
+
+  The penalty box now holds 119.5-120 fps (was 106-115). The host GPU is 40-42% busy in live play
+  (was 66-68%) and at most 67-74% in the heaviest scenes (was 96%).
+- **Less CPU and GPU work per frame, for headroom on slower PCs** (verified on the RTX 4080 and
+  Ryzen 7 9800X3D; details in [LOG.md](LOG.md), 2026-12-14 later):
+  - the emulation re-uploaded everything the CPU had ever written to the GPU each frame
+    (`clear_memory_page_state`, an SDK default); the game turns it off, as CPU writes are watched
+    anyway: about a tenth of the upload work;
+  - resolve readbacks are copied into game memory on a thread of their own (patch 0007);
+  - a render target the game resolves every frame is read back at most every 30 ms (the game never
+    reads those with the CPU); one-off resolves such as equipment colours still are every time.
+
+  The emulated GPU's thread uses 25-32% of a core in live play (was 47-58%), all threads together
+  98-137% (was 118-150%). The host GPU is 31-34% busy in live play at 2x. Frame times are unchanged
+  (120.0, p99 9.0-9.2 ms): at 120 the game waits for the emulated vblank.
+
+### Removed
+- **The 120-to-60 fallback and the half-rate fallback for heavy cutscenes.** Display > Menus and
+  cutscenes is now Full rate or Half.
+
+### Checked
+- Smoke tests pass. All 11 offline modes reach play at 120 fps and 2x render and hold 115-120
+  there; 10 minutes of live play average 119.8 (slowest 5 s 110).
+- Again with patch 0006: smoke tests pass; all 11 modes at 120 and 2x average 119.8-119.9, slowest
+  5 s 114.8-117.1 (Winter Classic's loading screen 97 for 5 s, was 88); colours and rinks look
+  right in every mode. The fight route's match held 120.0 in every 5 s report.
+- Again with patch 0007 and the page reset off: smoke tests pass; all 11 modes at 120 and 2x
+  average 119.6-119.9, slowest 5 s 114.4-118.2 (Winter Classic's loading screen 114, was 97); the
+  GPU thread uses 29-37% of a core in live play (was 48-52%). Shots look right in every mode. The
+  fight route held 118-120 in every 5 s report, and two fights with the penalty box ran at 120.0.
+
+### Still to check
+- 120 at 1440p on the tester's RTX 4070, in live play and the penalty box (about 50 there before
+  these fixes). The heaviest scenes use 67-74% of the RTX 4080 at 2x render.
+
 ## Test build 2026-12-13 night (`...-543bff55-dirty-c`)
 
 Commit `ae730d1` on `m2-correct`; Dock UI `cbf1a67` on its branch

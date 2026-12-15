@@ -1,0 +1,212 @@
+# Fights, for the penalty-box close-up after a fight (two players side by side), the heaviest
+# scene seen in play. Play Now (match.txt's way in), one A after the lineups to skip the intro,
+# then no more A, so every stoppage's scenes play out. At a face-off the game offers "Drop
+# Gloves": a double tap of Y challenges the other center, and the AI has accepted each time seen
+# (2026-12-14: three fights in about two minutes). Right stick up and down throw punches once
+# gloves are off; in play they only deke. Each fight ends in two majors and the penalty-box scene,
+# and the next face-off brings another chance. Run with --nhllegacy.frame_log=true and read the
+# reports around the "fight" shots that show two players side by side.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 02-lineups
+press start
+wait 6
+shot 03-after-start
+press a
+wait 3
+shot 04-faceoff
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-01
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-02
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-03
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-04
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-05
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-06
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-07
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-08
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-09
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-10
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-11
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-12
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-13
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-14
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-15
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-16
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-17
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-18
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-19
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-20
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-21
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-22
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-23
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-24
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-25
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-26
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-27
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-28
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-29
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-30
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-31
+press y 2
+hold rup 0.3
+hold rdown 0.3
+wait 1.5
+shot 05-fight-32
+shots 06-after 10 3
