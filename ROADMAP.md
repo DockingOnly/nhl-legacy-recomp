@@ -155,7 +155,9 @@ timing, not just frame rate.
 in [docs/LOG.md](docs/LOG.md)). Final pass on the closing build: all eleven mode routes reach a
 match with 0 warnings, and both smoke tests pass (`captures/modes-20261215-m3close.md`). A tester's
 livestream stood in for the PresentMon check. Carried to M4: heavy stoppage cutscenes at 120 fps,
-the shadow banding, and frame rates past 120 (see M4).
+the shadow banding, and frame rates past 120 (see M4). Also left open, and added to M4 after the
+close (2026-12-15): shader stutter (async compiles, pipeline cache, pre-warm), lower input
+latency, the performance overlay, and VRR checked on real displays.
 - [x] Measure: `--nhllegacy.frame_log` logs the game's frames, the guest vblank, the presents,
       the refreshes each frame stayed on screen (DXGI frame statistics) and CPU per thread. On
       in the test package. Live play is 60 fps, and replays and cutscenes 30, by the game's
@@ -174,7 +176,8 @@ the shadow banding, and frame rates past 120 (see M4).
 - [x] Even pacing in fullscreen on 144/165 Hz displays: `--nhllegacy.refresh_rate=auto` runs
       them at 120 Hz, so every frame shows for exactly 2 refreshes (measured). It first watches
       the first 120 frames and leaves a VRR display (G-Sync/FreeSync) alone: frames on fixed
-      refreshes are told apart from frames the display waited for (VRR side not yet seen live).
+      refreshes are told apart from frames the display waited for. VRR side seen live by two
+      testers on 2026-12-15 (below); the fixes from their logs await a tester's run (M4).
 - [x] GPU readback without waiting (`readback_resolve=fast`): live play uncapped from 79 to
       128 fps on an RTX 4080, equipment colours unchanged. `scripts/routes/bench-match.txt` and
       `scripts/bench-summary.py` measure it.
@@ -341,8 +344,9 @@ the shadow banding, and frame rates past 120 (see M4).
         120 fps with `frame_log`, `gpu_time_log` and `read_log` on.
       - **First sight or every time?** Run the same route twice on one shader cache.
         - If the hitch goes away the second time, it's pipeline compiles or texture uploads on a
-          new shot. The fix is M3's unfinished shader-stutter item: async compiles, a persistent
-          pipeline cache, and a pre-warm, beyond the cache the test package ships.
+          new shot. The fix is M3's unfinished shader-stutter item (now its own M4 item below):
+          async compiles, a persistent pipeline cache, and a pre-warm, beyond the cache the test
+          package ships.
         - If it stays, look at what a cut does every time: new render targets and EDRAM
           transfers, a file read held by the read limit, or the blending clock's 43 ms delay
           meeting the cut.
@@ -363,6 +367,44 @@ the shadow banding, and frame rates past 120 (see M4).
         picture. Check glove team colours (the game builds them from what the CPU reads).
       - **Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
         over the stoppages route, and a tester confirms on their PC.
+- [ ] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.
+      Players get only the shader cache the test package ships, built from the mode routes, so
+      a shader those routes never drew still compiles on first sight. The cut numbers above
+      show the cost: 12 of 44 cuts late on an empty cache, 7 of 45 the second time.
+      - First see what SDK 0.13's shader storage already does (where it writes, whether it keeps
+        pipelines or only translated shaders), so we add only what's missing.
+      - Compile in the background, and draw nothing with a pipeline that isn't ready (one
+        missing draw beats a 35 ms frame), as long as it's ready within a frame or two.
+      - Keep the pipeline cache between runs, so each player's own games fill it.
+      - A pre-warm on first launch (and after a driver change) from the shipped cache, behind
+        the boot splash.
+      - **Done when:** the stoppages route on an empty cache is no worse at cuts than the second
+        run, and a first match after a fresh install shows no frame over 1.5x the median.
+- [ ] Carried from M3 (added 2026-12-15): lower input latency. Present as soon as a frame is
+      ready, with no extra frames queued. Measure first: the frame latency logged at start
+      (`src/nhllegacy_frametime.cpp`) and Dock UI's measured input latency (first input read
+      after a frame starts to that frame's swap, below). Compare vsync, VRR and 120 fps, then
+      cut what's queued without breaking the even pacing M3 built.
+      - **Done when:** the measured latency is known for each mode, and is lower than before
+        in each with no new late frames.
+- [ ] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey: fps, a
+      frame-time graph and GPU time. The menu has a frame counter; the rest isn't built. Dock UI
+      already has one for SDK 0.13 games (`dock::rex13::InstallPerformanceOverlay`, F9; frame
+      rate, frame-time graph, lows, jitter, pacing, input latency) that this game doesn't call
+      yet. Wire it in (`dock::perf::FrameSwapped()` in the swap hook) and add GPU time from
+      `gpu_time_log`.
+      - **Done when:** F9 shows it in a match at 60 and 120 fps, it costs nothing while hidden,
+        and its fps agrees with `frame_log`.
+- [ ] Carried from M3 (added 2026-12-15): VRR on real displays. Testers 004 (G-Sync, 165 Hz)
+      and 005 (FreeSync, 144 Hz) ran it and their logs found two bugs, both fixed (the VRR probe
+      read slow boot frames; the 60/120 choice flipped); no tester has run the fixed build yet.
+      - A G-Sync or FreeSync tester runs the next build with `frame_log` on: the probe finds
+        VRR, the display stays at its own rate, and the vblank lock stands down.
+      - M3's planned VRR pacing mode, a frame cap just under the refresh rate, isn't built. It
+        meets the "frame rates past 120" item above (an unlocked rate for VRR displays), so
+        decide them together.
+      - **Done when:** a tester's VRR log shows the probe and lock behaving, and the pacing mode
+        exists or is folded into the past-120 choice.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings
@@ -430,8 +472,8 @@ game gets it for free.
 - **Key rebinding rows in the sheet.** "Press a key to bind" rows for keyboard and pad, built in
   dock-ui's core (it's on dock-ui's roadmap), so the F4 hint and the SDK's overlay can go.
 - **The game's own overlays as Dock cards.**
-  - The frame counter, and M3's performance overlay (fps, frame-time graph, GPU time), drawn
-    with `DrawCard` and `DrawLabel`.
+  - The frame counter, and the performance overlay (fps, frame-time graph, GPU time; carried
+    from M3, see the M4 status), drawn with `DrawCard` and `DrawLabel`.
   - The boot splash keeps its own full-screen image, but uses Dock UI's easing for its fades.
 - **Same accent as the launcher.** The game reads `dock-theme.ini` (`dock::LauncherAccent`), so
   the M6 launcher, built on `Dock.Wpf`, and the game match.
