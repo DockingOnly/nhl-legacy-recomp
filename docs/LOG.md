@@ -2307,3 +2307,35 @@ In game (the worktree's Release build, 1x, on a copy of the saves):
 The Games on Demand splash (`ddpsplash.big`, the light-theme stacked logo on ice) is loaded only
 when the press start script's `gIsDDP` is set (the digital edition's welcome): every boot run so
 far shows the arena press start screen, never this, so it is left alone.
+
+## 2026-12-15 (evening): the logo art from the player's disc
+
+The user wants new users to get every logo change, and the launcher (M6, which comes with the
+full Dock UI work) to build the art when it builds the game. The art that holds the game's own
+pixels (the intro's model and the 11 textures where the new logo sits on the game's art) was
+embedded in the exe when present, so a test package built here would have carried it, though
+the package promises no game files. Now:
+
+- **The exe holds only the user's art** (`assets/boot/`: the splash, the clouds, the title, menu
+  and five more logo textures). CMake embeds those nine and nothing else.
+- **The game's art is read at boot** from a `boot-art` folder beside the game files: beside the
+  folder or disc image `title.game_root` names, so `game\boot-art` in a source checkout and
+  `boot-art` next to the exe in an install with a `game` folder. Each file is named after its
+  resource (`manual-1.xpr`, `intro-logo.bin`); a missing one leaves that place as the game has
+  it. The lookup (`BootArtFile`) runs once per file, from the APT loader's and the movie
+  decoder's first use, under a lock since both can come first.
+- **`setup.ps1` builds it** (step 2) from the player's dump: `make-boot-art.py --game-art-only`
+  writes only that folder and leaves `assets/boot/` alone, in 7 s here. It finds Python 3.10+
+  (the `py` launcher, else `python`, not the Store's stand-in), installs
+  `scripts/requirements.txt` with pip when numpy, Pillow or OpenCV is missing, and warns and goes
+  on without Python or ffmpeg (no ffmpeg: only the intro is skipped). `-SkipBootArt` skips it.
+- **The launcher will do the same** when it builds the game (ROADMAP, M6 and Dock UI). On a
+  player's PC it can't need Python or ffmpeg; the disc is checked by hash, so every PC gets the
+  same art.
+- Test packages carry none of it: on a tester's PC the title, main menu, loading screen message
+  and the coach, Reebok, sim and scenario graphics have the new logo; the intro, the manual, the
+  world map and HUT keep the old one until the launcher builds the art.
+
+Checked: the setup step on its own (through `py`, 12 files), the script without ffmpeg (11
+files, intro skipped), the full build (the committed assets byte for byte the same), and the
+worktree's Release build, whose resources are the nine.

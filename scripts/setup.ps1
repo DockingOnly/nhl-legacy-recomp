@@ -6,9 +6,14 @@
   1. Puts your game in game\extracted: either unpacks a disc image (-Iso, with extract-xiso)
      or links an already-extracted folder (-Extracted, as a directory junction).
   2. Checks default.xex is there and records its SHA-256 in game\default.xex.sha256.
-  3. First run only: creates the ReXGlue project (rexglue init), which writes the manifest,
+  3. Builds the new logo's art that holds the game's own pixels (the intro, the loading screens,
+     the game manual, ...) from your disc into game\boot-art, where the game reads it at boot
+     (scripts\make-boot-art.py --game-art-only). It needs Python 3.10+, whose packages
+     (scripts\requirements.txt) it installs with pip when they're missing, and ffmpeg on PATH for
+     the intro. Without them it warns and goes on, and those places keep the old logo.
+  4. First run only: creates the ReXGlue project (rexglue init), which writes the manifest,
      CMakeLists.txt, CMakePresets.json, generated\rexglue.cmake and the src\ app files.
-  4. Configures, runs the recompiler (nhllegacy_codegen), configures again to pick up the
+  5. Configures, runs the recompiler (nhllegacy_codegen), configures again to pick up the
      generated sources, and builds.
 
   Run it from any PowerShell. If the MSVC tools aren't on PATH it enters the Visual Studio
@@ -34,6 +39,8 @@ param(
     [switch]$SkipBuild,
     # Keep compiling after errors, to see every file that fails in one build.
     [switch]$KeepGoing,
+    # Don't build the logo art from your disc (step 3).
+    [switch]$SkipBootArt,
     # Path to extract-xiso.exe.
     [string]$ExtractXiso = 'E:\Tools\extract-xiso\extract-xiso.exe'
 )
@@ -101,7 +108,46 @@ $hash = (Get-FileHash $xex -Algorithm SHA256).Hash
 Set-Content -Path (Join-Path $Root 'game\default.xex.sha256') -Value $hash -Encoding ascii
 Write-Host "default.xex SHA-256: $hash"
 
-# --- 2. SDK -------------------------------------------------------------------------------
+# --- 2. The logo art from your disc ----------------------------------------------------------
+# The new logo where it sits on the game's own art holds the game's pixels, so it is never in
+# the repository, the exe or a package: it is built here from your disc into game\boot-art.
+function Get-Python {
+    # The py launcher, else python (not the Microsoft Store's stand-in, which prints nothing).
+    foreach ($candidate in @(@('py', '-3'), @('python'))) {
+        $command = Get-Command $candidate[0] -ErrorAction SilentlyContinue
+        if (-not $command) { continue }
+        $extra = @($candidate | Select-Object -Skip 1)
+        $ok = & $command.Source @extra -c 'import sys; print(sys.version_info >= (3, 10))' 2>$null
+        if ($ok -eq 'True') { return , (@($command.Source) + $extra) }
+    }
+    return $null
+}
+
+if (-not $SkipBootArt) {
+    $python = Get-Python
+    if (-not $python) {
+        Write-Warning ('No Python 3.10+ found, so the logo art from your disc is skipped: the intro, ' +
+            'the loading screens and the game manual keep the old logo. Install Python and run setup again.')
+    } else {
+        $py = $python[0]
+        $pyArgs = @($python | Select-Object -Skip 1)
+        & $py @pyArgs -c 'import numpy, PIL, cv2' 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host '==> Installing the Python packages the logo art needs (scripts\requirements.txt)' -ForegroundColor Cyan
+            & $py @pyArgs -m pip install --user -r (Join-Path $PSScriptRoot 'requirements.txt')
+        }
+        if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            Write-Warning 'ffmpeg is not on PATH, so the intro keeps its old logo. Install ffmpeg and run setup again.'
+        }
+        Write-Host '==> Building the logo art from your disc (game\boot-art)' -ForegroundColor Cyan
+        & $py @pyArgs (Join-Path $PSScriptRoot 'make-boot-art.py') --game $GameDir --game-art-only
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Building the logo art failed (exit code $LASTEXITCODE): those places keep the old logo."
+        }
+    }
+}
+
+# --- 3. SDK -------------------------------------------------------------------------------
 $rexglue = Get-ChildItem -Path $SdkDir -Filter rexglue.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $rexglue) { throw "rexglue.exe not found under $SdkDir. Point -SdkDir at an installed SDK." }
 $SdkPrefix = Split-Path -Parent (Split-Path -Parent $rexglue.FullName)   # ...\bin\rexglue.exe -> install prefix
@@ -118,7 +164,7 @@ if ($future) {
 Enter-VsDevEnvironment
 Push-Location $Root
 try {
-    # --- 3. Create the project (first run only) --------------------------------------------
+    # --- 4. Create the project (first run only) --------------------------------------------
     if (-not (Test-Path (Join-Path $Root "$($ProjectName)_manifest.toml"))) {
         Invoke-Native 'Creating the ReXGlue project (rexglue init)' {
             & $rexglue.FullName init --project-name $ProjectName --xex-path 'game/extracted/default.xex' `
@@ -126,7 +172,7 @@ try {
         }
     }
 
-    # --- 4. Configure, recompile, build ----------------------------------------------------
+    # --- 5. Configure, recompile, build ----------------------------------------------------
     Invoke-Native "Configuring ($ConfigurePreset)" { cmake --preset $ConfigurePreset "-DCMAKE_PREFIX_PATH=$SdkPrefix" }
     Invoke-Native 'Running the recompiler' { cmake --build --preset $Preset --target "$($ProjectName)_codegen" }
     Invoke-Native 'Configuring with the generated sources' { cmake --preset $ConfigurePreset "-DCMAKE_PREFIX_PATH=$SdkPrefix" }

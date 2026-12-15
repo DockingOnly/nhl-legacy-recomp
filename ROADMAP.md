@@ -536,6 +536,9 @@ game gets it for free.
   - The boot splash keeps its own full-screen image, but uses Dock UI's easing for its fades.
 - **Same accent as the launcher.** The game reads `dock-theme.ini` (`dock::LauncherAccent`), so
   the M6 launcher, built on `Dock.Wpf`, and the game match.
+- **The launcher comes with this work** (decided 2026-12-15): M6's launcher, below, is built
+  together with the rest of Dock UI. When it builds the game from the player's disc it also builds
+  the new logo's art (see M6).
 - **Frosted everywhere.** Toasts and the panel pick up the backdrop blur we already ship (SDK
   patch 0001). Check that they cost nothing while hidden, and stay readable on the bright ice.
 - **Done when:**
@@ -568,8 +571,14 @@ game gets it for free.
 
 ## M6: Release 1.0 (1–2 weeks)
 
-- **Launcher:** first-run setup asks for the disc image or extracted folder, checks it's the
-  supported release (hash of `default.xex`), unpacks it, then starts the game. Settings and mods
+- **Launcher** (comes with Dock UI, all of it, in M4): first-run setup asks for the disc image
+  or extracted folder, checks it's the supported release (hash of `default.xex`), unpacks it,
+  builds the new logo's art from it, then starts the game. The art is the logo where it sits on
+  the game's own art (the intro, the loading screens, the game manual, HUT): it holds the game's
+  pixels, so no release or package carries it. The launcher builds it into `boot-art` beside the
+  game files, where the game reads it at boot, as `setup.ps1` does for a source build
+  (`scripts/make-boot-art.py --game-art-only`). On a player's PC that can't need Python or
+  ffmpeg; since the disc is checked by hash, every PC gets the same result. Settings and mods
   are reachable from the launcher too. Built on Dock UI's launcher library (`Dock.Wpf`: glass
   cards, achievements page, toasts, the game's accent). Leave room for an optional later step, "Own NHL 24 or
   NHL 27? Point at its folder", which the post-1.0 one-step importer fills in.

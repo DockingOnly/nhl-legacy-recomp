@@ -32,6 +32,10 @@ Requirements:
 - CMake 3.25+ and Ninja.
 - The ReXGlue SDK 0.13 (the prebuilt `rexglue-sdk-0.13.0-win-amd64.zip`, unpacked).
 - Your NHL Legacy dump.
+- Python 3.10+ and ffmpeg, for the new logo where it sits on the game's own art (the intro, the
+  loading screens, the game manual). Setup builds that from your dump into `game\boot-art` and
+  installs the Python packages it needs (`scripts/requirements.txt`); without Python or ffmpeg it
+  warns, and those places keep the old logo.
 
 ```powershell
 # 1. Unpack your disc image into game/extracted, create the ReXGlue project and build it
@@ -71,7 +75,8 @@ the recompiler generates are ignored by Git.
 
 | Path | What |
 |---|---|
-| `scripts/setup.ps1` | Extracts the disc, runs `rexglue init` (first time only), codegen and build |
+| `scripts/setup.ps1` | Extracts the disc, builds the logo art from it (`game\boot-art`), runs `rexglue init` (first time only), codegen and build |
+| `scripts/make-boot-art.py`, `assets/boot/` | The PC splash, the language select's clouds and the new logo: what is the user's art alone goes in `assets/boot/` and the exe; what holds the game's pixels is built from your dump into `game\boot-art`, read by the game at boot, never committed or packaged |
 | `scripts/run-session.ps1` | Launches the build with a chosen render-target path and logs per-frame timings |
 | `scripts/autoplay.ps1`, `scripts/routes/` | Plays the game unattended: keyboard-as-pad routes from launch to a match, with screenshots; stops at a crash |
 | `scripts/run-matrix.ps1`, `scripts/matrix/` | Runs a route under several settings and writes a results table |

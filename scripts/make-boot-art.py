@@ -10,21 +10,27 @@
       The main menu's logo over the Stanley Cup (menu.big in boot.big, file "118"), laid out
       wide like the old one (see menu_logo()), with the scale and position the hook gives its
       quad.
-  assets/boot/title-logo.png        -> generated/boot-art/intro-logo.bin
+  assets/boot/title-logo.png        -> game/boot-art/intro-logo.bin
       The same logo for the end of the intro movie (ealogo.vp6 in cacheboot.big), where the
       arena comes up with the old logo fading in and the last frame cuts to the press start
-      screen. See intro_logo() for what the file holds. It holds pixels of the game's own (the
-      arena and the old logo, from the movie), so it is built from your copy of the game into
-      generated/ (git-ignored, like the recompiled code) and never committed: no game files go
-      in the repository. CMake embeds it when it exists; without it the intro keeps its logo.
-  assets/boot/title-logo.png        -> assets/boot/*.xpr and generated/boot-art/*.xpr
+      screen. See intro_logo() for what the file holds.
+  assets/boot/title-logo.png        -> assets/boot/*.xpr and game/boot-art/*.xpr
       The old logo everywhere else the game shows it (ELSEWHERE: 16 textures in other movies):
       the user's art alone where the old logo was alone (assets/boot/), else the game's art with
-      the new logo in the old one's place (generated/boot-art/, never committed).
+      the new logo in the old one's place (game/boot-art/).
+
+What is in assets/boot/ is the user's art alone: it is committed and goes into the exe. What
+holds pixels of the game's own goes to a boot-art folder beside the game files (game/boot-art/
+for the default --game): it is built from your copy of the game, never committed and never in
+the exe or a package (no game files go in either); the game reads it from there at boot, and a
+missing file leaves that place as the game has it. scripts/setup.ps1 runs this with
+--game-art-only, which builds only that folder. The intro needs ffmpeg on PATH (it decodes the
+movie); without it the intro is skipped.
 
 Each game image is an APT movie's XPR2 resource holding one DXT5 texture, tiled, with every
-16-bit word byte-swapped (endian 8in16); a few elsewhere are 8888, each 32-bit word swapped. The hook replaces the texels as the game loads the
-XPR2, so each replacement keeps the original's header and size; only the texels change.
+16-bit word byte-swapped (endian 8in16); a few elsewhere are 8888, each 32-bit word swapped.
+The hook replaces the texels as the game loads the XPR2, so each replacement keeps the
+original's header and size; only the texels change.
 
 - The language select's background is 2048x1024 with the picture in the top-left 1280x720; the
   rest repeats its last row and column, so filtering at the edge never reaches black. Its quad
@@ -43,7 +49,8 @@ the replacements in the same layout, decodes them back to check them, and checks
 changing any image, then rebuild the game. The intro needs ffmpeg on PATH (it decodes the movie).
 
 Usage:
-  python scripts/make-boot-art.py [--game game/extracted] [--preview <dir>]
+  python scripts/make-boot-art.py [--game game/extracted] [--out <dir>] [--game-art-only]
+                                  [--preview <dir>]
 
 --preview writes PNGs of the originals and the replacements (decoded from the game format) to
 <dir>: use the scratchpad. Needs numpy, Pillow (DDS DXT5 saving: Pillow 11.2+) and OpenCV
@@ -53,7 +60,9 @@ Usage:
 import argparse
 import io
 import mmap
+import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -65,7 +74,6 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets' / 'boot'
-GENERATED = ROOT / 'generated' / 'boot-art'   # built from the game's own pixels: never committed
 CPP = ROOT / 'src' / 'nhllegacy_bootart.cpp'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -539,7 +547,8 @@ def intro_logo(game: Path, title: bytes, new_logo: Image.Image, preview: Path | 
     return bytes(out), report
 
 
-def check_cpp(table: dict[str, tuple[int, int]]) -> None:
+def check_cpp(table: dict[str, tuple[int, int]], partial: bool = False) -> None:
+    """The C++ table matches: all of it, or (partial) the entries in table."""
     text = CPP.read_text(encoding='utf-8')
     m = re.search(r'constexpr \w+ kHeaderSize = (\w+);', text)
     if not m or m.group(1) != f'0x{HEADER:X}u':
@@ -547,6 +556,8 @@ def check_cpp(table: dict[str, tuple[int, int]]) -> None:
     found = {name: (size, hash_) for name, size, hash_ in
              re.findall(r'\{"(NHLLEGACY_\w+)", (0x\w+u), (0x\w+ull)', text)}
     want = {name: (f'0x{size:X}u', f'0x{hash_:016X}ull') for name, (size, hash_) in table.items()}
+    if partial:
+        found = {name: found.get(name) for name in want}
     if found != want:
         raise SystemExit(f'{CPP.name}: kReplacements is\n  {found}\nthe game needs\n  {want}')
     m = re.search(r'constexpr char kIntroMagic\[\] = "(\w+)";', text)
@@ -574,9 +585,9 @@ def check_cpp(table: dict[str, tuple[int, int]]) -> None:
 #   'paint'  on a picture (the manual's covers, a world map, a pack card): the old logo's texels
 #            are painted over from around them (OpenCV's inpaint), then the new logo is drawn.
 # 'keep' and 'paint' textures hold the game's own art, so they are built from your copy of the
-# game into generated/boot-art/ and never committed; CMake embeds what it finds there. Each file
-# is named after its resource (NHLLEGACY_SCENARIO_LOGO -> scenario-logo.xpr), and CMakeLists.txt
-# lists the resources (NHLLEGACY_ELSEWHERE).
+# game into the boot-art folder (see the top), never committed, and read by the game at boot.
+# Each file is named after its resource (NHLLEGACY_SCENARIO_LOGO -> scenario-logo.xpr);
+# CMakeLists.txt embeds the 'clear' ones (NHLLEGACY_BOOT_ART_NAMES).
 # The old logo's texels are found by fitting the main menu's old logo (menu.big "118", the same
 # art) to the texture: SIFT matches, a similarity transform (RANSAC), and its alpha warped over.
 # RECOMP is light silver over a dark background, and the user's navy over a light one.
@@ -711,13 +722,17 @@ def paste_parts(parts, size, ox, oy, scale) -> Image.Image:
     return layer
 
 
-def elsewhere(game: Path, preview: Path | None) -> dict[str, tuple[int, int]]:
-    """Builds every ELSEWHERE texture; returns their table entries (texel bytes, original hash)."""
+def elsewhere(game: Path, out_dir: Path, game_art_only: bool,
+              preview: Path | None) -> dict[str, tuple[int, int]]:
+    """Builds the ELSEWHERE textures (only those holding the game's art with game_art_only);
+    returns their table entries (texel bytes, original hash)."""
     import cv2
     src = ASSETS / 'title-logo.png'
     old_wide = decode_texture(read_anywhere(game, 'boot.big', 'menu.big', '118')).crop((0, 0) + MENU_QUAD)
     table, seen, sheet = {}, {}, []
     for resource, archive, movie, file, layout, mode in ELSEWHERE:
+        if game_art_only and mode == 'clear':
+            continue
         original = read_anywhere(game, archive, movie, file)
         w, h, fmt = texture_info(original)
         key = (original[:HEADER], fnv1a64(original[HEADER:]))
@@ -756,12 +771,12 @@ def elsewhere(game: Path, preview: Path | None) -> dict[str, tuple[int, int]]:
         decoded = decode_texture(xpr)
         quality = psnr(out, decoded, (w, h), 'RGBA')
         assert quality > 27, f'{resource}: round trip too lossy: {quality:.1f} dB'
-        folder = ASSETS if mode == 'clear' else GENERATED
+        folder = ASSETS if mode == 'clear' else out_dir
         folder.mkdir(parents=True, exist_ok=True)
         (folder / elsewhere_file(resource)).write_bytes(xpr)
         table[resource] = (len(texels), key[1])
         print(f'{resource}: {movie} "{file}" {w}x{h} {FORMATS[fmt][0]}, {mode}, {how}, logo box {box}, '
-              f'RECOMP {"navy" if light else "silver"}, round trip {quality:.1f} dB, -> {folder.relative_to(ROOT)}')
+              f'RECOMP {"navy" if light else "silver"}, round trip {quality:.1f} dB, -> {folder}')
         if preview:
             pad = 12
             crop = (max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad))
@@ -776,13 +791,15 @@ def elsewhere_file(resource: str) -> str:
 
 
 def check_cmake() -> None:
-    """CMakeLists.txt embeds every ELSEWHERE resource: it lists them in NHLLEGACY_ELSEWHERE."""
+    """CMakeLists.txt embeds every 'clear' ELSEWHERE texture, and nothing holding the game's art."""
     text = (ROOT / 'CMakeLists.txt').read_text(encoding='utf-8')
-    m = re.search(r'set\(NHLLEGACY_ELSEWHERE([^)]*)\)', text)
-    found = m.group(1).split() if m else None
-    want = [resource for resource, *_ in ELSEWHERE]
-    if found != want:
-        raise SystemExit(f'CMakeLists.txt: NHLLEGACY_ELSEWHERE is {found}, the script builds {want}')
+    m = re.search(r'set\(NHLLEGACY_BOOT_ART_NAMES([^)]*)\)', text)
+    found = set(m.group(1).split()) if m else set()
+    clear = {resource for resource, *_, mode in ELSEWHERE if mode == 'clear'}
+    game_art = {resource for resource, *_, mode in ELSEWHERE if mode != 'clear'}
+    if not clear <= found or found & game_art:
+        raise SystemExit(f'CMakeLists.txt: NHLLEGACY_BOOT_ART_NAMES lacks {sorted(clear - found)} '
+                         f'or holds game art {sorted(found & game_art)}')
 
 
 def layer_is_stacked(layout: str) -> bool:
@@ -848,62 +865,77 @@ def check_menu_cpp(records: bytes, scale: float) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument('--game', type=Path, default=ROOT / 'game' / 'extracted')
+    ap.add_argument('--out', type=Path, help="where the art holding the game's pixels goes "
+                    '(default: boot-art beside --game, where the game looks)')
+    ap.add_argument('--game-art-only', action='store_true',
+                    help='build only that art, leaving assets/boot alone (what setup.ps1 runs)')
     ap.add_argument('--preview', type=Path)
     args = ap.parse_args()
+    # Beside --game as given (a junction stays a junction): the game takes the folder the same way.
+    out_dir = args.out or Path(os.path.abspath(args.game)).parent / 'boot-art'
     if args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)
 
     table = {}
-    for resource, archive, movie, file, (w, h), source, build, out in REPLACEMENTS:
-        original = read_original(args.game, archive, movie, file)
-        check_header(original, w, h)
-        image = build(ASSETS / source)
-        texels = to_game(image)
-        xpr = original[:HEADER] + texels
-        check_header(xpr, w, h)
-        decoded = from_game(texels, w, h)
-        if build is background:
-            box, mode, floor = (PIC_W, PIC_H), 'RGB', 35
-        elif build is menu_logo:
-            box, mode, floor = MENU_QUAD, 'RGBA', 27  # small text: DXT5 costs it more
-        else:
-            box, mode, floor = LOGO_QUAD, 'RGBA', 30
-        quality = psnr(image, decoded, box, mode)
-        assert quality > floor, f'{out}: DXT5 round trip too lossy: {quality:.1f} dB'
-        (ASSETS / out).write_bytes(xpr)
-        table[resource] = (w * h, fnv1a64(original[HEADER:]))
-        print(f'{out}: {len(xpr)} bytes, DXT5 round trip {quality:.1f} dB, '
-              f'original texels hash 0x{table[resource][1]:016X}')
+    if not args.game_art_only:
+        for resource, archive, movie, file, (w, h), source, build, out in REPLACEMENTS:
+            original = read_original(args.game, archive, movie, file)
+            check_header(original, w, h)
+            image = build(ASSETS / source)
+            texels = to_game(image)
+            xpr = original[:HEADER] + texels
+            check_header(xpr, w, h)
+            decoded = from_game(texels, w, h)
+            if build is background:
+                box, mode, floor = (PIC_W, PIC_H), 'RGB', 35
+            elif build is menu_logo:
+                box, mode, floor = MENU_QUAD, 'RGBA', 27  # small text: DXT5 costs it more
+            else:
+                box, mode, floor = LOGO_QUAD, 'RGBA', 30
+            quality = psnr(image, decoded, box, mode)
+            assert quality > floor, f'{out}: DXT5 round trip too lossy: {quality:.1f} dB'
+            (ASSETS / out).write_bytes(xpr)
+            table[resource] = (w * h, fnv1a64(original[HEADER:]))
+            print(f'{out}: {len(xpr)} bytes, DXT5 round trip {quality:.1f} dB, '
+                  f'original texels hash 0x{table[resource][1]:016X}')
+            if args.preview:
+                stem = out.removesuffix('.xpr')
+                from_game(original[HEADER:], w, h).crop((0, 0) + box).save(args.preview / f'{stem}-original.png')
+                decoded.crop((0, 0) + box).save(args.preview / f'{stem}-new.png')
+
+    if shutil.which('ffmpeg'):
+        title = read_original(args.game, 'cacheboot.big', '03_pressstart.big', '2')
+        check_header(title, 2048, 1024)
+        new_logo = from_game((ASSETS / 'title-logo.xpr').read_bytes()[HEADER:], 512, 512)
+        intro, report = intro_logo(args.game, title, new_logo, args.preview)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / 'intro-logo.bin').write_bytes(intro)
+        print(f'intro-logo.bin: {len(intro)} bytes, {report}')
+    else:
+        print('intro-logo.bin: skipped, no ffmpeg on PATH (the intro keeps its old logo)')
+
+    if not args.game_art_only:
+        records = menu_records(args.game)
+        _, boxes, menu_scale, menu_origin = menu_layout(ASSETS / 'title-logo.png')
+        top, bottom = boxes[0][1], boxes[3][1] + boxes[3][3]
+        print(f'menu logo: quad scaled {menu_scale:.4f}, logo {boxes[2][2]:.0f}x{bottom - top:.1f} centred at '
+              f'({boxes[2][0] + boxes[2][2] / 2:.1f}, {(top + bottom) / 2:.1f}), wanted {MENU_CENTRE}')
         if args.preview:
-            stem = out.removesuffix('.xpr')
-            from_game(original[HEADER:], w, h).crop((0, 0) + box).save(args.preview / f'{stem}-original.png')
-            decoded.crop((0, 0) + box).save(args.preview / f'{stem}-new.png')
+            menu_preview(args.game, args.preview, menu_scale, menu_origin)
 
-    title = read_original(args.game, 'cacheboot.big', '03_pressstart.big', '2')
-    check_header(title, 2048, 1024)
-    new_logo = from_game((ASSETS / 'title-logo.xpr').read_bytes()[HEADER:], 512, 512)
-    intro, report = intro_logo(args.game, title, new_logo, args.preview)
-    GENERATED.mkdir(parents=True, exist_ok=True)
-    (GENERATED / 'intro-logo.bin').write_bytes(intro)
-    print(f'intro-logo.bin: {len(intro)} bytes, {report}')
+        splash = Image.open(ASSETS / 'splash.webp').convert('RGB')
+        splash.save(ASSETS / 'splash.jpg', quality=95, subsampling=0)
+        print(f'splash.jpg: {(ASSETS / "splash.jpg").stat().st_size} bytes, {splash.size[0]}x{splash.size[1]}')
 
-    records = menu_records(args.game)
-    _, boxes, menu_scale, menu_origin = menu_layout(ASSETS / 'title-logo.png')
-    top, bottom = boxes[0][1], boxes[3][1] + boxes[3][3]
-    print(f'menu logo: quad scaled {menu_scale:.4f}, logo {boxes[2][2]:.0f}x{bottom - top:.1f} centred at '
-          f'({boxes[2][0] + boxes[2][2] / 2:.1f}, {(top + bottom) / 2:.1f}), wanted {MENU_CENTRE}')
-    if args.preview:
-        menu_preview(args.game, args.preview, menu_scale, menu_origin)
-
-    splash = Image.open(ASSETS / 'splash.webp').convert('RGB')
-    splash.save(ASSETS / 'splash.jpg', quality=95, subsampling=0)
-    print(f'splash.jpg: {(ASSETS / "splash.jpg").stat().st_size} bytes, {splash.size[0]}x{splash.size[1]}')
-    table.update(elsewhere(args.game, args.preview))
-    check_cpp(table)
-    check_menu_cpp(records, menu_scale)
+    table.update(elsewhere(args.game, out_dir, args.game_art_only, args.preview))
+    check_cpp(table, partial=args.game_art_only)
     check_cmake()
-    print(f'{CPP.name}: table, intro format and menu record match; CMakeLists.txt lists the rest')
-
+    if args.game_art_only:
+        print(f'{CPP.name}: table and intro format match; the art is in {out_dir}')
+    else:
+        check_menu_cpp(records, menu_scale)
+        print(f"{CPP.name}: table, intro format and menu record match; CMakeLists.txt embeds the "
+              f"user's art; the game's art is in {out_dir}")
 
 if __name__ == '__main__':
     main()

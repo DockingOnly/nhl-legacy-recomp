@@ -1,0 +1,5 @@
+# Python packages the scripts use. setup.ps1 installs them (pip --user) when they're missing:
+# scripts/make-boot-art.py builds the new logo's art from your disc with them.
+numpy
+Pillow>=11.2  # DDS DXT5 saving
+opencv-python>=4.5  # SIFT and inpainting (make-boot-art.py's ELSEWHERE)
