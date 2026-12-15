@@ -64,8 +64,8 @@ of `D:\(null)\cacheaudio.big`, probably the game's optional audio cache.
 - **Create Pro**: the stall after "Apply Changes and Continue" is fixed
   (`--nhllegacy.createpro_fix`, see `docs/LOG.md`, 2026-12-11). After Apply the editor returns
   to the position list, and Live the Life still starts with the ready-made Riley Reinhart.
-  Still to check by hand: where the created pro is played from (Be a NHL Pro / Be a CHL Pro
-  list real players by team), and that its hockey card picture looks right.
+  Checked by hand 2026-12-15 (a tester livestreamed about an hour of Create Pro): the created
+  pro plays and its hockey card picture looks right.
 - **Menus the routes don't visit**: rosters, Customize, Game Manual, the in-game pause menu
   and replays.
 

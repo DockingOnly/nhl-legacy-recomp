@@ -181,6 +181,19 @@ timing, not just frame rate.
       G-Sync at 117.8-122 Hz, 203 lets-go in 35 min): 5 in a minute turn it off for that
       display. Not reproducible here.
 - [ ] Testers' logs from the new build; the 10-minute PresentMon check on a mid-range GPU.
+- [x] Carried from M2: Create Pro checked by hand (2026-12-15, a tester's hour-long livestream):
+      the created pro plays and its hockey card picture looks right
+      ([docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)).
+- [ ] Carried from M2: in NHL 94 Anniversary Mode, the star under the player with the puck draws
+      wrong (reported and reproduced by a tester 2026-12-15, screenshot
+      `captures/20261215-nhl94-star-artifact.png`). The red outline is fine, but its inside shows
+      as even horizontal stripes, ice-white and red, instead of a solid fill.
+      - First guess: the star is a flat decal on the ice, and the stripes look like the two
+        fighting over depth. That would point to how the host path stores the console's 24-bit
+        float depth.
+      - Also check whether it changes with render resolution (1x vs 2x),
+        `readback_resolve=full`, and 60 vs 120 fps.
+      - Compare with Xenia Canary on the same scene.
 
 - Measure the game's real update rate in matches and menus (it may differ between them) and
   present exactly one frame per game frame, at even intervals.
@@ -256,6 +269,53 @@ and pleasant to use, not to build them from nothing.
   `rexglue init achievements` tool), with unlock pop-ups, a list screen and local tracking.
 - Import Xbox 360 saves and profiles from a USB/STFS package.
 
+**Dock UI, all of it** (added 2026-12-14)
+
+Today the game uses only Dock UI's core layer: the F1 settings sheet. Every screen the PC
+version adds should be Dock UI, so the game looks like one product, and like the other recomps
+on it. Most of the work goes into `thirdparty/dock-ui` itself (our repo), so the next SDK 0.13
+game gets it for free.
+
+- **ReX layer on SDK 0.13.** `dock::App`, toasts and the achievements panel were written for
+  the older SDK's `rex::ReXApp`. Port them to 0.13's `rex::app::TitleApp` (its hooks, overlay
+  and drawer API, the pixel-sized ImGui the settings sheet already handles) inside dock-ui,
+  keeping the old SDK building. Update dock-ui's back-port table when it's done.
+- **The game on `dock::App`.** `NhllegacyApp` derives from it, with NHL Legacy's name and
+  accent. Link `dock_ui_rex`, add `dock_ui_copy_fonts`. The game's own setup moves into overrides
+  that call `dock::App`'s version first. Shutdown closes the panel before the SDK's drawers go.
+- **Toasts for everything the PC version says.** One voice for messages that are now log lines
+  or nothing at all, through `dock::ShowNotice`:
+  - controller connected or disconnected, with its name;
+  - the display switched to 120 Hz for even pacing (`refresh_rate=auto`), and switched back;
+  - a setting that couldn't be saved, and changes waiting for a restart;
+  - screenshots saved, and where.
+
+  They're held until the first frame and kept quiet in autoplay runs, so smoke shots and window
+  captures don't change.
+- **Achievements on Dock UI.** This replaces the SDK's own achievements screen for the Comfort
+  item above:
+  - the list from the XEX (`rexglue init achievements`);
+  - unlock toasts;
+  - the panel on F7 and as a row in the settings sheet, with full controller support and
+    `XN_SYS_UI` while it's open, so the game ignores the pad;
+  - the list and icons written where the M6 launcher's achievements page reads them.
+- **Key rebinding rows in the sheet.** "Press a key to bind" rows for keyboard and pad, built in
+  dock-ui's core (it's on dock-ui's roadmap), so the F4 hint and the SDK's overlay can go.
+- **The game's own overlays as Dock cards.**
+  - The frame counter, and M3's performance overlay (fps, frame-time graph, GPU time), drawn
+    with `DrawCard` and `DrawLabel`.
+  - The boot splash keeps its own full-screen image, but uses Dock UI's easing for its fades.
+- **Same accent as the launcher.** The game reads `dock-theme.ini` (`dock::LauncherAccent`), so
+  the M6 launcher, built on `Dock.Wpf`, and the game match.
+- **Frosted everywhere.** Toasts and the panel pick up the backdrop blur we already ship (SDK
+  patch 0001). Check that they cost nothing while hidden, and stay readable on the bright ice.
+- **Done when:**
+  - the game runs on `dock::App` with toasts, achievements and rebinding rows;
+  - every PC-added screen is Dock UI;
+  - dock-ui's table lists NHL Legacy as "Done" for in-game;
+  - a person with a pad has used the sheet, the panel and rebinding;
+  - the smoke tests still pass.
+
 **Platforms**
 - Windows 10/11 (D3D12).
 - **Done when:** each feature has a setting, it survives a restart, and it's checked on an
@@ -281,7 +341,8 @@ and pleasant to use, not to build them from nothing.
 
 - **Launcher:** first-run setup asks for the disc image or extracted folder, checks it's the
   supported release (hash of `default.xex`), unpacks it, then starts the game. Settings and mods
-  are reachable from the launcher too. Leave room for an optional later step, "Own NHL 24 or
+  are reachable from the launcher too. Built on Dock UI's launcher library (`Dock.Wpf`: glass
+  cards, achievements page, toasts, the game's accent). Leave room for an optional later step, "Own NHL 24 or
   NHL 27? Point at its folder", which the post-1.0 one-step importer fills in.
 - **RecompLauncher:** an in-folder build that RecompLauncher can install and update.
 - Release builds for Windows from CI (GitHub Actions), with symbols kept for crash reports.
@@ -302,6 +363,9 @@ Everything Windows-only ships first.
 - Native Linux (Vulkan) build, and release builds for Linux from CI.
 - Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts, suspend and resume), the
   Deck's 16:10 screen, and its controls as a gamepad.
+- **Dock UI on Linux:** the backdrop blur in the Vulkan presenter (SDK patch 0001 is D3D12
+  only, so the glass draws unfrosted there), and the `dock-fonts` folder (Inter) shipped with
+  the Linux build, since Segoe UI isn't there.
 - **Done when:** a match plays correctly on Vulkan `fbo`, and on a Linux PC and a Steam Deck.
 
 ## After 1.0
