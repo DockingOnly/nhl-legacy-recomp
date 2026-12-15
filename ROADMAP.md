@@ -270,6 +270,10 @@ and pleasant to use, not to build them from nothing.
   (jerseys, arenas, faces, music). A simple load-order list.
 - Asset tools for modders: unpack/repack the game's archives, convert textures to and from
   PNG, documented formats.
+- **Ready for the post-1.0 importers** ([docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md)): the
+  roster save writer is a reusable library, every player row keeps a stable id (NHL API id, plus
+  the EA id where known), and `mods\imported\` has its own load-order slot, tested with thousands
+  of files.
 - **Done when:** a fresh install can load the 2026-27 roster and a sample jersey mod without
   editing any game file.
 
@@ -277,7 +281,8 @@ and pleasant to use, not to build them from nothing.
 
 - **Launcher:** first-run setup asks for the disc image or extracted folder, checks it's the
   supported release (hash of `default.xex`), unpacks it, then starts the game. Settings and mods
-  are reachable from the launcher too.
+  are reachable from the launcher too. Leave room for an optional later step, "Own NHL 24 or
+  NHL 27? Point at its folder", which the post-1.0 one-step importer fills in.
 - **RecompLauncher:** an in-folder build that RecompLauncher can install and update.
 - Release builds for Windows from CI (GitHub Actions), with symbols kept for crash reports.
 - Crash handler: writes a minidump and log, and tells the player where to send them.
@@ -300,6 +305,9 @@ Everything Windows-only ships first.
 - **Done when:** a match plays correctly on Vulkan `fbo`, and on a Linux PC and a Steam Deck.
 
 ## After 1.0
+
+The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL clubs, current look, an editor
+(M8–M12 in [docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md), from a study of nhl-legacy-remaster). Also:
 
 - Above 120, or interpolated in-between frames for live play (120 itself runs natively since
   2026-12-13).
