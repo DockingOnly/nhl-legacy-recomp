@@ -34,6 +34,7 @@
 
 namespace nhllegacy {
 void FrameTimeOnSwap();    // nhllegacy_frametime.cpp
+void PerfOnSwap();         // nhllegacy_perf.cpp
 void FrameTimeOnVblank();
 void VblankLockOnGuestVblank();  // nhllegacy_vblank.cpp
 bool FrameTimeEnabled();
@@ -895,7 +896,10 @@ REX_HOOK_RAW(sub_827EDBA8) {
 REX_HOOK_RAW(sub_827F0F38) {
   const u32 device = ctx.r3.u32;
   const bool blocking = ctx.r4.u32 == 0;
-  if (blocking) nhllegacy::FrameTimeOnSwap();
+  if (blocking) {
+    nhllegacy::FrameTimeOnSwap();
+    nhllegacy::PerfOnSwap();
+  }
   if (blocking && PaceMovieSwaps()) WaitForNextVblank(base, device);
   if (blocking && SwapLogEnabled()) {
     g_swap_device = device;

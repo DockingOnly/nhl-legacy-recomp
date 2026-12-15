@@ -136,6 +136,10 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, dump_settings, false,
               "Log every setting at startup with its value, default, help, range and allowed "
               "values, then carry on", rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(u32, performance_overlay, 0,
+              "What the performance overlay shows (F9 cycles it, and keeps the choice): 0 nothing, "
+              "1 the frame counter, 2 the performance window (frame rate, frame-time graph, "
+              "pacing), 3 the window with its details open (jitter, input latency, GPU time)");
   REX_SETTING(bool, frame_log, false,
               "Log frame timing every 5 s: the game's frames (its swaps), the guest vblank, the "
               "host presents, and how evenly new game frames reached the screen");

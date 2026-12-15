@@ -17,16 +17,17 @@ rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
 set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
-    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_online.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
+    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(nhllegacy_common OBJECT ${NHLLEGACY_HOST_SOURCES})
 rexglue_setup_host_library(nhllegacy_common)
-# Dock UI (thirdparty/dock-ui, a submodule): the shared liquid-glass look. Only its core (ImGui
-# drawing, theme, fonts) is used: its ReX layer is written for an older SDK's dialog API.
+# Dock UI (thirdparty/dock-ui, a submodule): the shared liquid-glass look. Its core (ImGui
+# drawing, theme, fonts) and its SDK 0.13 layer (the F9 performance overlay); its ReX layer is
+# written for an older SDK's dialog API.
 add_subdirectory(thirdparty/dock-ui)
-target_link_libraries(nhllegacy_common PRIVATE dock_ui)
+target_link_libraries(nhllegacy_common PRIVATE dock_ui dock_ui_rex13)
 # stb_image (thirdparty/stb, the copy the SDK ships): decodes the splash.
 target_include_directories(nhllegacy_common PRIVATE thirdparty/stb)
 

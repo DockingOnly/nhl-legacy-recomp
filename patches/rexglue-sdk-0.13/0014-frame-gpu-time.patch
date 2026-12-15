@@ -1,0 +1,230 @@
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 0d16016..1a57357 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -39,6 +39,7 @@ target_sources(
+           settings/setting.cpp
+           settings/settings_registry.cpp
+           shader_ucode_filter.cpp
++          frame_gpu_time.cpp
+           settings/toml.cpp
+           status.cpp
+           string_buffer.cpp
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index 43f9f36..ac500c3 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -34,6 +34,7 @@
+ #include <rex/xenos/format.h>
+ #include <rex/xenos/state.h>
+ #include <rex/logging/log_category.h>
++#include <rex/gpu/frame_gpu_time.h>
+ #include <rex/gpu/shader_ucode_filter.h>
+ #include <rex/memory/endian.h>
+ #include "gpu/xenos/host/d3d12/d3d12_presenter.h"
+@@ -250,7 +251,7 @@ void D3D12CommandProcessor::SubmitBarriers() {
+   UINT barrier_count = static_cast<UINT>(barriers_.size());
+   if (barrier_count != 0) {
+     const GpuTimeTag tag = gpu_time_tag_;
+-    if (gpu_time_slot_) {
++    if (gpu_time_slot_ && gpu_time_full_) {
+       GpuTimeMark(kGpuTimeBarriers);
+       auto& s = gpu_time_stats_;
+       ++s.batches;
+@@ -3863,7 +3864,14 @@ void D3D12CommandProcessor::GpuWorkTrace(std::string_view what) {
+ }
+ 
+ void D3D12CommandProcessor::GpuTimeMark(GpuTimeTag tag) {
+-  if (!gpu_time_slot_ || tag == gpu_time_tag_) {
++  if (!gpu_time_slot_) {
++    return;
++  }
++  if (tag == kGpuTimeSwap) {
++    gpu_time_slot_->swap = true;
++  }
++  // Without gpu_time_log only the list's start and end are timed.
++  if (!gpu_time_full_ || tag == gpu_time_tag_) {
+     return;
+   }
+   // A segment with nothing recorded in it is retagged instead of closed.
+@@ -3881,9 +3889,22 @@ void D3D12CommandProcessor::GpuTimeMark(GpuTimeTag tag) {
+ 
+ void D3D12CommandProcessor::GpuTimeBeginSubmission() {
+   gpu_time_slot_ = nullptr;
+-  if (!GetXenosSettings().gpu_time_log.Get() || gpu_time_failed_) {
++  const bool full = GetXenosSettings().gpu_time_log.Get();
++  const bool on = (full || GetFrameGpuTimeCallback()) && !gpu_time_failed_;
++  if (on != gpu_time_on_) {
++    // Started (or stopped): the lists timed before belong to no frame now.
++    gpu_time_on_ = on;
++    gpu_time_next_harvest_ = submission_current_;
++    gpu_time_last_submission_ = UINT64_MAX;
++    gpu_time_frame_busy_ = 0;
++    gpu_time_frame_start_ = UINT64_MAX;
++    gpu_time_stats_ = {};
++    gpu_time_stats_.since = std::chrono::steady_clock::now();
++  }
++  if (!on) {
+     return;
+   }
++  gpu_time_full_ = full;
+   const gpu::d3d12::D3D12Provider& provider = GetD3D12Provider();
+   if (!gpu_time_heap_) {
+     ID3D12Device* device = provider.GetDevice();
+@@ -3925,6 +3946,7 @@ void D3D12CommandProcessor::GpuTimeBeginSubmission() {
+   }
+   slot.submission = submission_current_;
+   slot.count = 1;
++  slot.swap = false;
+   gpu_time_slot_ = &slot;
+   gpu_time_tag_ = kGpuTimeOther;
+   deferred_command_list_.D3DEndQuery(gpu_time_heap_.Get(), D3D12_QUERY_TYPE_TIMESTAMP,
+@@ -3967,7 +3989,7 @@ void D3D12CommandProcessor::GpuTimeHarvest() {
+       continue;
+     }
+     const u64* t = static_cast<const u64*>(mapping) + base;
+-    bool swap = false;
++    bool swap = slot.swap;
+     for (u32 i = 0; i + 1 < slot.count; ++i) {
+       swap |= slot.tags[i] == kGpuTimeSwap;
+       if (t[i + 1] >= t[i]) {
+@@ -3984,10 +4006,16 @@ void D3D12CommandProcessor::GpuTimeHarvest() {
+     }
+     if (swap) {
+       const double to_ms = 1000.0 / double(gpu_time_frequency_);
+-      gpu_time_stats_.frame_busy_ms.push_back(float(double(gpu_time_frame_busy_) * to_ms));
+-      if (gpu_time_frame_start_ != UINT64_MAX && last >= gpu_time_frame_start_) {
+-        gpu_time_stats_.frame_span_ms.push_back(
+-            float(double(last - gpu_time_frame_start_) * to_ms));
++      const float busy_ms = float(double(gpu_time_frame_busy_) * to_ms);
++      if (gpu_time_full_) {
++        gpu_time_stats_.frame_busy_ms.push_back(busy_ms);
++        if (gpu_time_frame_start_ != UINT64_MAX && last >= gpu_time_frame_start_) {
++          gpu_time_stats_.frame_span_ms.push_back(
++              float(double(last - gpu_time_frame_start_) * to_ms));
++        }
++      }
++      if (const FrameGpuTimeCallback callback = GetFrameGpuTimeCallback()) {
++        callback(busy_ms);
+       }
+       gpu_time_frame_busy_ = 0;
+       gpu_time_frame_start_ = UINT64_MAX;
+@@ -4006,6 +4034,12 @@ void D3D12CommandProcessor::GpuTimeHarvest() {
+   if (seconds * 1000.0 < double(interval_ms)) {
+     return;
+   }
++  if (!gpu_time_full_) {
++    // Timed for the frame callback only: nothing to report.
++    gpu_time_stats_ = {};
++    gpu_time_stats_.since = now;
++    return;
++  }
+   auto ms = [&](u64 ticks) { return double(ticks) * 1000.0 / double(gpu_time_frequency_); };
+   const SharedMemory::UploadStats uploads = shared_memory_->TakeUploadStats();
+   const auto& s = gpu_time_stats_;
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index c8b655a..ddb018f 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -292,6 +292,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+   struct GpuTimeSlot {
+     u64 submission = 0;
+     u32 count = 0;  // timestamps written; segment i (between i and i + 1) is tags[i]
++    bool swap = false;  // the submission has a swap: a frame ends with it
+     std::array<u8, kGpuTimeSlotQueries> tags{};
+   };
+   void GpuTimeMark(GpuTimeTag tag);
+@@ -302,6 +303,10 @@ class D3D12CommandProcessor : public CommandProcessor {
+   Microsoft::WRL::ComPtr<ID3D12QueryHeap> gpu_time_heap_;
+   Microsoft::WRL::ComPtr<ID3D12Resource> gpu_time_readback_;
+   bool gpu_time_failed_ = false;
++  // Timing the submissions: gpu_time_log or a frame GPU time callback (rex/gpu/frame_gpu_time.h).
++  bool gpu_time_on_ = false;
++  // gpu_time_log: timestamps at each change of tag. Without it, at a list's start and end only.
++  bool gpu_time_full_ = false;
+   u64 gpu_time_frequency_ = 0;
+   GpuTimeSlot* gpu_time_slot_ = nullptr;  // the open submission's, or null if it isn't timed
+   GpuTimeTag gpu_time_tag_ = kGpuTimeOther;
+diff --git a/include/rex/gpu/frame_gpu_time.h b/include/rex/gpu/frame_gpu_time.h
+new file mode 100644
+index 0000000..635ab29
+--- /dev/null
++++ b/include/rex/gpu/frame_gpu_time.h
+@@ -0,0 +1,43 @@
++/**
++ * @file        rex/gpu/frame_gpu_time.h
++ *
++ * @brief       Each frame's host GPU time, for a title's performance overlay.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <rex/platform.h>
++
++/** Defined when the SDK has SetFrameGpuTimeCallback. */
++#define REX_GPU_HAS_FRAME_GPU_TIME 1
++
++namespace rex::gpu {
++
++/**
++ * Gets the host GPU's busy time for each frame, in milliseconds: the time the GPU spent running
++ * the command lists submitted since the previous frame's swap, up to and including this one's.
++ * Time the GPU waited between lists isn't counted.
++ *
++ * It's called a frame or two after the frame was drawn, once the GPU has finished it. It runs on
++ * the command processor's thread, so it has to return quickly.
++ */
++using FrameGpuTimeCallback = void (*)(float busy_ms);
++
++/**
++ * Sets the callback, or null for none. While one is set, the Direct3D 12 command processor puts a
++ * timestamp at the start and end of each command list (gpu.xenos.gpu_time_log puts more). With
++ * none, it costs nothing. Any thread; it takes effect at the next submission. Vulkan never calls
++ * it.
++ *
++ * Kept in rexbase, which titles link, so a title can set it without the GPU module's import
++ * library (the SDK installs none).
++ */
++REX_API void SetFrameGpuTimeCallback(FrameGpuTimeCallback callback);
++
++/** The callback set, or null. */
++REX_API FrameGpuTimeCallback GetFrameGpuTimeCallback();
++
++}  // namespace rex::gpu
+diff --git a/src/base/frame_gpu_time.cpp b/src/base/frame_gpu_time.cpp
+new file mode 100644
+index 0000000..289a745
+--- /dev/null
++++ b/src/base/frame_gpu_time.cpp
+@@ -0,0 +1,28 @@
++/**
++ * @file        base/frame_gpu_time.cpp
++ *
++ * @brief       The title's frame GPU time callback (rex/gpu/frame_gpu_time.h).
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include <atomic>
++
++#include <rex/gpu/frame_gpu_time.h>
++
++namespace rex::gpu {
++
++namespace {
++std::atomic<FrameGpuTimeCallback> g_frame_gpu_time_callback{nullptr};
++}  // namespace
++
++void SetFrameGpuTimeCallback(FrameGpuTimeCallback callback) {
++  g_frame_gpu_time_callback.store(callback, std::memory_order_release);
++}
++
++FrameGpuTimeCallback GetFrameGpuTimeCallback() {
++  return g_frame_gpu_time_callback.load(std::memory_order_acquire);
++}
++
++}  // namespace rex::gpu

@@ -55,6 +55,8 @@
 
 namespace nhllegacy {
 
+void SetPerformanceOverlay(u32 mode);  // nhllegacy_perf.cpp
+
 void RestoreRefreshRate();  // nhllegacy_display.cpp
 
 namespace {
@@ -253,10 +255,17 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   "Needs Menus and cutscenes at Full rate.",
                   {{"On (60)", {{"nhllegacy.movie_interpolation", "true"}}},
                    {"Off (30, as made)", {{"nhllegacy.movie_interpolation", "false"}}}}});
-  rows.push_back({s, "Show frame rate",
-                  "The frame rate and a frame-time graph in the corner (also F3).",
-                  {}, false, false, "Show / hide",
-                  [&ui] { ui.ToggleOverlay("debug"); }});
+  rows.push_back({s, "Performance overlay",
+                  "The frame rate in the corner, or a small window with a frame-time graph and "
+                  "pacing. Its details add input latency and the graphics card's time per frame. "
+                  "F9 cycles them in game.",
+                  {{"Off", {{"nhllegacy.performance_overlay", "0"}}, [] { SetPerformanceOverlay(0); }},
+                   {"Frame counter", {{"nhllegacy.performance_overlay", "1"}},
+                    [] { SetPerformanceOverlay(1); }},
+                   {"Window", {{"nhllegacy.performance_overlay", "2"}},
+                    [] { SetPerformanceOverlay(2); }},
+                   {"Window and details", {{"nhllegacy.performance_overlay", "3"}},
+                    [] { SetPerformanceOverlay(3); }}}});
 
   s = "Graphics";
   rows.push_back({s, "Render resolution",
@@ -985,6 +994,8 @@ void ExitGameFromGame() {
     rex::app::RequestShutdown(0);
   });
 }
+
+std::string SaveSettingsFile() { return Save(); }
 
 void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input) {
   g_ui = &ui;

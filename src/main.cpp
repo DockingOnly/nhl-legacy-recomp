@@ -36,6 +36,8 @@ void SetMovieHeap(rex::kernel::ISystemHeap* heap);  // nhllegacy_vp6.cpp, 60 fps
 void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input);  // nhllegacy_menu.cpp
 void UninstallSettingsMenu();
 void ShowSplash(rex::ui::IUISystem& ui);  // nhllegacy_bootart.cpp, --nhllegacy.boot_art
+void InstallPerformanceOverlay(rex::ui::IUISystem& ui);  // nhllegacy_perf.cpp, F9
+void UninstallPerformanceOverlay();
 void InstallShaderFixes();  // nhllegacy_shaderfix.cpp, --nhllegacy.star_fill_fix
 }
 
@@ -69,6 +71,7 @@ class NhllegacyApp : public rex::app::TitleApp {
     if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
       nhllegacy::ShowSplash(*ui);
       nhllegacy::InstallSettingsMenu(*ui, GetInput());
+      nhllegacy::InstallPerformanceOverlay(*ui);
     }
     return rex::Ok();
   }
@@ -123,6 +126,7 @@ class NhllegacyApp : public rex::app::TitleApp {
   }
 
   void OnShutdown() override {
+    nhllegacy::UninstallPerformanceOverlay();
     nhllegacy::UninstallSettingsMenu();
     TitleApp::OnShutdown();
     nhllegacy::RestoreRefreshRate();

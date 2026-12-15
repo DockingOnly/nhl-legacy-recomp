@@ -422,12 +422,24 @@ latency, the performance overlay, and VRR checked on real displays.
       cut what's queued without breaking the even pacing M3 built.
       - **Done when:** the measured latency is known for each mode, and is lower than before
         in each with no new late frames.
-- [ ] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey: fps, a
-      frame-time graph and GPU time. The menu has a frame counter; the rest isn't built. Dock UI
-      already has one for SDK 0.13 games (`dock::rex13::InstallPerformanceOverlay`, F9; frame
-      rate, frame-time graph, lows, jitter, pacing, input latency) that this game doesn't call
-      yet. Wire it in (`dock::perf::FrameSwapped()` in the swap hook) and add GPU time from
-      `gpu_time_log`.
+- [ ] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey. **Built
+      2026-12-15** (`src/nhllegacy_perf.cpp`, SDK patch 0014): Dock UI's overlay on F9
+      (`ui.bind.performance`), cycling counter -> window -> details -> off. A Display row in the
+      menu gives the same four choices (`nhllegacy.performance_overlay`, 0-3, saved).
+      - The window is compact (asked for the same day): the frame rate and frame time on one
+        line, a short graph, then the frame time range, 1% low and pacing. Its details drop
+        open below: jitter, early/late, input to swap (from the game's `XamInputGetState`),
+        GPU time and GPU busy per frame, and the render size. It scales with the square root
+        of the screen height (0.85 at 1080p, 1.2 at 2160p). The layout is Dock UI's
+        (`thirdparty/dock-ui`), so other games on it get it too.
+      - GPU time: patch 0014's `rex::gpu::SetFrameGpuTimeCallback` times each command list's
+        start and end, only while the details are open. Swaps and pad reads are recorded only
+        while the overlay shows, so hidden costs nothing.
+      - Checked: 60 fps 1x (front end: 60 fps, 16.67 ms, input to swap 16 ms); 120 fps 2x in a
+        match: 121 fps, GPU 4.1 ms a frame (50% busy). A dip read 101 fps at 13:36:10, where
+        `frame_log` had 103.5 for the 5 s around it.
+      - The compact size was approved on a full-screen display (2026-12-15). Left: the F9
+        cycle by hand (the scripted F9 presses couldn't reach the game window).
       - **Done when:** F9 shows it in a match at 60 and 120 fps, it costs nothing while hidden,
         and its fps agrees with `frame_log`.
 - [ ] Carried from M3 (added 2026-12-15): VRR on real displays. Testers 004 (G-Sync, 165 Hz)
