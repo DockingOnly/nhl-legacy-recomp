@@ -103,7 +103,8 @@ confirmed by a tester's livestream the same day. Carried to M3: the NHL 94 star 
 - [x] Shadow banding at higher render resolutions (2026-12-13): the SDK halved the game's 16-tap
       shadow filter at 2x by scaling fetch offsets; off by title default (the game's only fetch
       offsets are that filter). The steps the filter leaves are the game's own, at 1x too.
-      Banding still reported 2026-12-15: carried to M3, then M4.
+      Banding still reported 2026-12-15: carried to M3, then M4. (Corrected in M4: the steps
+      at 2x were ours too, and the game's filter is smooth at 1x; fixed by SDK patch 0010.)
 - [x] All offline modes (2026-12-10 to 2026-12-15): every mode reaches live play (full passes
       2026-12-11 and 2026-12-14 in [docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)): Play Now, NHL 94, Winter Classic, Moments
       Live, Training (Free Skate), Season, Be a GM, Live the Life, Battle for the Cup, Playoffs
@@ -248,6 +249,29 @@ the shadow banding, and frame rates past 120 (see M4).
 - [x] The menu reads every pad SDL has (DualSense, DualShock, Switch Pro, Xbox), not only XInput
       ones, and names buttons the pad's way: PlayStation shapes and L1/R1, Switch letters. The
       game's own on-screen prompts are still Xbox (its art).
+- [ ] The game's own button prompts match the pad (added 2026-12-15, needed for 1.0): the front
+      end, the pause menu and the in-game prompts show PlayStation shapes on a DualSense or
+      DualShock and Switch letters on a Switch Pro, not only the F1 menu.
+      - **Find every prompt.** Walk the screens with `menu_script`: the title's press-start, the
+        front end, pause, Be a Pro, Create Pro, GM mode, practice, shootouts and fights. Note how
+        each prompt is drawn: an icon texture, a glyph in the game's font, or a word in its
+        strings ("START", "BACK"). The list of screens is the test list.
+      - **Our own art.** Draw each prompt in the game's style and size, in the same atlas cells, so
+        nothing moves. It has to be our work, not Sony's, Nintendo's or EA's files (rule 2).
+        Words in the strings change to the pad's names (OPTIONS, Create, +, -).
+      - **Swap at runtime, like the menu.** The prompts follow the pad used last, with the same
+        pad-kind test as the menu (`GlyphsFor` in `src/nhllegacy_menu.cpp`). Keyboard and mouse
+        keep Xbox prompts. Swap the texture as the texture cache uploads it, matched by the
+        game's texture, and drop it from the cache when the pad kind changes; a font page is a
+        texture too. This likely needs a small SDK patch (a texture-replace hook), which M5's
+        texture mods could use as well.
+      - **Switch by place, not label.** SDL reports buttons by where they are, so the game's A is
+        the bottom button, which a Switch pad labels B. The prompt says B there, as the menu does.
+      - **A setting.** Controls: Button prompts, Auto (pad used last), Xbox, PlayStation or
+        Switch.
+      - **Done when:** a tester with a DualSense and a Switch Pro sees the pad's own prompts on
+        every screen on the list, and they change within a frame or two of picking up the other
+        pad. With an Xbox pad, the smoke shots are unchanged.
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.
 - [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
@@ -272,21 +296,34 @@ the shadow banding, and frame rates past 120 (see M4).
       --gpu.xenos.gpu_time_log=true --gpu.xenos.gpu_time_log_ms=1000`, then
       `python scripts/gpu-by-shot.py captures/<run>`. Add `--gpu.xenos.gpu_frame_trace=true` (and
       `gpu_time_log_ms=3000`) for one traced frame per report.
-- [ ] Carried from M3 (from M2): banding is still visible in the shadows skaters cast on the
-      ice under them (reported 2026-12-15). M2's fix (2026-12-13) only undid the SDK halving
-      the shadow filter at 2x. What's left was put down to the game itself:
-      - The ice and skater shaders take 16 hard lit-or-not tests of the shadow map (a 4x4 grid)
-        and average them. A soft edge made of 16 hard tests comes in steps, at 1x too.
-      - First, capture it at 1x and 2x to tell which banding it is:
-        - steps along the shadow's edge, which is the filter;
-        - stripes across the shadow or on the skater, which is depth bias ("acne").
-      - If it's the filter, the fix is a PC improvement over the console: make each of the 16
-        tests a filtered comparison (bilinear PCF), which smooths the steps and keeps the
-        shadow's shape. It would go in the 63 pixel shaders that use the filter (this game's
-        only fetch offsets), behind a Graphics setting so the console look stays one click
-        away.
-      - If it's acne, check the slope-scaled depth bias at the render scale (the SDK scales it
-        already).
+- [x] Carried from M3 (from M2): banding in the shadows skaters cast on the ice (reported
+      2026-12-15). Fixed 2026-12-15 (SDK patch 0012 with `nhllegacy.shadow_detail`, on by
+      default); a tester to confirm at 1440p. It was ours, not the game's:
+      - The game's filter is already smooth at 1x. Its 16 point taps of the 768x768 shadow map
+        are weighted by the pixel's place within a texel, `frac(coord * 768 + 0.5)` (the
+        shader's literals, logged from the draw), into a 3x3 bilinear PCF. M2's note that the
+        steps are "the game's own, at 1x too" was wrong.
+      - At 2x the map is 1536x1536, but the weights still follow the 768 grid. A point tap changes
+        host texel halfway through a console texel while its weight doesn't move, so the result
+        jumps there: a grid of stripes across every penumbra, and a thin stick as 3-4 copies.
+      - First fix, the same morning: `gpu.d3d12.draw_resolution_guest_texel_offsets` (patch
+        0010) reads one host texel per console texel. Smooth, but with the console's coarser
+        shape, and a tester saw it as "strange shadows": blocky outlines, legs and sticks
+        smeared. It stays as an option, off by default.
+      - The fix kept: the title marks each shader with the 16 taps (found by its fetches, so
+        shaders not seen yet are covered), and the GPU multiplies the shader's constant equal to
+        the map's size by the render scale (patch 0012). The weights then follow the host texels
+        the taps read: the console's filter on the 2x map, smooth and twice as detailed.
+      - Checked by simulating the game's exact filter (`scripts/shadow-filter-sim.py`): largest
+        step between neighbouring samples 0.021 at 1x, 0.243 at 2x before, 0.313 at 3x before;
+        no jumps after, in either mode. In the game, every shader drawn at 2x had exactly one
+        constant scaled, the literal its microcode multiplies the coordinate by
+        (`python scripts/shadow-ucode-scan.py --log <run>/nhllegacy.log`).
+- [x] Crash in live play (found 2026-12-15 during the shadow runs, fixed the same day, SDK
+      patch 0011): an integer divide by zero in the XMA decoder, as a movie opened. The game
+      enabled a context whose output buffer was marked valid but had 0 blocks, and the ring
+      buffer wraps its offsets modulo the size. Such a kick is now skipped like an invalid buffer
+      (logged once). Seen once in about a dozen runs that day; not reproduced on purpose.
 - [ ] Carried from M3: frame rates past 120 (asked 2026-12-15). First a probe:
       `scripts/routes/rate-probe.txt` at `--gpu.vblank_rate=144` and `240`, and at 60 to
       compare. Check that the HUD clock and play keep normal speed, and the GPU time against
@@ -294,6 +331,38 @@ the shadow banding, and frame rates past 120 (see M4).
       - a fixed 144 option, for 144 Hz displays;
       - an unlocked rate for G-Sync/FreeSync displays, which fits any refresh rate but leaves
         the game's vblank without a fixed rate.
+- [ ] Carried from M3 (found after it closed): small hitches when the on-ice camera switches
+      to a new shot (reported 2026-12-15). It's M3's kind of work, listed here with the other
+      M3 leftovers. The heavy-scenes item above may be the same thing: its remaining late frames
+      (about 2% over 1.5x the median) aren't GPU time.
+      - **Line late frames up with cuts.** The motion blending already detects a camera cut
+        (more than 12 degrees, 4 units or a quarter of a lens value in one step). Log each cut
+        into `frame_log`, then run `scripts/routes/stoppages.txt` and the cinematic routes at
+        120 fps with `frame_log`, `gpu_time_log` and `read_log` on.
+      - **First sight or every time?** Run the same route twice on one shader cache.
+        - If the hitch goes away the second time, it's pipeline compiles or texture uploads on a
+          new shot. The fix is M3's unfinished shader-stutter item: async compiles, a persistent
+          pipeline cache, and a pre-warm, beyond the cache the test package ships.
+        - If it stays, look at what a cut does every time: new render targets and EDRAM
+          transfers, a file read held by the read limit, or the blending clock's 43 ms delay
+          meeting the cut.
+      - **Found (2026-12-15, midday):** cuts are logged now (`frame_csv` event `cut`;
+        `python scripts/cut-frames.py <csv> 70 --list 25`). Stoppages at 2x, 120 fps: 12 of 44
+        cuts had a late frame on an empty shader cache (worst 35 ms), 7 of 45 on the same cache
+        the second time (worst 17.5 ms). So first-sight compiles are the big ones; the rest
+        repeat. Those are CPU-side: the GPU stays under 7.2 ms a frame while one frame takes
+        13-19 ms from its first command list to swap. A temporary log of each readback wait
+        (`captures/20261215-115544-cuts-rbdbg`) puts 11-22 waits in 13 of the 17 late frames at
+        cuts, 7-15 ms in all: the shadow maps, the 640x360 and 320x192 scratch targets and the
+        1280x720 frames resume after 10-20 frames without rendering, or resolve more times a
+        frame than before (new occurrence keys), and fast readback drains the GPU once for each.
+      - **Next:** defer those waits. Queue the readbacks that must wait and complete them with
+        one GPU wait at the next point the CPU can see the GPU's progress (scratch register
+        writeback, `MEM_WRITE`, `COND_WRITE`, the `EVENT_WRITE` family, interrupts, swap, the
+        ring read pointer), instead of one drain per resolve. The CPU still never sees a stale
+        picture. Check glove team colours (the game builds them from what the CPU reads).
+      - **Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
+        over the stoppages route, and a tester confirms on their PC.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings
