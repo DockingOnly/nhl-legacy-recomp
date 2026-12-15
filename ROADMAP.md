@@ -103,6 +103,7 @@ confirmed by a tester's livestream the same day. Carried to M3: the NHL 94 star 
 - [x] Shadow banding at higher render resolutions (2026-12-13): the SDK halved the game's 16-tap
       shadow filter at 2x by scaling fetch offsets; off by title default (the game's only fetch
       offsets are that filter). The steps the filter leaves are the game's own, at 1x too.
+      Banding still reported 2026-12-15: carried to M3.
 - [x] All offline modes (2026-12-10 to 2026-12-15): every mode reaches live play (full passes
       2026-12-11 and 2026-12-14 in [docs/M2-CHECKLIST.md](docs/M2-CHECKLIST.md)): Play Now, NHL 94, Winter Classic, Moments
       Live, Training (Free Skate), Season, Be a GM, Live the Life, Battle for the Cup, Playoffs
@@ -200,8 +201,24 @@ timing, not just frame rate.
       - Also check whether it changes with render resolution (1x vs 2x),
         `readback_resolve=full`, and 60 vs 120 fps.
       - Compare with Xenia Canary on the same scene.
-- [ ] Heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX 4070). Measured
-      2026-12-14 on an RTX 4080 at 2x render, GPU time a frame (median): live play 2.5 ms, bench
+- [ ] Carried from M2: banding is still visible in the shadows skaters cast on the ice under
+      them (reported 2026-12-15). M2's fix (2026-12-13) only undid the SDK halving the shadow
+      filter at 2x. What's left was put down to the game itself:
+      - The ice and skater shaders take 16 hard lit-or-not tests of the shadow map (a 4x4 grid)
+        and average them. A soft edge made of 16 hard tests comes in steps, at 1x too.
+      - First, capture it at 1x and 2x to tell which banding it is:
+        - steps along the shadow's edge, which is the filter;
+        - stripes across the shadow or on the skater, which is depth bias ("acne").
+      - If it's the filter, the fix is a PC improvement over the console: make each of the 16
+        tests a filtered comparison (bilinear PCF), which smooths the steps and keeps the
+        shadow's shape. It would go in the 63 pixel shaders that use the filter (this game's
+        only fetch offsets), behind a Graphics setting so the console look stays one click
+        away.
+      - If it's acne, check the slope-scaled depth bias at the render scale (the SDK scales it
+        already).
+- [ ] Heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX 4070). Not started:
+      no performance pass since these measurements. Measured 2026-12-14 on an RTX 4080 at 2x
+      render, GPU time a frame (median): live play 2.5 ms, bench
       shot 4.5, crowd shots 6.0-6.2, penalty-box split screen 6.8-7.2 (worst 9-10). The budget
       is 8.3 ms, and new frames on screen fell to 107-115 a second in those scenes. Causes:
       - Split screen: each half draws a whole scene, with 36 resolves and 34 render-target
