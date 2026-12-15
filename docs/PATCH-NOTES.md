@@ -7,7 +7,11 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
-## Next test build (not built yet)
+## Test build 2026-12-15 (`NHLLegacyRecomp-test-20261215-67add285`)
+
+Built from `67add28` on `main` (M3 closed), clean tree, with SDK patches 0001-0008. Its
+README-TESTERS.txt opens with a TEST ME list for the RTX 4070 tester. The packaged exe boots to
+the title screen (`captures/20261215-025250-pkg-boot`).
 
 ### Fixed
 - **VRR displays switched to 120 Hz anyway** (tester; can't be reproduced here, no VRR display).
