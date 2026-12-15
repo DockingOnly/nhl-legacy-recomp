@@ -120,6 +120,9 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, audio_log, false,
               "Log the audio mix every 5 s: open streams, queued frames, underruns (periods a "
               "stream had nothing queued, heard as gaps or crackle) and latency");
+  REX_SETTING(bool, boot_art, true,
+              "Show the PC splash at launch and the PC background on the language select "
+              "(off: the game's own boot)");
 };
 
 /** The project's settings. Registered by ConfigureSettings. */

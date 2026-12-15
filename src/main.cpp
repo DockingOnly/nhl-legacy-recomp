@@ -30,6 +30,7 @@ void StopVblankLock();
 void SetMovieHeap(rex::kernel::ISystemHeap* heap);  // nhllegacy_vp6.cpp, 60 fps movies
 void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input);  // nhllegacy_menu.cpp
 void UninstallSettingsMenu();
+void ShowSplash(rex::ui::IUISystem& ui);  // nhllegacy_bootart.cpp, --nhllegacy.boot_art
 }
 
 class NhllegacyApp : public rex::app::TitleApp {
@@ -52,6 +53,7 @@ class NhllegacyApp : public rex::app::TitleApp {
       return result;
     }
     if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
+      nhllegacy::ShowSplash(*ui);
       nhllegacy::InstallSettingsMenu(*ui, GetInput());
     }
     return rex::Ok();

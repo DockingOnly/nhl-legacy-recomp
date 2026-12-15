@@ -1407,3 +1407,44 @@ fixed-rate display. All 11 offline modes on a save copy: all done, no warnings, 
 the Moments Live summary in the other two, as before. Restart prompt: A relaunches with the same
 arguments. The game started with a missing game folder shows its message and closes cleanly; the
 crash seen at that exit happened only with RenderDoc attached.
+
+## 2026-12-14 (night): boot art, a PC splash and new language select clouds
+
+The user's two images (`assets/boot/splash.webp`, `assets/boot/language-clouds.webp`) are now
+the splash and the language select's background. Code in `src/nhllegacy_bootart.cpp`, assets
+built by `scripts/make-boot-art.py`, both embedded in the exe as Win32 resources
+(`nhllegacy_bootart.rc`, written by `CMakeLists.txt`). `--nhllegacy.boot_art=false` turns both
+off.
+
+**Where the language select's clouds are.** `language_bg.big` (cache.big) is an NHL 10
+leftover (ice and the NHL 10 logo, 2048x1024 ARGB) that nothing shows. The clouds are
+`nhlbootflowbackground.big` in cacheboot.big: an APT movie whose image (BIGF file "2") is an
+XPR2 with one 2048x1024 DXT5 texture, tiled, 8in16, the picture in the top-left 1280x720 and its
+last row and column repeated to the edges. The movie's quad is 1280x720, centred.
+
+**The replacement.** Every APT movie's XPR2 goes through `sub_8282B500(r3, r4 = XPR2)` right
+after loading, before parsing (it checks the `XPR2` magic and switches on the resource type). The
+hook copies the new texels over the old ones when the 0x60-byte header matches ours and the
+texels hash (FNV-1a over big-endian words) to the original's, so the GPU just sees an ordinary
+load. `make-boot-art.py` builds the texture with Pillow's DXT5 encoder in the same layout (39.5
+dB round trip over the picture) and checks the C++ constants against the game data.
+
+**The game's own splash.** For the first 6-8 s the game shows its own boot splash, the old
+clouds with the Legacy Edition logo. It is not an APT texture: logging every XPR2 the loader saw,
+the first arrives 5.8 s after launch (the boot-flow movies, then the language select's 30 small
+ones). The candidates in boot.big (`texlib_*.rx2`) are LZX-compressed RW4. So the PC splash is an
+ImGui dialog on the background draw list, stretched to the window like the game's picture: black
+from the first frame, fades in (0.35 s), holds until 0.5 s after the clouds texture is replaced
+(at least 1.5 s; gives up after 30 s), fades out (0.7 s) onto the new clouds, then frees its
+texture through the renderer (WantDestroy) and closes. It takes no input.
+
+- Background shots every 0.1 s (`captures/20261214-213243-bootart-gap`): the language select is
+  in the frontbuffer about 0.15 s after the replacement, so the fade starts on the new clouds.
+- Recordings (`captures/20261214-213330-bootart2`, `-213417-bootart3`): black, the splash fades
+  in with none of the old logo showing, holds, crossfades into the language select.
+- Smoke boot (`captures/20261214-213448-smoke.md`): only `1-language` differs (the new clouds,
+  as intended); title, autosave, main menu and play menu pass. Boot reference rebuilt from 3
+  launches (`captures/20261214-21*-smoke-ref-boot-*`, checked by eye); rerun passes
+  (`captures/20261214-214317-smoke.md`). Older boot references had the NHL Legacy clouds.
+- The `Texture fetch constant ... "invalid" type` warnings at the language select (8 per boot)
+  were there before this change.

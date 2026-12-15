@@ -16,7 +16,7 @@ endif ()
 rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
+set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
     src/nhllegacy_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
@@ -27,6 +27,8 @@ rexglue_setup_host_library(nhllegacy_common)
 # drawing, theme, fonts) is used: its ReX layer is written for an older SDK's dialog API.
 add_subdirectory(thirdparty/dock-ui)
 target_link_libraries(nhllegacy_common PRIVATE dock_ui)
+# stb_image (thirdparty/stb, the copy the SDK ships): decodes the splash.
+target_include_directories(nhllegacy_common PRIVATE thirdparty/stb)
 
 if (WIN32)
   add_executable(nhllegacy WIN32 src/main.cpp)
@@ -36,6 +38,21 @@ endif ()
 
 rexglue_setup_target(nhllegacy)
 target_link_libraries(nhllegacy PRIVATE nhllegacy_common)
+
+# Boot art (src/nhllegacy_bootart.cpp): the splash and the language select's background, built
+# from assets/boot/ by scripts/make-boot-art.py, go into the exe as resources.
+if (WIN32)
+  set(NHLLEGACY_BOOT_ART "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/splash.jpg"
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/bootflow-clouds.xpr")
+  list(GET NHLLEGACY_BOOT_ART 0 NHLLEGACY_SPLASH)
+  list(GET NHLLEGACY_BOOT_ART 1 NHLLEGACY_LANGUAGE_BG)
+  file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc" CONTENT
+       "NHLLEGACY_SPLASH RCDATA \"@NHLLEGACY_SPLASH@\"\nNHLLEGACY_LANGUAGE_BG RCDATA \"@NHLLEGACY_LANGUAGE_BG@\"\n"
+       @ONLY)
+  target_sources(nhllegacy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc")
+  set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc" PROPERTIES
+                              OBJECT_DEPENDS "${NHLLEGACY_BOOT_ART}")
+endif ()
 
 # Runs the movie interpolator on a .y4m dump (tools/movie-interp-test.cpp). Not part of the game.
 add_executable(movie-interp-test tools/movie-interp-test.cpp src/nhllegacy_motion.cpp)
