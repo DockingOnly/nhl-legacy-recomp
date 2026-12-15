@@ -1,0 +1,28 @@
+# EXIT GAME on the main menu (src/nhllegacy_exitmenu.cpp): the row under CUSTOMIZE opens the
+# confirm popup (OK / Cancel, Cancel first), Cancel goes back to the menu, OK closes the game.
+#   autoplay.ps1 -StepsFile scripts\routes\exit-game.txt -Background -KillAfter 20
+# The game should be gone before the last shot; the log has "exit game from the game's menu".
+wait 65
+press start
+wait 8
+press a
+wait 10
+shot 00-main
+press down 3
+wait 2
+shot 01-exit-item
+press a
+wait 3
+shot 02-popup
+press a
+wait 4
+shot 03-after-cancel
+press a
+wait 3
+shot 04-popup-again
+press up
+wait 2
+shot 05-ok-selected
+press a
+wait 10
+shot 06-after-ok

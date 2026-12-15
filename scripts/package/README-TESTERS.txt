@@ -37,8 +37,8 @@ for the settings menu. It has a tab for each group:
 - Performance (graphics readback, shaders, CPU use), Audio
   (volume, mute), Controls (vibration, stick dead zones, keyboard and mouse) and Diagnostics
   (open the logs folder, share logs).
-- Exit: closes the game and goes back to the desktop (press Exit twice). The game's own pause
-  menu has an EXIT GAME item too (it asks first).
+- Exit: closes the game and goes back to the desktop (press Exit twice). The game's own main
+  menu has an EXIT GAME item too, under CUSTOMIZE (it asks first).
 Up and down pick a setting, left and right change it (D-pad, left stick or arrow keys; with the
 mouse, click a value, or its left arrow to go back). LB and RB (Tab on the keyboard) switch tabs.
 B, Esc or F1 closes it. Changes are saved as you make them; the ones marked NEXT START (render
@@ -98,7 +98,7 @@ PATCH-NOTES.txt lists what changed in this build and the ones before it.
   Battle for the Cup, Playoff Mode and Tournament Mode.
 - Online modes are not supported; they show a sign-in message and go back to the menu.
 - 60 frames a second in cutscenes, replays and menus (see Smoothness), and a new 120 option.
-- EXIT GAME in the game's own pause menu, and an Exit tab in the settings menu.
+- EXIT GAME in the game's own main menu, and an Exit tab in the settings menu.
 - Fixed: menu sounds in the pause menu and on the team and jersey screens glitched. Every new
   sound first played a slice of an old one: our sound decoder told the game a buffer was full of
   new sound when it still held the last one. The same bug cut off the start of every one-shot

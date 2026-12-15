@@ -1,47 +1,45 @@
 // nhllegacy - ReXGlue Recompiled Project
 //
-// "Exit Game" in the game's own pause menu.
+// "Exit Game" in the game's own main menu.
 //
-// The in-match pause menu is an EA APT movie (offlinepause.big in cache.big): ActionScript
-// bytecode that builds objOfflinePauseMenu.arrRootMenu (Resume, Replay, ..., Settings, Exit).
-// Its top-level script ends with
+// The main menu's items come from an EA APT movie (mainmenuitems.big in boot.big): ActionScript
+// bytecode that builds objMainMenu.arrRootMenu (PLAY, COMMUNITY, CUSTOMIZE, then the FEATURED
+// header and its items). Near the end its top-level script has
 //
-//   if (_global.gIsDemo) { DisableItemsForDemo(); EnableControllerSettingsMenuItem();
-//                          OverrideExitMenuItem(); }
-//   else { delete DISABLED_ITEMS; delete DisableItemsForDemo; ...; delete OverrideExitMenuItem; }
-//   _global.gMenuLoadedCb(objOfflinePauseMenu);
+//   if (_global.gIsDemo) { DisableItemsForDemo(); ...; AddExitDemoItem(); ... }
+//   else { delete DISABLED_ITEMS; delete DisableItemsForDemo; ...; delete AddExitDemoItem; ... }
+//   ...
+//   _global.gMenuLoadedCb(objMainMenu);
 //
-// OverrideExitMenuItem (a demo-only function, 348 bytes of bytecode) is rewritten in place to
+// DisableItemsForDemo (a demo-only function, 348 bytes of bytecode) is rewritten in place to
 //
-//   objOfflinePauseMenu.arrRootMenu.push({name: "PC_EXIT_GAME", MenuCallback: function() {
-//     var popObj = {title: 'PleaseConfirm', message: "PC_EXIT_GAME" + "_MSG",
-//                   strID: 'QuitConfirm', nButtons: 2, defaultBtn: 1, btnLabel0: 'Yes',
-//                   callbackFunction0: function() {
-//                     _global.ION_GameSetup["Exit" + "ToDashboard"](); },
-//                   param0: undefined, btnLabel1: 'No', callbackFunction1: _ReturnToMenu,
-//                   param1: true};
-//     _global.EA_ZONE.gStdPopup.showByObj(popObj);
+//   objMainMenu.arrRootMenu.splice(4, 0, {name: "PC_EXIT_GAME", MenuCallback: function() {
+//     _global.EA_ZONE.gStdPopup.showByObj({title: '', message: "PC_EXIT_GAME_MSG",
+//         nButtons: 2, defaultBtn: 1,
+//         btnLabel0: 'TXT_OK', callbackFunction0: function() {
+//           _global.ION_GameSetup["ExitToDashboard"](); },
+//         btnLabel1: 'TXT_CANCEL', callbackFunction1: _global.gRestoreMenu});
 //   }});
 //
-// and the retail path's "delete OverrideExitMenuItem" (5 bytes) becomes a call to it (the demo
-// path's 5 bytes), so the item is pushed after Exit, before the menu is handed to the framework.
-// The popup is the movie's own 2-button quit popup with _QuitGame swapped for the exit function
-// and our message; No goes back to the menu as it does for Quit.
+// and the retail path's "delete DisableItemsForDemo" (5 bytes) becomes a call to it (the demo
+// path's 5 bytes), so the item goes in just after CUSTOMIZE (index 4: the first root item is
+// the dynamic invite entry), before the menu is handed to the framework. The demo build's own
+// EXITDEMO item is a root item with a MenuCallback too. The popup is built like the script's
+// own (the roster reset one: title '', Cancel calls _global.gRestoreMenu); Cancel is the default.
 //
-// Strings: the new code needs text the movie doesn't have, and the only string space that just
-// demo-only code uses is 24 bytes (the name "DisableItemsForDemo" plus 4 zero bytes) and 11 (the
-// padding after the name "OverrideExitMenuItem", up to a "" at 0x38F0 that other code uses and
-// that ends our string). "PC_EXIT_GAME\0_MSG\0" goes in the first, "ToDashboard" in the second;
-// the message id and the method name are concatenated at run time ("Exit" is in the movie's
-// constant pool). The retail script now defines a function named PC_EXIT_GAME instead of
-// DisableItemsForDemo (it is never called; its delete finds nothing): harmless.
-// (EnableControllerSettingsMenuItem's name is not free: retail calls it, to disable the
-// Controller Settings entry of the pause Settings menu.)
+// Strings: the new code needs four the movie doesn't have. They go over the names of two other
+// demo-only functions the retail script deletes, "OverrideHutMenuItemForDemo" (26 chars:
+// "ExitToDashboard\0splice\0") and "OverrideUnicornMenuItemForDemo" (30:
+// "PC_EXIT_GAME\0PC_EXIT_GAME_MSG\0"); only those functions' own headers and 0-parameter lists
+// point at them. The retail script now defines two never-called functions with the new names
+// instead (their deletes find nothing): harmless.
+//
+// Until 2026-12-14 the same item was patched into the in-match pause menu (offlinepause.big):
+// it moved here, and the pause menu is the game's own again (its Exit quits the match).
 //
 // The text: "PC_EXIT_GAME" and "PC_EXIT_GAME_MSG" aren't in the game's string tables, so the two
 // localizer natives (hooked below) return our text for them, as written: neither native changes
-// case (the pause menu's labels are upper case in the string tables, and the quit popup's
-// message, which goes through the same native, shows in mixed case).
+// case.
 //
 // When: the game relocates a movie's bytecode in place after loading it, sub_82482170(r3 = code,
 // r4 = movie data, r5 != 0 relocate / 0 undo), adding r4 to every pointer operand. Before that
@@ -71,54 +69,55 @@ void ExitGameFromGame();  // nhllegacy_menu.cpp: hides the window, quits on the 
 
 namespace {
 
-// Set to false to leave the pause menu, ExitToDashboard and the localizer as the game has them.
+// Set to false to leave the main menu, ExitToDashboard and the localizer as the game has them.
 constexpr bool kExitMenuEnabled = true;
 
 // --- generated by scripts/exitmenu-check.py --emit-cpp: keep in sync ---------------------------
-constexpr u32 kMovieSize = 0x3971u;
-constexpr u32 kFuncHeaderAt = 0x2494u;
-constexpr u32 kCallSiteAt = 0x2CE5u;
-constexpr u32 kBodyAt = 0x24B0u;
+constexpr u32 kMovieSize = 0x8492u;
+constexpr u32 kFuncHeaderAt = 0x1EF9u;
+constexpr u32 kCallSiteAt = 0x67E9u;
+constexpr u32 kBodyAt = 0x1F18u;
 constexpr u32 kBodySize = 0x15Cu;
-constexpr u32 kIdsAt = 0x3894u;
-constexpr u32 kMethodTailAt = 0x38E5u;
+constexpr u32 kMethodsAt = 0x801Cu;
+constexpr u32 kLabelsAt = 0x803Cu;
 constexpr u32 kFiller = 0x75u;
-constexpr u64 kSignature = 0x810C0EC6A9FFAD4Cull;
-// The action block's first instruction: ConstantPool, 439 entries, index array at 0x2CF4.
+constexpr u64 kSignature = 0x6B267D4418587FF6ull;
+// The action block's first instruction: ConstantPool, 992 entries, index array at 0x69B4.
 constexpr u8 kPoolOp[] = {
-    0x88, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xB7, 0x00, 0x00, 0x2C, 0xF4,
+    0x88, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xE0, 0x00, 0x00, 0x69, 0xB4,
 };
-// DefFunc 'OverrideExitMenuItem' header as in the file (name 0x38D0, params 0x38E8, size 348).
+// DefFunc2 'DisableItemsForDemo' header as in the file (name 0x7FD4, 12 registers, flags 0x129,
+// params 0x7FE8, size 348).
 constexpr u8 kFuncHeader[] = {
-    0x9B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38, 0xD0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38, 0xE8,
-    0x00, 0x00, 0x01, 0x5C, 0x98, 0x76, 0x54, 0x32, 0x12, 0x34, 0x56, 0x78,
+    0x8E, 0x00, 0x00, 0x00, 0x00, 0x7F, 0xD4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x01, 0x29, 0x00,
+    0x00, 0x7F, 0xE8, 0x00, 0x00, 0x01, 0x5C, 0x98, 0x76, 0x54, 0x32, 0x12, 0x34, 0x56, 0x78,
 };
-// Push0; PushConstW 437 'OverrideExitMenuItem'; CallFuncPop (was: PushConstW 437; Delete2; Pop).
+// Push0; PushConstW 974 'DisableItemsForDemo'; CallFuncPop (was: PushConstW 974; Delete2; Pop).
 constexpr u8 kCallSiteNew[] = {
-    0x59, 0xA3, 0x01, 0xB5, 0x5B,
+    0x59, 0xA3, 0x03, 0xCE, 0x5B,
 };
 // The new function body; the rest of its 348 bytes is kFiller (after Return, never executed).
 constexpr u8 kBodyCode[] = {
-    0xA2, 0x58, 0xA1, 0x00, 0x00, 0x00, 0x38, 0x94, 0xA2, 0x5E, 0x9B, 0x00, 0x00, 0x00, 0x38, 0xF0,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38, 0xF0, 0x00, 0x00, 0x00, 0x71, 0x98, 0x76, 0x54, 0x32,
-    0x12, 0x34, 0x56, 0x78, 0xA2, 0xCE, 0xA2, 0xCF, 0xA2, 0xD0, 0xA2, 0xD1, 0xA1, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x38, 0x94, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38, 0xA1, 0x47, 0xA2, 0xD3, 0xA2,
-    0xD4, 0xA2, 0xDC, 0xB5, 0x02, 0xA2, 0xDD, 0x5A, 0xA2, 0xDE, 0xA2, 0xDF, 0xA2, 0xE2, 0x9B, 0x00,
-    0x00, 0x00, 0x38, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x38, 0xF0, 0x00, 0x00, 0x00, 0x0F,
-    0x98, 0x76, 0x54, 0x32, 0x12, 0x34, 0x56, 0x78, 0x59, 0x71, 0xAF, 0x4B, 0xA2, 0x65, 0xA1, 0x00,
-    0x00, 0x00, 0x38, 0xE5, 0x47, 0x52, 0x17, 0xA2, 0xFE, 0x75, 0xA2, 0xE0, 0xA2, 0xE1, 0xA2, 0xE4,
-    0xAE, 0xE5, 0xA2, 0xF8, 0x74, 0xB5, 0x0B, 0x43, 0x3C, 0xAE, 0xCE, 0x5A, 0x71, 0xAF, 0x01, 0xAF,
-    0xFF, 0xA3, 0x01, 0x00, 0x5D, 0xB5, 0x02, 0x43, 0x5A, 0xAE, 0x2A, 0xA3, 0x01, 0x60, 0x4E, 0xA3,
-    0x01, 0x51, 0x5D, 0x75, 0x3E,
+    0xA2, 0x00, 0xA1, 0x00, 0x00, 0x00, 0x80, 0x3C, 0xA2, 0x07, 0x9B, 0x00, 0x00, 0x00, 0x7F, 0xE8,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7F, 0xE8, 0x00, 0x00, 0x00, 0x63, 0x98, 0x76, 0x54, 0x32,
+    0x12, 0x34, 0x56, 0x78, 0xA2, 0xE3, 0xA2, 0x44, 0xA3, 0x01, 0x53, 0xA1, 0x00, 0x00, 0x80, 0x49,
+    0xA3, 0x01, 0x56, 0xB5, 0x02, 0xA3, 0x01, 0x57, 0x5A, 0xA3, 0x01, 0x58, 0xA3, 0x01, 0x6C, 0xA3,
+    0x01, 0x5A, 0x9B, 0x00, 0x00, 0x00, 0x7F, 0xE8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7F, 0xE8,
+    0x00, 0x00, 0x00, 0x0E, 0x98, 0x76, 0x54, 0x32, 0x12, 0x34, 0x56, 0x78, 0x59, 0x71, 0xA3, 0x03,
+    0x56, 0x4E, 0xA1, 0x00, 0x00, 0x00, 0x80, 0x1C, 0x52, 0x17, 0xA3, 0x03, 0x11, 0xA3, 0x01, 0x59,
+    0xA3, 0x03, 0x17, 0x71, 0xA3, 0x01, 0x1D, 0x4E, 0xB5, 0x08, 0x43, 0x5A, 0x71, 0xAF, 0x4E, 0xA3,
+    0x01, 0x40, 0x4E, 0xA3, 0x01, 0x5D, 0x5D, 0xB5, 0x02, 0x43, 0x59, 0xB5, 0x04, 0xB5, 0x03, 0xAE,
+    0x2C, 0xA3, 0x01, 0x9D, 0x4E, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x80, 0x2C, 0x5D, 0x75, 0x3E,
 };
-// "PC_EXIT_GAME\0_MSG\0" over "DisableItemsForDemo\0" and the 4 zero bytes after it.
-constexpr u8 kIdsNew[] = {
-    0x50, 0x43, 0x5F, 0x45, 0x58, 0x49, 0x54, 0x5F, 0x47, 0x41, 0x4D, 0x45, 0x00, 0x5F, 0x4D, 0x53,
-    0x47, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+// "ExitToDashboard\0splice\0" over "OverrideHutMenuItemForDemo" (its NUL at 0x8036 stays).
+constexpr u8 kMethodsNew[] = {
+    0x45, 0x78, 0x69, 0x74, 0x54, 0x6F, 0x44, 0x61, 0x73, 0x68, 0x62, 0x6F, 0x61, 0x72, 0x64, 0x00,
+    0x73, 0x70, 0x6C, 0x69, 0x63, 0x65, 0x00, 0x00, 0x00, 0x00,
 };
-// "ToDashboard" in the padding after "OverrideExitMenuItem\0"; its NUL is the "" at 0x38F0.
-constexpr u8 kMethodTailNew[] = {
-    0x54, 0x6F, 0x44, 0x61, 0x73, 0x68, 0x62, 0x6F, 0x61, 0x72, 0x64,
+// "PC_EXIT_GAME\0PC_EXIT_GAME_MSG\0" over "OverrideUnicornMenuItemForDemo" (NUL at 0x805A stays).
+constexpr u8 kLabelsNew[] = {
+    0x50, 0x43, 0x5F, 0x45, 0x58, 0x49, 0x54, 0x5F, 0x47, 0x41, 0x4D, 0x45, 0x00, 0x50, 0x43, 0x5F,
+    0x45, 0x58, 0x49, 0x54, 0x5F, 0x47, 0x41, 0x4D, 0x45, 0x5F, 0x4D, 0x53, 0x47, 0x00,
 };
 // --- end of generated tables ------------------------------------------------------------------
 
@@ -126,28 +125,28 @@ static_assert(sizeof(kBodyCode) <= kBodySize);
 static_assert(kFuncHeaderAt + sizeof(kFuncHeader) == kBodyAt);
 
 // The text ids the patched bytecode uses (the script checks these lines) and their text.
-// The label is the item's name, which the menu localizes; the message id is built
-// as "PC_EXIT_GAME" + "_MSG" and localized by the popup.
+// The label is the item's name, which the menu localizes; the message is localized by the popup.
 constexpr char kLabelId[] = "PC_EXIT_GAME";
 constexpr char kMessageId[] = "PC_EXIT_GAME_MSG";
-constexpr char kLabelText[] = "EXIT GAME";  // as the other pause menu labels
+constexpr char kLabelText[] = "EXIT GAME";  // as the other main menu labels
 constexpr char kMessageText[] = "Exit to the desktop? Progress since your last save will be lost.";
 
-constexpr bool IdsTableHolds() {  // kIdsNew = kLabelId NUL (kMessageId minus kLabelId) NUL ...
+constexpr bool LabelsTableHolds() {  // kLabelsNew = kLabelId NUL kMessageId NUL
   size_t i = 0;
   for (; kLabelId[i]; ++i) {
-    if (kIdsNew[i] != static_cast<u8>(kLabelId[i]) || kMessageId[i] != kLabelId[i]) return false;
+    if (kLabelsNew[i] != static_cast<u8>(kLabelId[i])) return false;
   }
-  if (kIdsNew[i] != 0) return false;
-  for (size_t k = i; kMessageId[k]; ++k) {
-    if (kIdsNew[k + 1] != static_cast<u8>(kMessageId[k])) return false;
+  if (kLabelsNew[i++] != 0) return false;
+  for (size_t k = 0; kMessageId[k]; ++k, ++i) {
+    if (kLabelsNew[i] != static_cast<u8>(kMessageId[k])) return false;
   }
-  return kIdsNew[sizeof(kMessageId)] == 0;
+  return i < sizeof(kLabelsNew) && kLabelsNew[i] == 0;
 }
-static_assert(IdsTableHolds());
+static_assert(LabelsTableHolds());
 
-// Bytes the hash covers (pristine): the movie's only action block and the string slots.
-constexpr u32 kSigRanges[][2] = {{0x78u, 0x2CF3u}, {0x3894u, 0x3900u}};
+// Bytes the hash covers (pristine): the movie's top-level action block and the string area
+// from "DisableItemsForDemo" to the end of the two rewritten names.
+constexpr u32 kSigRanges[][2] = {{0xE4u, 0x6941u}, {0x7FD4u, 0x8060u}};
 static_assert(kSigRanges[1][1] <= kMovieSize);
 
 constexpr char kAptMagic[] = "Apt Data:1:7:4\x1a";  // 15 chars + the NUL that follows it
@@ -174,18 +173,18 @@ u64 Signature(u8* base, u32 movie) {
 }
 
 // Called for every relocation; cheap rejects first.
-void MaybePatchPauseMenu(u8* base, u32 movie) {
+void MaybePatchMainMenu(u8* base, u32 movie) {
   if (movie < 0x10000u || (movie & 3u) != 0) return;
   if (!MatchesAt(base, movie, reinterpret_cast<const u8*>(kAptMagic), sizeof(kAptMagic))) return;
-  // Its action block starts with a ConstantPool of 439 entries (and an unrelocated pointer).
+  // Its action block starts with a ConstantPool of 992 entries (and an unrelocated pointer).
   if (!MatchesAt(base, movie + kSigRanges[0][0], kPoolOp, sizeof(kPoolOp))) return;
-  // OverrideExitMenuItem's header, pointers still file offsets (not yet relocated).
+  // DisableItemsForDemo's header, pointers still file offsets (not yet relocated).
   if (!MatchesAt(base, movie + kFuncHeaderAt, kFuncHeader, sizeof(kFuncHeader))) return;
   const u64 sig = Signature(base, movie);
   if (sig != kSignature) {
     static std::atomic<bool> warned{false};
     if (!warned.exchange(true)) {
-      REXLOG_WARN("nhllegacy: exit menu: a movie at {:08X} looks like the pause menu but its "
+      REXLOG_WARN("nhllegacy: exit menu: a movie at {:08X} looks like the main menu items but its "
                   "signature is {:016X}, expected {:016X}: not patched",
                   movie, sig, kSignature);
     }
@@ -196,9 +195,9 @@ void MaybePatchPauseMenu(u8* base, u32 movie) {
   for (u32 a = kBodyAt + sizeof(kBodyCode); a < kBodyAt + kBodySize; ++a) {
     REX_STORE_U8(movie + a, static_cast<u8>(kFiller));
   }
-  StoreAt(base, movie + kIdsAt, kIdsNew, sizeof(kIdsNew));
-  StoreAt(base, movie + kMethodTailAt, kMethodTailNew, sizeof(kMethodTailNew));
-  REXLOG_INFO("nhllegacy: exit menu: added {} to the pause menu (offlinepause at {:08X})",
+  StoreAt(base, movie + kMethodsAt, kMethodsNew, sizeof(kMethodsNew));
+  StoreAt(base, movie + kLabelsAt, kLabelsNew, sizeof(kLabelsNew));
+  REXLOG_INFO("nhllegacy: exit menu: added {} to the main menu (mainmenuitems at {:08X})",
               kLabelId, movie);
 }
 
@@ -276,17 +275,17 @@ static_assert(sizeof(kMessageText) + 4 <= 0x200 - 0x100, "the text must fit the 
 }  // namespace
 
 // The APT bytecode relocator: sub_82482170(r3 = action code, r4 = movie data, r5 = relocate
-// (non-zero) or undo (0), r6). Patch before the first relocation of the pause menu movie. r5
+// (non-zero) or undo (0), r6). Patch before the first relocation of the main menu items movie. r5
 // isn't tested: the header check only passes while the pointers are still file offsets.
 REX_HOOK_RAW(sub_82482170) {
   if (kExitMenuEnabled) {
-    MaybePatchPauseMenu(base, ctx.r4.u32);
+    MaybePatchMainMenu(base, ctx.r4.u32);
   }
   __imp__sub_82482170(ctx, base);
 }
 
 // The game-setup adapter's exit to dashboard: XLaunchNewImage("", 0). Reached through
-// ION_GameSetup.ExitToDashboard (sub_832F0098): the pause menu's EXIT GAME after Yes, and the
+// ION_GameSetup.ExitToDashboard (sub_832F0098): the main menu's EXIT GAME after OK, and the
 // DDP sign-in failure popup. Quit the PC game cleanly instead; sub_832F0098 then returns to
 // ActionScript as usual while the UI thread closes the game.
 REX_HOOK_RAW(sub_82AB7B48) {

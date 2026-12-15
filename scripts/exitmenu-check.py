@@ -1,11 +1,11 @@
-"""Check the pause menu Exit Game patch (src/nhllegacy_exitmenu.cpp) against the game data.
+"""Check the main menu Exit Game patch (src/nhllegacy_exitmenu.cpp) against the game data.
 
-The offline pause menu is an EA APT movie (offlinepause.big in cache.big): ActionScript bytecode
-in file "0" (Apt Data), strings in file "1" (Apt constant file). The game relocates the bytecode
-in place after loading (sub_82482170: pointer operands are file offsets until then), and the
-C++ hook patches the movie just before that. This script:
+The main menu's items come from an EA APT movie (mainmenuitems.big in boot.big): ActionScript
+bytecode in file "0" (Apt Data), strings in file "1" (Apt constant file). The game relocates the
+bytecode in place after loading (sub_82482170: pointer operands are file offsets until then), and
+the C++ hook patches the movie just before that. This script:
 
-  1. reads offlinepause.big out of game/extracted (read-only; nothing is written next to it),
+  1. reads mainmenuitems.big out of game/extracted (read-only; nothing is written next to it),
   2. assembles the patch from the description below and checks it matches the byte tables in
      src/nhllegacy_exitmenu.cpp (so the two can't drift),
   3. checks the original bytes at every patch site and the signature hash the hook uses,
@@ -20,6 +20,9 @@ Usage:
   python scripts/exitmenu-check.py [--game game/extracted] [--out <dir>] [--emit-cpp]
 
 --emit-cpp prints the C++ byte tables for the current assembly (to paste after a change).
+
+(Until 2026-12-14 the same patch went into the in-match pause menu, offlinepause.big; it moved to
+the main menu, and the pause menu is the game's own again. See git history for that version.)
 """
 
 import argparse
@@ -217,39 +220,61 @@ def walk(data, consts, start, stop_at_end=True, end=None):
 # ---------------------------------------------------------------------------------------------
 # The patch
 # ---------------------------------------------------------------------------------------------
-MOVIE_SIZE = 0x3971            # offlinepause Apt Data, unpacked
-TOPLEVEL = 0x78                # its only action block: 0x78 .. End at 0x2CF2
-FUNC = 0x2494                  # DefFunc 'OverrideExitMenuItem' (demo only; deleted in retail)
-FUNC_BODY = 0x24B0
+ARCHIVE, MOVIE_NAME = 'boot.big', 'mainmenuitems.big'
+MOVIE_SIZE = 0x8492            # mainmenuitems Apt Data, unpacked
+TOPLEVEL = 0xE4                # its top-level action block: 0xE4 .. End at 0x6940
+TOPLEVEL_END = 0x6940
+FUNC = 0x1EF9                  # DefFunc2 'DisableItemsForDemo' (demo only; deleted in retail)
+FUNC_BODY = 0x1F18
 FUNC_SIZE = 348
-CALL_SITE = 0x2CE5             # retail path: "delete OverrideExitMenuItem"
-EMPTY_STR = 0x38F0             # a "" that other functions use too: stays
-# String space (file offsets in the Apt Data; the strings are text ids for the localizer hook in
-# the C++ file, and the native's name). Two slots only demo-only code uses:
-#   0x3894..0x38AB: "DisableItemsForDemo\0" plus 4 bytes (the name of a demo-only function the
-#                   retail script deletes; the other pointers into it are 0-parameter lists)
-#   0x38E5..0x38EF: padding after "OverrideExitMenuItem\0" plus two "" only that function's own
-#                   headers used; the "" at 0x38F0 (other functions' too) stays and ends a string
-# 46 bytes of text don't fit in 24 + 11, so the message id and the method name are concatenated
-# at run time (Add2, as the movie's own traces do): "PC_EXIT_GAME" + "_MSG" and
-# "Exit" (constant 101) + "ToDashboard".
-IDS_AT = 0x3894
-IDS_SLOT = 24
+CALL_SITE = 0x67E9             # retail path: "delete DisableItemsForDemo"
+EMPTY_STR = 0x7FE8             # the NUL after "DisableItemsForDemo" (that function's own empty
+                               # parameter list points here too): stays, used as "" below
+# String space (file offsets in the Apt Data). Two names of demo-only functions the retail script
+# deletes; only their own DefFunc2 headers and 0-parameter lists point at them (checked below):
+#   0x801C..0x8035: "OverrideHutMenuItemForDemo" (26 chars; its NUL at 0x8036 stays)
+#   0x803C..0x8059: "OverrideUnicornMenuItemForDemo" (30 chars; its NUL at 0x805A stays)
+# Retail then defines two never-called functions with new names: harmless, as the deletes by the
+# old names find nothing.
 LABEL_ID = 'PC_EXIT_GAME'
-MSG_TAIL = '_MSG'
-MSG_ID = LABEL_ID + MSG_TAIL
-LABEL_AT = IDS_AT
-MSG_TAIL_AT = IDS_AT + len(LABEL_ID) + 1
-IDS = (LABEL_ID + '\0' + MSG_TAIL + '\0').encode().ljust(IDS_SLOT, b'\0')
-METHOD_TAIL_AT = 0x38E5
-METHOD_TAIL = b'ToDashboard'   # 11 bytes up to 0x38EF; its NUL is the "" at 0x38F0
-EXIT_CONST = 101               # 'Exit'
+MSG_ID = 'PC_EXIT_GAME_MSG'
 METHOD = 'ExitToDashboard'
-assert len(IDS) == IDS_SLOT and METHOD_TAIL_AT + len(METHOD_TAIL) == EMPTY_STR
+SPLICE = 'splice'
+METHODS_AT, METHODS_SLOT = 0x801C, 26
+LABELS_AT, LABELS_SLOT = 0x803C, 30
+METHOD_AT = METHODS_AT
+SPLICE_AT = METHODS_AT + len(METHOD) + 1
+LABEL_AT = LABELS_AT
+MSG_AT = LABELS_AT + len(LABEL_ID) + 1
+METHODS = (METHOD + '\0' + SPLICE + '\0').encode().ljust(METHODS_SLOT, b'\0')
+LABELS = (LABEL_ID + '\0' + MSG_ID + '\0').encode().ljust(LABELS_SLOT, b'\0')
+assert len(METHODS) == METHODS_SLOT and len(LABELS) == LABELS_SLOT
+# The root menu as the script leaves it before the call site (pushed unconditionally at
+# 0x4477..0x4564): [invite (dynamic), PLAY, COMMUNITY, CUSTOMIZE, FEATURED header, HUT,
+# rivalry (dynamic), Be a Pro, NHL 94]. Index 4 is just after CUSTOMIZE.
+INSERT_AT = 4
 FILLER = 0x75                  # PushUndefined: one byte for the relocator, never executed
 
-ORIG_CALL = bytes.fromhex('a301b53b17')  # PushConstW 437 'OverrideExitMenuItem'; Delete2; Pop
-NEW_CALL = bytes.fromhex('59a301b55b')   # Push0; PushConstW 437; CallFuncPop (= the demo path)
+ORIG_CALL = bytes.fromhex('a303ce3b17')  # PushConstW 974 'DisableItemsForDemo'; Delete2; Pop
+NEW_CALL = bytes.fromhex('59a303ce5b')   # Push0; PushConstW 974; CallFuncPop (= the demo path)
+
+# Constant pool indices the new code uses (checked against the movie in main()).
+C = {'name': 0, 'MenuCallback': 7, 'objMainMenu': 44, 'title': 227, '': 68, 'EA_ZONE': 78,
+     'gRestoreMenu': 285, 'gStdPopup': 320, 'message': 339, 'nButtons': 342, 'defaultBtn': 343,
+     'btnLabel0': 344, 'TXT_CANCEL': 345, 'callbackFunction0': 346, 'showByObj': 349,
+     'TXT_OK': 364, 'arrRootMenu': 413, 'ION_GameSetup': 854, 'btnLabel1': 785,
+     'callbackFunction1': 791, 'DisableItemsForDemo': 974}
+
+
+def k8(name):
+    """PushConst (one-byte index)."""
+    assert C[name] < 0x100
+    return f'a2{C[name]:02x}'
+
+
+def k16(name):
+    """PushConstW (two-byte index)."""
+    return f'a3{C[name]:04x}'
 
 
 class Asm:
@@ -282,76 +307,69 @@ class Asm:
         struct.pack_into('>I', self.b, size_at, len(self.b) - start)
 
 
-def assemble_body(movie, consts):
-    """New body of OverrideExitMenuItem (exactly FUNC_SIZE bytes at FUNC_BODY):
+def assemble_body():
+    """New body of DisableItemsForDemo (exactly FUNC_SIZE bytes at FUNC_BODY):
 
-      objOfflinePauseMenu.arrRootMenu.push({name: "PC_EXIT_GAME", MenuCallback: function() {
-        var popObj = {title: 'PleaseConfirm', message: "PC_EXIT_GAME" + "_MSG",
-                      strID: 'QuitConfirm', nButtons: 2, defaultBtn: 1, btnLabel0: 'Yes',
-                      callbackFunction0: function() {
-                        _global.ION_GameSetup["Exit" + "ToDashboard"](); },
-                      param0: undefined, btnLabel1: 'No', callbackFunction1: _ReturnToMenu,
-                      param1: true};
-        _global.EA_ZONE.gStdPopup.showByObj(popObj);
+      objMainMenu.arrRootMenu.splice(4, 0, {name: "PC_EXIT_GAME", MenuCallback: function() {
+        _global.EA_ZONE.gStdPopup.showByObj({title: '', message: "PC_EXIT_GAME_MSG",
+            nButtons: 2, defaultBtn: 1,
+            btnLabel0: 'TXT_OK', callbackFunction0: function() {
+              _global.ION_GameSetup["ExitToDashboard"](); },
+            btnLabel1: 'TXT_CANCEL', callbackFunction1: _global.gRestoreMenu});
       }});
       return undefined;
 
-    The popup is the function's own 2-button quit popup (0x25A0-0x25DA) with _QuitGame swapped
-    for the exit function; the push is the TXT_IN_GAME_MANUAL item's (0x2A55-0x2A60)."""
-    popup = movie[0x25A0:0x25DB]
-    assert popup.hex() == ('a2cea2cfa2d0a2d1a2d2a2d3a2d4a2dcb502a2dd5aa2dea2dfa2e2aee3a2fe75'
-                           'a2e0a2e1a2e4aee5a2f874b50b433caece5a71af01afffa301005d'), popup.hex()
-    push = movie[0x2A56:0x2A61]
-    assert push.hex() == '5aae2aa301604ea301515d', push.hex()
-    i = popup.index(bytes.fromhex('aee3'))  # callbackFunction0: _QuitGame
-    assert consts[0xE3] == '_QuitGame'
-    j = popup.index(bytes.fromhex('a2d2'))  # message: 'AreYouSureQuitHelp'
-    assert j == 8 and popup[6:8].hex() == 'a2d1' and consts[0xD2] == 'AreYouSureQuitHelp'
-
+    The popup is built like the script's own (the roster reset one: title '', Cancel calls
+    _global.gRestoreMenu); Cancel is the default button."""
     a = Asm(FUNC_BODY)
-    a.raw('a258')                        # PushConst 88 'name'
-    a.aligned(0xA1, LABEL_AT)            # PushStr "PC_EXIT_GAME"
-    a.raw('a25e')                        # PushConst 94 'MenuCallback'
+    a.raw(k8('name'))
+    a.aligned(0xA1, LABEL_AT)                    # PushStr "PC_EXIT_GAME"
+    a.raw(k8('MenuCallback'))
 
     def menu_callback(a):
-        a.raw(popup[:j])
-        a.aligned(0xA1, LABEL_AT)        # PushStr "PC_EXIT_GAME"
-        a.aligned(0xA1, MSG_TAIL_AT)     # PushStr "_MSG"
-        a.raw('47')                      # Add2 -> "PC_EXIT_GAME_MSG"
-        a.raw(popup[j + 2:i])
+        a.raw(k8('title') + k8(''))
+        a.raw(k16('message'))
+        a.aligned(0xA1, MSG_AT)                  # PushStr "PC_EXIT_GAME_MSG"
+        a.raw(k16('nButtons') + 'b502')          # PushByte 2
+        a.raw(k16('defaultBtn') + '5a')          # Push1
+        a.raw(k16('btnLabel0') + k16('TXT_OK'))
+        a.raw(k16('callbackFunction0'))
 
         def exit_fn(a):
-            a.raw('5971af4b')            # Push0; PushGlobal; GetNamedMember 75 'ION_GameSetup'
-            a.raw(f'a2{EXIT_CONST:02x}')   # PushConst 101 'Exit'
-            a.aligned(0xA1, METHOD_TAIL_AT)  # PushStr "ToDashboard"
-            a.raw('47')                  # Add2 -> "ExitToDashboard"
-            a.raw('5217')                # CallMethod; Pop
+            a.raw('5971' + k16('ION_GameSetup') + '4e')  # Push0; PushGlobal; ...; GetMember
+            a.aligned(0xA1, METHOD_AT)           # PushStr "ExitToDashboard"
+            a.raw('5217')                        # CallMethod; Pop
 
         a.deffunc(exit_fn)
-        a.raw(popup[i + 2:])
+        a.raw(k16('btnLabel1') + k16('TXT_CANCEL'))
+        a.raw(k16('callbackFunction1') + '71' + k16('gRestoreMenu') + '4e')
+        a.raw('b50843')                          # PushByte 8; InitObject
+        a.raw(f'5a71af{C["EA_ZONE"]:02x}' + k16('gStdPopup') + '4e' + k16('showByObj') + '5d')
 
     a.deffunc(menu_callback)
-    a.raw('b50243')                      # PushByte 2; InitObject
-    a.raw(push)                          # Push1; objOfflinePauseMenu.arrRootMenu.push(item), pop
-    a.raw('753e')                        # PushUndefined; Return
+    a.raw('b50243')                              # PushByte 2; InitObject -> the item
+    a.raw(f'59b5{INSERT_AT:02x}b503ae{C["objMainMenu"]:02x}' + k16('arrRootMenu') + '4e')
+    a.aligned(0xA1, SPLICE_AT)                   # PushStr "splice"
+    a.raw('5d')                                  # CallMethodPop
+    a.raw('753e')                                # PushUndefined; Return
     assert len(a.b) <= FUNC_SIZE, f'body is {len(a.b)} bytes, budget {FUNC_SIZE}'
     used = len(a.b)
     a.b += bytes([FILLER]) * (FUNC_SIZE - used)
     return bytes(a.b), used
 
 
-def patch_list(movie, consts):
-    body, used = assemble_body(movie, consts)
+def patch_list(movie):
+    body, used = assemble_body()
     return [
         (CALL_SITE, ORIG_CALL, NEW_CALL),
         (FUNC_BODY, movie[FUNC_BODY:FUNC_BODY + FUNC_SIZE], body),
-        (IDS_AT, movie[IDS_AT:IDS_AT + IDS_SLOT], IDS),
-        (METHOD_TAIL_AT, movie[METHOD_TAIL_AT:METHOD_TAIL_AT + len(METHOD_TAIL)], METHOD_TAIL),
+        (METHODS_AT, movie[METHODS_AT:METHODS_AT + METHODS_SLOT], METHODS),
+        (LABELS_AT, movie[LABELS_AT:LABELS_AT + LABELS_SLOT], LABELS),
     ], used
 
 
-# The hook's signature: FNV-1a 64 over the pristine bytecode and the string slots it rewrites.
-SIG_RANGES = [(TOPLEVEL, 0x2CF3), (0x3894, 0x3900)]
+# The hook's signature: FNV-1a 64 over the pristine bytecode and the string area it rewrites.
+SIG_RANGES = [(TOPLEVEL, TOPLEVEL_END + 1), (0x7FD4, 0x8060)]
 
 
 def fnv1a64(chunks):
@@ -392,33 +410,27 @@ def main() -> int:
     args = ap.parse_args()
     game = Path(args.game)
 
-    movie, consts = load_movie(game, 'cache.big', 'offlinepause.big')
+    movie, consts = load_movie(game, ARCHIVE, MOVIE_NAME)
     assert len(movie) == MOVIE_SIZE, hex(len(movie))
-    want = {42: 'objOfflinePauseMenu', 75: 'ION_GameSetup', 88: 'name', 94: 'MenuCallback',
-            206: 'popObj', 207: 'title', 208: 'PleaseConfirm', 209: 'message',
-            210: 'AreYouSureQuitHelp', 211: 'strID', 212: 'QuitConfirm', 220: 'nButtons',
-            221: 'defaultBtn', 222: 'btnLabel0', 223: 'Yes', 224: 'btnLabel1', 225: 'No',
-            226: 'callbackFunction0', 228: 'callbackFunction1', 229: '_ReturnToMenu', 248: 'param1',
-            254: 'param0', 1: 'EA_ZONE', 255: 'gStdPopup', 256: 'showByObj', 337: 'push',
-            352: 'arrRootMenu', 437: 'OverrideExitMenuItem', EXIT_CONST: 'Exit'}
-    for k, v in want.items():
-        assert consts[k] == v, (k, consts[k], v)
+    for k, v in C.items():
+        assert consts[v] == k, (v, consts[v], k)
 
     # Original layout the patch depends on.
-    assert cstr(movie, 0x38D0) == 'OverrideExitMenuItem' and movie[0x38E4:0x38F4] == bytes(16)
-    assert cstr(movie, IDS_AT) == 'DisableItemsForDemo' and movie[0x38A7:0x38AC] == bytes(5)
-    assert cstr(movie, 0x38AC) == 'EnableControllerSettingsMenuItem'
+    assert cstr(movie, 0x7FD4) == 'DisableItemsForDemo' and movie[EMPTY_STR:EMPTY_STR + 4] == bytes(4)
+    assert cstr(movie, METHODS_AT) == 'OverrideHutMenuItemForDemo' and movie[0x8036:0x803C] == bytes(6)
+    assert cstr(movie, LABELS_AT) == 'OverrideUnicornMenuItemForDemo' and movie[0x805A:0x8060] == bytes(6)
     orig = walk(movie, consts, TOPLEVEL)
     orig_at = {p: (n, info) for p, n, _, info in orig}
-    # Who points into the two string slots: any aligned big-endian word in the file (pointer
-    # operands are always aligned; unaligned matches are pieces of other fields).
-    # Header fields of every DefFunc: name, and the parameter list (irrelevant with 0 parameters).
+    assert orig[-1][0] == TOPLEVEL_END and orig[-1][3]['op'] == 0
+    # Every DefFunc header field (name, parameter list) and pointer operand, by its file offset.
     fields = {}
     for p, (n, info) in orig_at.items():
         if info['op'] in (0x9B, 0x8E):
             q = align4(p + 1)
             fields[q] = ('name', p, info)
             fields[q + (8 if info['op'] == 0x9B else 12)] = ('params', p, info)
+        if 'ptr' in info:
+            fields[align4(p + 1)] = ('operand', p, info)
 
     def pointers_into(lo, hi):
         out = []
@@ -426,46 +438,65 @@ def main() -> int:
             out += [(h, v) for h in (m.start() for m in re.finditer(re.escape(struct.pack('>I', v)), movie))
                     if h % 4 == 0]
         return sorted(out)
-    for h, v in pointers_into(METHOD_TAIL_AT, EMPTY_STR):  # only the rewritten function's own
-        assert FUNC <= h < FUNC_BODY + FUNC_SIZE, (hex(v), hex(h))
+    # Who points into the two rewritten slots: any aligned big-endian word in the file (pointer
+    # operands are always aligned; unaligned matches are pieces of other fields). Allowed: the
+    # function's own name (renamed) and 0-parameter lists (never read).
     seen = []
-    for h, v in pointers_into(IDS_AT, IDS_AT + IDS_SLOT):
-        kind, p, info = fields[h]           # KeyError: something else points in there
-        if kind == 'params':
-            assert info['npar'] == 0, (hex(h), hex(v))
-        elif p == 0x22D7:                   # the demo-only function's own name
-            assert v == IDS_AT and cstr(movie, v) == 'DisableItemsForDemo'
-            kind = 'name of DisableItemsForDemo'
-        else:                               # an anonymous function's "": must stay ""
-            assert movie[v] == 0 and IDS[v - IDS_AT] == 0, (hex(h), hex(v))
-            kind = f'"" name of the function at {p:05x}'
-        seen.append((h, v, kind))
-    print('Pointers into 0x3894..0x38AB:\n' + '\n'.join(f'  {h:05x} -> {v:04x}: {k}' for h, v, k in seen))
+    for lo, size, owner in ((METHODS_AT, METHODS_SLOT, 0x21A5), (LABELS_AT, LABELS_SLOT, 0x2240)):
+        for h, v in pointers_into(lo, lo + size):
+            kind, p, info = fields[h]           # KeyError: something else points in there
+            if kind == 'params':
+                assert info['npar'] == 0, (hex(h), hex(v))
+            else:
+                assert kind == 'name' and p == owner and v == lo, (kind, hex(p), hex(v))
+            seen.append((h, v, f'{kind} of the function at {p:05x}'))
+    print('Pointers into the rewritten string slots:\n' +
+          '\n'.join(f'  {h:05x} -> {v:04x}: {k}' for h, v, k in seen))
     assert len(seen) == 4
     f = orig_at[FUNC][1]
-    assert f['op'] == 0x9B and f['size'] == FUNC_SIZE and f['body'] == FUNC_BODY
-    assert cstr(movie, f['name']) == 'OverrideExitMenuItem' and f['npar'] == 0
-    assert orig[-1][0] == 0x2CF2 and orig[-1][3]['op'] == 0
+    assert f['op'] == 0x8E and f['size'] == FUNC_SIZE and f['body'] == FUNC_BODY
+    assert cstr(movie, f['name']) == 'DisableItemsForDemo' and f['npar'] == 0
     assert movie[CALL_SITE:CALL_SITE + 5] == ORIG_CALL and CALL_SITE in orig_at
+    # The call site is on the retail path: gIsDemo is false there (JumpIfTrue at 0x6767 lands
+    # on "delete DISABLED_ITEMS" just before it).
+    assert orig_at[0x6767][1]['target'] == 0x67E4 and CALL_SITE == 0x67E4 + 5
+    # objMainMenu.arrRootMenu is a new Array at 0x31A5, and the nine root pushes (0x4477..0x4564)
+    # are all before the call site at the top level (no branch into or around them). The other
+    # top-level arrRootMenu use before the call site, at 0x6678, only reads it (DISABLED_ITEMS).
+    root_pushes = [p for p, n, t, info in orig if t == "PushConstW 413 'arrRootMenu'"
+                   and 0x4400 < p < 0x4600]
+    assert len(root_pushes) == 9, [hex(p) for p in root_pushes]
+    assert not [p for p, (n, info) in orig_at.items()
+                if 'target' in info and root_pushes[0] - 0x20 < info['target'] <= root_pushes[-1]]
+    names = [orig[i + 1][2] for i, (p, n, t, _) in enumerate(orig)
+             if 0x4477 <= p < 0x4565 and t == "PushConst 0 'name'"]
+    assert names == ["PushConst 68 ''", "PushConstW 447 'TXT_PLAY_ROOT'",
+                     "PushConstW 449 'TXT_COMMUNITY'", "PushConstW 454 'TXT_CUSTOMIZATION'",
+                     "PushConstW 729 'FUT_LiveTournaments'", "PushConstW 423 'TXT_HUT'",
+                     "PushConst 68 ''", "PushConstW 440 'TXT_BE_A_PRO_MODE'",
+                     "PushConstW 711 'TXT_CLASSIC_MODE'"], names
+    assert names[INSERT_AT - 1].endswith("'TXT_CUSTOMIZATION'")
 
-    patches, used = patch_list(movie, consts)
+    patches, used = patch_list(movie)
     sig = fnv1a64(movie[a:b] for a, b in SIG_RANGES)
 
-    header = movie[FUNC:FUNC_BODY]  # the function's DefFunc header, with file-offset pointers
+    header = movie[FUNC:FUNC_BODY]  # the function's DefFunc2 header, with file-offset pointers
     body = patches[1][2][:used]
-    pool = movie[TOPLEVEL:TOPLEVEL + 12]  # ConstantPool 439 @0x2CF4 (a file offset until relocated)
-    assert pool.hex() == '88000000000001b700002cf4', pool.hex()
-    tables_now = {'kPoolOp': pool, 'kFuncHeader': header, 'kCallSiteNew': patches[0][2], 'kBodyCode': body,
-                  'kIdsNew': patches[2][2], 'kMethodTailNew': patches[3][2]}
+    pool = movie[TOPLEVEL:TOPLEVEL + 12]  # ConstantPool 992 @0x69B4 (a file offset until relocated)
+    assert pool.hex() == '88000000000003e0000069b4', pool.hex()
+    tables_now = {'kPoolOp': pool, 'kFuncHeader': header, 'kCallSiteNew': patches[0][2],
+                  'kBodyCode': body, 'kMethodsNew': patches[2][2], 'kLabelsNew': patches[3][2]}
     consts_now = {'kMovieSize': MOVIE_SIZE, 'kFuncHeaderAt': FUNC, 'kCallSiteAt': CALL_SITE,
-                  'kBodyAt': FUNC_BODY, 'kBodySize': FUNC_SIZE, 'kIdsAt': IDS_AT,
-                  'kMethodTailAt': METHOD_TAIL_AT, 'kFiller': FILLER, 'kSignature': sig}
+                  'kBodyAt': FUNC_BODY, 'kBodySize': FUNC_SIZE, 'kMethodsAt': METHODS_AT,
+                  'kLabelsAt': LABELS_AT, 'kFiller': FILLER, 'kSignature': sig}
     if args.emit_cpp:
         for k, v in consts_now.items():
             print(f'constexpr u64 {k} = 0x{v:016X}ull;' if k == 'kSignature'
                   else f'constexpr u32 {k} = 0x{v:X}u;')
         for k, v in tables_now.items():
             print(cpp_array(k, v))
+        ranges = ', '.join(f'{{0x{a:X}u, 0x{b:X}u}}' for a, b in SIG_RANGES)
+        print(f'constexpr u32 kSigRanges[][2] = {{{ranges}}};')
         return 0
 
     # The C++ tables must be exactly this patch.
@@ -477,7 +508,7 @@ def main() -> int:
     ranges = ', '.join(f'{{0x{a:X}u, 0x{b:X}u}}' for a, b in SIG_RANGES)
     cpp_text = CPP.read_text(encoding='utf-8')
     assert f'kSigRanges[][2] = {{{ranges}}};' in cpp_text, 'kSigRanges differs'
-    # The localizer hook's ids are the strings the bytecode builds.
+    # The localizer hook's ids are the strings the bytecode pushes.
     assert f'constexpr char kLabelId[] = "{LABEL_ID}";' in cpp_text, 'kLabelId differs'
     assert f'constexpr char kMessageId[] = "{MSG_ID}";' in cpp_text, 'kMessageId differs'
     print(f'{CPP.name}: tables match the assembly; signature 0x{sig:016X}')
@@ -506,38 +537,41 @@ def main() -> int:
         if 'size' in info and not lo <= p < hi:
             assert orig_at[p][1]['size'] == info['size']
     assert new_at[FUNC][1]['size'] == FUNC_SIZE and lo in new_at and hi in new_at
-    assert new[-1][0] == 0x2CF2 and new[-1][3]['op'] == 0
+    assert new[-1][0] == TOPLEVEL_END and new[-1][3]['op'] == 0
 
     # The call site now calls the function; the rest of the retail path is unchanged.
-    seq = [(p, t.strip()) for p, n, t, _ in new if 0x2CD4 <= p < 0x2CF3]
-    print('Retail path after the gIsDemo test (0x2CD4..0x2CF2):')
+    seq = [(p, t.strip()) for p, n, t, _ in new if 0x67E4 <= p < 0x6816]
+    print('Retail path after the gIsDemo test (0x67E4..0x6815):')
     for p, t in seq:
         print(f'  {p:05x}: {t}')
     assert [t for p, t in seq if p >= CALL_SITE][:3] == [
-        'Push0', "PushConstW 437 'OverrideExitMenuItem'", 'CallFuncPop']
+        'Push0', "PushConstW 974 'DisableItemsForDemo'", 'CallFuncPop']
 
     # The new body, instruction by instruction.
     body = [(p, n, t, info) for p, n, t, info in new if lo <= p < hi]
     texts = [t.strip() for _, _, t, _ in body]
     code = texts[:texts.index('Return') + 1]
+    e = f'@{EMPTY_STR:04x}'
     expect = [
-        "PushConst 88 'name'", "PushStr @3894 'PC_EXIT_GAME'", "PushConst 94 'MenuCallback'",
-        "DefFunc '' nparams=0 params@38f0 size=*",
-        "PushConst 206 'popObj'", "PushConst 207 'title'", "PushConst 208 'PleaseConfirm'",
-        "PushConst 209 'message'", "PushStr @3894 'PC_EXIT_GAME'", "PushStr @38a1 '_MSG'", 'Add2',
-        "PushConst 211 'strID'", "PushConst 212 'QuitConfirm'", "PushConst 220 'nButtons'",
-        'PushByte 2', "PushConst 221 'defaultBtn'", 'Push1', "PushConst 222 'btnLabel0'",
-        "PushConst 223 'Yes'", "PushConst 226 'callbackFunction0'",
-        "DefFunc '' nparams=0 params@38f0 size=*",
-        'Push0', 'PushGlobal', "GetNamedMember 75 'ION_GameSetup'",
-        "PushConst 101 'Exit'", "PushStr @38e5 'ToDashboard'", 'Add2', 'CallMethod', 'Pop',
-        "PushConst 254 'param0'", 'PushUndefined', "PushConst 224 'btnLabel1'", "PushConst 225 'No'",
-        "PushConst 228 'callbackFunction1'", "PushValueOfVar 229 '_ReturnToMenu'",
-        "PushConst 248 'param1'", 'PushTrue', 'PushByte 11', 'InitObject', 'DefLocal',
-        "PushValueOfVar 206 'popObj'", 'Push1', 'PushGlobal', "GetNamedMember 1 'EA_ZONE'",
-        "GetNamedMember 255 'gStdPopup'", "PushConstW 256 'showByObj'", 'CallMethodPop',
-        'PushByte 2', 'InitObject', 'Push1', "PushValueOfVar 42 'objOfflinePauseMenu'",
-        "PushConstW 352 'arrRootMenu'", 'GetMember', "PushConstW 337 'push'", 'CallMethodPop',
+        "PushConst 0 'name'", f"PushStr @{LABEL_AT:04x} 'PC_EXIT_GAME'", "PushConst 7 'MenuCallback'",
+        f"DefFunc '' nparams=0 params{e} size=*",
+        "PushConst 227 'title'", "PushConst 68 ''",
+        "PushConstW 339 'message'", f"PushStr @{MSG_AT:04x} 'PC_EXIT_GAME_MSG'",
+        "PushConstW 342 'nButtons'", 'PushByte 2', "PushConstW 343 'defaultBtn'", 'Push1',
+        "PushConstW 344 'btnLabel0'", "PushConstW 364 'TXT_OK'",
+        "PushConstW 346 'callbackFunction0'",
+        f"DefFunc '' nparams=0 params{e} size=*",
+        'Push0', 'PushGlobal', "PushConstW 854 'ION_GameSetup'", 'GetMember',
+        f"PushStr @{METHOD_AT:04x} 'ExitToDashboard'", 'CallMethod', 'Pop',
+        "PushConstW 785 'btnLabel1'", "PushConstW 345 'TXT_CANCEL'",
+        "PushConstW 791 'callbackFunction1'", 'PushGlobal', "PushConstW 285 'gRestoreMenu'",
+        'GetMember', 'PushByte 8', 'InitObject',
+        'Push1', 'PushGlobal', "GetNamedMember 78 'EA_ZONE'", "PushConstW 320 'gStdPopup'",
+        'GetMember', "PushConstW 349 'showByObj'", 'CallMethodPop',
+        'PushByte 2', 'InitObject',
+        'Push0', f'PushByte {INSERT_AT}', 'PushByte 3', "PushValueOfVar 44 'objMainMenu'",
+        "PushConstW 413 'arrRootMenu'", 'GetMember', f"PushStr @{SPLICE_AT:04x} 'splice'",
+        'CallMethodPop',
         'PushUndefined', 'Return']
     assert len(code) == len(expect), (len(code), len(expect), code)
     for got, exp in zip(code, expect):
@@ -546,7 +580,7 @@ def main() -> int:
     defs = [(p, n, info) for p, n, t, info in body if info['op'] == 0x9B]
     cb, ex = defs
     assert ex[2]['body'] + ex[2]['size'] == [p for p, _, t, _ in body
-                                             if t.strip() == "PushConst 254 'param0'"][0]
+                                             if t.strip() == "PushConstW 785 'btnLabel1'"][0]
     assert cb[2]['body'] + cb[2]['size'] == [p for p, _, t, _ in body
                                              if t.strip() == 'PushByte 2'][-1]
     # Everything after Return is one-byte filler (walked by the relocator, never executed).
@@ -555,44 +589,30 @@ def main() -> int:
     # Every pointer in the body is a file offset of the intended string; anonymous names are "".
     for p, n, t, info in body:
         if 'ptr' in info:
-            assert cstr(patched, info['ptr']) in (LABEL_ID, MSG_TAIL, METHOD_TAIL.decode())
+            assert cstr(patched, info['ptr']) in (LABEL_ID, MSG_ID, METHOD, SPLICE)
         if 'name' in info:
             assert cstr(patched, info['name']) == '' and info['npar'] == 0
-    # The renamed demo function and the strings other functions use.
-    # The concatenations build the intended strings (Add2 = first pushed + second pushed).
-    assert cstr(patched, LABEL_AT) + cstr(patched, MSG_TAIL_AT) == MSG_ID
-    assert consts[EXIT_CONST] + cstr(patched, METHOD_TAIL_AT) == METHOD
-    # The strings other code uses are untouched.
-    assert patched[0x38F0:0x3900] == bytes(16) and cstr(patched, 0x38D0) == 'OverrideExitMenuItem'
-    assert cstr(patched, 0x38AC) == 'EnableControllerSettingsMenuItem'
-    assert patched[0x3894:0x38AC] == IDS and cstr(patched, IDS_AT) == LABEL_ID
+    # The strings other code uses are untouched; the slots hold what the hook expects.
+    assert patched[EMPTY_STR:EMPTY_STR + 4] == bytes(4) and cstr(patched, 0x7FD4) == 'DisableItemsForDemo'
+    assert patched[0x8036:0x803C] == bytes(6) and patched[0x805A:0x8060] == bytes(6)
+    assert cstr(patched, LABEL_AT) == LABEL_ID and cstr(patched, MSG_AT) == MSG_ID
+    assert cstr(patched, METHOD_AT) == METHOD and cstr(patched, SPLICE_AT) == SPLICE
 
-    listing = [f'{p:05x}: {t}' for p, n, t, _ in new if FUNC <= p < hi]
-    print(f'\nPatched OverrideExitMenuItem (0x{FUNC:04X}, body 0x{lo:04X}..0x{hi:04X}, '
-          f'{used} of {FUNC_SIZE} bytes used, {FUNC_SIZE - used - 0} filler):')
-    shown = 0
+    listing = [f'{p:05x}: {t}' for p, n, t, _ in new if FUNC <= p <= ret]
+    print(f'\nPatched DisableItemsForDemo (0x{FUNC:04X}, body 0x{lo:04X}..0x{hi:04X}, '
+          f'{used} of {FUNC_SIZE} bytes used):')
     for line in listing:
-        if line.endswith('PushUndefined') and shown and listing.index(line) > len(code) + 1:
-            continue
         print('  ' + line)
-        shown += 1
     print(f'  ... {hi - ret - 1} filler bytes 0x{FILLER:02X} up to 0x{hi:04X}')
     print(f'\nSignature (FNV-1a 64 over {", ".join(f"{a:#x}..{b:#x}" for a, b in SIG_RANGES)}): '
           f'0x{sig:016X}')
 
-    # practicepause has the same functions but its own layout: not patched.
-    practice, _ = load_movie(game, 'cache.big', 'practicepause.big')
-    p = practice.find(b'OverrideExitMenuItem\0')
-    print(f'\npracticepause: {len(practice):#x} bytes, OverrideExitMenuItem name at {p:#x} '
-          f'(offlinepause {0x38D0:#x}): different layout, not patched.')
-    assert len(practice) != MOVIE_SIZE
-
     if args.out:
         out = Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
-        (out / 'offlinepause-patched.txt').write_text(
+        (out / 'mainmenuitems-patched.txt').write_text(
             '\n'.join(f'{p:05x}: {t}' for p, n, t, _ in new) + '\n', encoding='utf-8')
-        print(f'\nFull listing: {out / "offlinepause-patched.txt"}')
+        print(f'\nFull listing: {out / "mainmenuitems-patched.txt"}')
     print('\nOK')
     return 0
 

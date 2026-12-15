@@ -970,10 +970,10 @@ std::thread g_script_thread;
 
 }  // namespace
 
-// Exit Game in the game's own pause menu (nhllegacy_exitmenu.cpp): called on a guest thread once
+// Exit Game in the game's own main menu (nhllegacy_exitmenu.cpp): called on a guest thread once
 // the player confirmed. Quits as the Exit tab does, on the UI thread.
 void ExitGameFromGame() {
-  REXLOG_INFO("nhllegacy: exit game from the pause menu");
+  REXLOG_INFO("nhllegacy: exit game from the game's menu");
   if (!g_ui) {
     rex::app::RequestShutdown(0);
     return;

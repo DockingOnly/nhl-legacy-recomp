@@ -3,6 +3,13 @@ NHL Legacy Recomp - patch notes
 
 Newest build first. See README-TESTERS.txt for setup, settings and how to report a problem.
 
+Next test build
+---------------
+Changed
+- EXIT GAME moved from the pause menu to the main menu, under CUSTOMIZE. It asks first (OK /
+  Cancel), then closes the game. The pause menu in a match is the game's own again: its Exit
+  quits the match to the main menu, as on the console.
+
 Test build 2026-12-13, night
 ----------------------------
 Fixed

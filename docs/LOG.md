@@ -1448,3 +1448,38 @@ texture through the renderer (WantDestroy) and closes. It takes no input.
   (`captures/20261214-214317-smoke.md`). Older boot references had the NHL Legacy clouds.
 - The `Texture fetch constant ... "invalid" type` warnings at the language select (8 per boot)
   were there before this change.
+
+## 2026-12-14 (night): Exit Game moves from the pause menu to the main menu
+
+The user wants the in-match pause menu as the game has it (its Exit quits the match to the main
+menu) and EXIT GAME on the main menu instead.
+
+**Where the main menu comes from.** Not `cache.big`: `mainmenuitems.big` in `boot.big` (found by
+scanning every BIGF in the archives for `isNewFeaturesMenuItemHidden`). Its top-level script
+builds `objMainMenu.arrRootMenu` with nine unconditional pushes: the dynamic invite entry, PLAY,
+COMMUNITY, CUSTOMIZE, the FEATURED header (`FUT_LiveTournaments`), HUT, the dynamic rivalry
+entry, Be a Pro (Live the Life), NHL 94. Near the end, the demo path calls a set of demo-only
+functions (one, `AddExitDemoItem`, pushes an `EXITDEMO` root item with its own `MenuCallback`)
+and the retail path deletes them.
+
+**The patch** (`src/nhllegacy_exitmenu.cpp`, same hook and checks as before, new tables):
+`DisableItemsForDemo` (DefFunc2, 348 bytes) is rewritten to
+`objMainMenu.arrRootMenu.splice(4, 0, {name: "PC_EXIT_GAME", MenuCallback: ...})`, and the
+retail path's `delete DisableItemsForDemo` becomes a call. The callback shows
+`_global.EA_ZONE.gStdPopup.showByObj` with title '', our message, OK / Cancel (`TXT_OK`,
+`TXT_CANCEL`, Cancel default); OK calls `_global.ION_GameSetup.ExitToDashboard()` (hooked to the
+PC exit as before), Cancel `_global.gRestoreMenu` (as the script's roster reset popup does). The
+movie has no `splice` or `ExitToDashboard` string, so four strings go over the names of two other
+retail-deleted demo functions (`OverrideHutMenuItemForDemo`: "ExitToDashboard", "splice";
+`OverrideUnicornMenuItemForDemo`: "PC_EXIT_GAME", "PC_EXIT_GAME_MSG"); only their own headers and
+0-parameter lists point there. `splice` is in the game's Array natives (next to `push` in the
+image's string table). `scripts/exitmenu-check.py` now checks this patch: 159 of 348 bytes, the
+instruction stream outside the function unchanged, the root order before the call site.
+
+**Checked** (`scripts/routes/exit-game.txt`, background, `captures/20261214-222026-exitgame`):
+EXIT GAME shows under CUSTOMIZE, above FEATURED, in the menu's own style; A opens the popup
+("Exit to the desktop? ...", Ok / Cancel, Cancel highlighted); Cancel goes back to the menu with
+EXIT GAME still selected; Up, A on Ok closes the game, exit code 0, 3.6 s after the press. A
+Play Now match (`captures/20261214-222232-pausecheck`): the pause menu is Resume Game, Instant
+Replay, Box Score, Team Management, Settings, Pull Home Goalie, Game Manual, Exit, with no EXIT
+GAME.

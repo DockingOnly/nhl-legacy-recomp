@@ -7,6 +7,17 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Next test build (not built yet)
+
+### Changed
+- **EXIT GAME moved from the pause menu to the main menu** (verified): the in-match pause menu is
+  the game's own again (Resume Game ... Game Manual, Exit; Exit quits the match to the main menu
+  as on the console). The main menu has EXIT GAME under CUSTOMIZE: an OK / Cancel popup (Cancel
+  first) with the same message; Cancel goes back to the menu, OK exits cleanly (code 0).
+  `src/nhllegacy_exitmenu.cpp` now patches `mainmenuitems.big` (boot.big) instead of
+  `offlinepause.big`; `scripts/exitmenu-check.py` checks the new patch,
+  `scripts/routes/exit-game.txt` runs it.
+
 ## Test build 2026-12-13 night (`...-543bff55-dirty-c`)
 
 Commit `ae730d1` on `m2-correct`; Dock UI `cbf1a67` on its branch
