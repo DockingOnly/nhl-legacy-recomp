@@ -45,6 +45,7 @@
 #include <rex/settings_registry.h>
 #include <rex/ui/ui_system.h>
 
+#include <dock/dock_pad.h>
 #include <dock/dock_settings.h>
 #include <dock/dock_ui.h>
 
@@ -477,7 +478,7 @@ struct Pad {
   WORD buttons = 0;
   SHORT lx = 0, ly = 0, rx = 0, ry = 0;
   BYTE lt = 0, rt = 0;
-  dock::PadGlyphs glyphs = dock::PadGlyphs::kXbox;
+  dock::PadStyle glyphs = dock::PadStyle::kXbox;
 };
 
 // SDL, through the DLL the SDK already loaded: its window's cursor and the pads it opened.
@@ -540,26 +541,26 @@ enum : int {
 };
 enum : int { kSdlLeftX, kSdlLeftY, kSdlRightX, kSdlRightY, kSdlLeftTrigger, kSdlRightTrigger };
 
-dock::PadGlyphs GlyphsFor(int sdl_type) {
+dock::PadStyle GlyphsFor(int sdl_type) {
   switch (sdl_type) {
     case kSdlPs3:
     case kSdlPs4:
     case kSdlPs5:
-      return dock::PadGlyphs::kPlayStation;
+      return dock::PadStyle::kPlayStation;
     case kSdlSwitchPro:
     case kSdlJoyConLeft:
     case kSdlJoyConRight:
     case kSdlJoyConPair:
-      return dock::PadGlyphs::kNintendo;
+      return dock::PadStyle::kNintendo;
     default:
-      return dock::PadGlyphs::kXbox;
+      return dock::PadStyle::kXbox;
   }
 }
 
-const char* GlyphsName(dock::PadGlyphs glyphs) {
+const char* GlyphsName(dock::PadStyle glyphs) {
   switch (glyphs) {
-    case dock::PadGlyphs::kPlayStation: return "PlayStation";
-    case dock::PadGlyphs::kNintendo: return "Nintendo";
+    case dock::PadStyle::kPlayStation: return "PlayStation";
+    case dock::PadStyle::kNintendo: return "Nintendo";
     default: return "Xbox";
   }
 }
@@ -670,7 +671,6 @@ dock::PadState ToPadState(const Pad& p) {
   pad.buttons = p.buttons;  // XInput's bits, as dock::PadState uses
   pad.left_x = p.lx;
   pad.left_y = p.ly;
-  pad.glyphs = p.glyphs;
   return pad;
 }
 
@@ -681,7 +681,7 @@ dock::PadState ToPadState(const Pad& p) {
 // itself after that). The SDK still owns the cursor otherwise: one its pointer mode hides stays
 // hidden.
 std::atomic<bool> g_pad_last{false};
-std::atomic<dock::PadGlyphs> g_pad_glyphs{dock::PadGlyphs::kXbox};
+std::atomic<dock::PadStyle> g_pad_glyphs{dock::PadStyle::kXbox};
 bool g_cursor_hidden = false;  // by us, not by the SDK; UI thread
 rex::hid::IInputSystem* g_input = nullptr;
 
@@ -696,11 +696,13 @@ bool PadUsed(const Pad& p) {
 }
 
 // UI thread: the controller was used. Hides the cursor (again, if the SDK showed it since).
-void NotePad(dock::PadGlyphs glyphs) {
+void NotePad(dock::PadStyle glyphs) {
   g_pad_last = true;
   if (g_pad_glyphs.exchange(glyphs) != glyphs) {
     REXLOG_INFO("nhllegacy: controller in use: {} buttons", GlyphsName(glyphs));
   }
+  // Dock UI's prompts (the settings sheet's hints) follow the pad used last, in its names.
+  dock::SetPadStyle(glyphs);
   const SdlApi& sdl = Sdl();
   if (sdl.HasCursor() && sdl.cursor_visible()) {
     sdl.hide_cursor();
@@ -798,7 +800,7 @@ class SettingsMenu final : public rex::ui::DialogBase {
       rows.push_back(ExitRow());
       sheet_.SetRows(std::move(rows));
       sheet_.Open();
-      sheet_.SetPadHints(g_pad_last, g_pad_glyphs);
+      sheet_.SetPadHints(g_pad_last);
       exit_armed_ = {};
       opened_ = true;
       hiding_ = false;
@@ -935,9 +937,9 @@ void RunScript(std::string script) {
     } else if (step == "pad" || step == "pad ps" || step == "pad switch") {
       // As if the controller (an Xbox pad, a DualSense, a Switch Pro) was used: hides the cursor,
       // and the menu opens with that pad's hints.
-      const dock::PadGlyphs glyphs = step == "pad ps"       ? dock::PadGlyphs::kPlayStation
-                                     : step == "pad switch" ? dock::PadGlyphs::kNintendo
-                                                            : dock::PadGlyphs::kXbox;
+      const dock::PadStyle glyphs = step == "pad ps"       ? dock::PadStyle::kPlayStation
+                                     : step == "pad switch" ? dock::PadStyle::kNintendo
+                                                            : dock::PadStyle::kXbox;
       g_ui->PostTask([glyphs] { NotePad(glyphs); });
       std::this_thread::sleep_for(std::chrono::milliseconds(300));
     } else if (step == "open" || step == "close") {
