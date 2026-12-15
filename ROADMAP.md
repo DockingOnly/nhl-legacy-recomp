@@ -382,6 +382,24 @@ latency, the performance overlay, and VRR checked on real displays.
         fence write ever had to be waited for. Smoke tests: see the log.
       - **Left:** the first cut of a stoppage (first-sight texture loads, 36-87 ms in the
         texture cache), and 3-4 ms of `UpdateBindings` in 3,000-4,900-draw crowd shots.
+      - **Next: first-sight texture loads.**
+        - Split the time in `RequestTextures` at those cuts (temporary per-frame log, like the
+          one in `captures/20261215-124001-cuts-cpdbg`): creating the host texture and its
+          views, converting/untiling (its compute dispatches), uploading the guest data, and the
+          barriers. Note which textures they are (size, format, scaled or not) and whether the
+          same ones load again at the next stoppage.
+        - Then pick the fix by what dominates. Creation: keep a pool of textures by size and
+          format, filled as they're freed. Conversion or upload: load ahead, at the stoppage's
+          start (the whistle) or when the game first binds the textures in an earlier frame,
+          or load in the background and draw with the old contents for a frame (only if a
+          one-frame stale texture can't be seen).
+      - **Next: crowd-shot binding.**
+        - Profile `UpdateBindings` in a crowd shot, with `gpu_time_log` off (its timestamps are
+          `EndQuery` calls too): the runs with it on replayed about 600,000 constant buffer binds
+          and 300,000-570,000 `EndQuery` calls a second, against 80,000-225,000 draws.
+        - Skip binds whose root parameters haven't changed since the last draw. If occlusion
+          queries still show up with the log off, check the game asked for them. It helps every
+          heavy scene, not only cuts.
       - **Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
         over the stoppages route, and a tester confirms on their PC.
 - [ ] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.
