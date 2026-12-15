@@ -65,6 +65,7 @@
 
 namespace nhllegacy {
 void ExitGameFromGame();  // nhllegacy_menu.cpp: hides the window, quits on the UI thread
+void BootArtMovieLoaded(u8* base, u32 movie);  // nhllegacy_bootart.cpp: the main menu's logo
 }  // namespace nhllegacy
 
 namespace {
@@ -281,6 +282,7 @@ REX_HOOK_RAW(sub_82482170) {
   if (kExitMenuEnabled) {
     MaybePatchMainMenu(base, ctx.r4.u32);
   }
+  nhllegacy::BootArtMovieLoaded(base, ctx.r4.u32);
   __imp__sub_82482170(ctx, base);
 }
 

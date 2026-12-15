@@ -201,6 +201,7 @@ REX_HOOK_RAW(sub_8278AD30) {
 
 namespace {
 void EndMovies(u32 width, u32 height);  // below
+void ReleaseLogoCopy();                  // below
 }
 
 // Player A closes a movie.
@@ -217,6 +218,7 @@ REX_HOOK_RAW(sub_8278AE10) {
   }
   if (!DumpDir().empty()) g_player_a.Close();
   if (width >= kFullscreenMovieWidth) EndMovies(width, height);
+  ReleaseLogoCopy();
   __imp__sub_8278AE10(ctx, base);
 }
 
@@ -250,9 +252,10 @@ thread_local bool t_keep_packet = false;  // see sub_8276ADB0 below
 constexpr u32 kBorder = 48;  // the decoder's frame border, luma (chroma: half)
 
 struct Bordered {
-  u32 y_stride, y_size, c_stride, c_size;
+  u32 height, y_stride, y_size, c_stride, c_size;
   explicit Bordered(u32 w, u32 h)
-      : y_stride(w + 2 * kBorder),
+      : height(h),
+        y_stride(w + 2 * kBorder),
         y_size((w + 2 * kBorder) * (h + 2 * kBorder)),
         c_stride(w / 2 + kBorder),
         c_size((w / 2 + kBorder) * (h / 2 + kBorder)) {}
@@ -265,6 +268,13 @@ struct Bordered {
   }
   nhllegacy::motion::MutableFrame View(u8* f) const {
     return {{f + YAt(), int(y_stride)}, {f + UAt(), int(c_stride)}, {f + VAt(), int(c_stride)}};
+  }
+  // The frame the right way up (the decoder stores it bottom-up): row 0 is the top.
+  nhllegacy::motion::MutableFrame TopDown(u8* f) const {
+    const u32 last = height - 1, c_last = height / 2 - 1;
+    return {{f + YAt() + last * y_stride, -int(y_stride)},
+            {f + UAt() + c_last * c_stride, -int(c_stride)},
+            {f + VAt() + c_last * c_stride, -int(c_stride)}};
   }
 };
 
@@ -293,6 +303,41 @@ struct MovieState {
       if (auto* heap = g_heap.load()) heap->SystemHeapFree(scratch);
   }
 };
+
+// The intro movie's frames with the new logo (nhllegacy_bootart.cpp) go into a copy, since the
+// decoder's own frame is the reference for its next one. Shared like the states below: a close
+// drops it, and the decoder thread's frame-ready call keeps it until the player has its frame.
+struct LogoCopy {
+  u32 address = 0, size = 0;
+  explicit LogoCopy(u32 bytes) {
+    if (auto* heap = g_heap.load()) address = heap->SystemHeapAlloc(bytes, 0x1000);
+    if (address) size = bytes;
+  }
+  ~LogoCopy() {
+    if (address)
+      if (auto* heap = g_heap.load()) heap->SystemHeapFree(address);
+  }
+};
+std::mutex g_logo_mutex;
+std::shared_ptr<LogoCopy> g_logo_copy;
+
+std::shared_ptr<LogoCopy> LogoCopyFor(u32 bytes) {
+  std::lock_guard lock(g_logo_mutex);
+  if (!g_logo_copy || g_logo_copy->size < bytes) {
+    g_logo_copy.reset();
+    auto copy = std::make_shared<LogoCopy>(bytes);
+    if (copy->size) g_logo_copy = std::move(copy);
+  }
+  return g_logo_copy;
+}
+
+void ReleaseLogoCopy() {
+  std::shared_ptr<LogoCopy> dropped;
+  {
+    std::lock_guard lock(g_logo_mutex);
+    dropped = std::move(g_logo_copy);
+  }
+}
 
 std::mutex g_states_mutex;
 // By movie object. Shared: a close (movie thread) can end a state while the decoder thread is
@@ -386,10 +431,27 @@ void SetMovieHeap(rex::kernel::ISystemHeap* heap) { g_heap.store(heap); }
 void MovieOnSwap(u32 interval) { g_vblanks.fetch_add(interval ? interval : 1, std::memory_order_relaxed); }
 }  // namespace nhllegacy
 
+namespace nhllegacy {
+bool IntroLogoWants(u32 n, u32 width, u32 height);                  // nhllegacy_bootart.cpp
+bool IntroLogoApply(u32 n, const motion::MutableFrame& top_down);  // nhllegacy_bootart.cpp
+}  // namespace nhllegacy
+
 // Player A's frame-ready call: r3 = frame number, r4 = frame, r5 = width, r6 = height, r9 = player.
 REX_HOOK_RAW(sub_8278AE90) {
   if (!DumpDir().empty()) {
     g_player_a.Frame(base, ctx.r3.u32, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32);
+  }
+  // The intro's new logo goes into a copy, which the player (and the smoothing below) then gets.
+  std::shared_ptr<LogoCopy> logo_copy;  // held until this call returns
+  if (ctx.r4.u32 != 0 && nhllegacy::IntroLogoWants(ctx.r3.u32, ctx.r5.u32, ctx.r6.u32)) {
+    const Bordered layout(ctx.r5.u32, ctx.r6.u32);
+    if ((logo_copy = LogoCopyFor(layout.Size()))) {
+      u8* copy = const_cast<u8*>(GuestPtr(base, logo_copy->address));
+      std::memcpy(copy, GuestPtr(base, ctx.r4.u32), layout.Size());
+      if (nhllegacy::IntroLogoApply(ctx.r3.u32, layout.TopDown(copy))) {
+        ctx.r4.u64 = logo_copy->address;
+      }
+    }
   }
   const u32 n = ctx.r3.u32, buf = ctx.r4.u32, w = ctx.r5.u32, h = ctx.r6.u32, player = ctx.r9.u32;
   if (!SmoothingOn() || w < kFullscreenMovieWidth || buf == 0 || (w | h) & 1 || w > 4096 || h > 4096) {

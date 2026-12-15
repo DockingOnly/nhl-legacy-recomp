@@ -40,16 +40,34 @@ endif ()
 rexglue_setup_target(nhllegacy)
 target_link_libraries(nhllegacy PRIVATE nhllegacy_common)
 
-# Boot art (src/nhllegacy_bootart.cpp): the splash and the language select's background, built
-# from assets/boot/ by scripts/make-boot-art.py, go into the exe as resources.
+# Boot art (src/nhllegacy_bootart.cpp): the splash, the language select's background, and the
+# new logo for the press start screen, the main menu and the intro movie, built by
+# scripts/make-boot-art.py, go into the exe as resources. assets/boot/ holds what is built from
+# the user's art alone (committed); generated/boot-art/ what also holds the game's own pixels,
+# built from your copy of the game and never committed (the intro's model): it is embedded when
+# it exists (rerun the configure after building it), and without it the intro keeps its logo.
 if (WIN32)
   set(NHLLEGACY_BOOT_ART "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/splash.jpg"
-      "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/bootflow-clouds.xpr")
-  list(GET NHLLEGACY_BOOT_ART 0 NHLLEGACY_SPLASH)
-  list(GET NHLLEGACY_BOOT_ART 1 NHLLEGACY_LANGUAGE_BG)
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/bootflow-clouds.xpr"
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/title-logo.xpr"
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/menu-logo.xpr")
+  # The resource names src/nhllegacy_bootart.cpp looks up, one per file above.
+  set(NHLLEGACY_BOOT_ART_NAMES NHLLEGACY_SPLASH NHLLEGACY_LANGUAGE_BG NHLLEGACY_TITLE_LOGO
+      NHLLEGACY_MENU_LOGO)
+  set(NHLLEGACY_INTRO_LOGO "${CMAKE_CURRENT_SOURCE_DIR}/generated/boot-art/intro-logo.bin")
+  if (EXISTS "${NHLLEGACY_INTRO_LOGO}")
+    list(APPEND NHLLEGACY_BOOT_ART "${NHLLEGACY_INTRO_LOGO}")
+    list(APPEND NHLLEGACY_BOOT_ART_NAMES NHLLEGACY_INTRO_LOGO)
+  else ()
+    message(STATUS "nhllegacy: no ${NHLLEGACY_INTRO_LOGO}: the intro keeps its own logo "
+                   "(python scripts/make-boot-art.py builds it from your copy of the game)")
+  endif ()
+  set(NHLLEGACY_BOOT_ART_RC "")
+  foreach (name file IN ZIP_LISTS NHLLEGACY_BOOT_ART_NAMES NHLLEGACY_BOOT_ART)
+    string(APPEND NHLLEGACY_BOOT_ART_RC "${name} RCDATA \"${file}\"\n")
+  endforeach ()
   file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc" CONTENT
-       "NHLLEGACY_SPLASH RCDATA \"@NHLLEGACY_SPLASH@\"\nNHLLEGACY_LANGUAGE_BG RCDATA \"@NHLLEGACY_LANGUAGE_BG@\"\n"
-       @ONLY)
+       "${NHLLEGACY_BOOT_ART_RC}" @ONLY)
   target_sources(nhllegacy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc")
   # A configure from a shell without rc on PATH but with llvm-rc on it (Git Bash with LLVM
   # installed) makes CMake feed clang's preprocessed output and depfile flags to the cached

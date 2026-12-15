@@ -2160,3 +2160,82 @@ copy thread with 194 fence writes queued behind them and never had to wait for o
 
 **Left at cuts:** first-sight texture loads at a stoppage's first cut, and 3-4 ms of
 `UpdateBindings` in crowd shots of 3,000-4,900 draws.
+
+## 2026-12-15 (afternoon): the new logo on the press start screen, in the intro and on the main menu
+
+The user's logo (`assets/boot/title-logo.png`, NHL Ultimate Legacy Recomp) replaces the Legacy
+Edition logo on the press start screen and at the end of the intro movie that leads to it. The
+arena, the movie and the screen's animation stay as the game has them. A first pass also put
+the user's clouds behind the press start screen; the user wanted only the logo, so that went.
+
+**The press start screen** is `03_pressstart.big` in cacheboot.big: an APT movie with four
+images. File "2" is the arena (2048x1024 DXT5, the language select's layout). File "4" is the
+logo (512x512 DXT5, straight alpha); its geometry (file "5") is a quad from (-2.2, -1) to
+(473.8, 364) with a texture offset of (2.2, 1), so it shows texels 0-476 x 0-365 at 1:1, and the
+old logo filled 476x327 of them (its banner runs off the quad's right). Files "7" and "10" are a
+small mark and a glow that sweeps the top right. No other XPR2 in the game data has file "4"'s
+texels (many 512x512 player portraits share its header, so the hash decides).
+`pressstartlogo.big` in cache.big is an NHL 12 leftover. The logo goes in through the APT image
+hook, now a table (`kReplacements` in `src/nhllegacy_bootart.cpp`). The new logo's aspect
+(1.555) is nearly the old one's (1.563): fitted to the old box less 4 px a side (468x301),
+centred where the old logo was. Its RECOMP line is navy, made for white, and vanishes on the
+dark arena: the user chose light silver for it, applied at build time (the PNG is unchanged).
+
+**The intro** is `ealogo.vp6` (cacheboot.big, 365 frames, 1280x720): the EA logo, black, then
+the arena coming up in steps with the old logo (a black silhouette from frame 178, brightening),
+a cut at frame 290 to the full arena, which is exactly file "2" (the "plate"; BT.601 TV range
+puts it within 1.5 levels of the movie), with the old logo at full strength, and at the end a cut
+to the press start screen. The logo there is file "4" at (400.75, 116.25), fitted to the movie.
+So inside the logo's box each frame is `F = B (1 - alpha a_old) + ab L_old`, and with
+`B ~ g plate` that is linear in (g, g alpha, ab): least squares per frame fits every frame from 178
+on within 1.2 levels. The swap, on a copy of each decoded frame in the VP6 frame-ready hook
+(`src/nhllegacy_vp6.cpp`; the decoder's frame is its next frame's reference, so it is never
+touched), recovers B where the old logo lets at least 15% through and uses `g plate` where it
+doesn't, then draws `B (1 - alpha a_new) + ab L_new`, in the decoder's centred YUV.
+`scripts/make-boot-art.py` builds the model (`assets/boot/intro-logo.bin`, 1.8 MB: per-frame
+values and fingerprints, and the box's plate, old logo, taken from the movie's own full-strength
+frames, and new logo), decoding the movie with ffmpeg; it checks the swap on the full-strength
+frames against the plate with the new logo (0.22 levels off). Before touching a frame the game
+checks 8 region means against that frame's fingerprint, so another movie or version is left
+alone. The copy is shared like the smoothing's states, so a close during a frame can't free it
+under the player. The 60 fps smoothing builds its in-between frames from the swapped frames.
+
+- Booted in the background from a worktree build (`captures/20261215-135714-intro-logo`, a shot
+  a second through the intro): the title logo replaced at load, the intro swapped from frame 178
+  with no fingerprint misses on the game's own decoder, and the movie still smoothed to 60 (365
+  frames, 0 repeats). By eye, brightened: the silhouette and the brightening steps show the new
+  logo and nothing of the old; after the cut the movie and the press start screen match, so the
+  cut to the title stays seamless.
+- The model holds the game's own pixels (the arena and the old logo, from the movie), so it is
+  not in the repository: `make-boot-art.py` writes it to `generated/boot-art/intro-logo.bin`
+  (git-ignored, built from your copy of the game like the recompiled code), and CMake embeds it
+  when it exists (configure again after building it). Without it the intro keeps its logo.
+  Everything in `assets/boot/` is built from the user's art alone (plus each texture's 0x60-byte
+  format header).
+
+**The main menu** (`menu.big` in boot.big, the frame every front-end menu shares) has the old
+logo over the Stanley Cup: file "118", 512x128 DXT5 with alpha, on shape 119, whose quad shows
+texels 0-300 x 0-100 at 1:1 with texel (0, 0) at (86, 210). The old logo is wide and the user's
+is stacked, so the script lays the user's four bands out the old way (the EA circle beside NHL
+and the shield, the banner under both, RECOMP under that): the user picked that of two layouts
+and asked for it a little bigger than the quad's texels allow, 292 px wide. So the movie's one
+place record for shape 119 (Apt data 0x4000: depth 4, matrix [1 0 0 1 | 17 149.35]; nothing
+moves depth 4 later) gets a = d = 1.1744, written when the movie's Apt data is relocated after
+loading (the exit menu's relocator hook also calls `BootArtMovieLoaded`), after a byte-for-byte
+match of the record and the one before it (bar their name pointers). Only the scale: a first
+try also moved the translation, and the game drew the logo 28 px right of the plan, exactly at
+the old translation (the instance keeps its own position). So the quad grows about the shape's
+origin, texel (17, 24) at (103, 234), and the texture places the logo: centred on the cup's
+axis (x 231.5, the old logo's centre too) and at y 264.5, 5 px under the old centre (higher
+needs texels above the quad). DXT5 round trip 28.2 dB: the small RECOMP text costs it.
+The logo now reaches the busy spinner left of the old EA circle while it shows; the user is
+fine with that (it goes soon after the menu opens).
+
+- In game (`captures/20261215-142551-menu-logo`, the boot route at 1x): the record scaled and
+  the texture replaced at load; the main and play menus show the logo centred on the cup.
+- At `resolution_scale` 2x2 the menu's logo shows a comb on the EA letters and fine edges
+  (alternate pixels take the next texel row). The old logo does too
+  (`captures/20261215-140551-cuts-heaps/00-play-menu.png` against its texture: 11.4 levels off,
+  where the 1x reference is 1.5 off), so it is the 2x path for UI textures, not the logo.
+- Smoke: the boot test's `2-title`, `4-main-menu` and `5-play-menu` references have the old
+  logo: rebuild the boot reference.
