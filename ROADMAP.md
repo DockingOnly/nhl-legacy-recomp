@@ -377,22 +377,34 @@ latency, the performance overlay, and VRR checked on real displays.
         on).** The command processor no longer waits: it hands the copies to the readback copy
         thread, which waits for the GPU and copies, and the fence writes that follow reach the
         game only after them. Stoppages, 2x, 120 fps, back to back: readback waits 130 ms -> 0,
-        cuts late 9 of 50 (14 of 44 without); worst cut frames 21.7 (a stoppage's first cut,
-        texture loads), then 14.6 and 14.5 ms, against 22.7, 18.9 and 18.2 without. No queued
-        fence write ever had to be waited for. Smoke tests: see the log.
-      - **Left:** the first cut of a stoppage (first-sight texture loads, 36-87 ms in the
-        texture cache), and 3-4 ms of `UpdateBindings` in 3,000-4,900-draw crowd shots.
-      - **Next: first-sight texture loads.**
-        - Split the time in `RequestTextures` at those cuts (temporary per-frame log, like the
-          one in `captures/20261215-124001-cuts-cpdbg`): creating the host texture and its
-          views, converting/untiling (its compute dispatches), uploading the guest data, and the
-          barriers. Note which textures they are (size, format, scaled or not) and whether the
-          same ones load again at the next stoppage.
-        - Then pick the fix by what dominates. Creation: keep a pool of textures by size and
-          format, filled as they're freed. Conversion or upload: load ahead, at the stoppage's
-          start (the whistle) or when the game first binds the textures in an earlier frame,
-          or load in the background and draw with the old contents for a frame (only if a
-          one-frame stale texture can't be seen).
+        cuts late 9 of 50 (14 of 44 without); worst cut frames 21.7 (the opening cuts, texture
+        loads; first thought to be a stoppage's first cut), then 14.6 and 14.5 ms, against
+        22.7, 18.9 and 18.2 without. No queued fence write ever had to be waited for. Smoke
+        tests: see the log.
+      - **First-sight textures split (2026-12-15, evening;** a temporary per-frame log,
+        `captures/20261215-135008-cuts-texdbg`, its diff saved there). The two big bursts are
+        the match's opening cuts (lineups to the opening faceoff), not stoppages: 95 and 270
+        textures in one frame. Creating the host textures took 22 and 62 ms (about 0.23 ms per
+        committed resource), uploading the guest data 7.5 and 21.7 ms; converting them (the
+        compute dispatches) and binding stayed under 1 ms. No texture was created twice over
+        the route (226 in all, none evicted), so a pool of freed textures would never be used.
+        After the opening, a stoppage's cuts create 0-10 textures.
+      - **Texture heaps done (2026-12-15, evening; SDK patch 0015, `gpu.d3d12.texture_heap_mb`,
+        64).** Textures are placed in 64 MB heaps instead of each getting its own committed
+        resource, and the next heap is made on a worker thread before the last one fills. The
+        same 270 textures take 3.5 ms to create (the 95: 1.8 ms), and the opening frames went
+        from 76 and 101 ms on screen to 57 and 63 ms. The route ends with 5 heaps (320 MB).
+        - Left in those two frames: the guest data upload (22 ms for 67 MB: 10.7 ms copying,
+          5.8 ms making 16 more 2 MB upload pages, the rest marking ranges valid), and about
+          36 ms that isn't texture work, mostly first-sight shader translation (11 shadow
+          shaders logged in 25 ms; see shader stutter below). Both are once per session, at
+          the opening.
+        - A second run on the build without the timing log: opening frames 61 and 66 ms.
+        - Cuts late over the route: 4 of 49 before, 7 of 46 and 8 of 36 with it (the count
+          swings from run to run). Apart from the opening, each late one has under 1.5 ms of
+          texture work; they come from elsewhere (binding, shaders).
+      - **Left:** 3-4 ms of `UpdateBindings` in 3,000-4,900-draw crowd shots, first-sight
+        shaders, and whatever else makes the late cut frames above.
       - **Next: crowd-shot binding.**
         - Profile `UpdateBindings` in a crowd shot, with `gpu_time_log` off (its timestamps are
           `EndQuery` calls too): the runs with it on replayed about 600,000 constant buffer binds
