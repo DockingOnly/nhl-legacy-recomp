@@ -533,12 +533,13 @@ latency, the performance overlay, and VRR checked on real displays.
           41.6 at 60. But the present then waits for the host GPU to draw the frame, and at
           120 fps 1.0% of frames came late and 150 stayed up three refreshes.
       - **Left:**
-        - VRR and fullscreen aren't measured: the runs are windowed, in the background. Present
+        - VRR and fullscreen aren't measured: the runs are windowed, in the background. The user
+          measures them on their own display (2026-12-15). Present
           to screen (11 ms) is the window: the 2.5 ms vblank lead plus a refresh of desktop
           composition. Fullscreen's independent flip should take most of that refresh off.
         - Pad read to swap (one game frame) is the game's own: it reads the pads at the start
           of a frame and swaps at the end.
-- [ ] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey. **Built
+- [x] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey. **Built
       2026-12-15** (`src/nhllegacy_perf.cpp`, SDK patch 0014): Dock UI's overlay on F9
       (`ui.bind.performance`), cycling counter -> window -> details -> off. A Display row in the
       menu gives the same four choices (`nhllegacy.performance_overlay`, 0-3, saved).
@@ -554,15 +555,16 @@ latency, the performance overlay, and VRR checked on real displays.
       - Checked: 60 fps 1x (front end: 60 fps, 16.67 ms, input to swap 16 ms); 120 fps 2x in a
         match: 121 fps, GPU 4.1 ms a frame (50% busy). A dip read 101 fps at 13:36:10, where
         `frame_log` had 103.5 for the 5 s around it.
-      - The compact size was approved on a full-screen display (2026-12-15). Left: the F9
-        cycle by hand (the scripted F9 presses couldn't reach the game window).
+      - The compact size was approved on a full-screen display (2026-12-15), and the F9 cycle
+        by hand works (the user, 2026-12-15).
       - **Done when:** F9 shows it in a match at 60 and 120 fps, it costs nothing while hidden,
         and its fps agrees with `frame_log`.
 - [ ] Carried from M3 (added 2026-12-15): VRR on real displays. Testers 004 (G-Sync, 165 Hz)
       and 005 (FreeSync, 144 Hz) ran it and their logs found two bugs, both fixed (the VRR probe
       read slow boot frames; the 60/120 choice flipped); no tester has run the fixed build yet.
-      - A G-Sync or FreeSync tester runs the next build with `frame_log` on: the probe finds
-        VRR, the display stays at its own rate, and the vblank lock stands down.
+      - The user (2026-12-15) or a G-Sync or FreeSync tester runs the next build with
+        `frame_log` on: the probe finds VRR, the display stays at its own rate, and the vblank
+        lock stands down.
       - M3's planned VRR pacing mode, a frame cap just under the refresh rate, was dropped with
         the unlocked rate (the user, 2026-12-15): VRR displays run at 60, 120 or 144.
       - **Done when:** a tester's VRR log shows the probe and lock behaving.
@@ -668,7 +670,8 @@ game gets it for free.
 **Platforms**
 - Windows 10/11 (D3D12).
 - **Done when:** each feature has a setting, it survives a restart, and it's checked on an
-  NVIDIA, an AMD and an Intel GPU.
+  NVIDIA GPU. There are no AMD or Intel testers (2026-12-15): bugs on those GPUs are fixed after
+  1.0, as players report them.
 
 ## M5: Content and mods (2 weeks)
 
