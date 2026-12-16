@@ -241,8 +241,17 @@ latency, the performance overlay, and VRR checked on real displays.
       toasts need its ReX layer ported to this SDK first.
 - [x] Frosted glass: Dock UI's SDK backdrop-blur patch ported to SDK 0.13
       (`patches/rexglue-sdk-0.13`); test builds ship the patched SDK. D3D12 only.
-- [ ] A person with a controller: the XInput feed inside the menu and the Back+Start chord are
+- [x] A person with a controller: the XInput feed inside the menu and the Back+Start chord are
       untested (the test runs have no pad).
+      - Checked 2026-12-16 by the user with a DualSense (build `f494c216`): the menu read it
+        through SDL 2 s after boot ("menu reads a controller with PlayStation buttons").
+        Create+Options held 1 s opens and closes the menu, Circle closes it, every tab works with
+        the D-pad and the left stick, L1/R1 switch tabs, the hints show PlayStation symbols and
+        switch to keyboard/mouse and back, and the game ignores the pad while the menu is open.
+        Settings changed from the pad were saved (texture filtering, frame rate).
+      - Xbox and Switch Pro pads go through the same SDL calls; XInput is only the fallback
+        when SDL's pad calls are missing. Neither was in the user's hands: an Xbox pad and a
+        Switch Pro are in the 12-16 build's TEST ME list.
 - [x] The menu offers to restart after a next-start change (Dock UI's restart prompt,
       `rex::app::RequestRestart`): checked 2026-12-13, the game comes back with the same command
       line.
@@ -336,6 +345,8 @@ latency, the performance overlay, and VRR checked on real displays.
         and shader, the map's depth format (D24S8 or the console's 24-bit float) and the
         compare. If it's 24-bit float, try `gpu.xenos.depth_float24_round` and
         `depth_float24_convert_in_pixel_shader`. Compare the shot at 2x and with the stock SDK.
+      - 2026-12-16: the user saw no lines in a 21-minute Play Now match at 2x render, 144 fps
+        (build `f494c216`, SDK 0001-0019, `shadow_detail` on). 1x not checked on this build.
       - **Done when:** the goalie shot has no lines at 1x and 2x, or it's shown to be the game's
         own look.
 - [x] Crash in live play (found 2026-12-15 during the shadow runs, fixed the same day, SDK
@@ -559,7 +570,7 @@ latency, the performance overlay, and VRR checked on real displays.
         by hand works (the user, 2026-12-15).
       - **Done when:** F9 shows it in a match at 60 and 120 fps, it costs nothing while hidden,
         and its fps agrees with `frame_log`.
-- [ ] Carried from M3 (added 2026-12-15): VRR on real displays. Testers 004 (G-Sync, 165 Hz)
+- [x] Carried from M3 (added 2026-12-15): VRR on real displays. Testers 004 (G-Sync, 165 Hz)
       and 005 (FreeSync, 144 Hz) ran it and their logs found two bugs, both fixed (the VRR probe
       read slow boot frames; the 60/120 choice flipped); no tester has run the fixed build yet.
       - The user (2026-12-15) or a G-Sync or FreeSync tester runs the next build with
@@ -568,6 +579,26 @@ latency, the performance overlay, and VRR checked on real displays.
       - M3's planned VRR pacing mode, a frame cap just under the refresh rate, was dropped with
         the unlocked rate (the user, 2026-12-15): VRR displays run at 60, 120 or 144.
       - **Done when:** a tester's VRR log shows the probe and lock behaving.
+      - Done 2026-12-16 on the user's display (RTX 4080, 3840x2160 at 144 Hz, G-Sync on,
+        fullscreen, build `f494c216`, `frame_log`, 2x): the probe found VRR 10 s after boot (20%
+        of 496 play-speed frames on the fixed 6.94 ms refreshes) and kept the display at 144 Hz;
+        the vblank lock went off at once ("the display uses VRR"). 60 and 120 each switched once
+        and the display never changed mode. In the menus 60 held 60.0 fps after boot, and 120
+        held 120.0 in 13 of 15 five-second periods (the first after the change, and a load);
+        the match was played at 144 (21 minutes). 60 and 120 in a match on VRR aren't measured. See LOG, 2026-12-16. Testers 004 and 005 have
+        the 12-16 package for their own displays.
+- [ ] Found 2026-12-16 (LOG, "VRR on the user's display"): Frame rate 144 on a 144 Hz G-Sync
+      display runs at 138, not 144. The guest vblank ran at 144.0 a second, but each Present
+      waited about 5 ms (3.3 s of every 5), so game frames and presents held 138.0. That is the
+      NVIDIA driver's own cap: the user has Low Latency Mode on Ultra, which with G-Sync limits
+      a 144 Hz display to 138 (Reflex does the same). It felt smooth to the user. Costs: 6 guest
+      vblanks a second with no game frame, present to screen 4.8 ms (0.2 at 120), and about 5%
+      of frames counted as up for 2 refreshes (possibly the fixed-refresh bookkeeping under VRR).
+      The session totals counted those periods as 144 fps.
+      - Options: run the guest vblank at the driver's cap on a VRR display at exactly 144 Hz
+        (138), offer 144 on VRR only above 144 Hz, or leave it and say so in the README.
+      - **Done when:** 144 on a 144 Hz VRR display has a game frame for every vblank, or it's
+        decided to leave it.
 - [x] Found 2026-12-15: autoplay's shots at 2x and 3x combed (every second column a row out),
       and so was what the game reads of a resolve with the CPU at those scales. The SDK's
       downscale shader read the scaled resolve in the wrong layout. Fixed by SDK patch 0018; at

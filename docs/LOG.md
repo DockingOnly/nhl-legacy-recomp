@@ -2439,3 +2439,49 @@ equipment and comb runs after it used the default, 60.
   that every run has, smoothing on or off. The user watched both fixed runs: no chop. At 120
   (`-233135-cine120-fix`) the same stalls as the old code's run (`-223231-cine-now`): the intro's
   fast camera and a cut chain in c04.
+
+## 2026-12-16: the 12-16 test build, a DualSense, and VRR on the user's display
+
+**The build.** `NHLLegacyRecomp-test-20261216-f494c216` (`out/package`), from `m4-pc` at `f494c21`
+(the patch notes and tester README on top of `46aa952`), SDK patches 0001-0019. Another session
+had uncommitted work in `src/nhllegacy_frametime.cpp` and was running the game from the shared
+build folder, so it was built in a detached worktree (`E:\Dev\nhl-legacy-pkg`: `generated/` copied,
+`game/` and `tests/reference/` linked, `dock-ui` copied without its `.git`), 1 min 35 s. The SDK
+install was checked first: a clean SDK tree with the 19 patches applied matches the blur tree
+(one file differs only in line endings), and RelWithDebInfo had nothing to rebuild.
+
+- **Smoke tests.** Match passed (`captures/20261216-pkg-smoke/20261216-001150-smoke-match`).
+  Boot failed on 4 of 5 shots against the 12-14 references: the new logo on the title, autosave
+  and menus, the main menu's EXIT GAME item, and the Play menu's featured game, which follows the
+  date (SJ-MTL 15/12 then, LA-MTL 17/12 now). The shots were right by eye, so the boot
+  references were rebuilt from 3 runs of this build (the user agreed; the old ones are in the
+  session scratchpad), and boot passed (`-002336-smoke-boot`, worst block 2.5 of 12). The
+  featured game will make the play-menu shot fail again on another day.
+- **Sharing the game.** Only one copy runs at a time (`autoplay.ps1` refuses a second), and the
+  present-stall session's runs (`stall1`-`stall3`) took the slot twice; the user paused it.
+
+**The pad** (the user, DualSense, `captures/20261216-002910-user-vrr-dualsense`). The menu saw
+no pad at start and read the DualSense through SDL 2 s later ("PlayStation buttons").
+Create+Options held 1 s opens and closes the menu, Circle closes it, every tab works with the
+D-pad and the left stick, L1/R1 switch tabs, the hints show PlayStation symbols and switch to
+keyboard/mouse and back, and the game ignores the pad while the menu is open. No bug found.
+
+**VRR on the user's display** (RTX 4080, 3840x2160 at 144 Hz, G-Sync, fullscreen, 2x, same run):
+
+- **Probe.** "frames already reach it evenly (20% of 496 on its fixed 6.94 ms refreshes; VRR
+  ...), so it stays at 144 Hz", 10 s after boot. The display never changed mode.
+- **Vblank lock.** Off 7 ms later: "the display uses VRR (G-Sync or FreeSync)".
+- **Frame rate.** Changed once each from the menu: 60 (menus, 60.0 fps after boot), 120 at
+  00:29:42 (menus, 120.0 in 13 of 15 periods; the first after the change and a load), 144 at
+  00:30:57 for the whole match (21 minutes). 60 and 120 in a match weren't played.
+- **144 ran at 138.** The guest vblank ran at 144.0 a second, but game frames and presents held
+  138.0, with 3.3 s of every 5 s inside Present (each about 5 ms). The user has NVIDIA's Low
+  Latency Mode on Ultra, which with G-Sync caps a 144 Hz display at 138 (Reflex does too). So 6
+  vblanks a second pass with no game frame, present to screen is 4.8 ms (0.2 at 120), and about
+  5% of frames count as up for 2 refreshes (`on the display` 131/s against 138 presented; the
+  bookkeeping may not hold under VRR). Input to screen 18.0 ms median. The session totals
+  counted these periods as 144. Periods under 137: 22 of 255 (worst
+  97 fps, longest frame 49 ms); 178 camera cuts, 76 with a late frame. The user found it smooth.
+  ROADMAP has the choice (guest vblank at the cap, 144 on VRR only above 144 Hz, or leave it).
+- **Shadows.** The user saw no lined shadows on the goalie in this match at 2x (the 12-15 report
+  was at 1x).

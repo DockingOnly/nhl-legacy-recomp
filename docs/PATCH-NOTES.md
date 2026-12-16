@@ -7,9 +7,13 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
-## Test build 2026-12-16
+## Test build 2026-12-16 (`NHLLegacyRecomp-test-20261216-f494c216`)
 
-Built from `m4-pc` (M4 in progress) in a clean worktree, with SDK patches 0001-0019. Everything
+Built from `f494c21` on `m4-pc` (M4 in progress) in a clean worktree, with SDK patches 0001-0019.
+Smoke tests pass (boot against references rebuilt for the new logo and EXIT GAME). Checked on
+the user's PC with this build: a DualSense in the settings menu (all of it works), and G-Sync at
+144 Hz (the probe finds VRR, the display stays at 144 Hz, the vblank lock stands down; Frame rate
+144 runs at 138 there under NVIDIA's Low Latency Mode Ultra). See LOG, 2026-12-16. Everything
 since the 2026-12-15 build (`67add28`, patches 0001-0008). Its README-TESTERS.txt opens with a
 TEST ME list: a VRR run with `frame_log`, the settings menu with a real pad, and for the RTX 4070
 tester the stoppage scenes at 120 fps and shadows at 1440p. The 12-15 build's two VRR fixes are
