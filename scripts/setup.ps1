@@ -7,8 +7,8 @@
      or links an already-extracted folder (-Extracted, as a directory junction).
   2. Checks default.xex is there and records its SHA-256 in game\default.xex.sha256.
   3. Builds the new logo's art that holds the game's own pixels (the intro, the loading screens,
-     the game manual, ...) from your disc into game\boot-art, where the game reads it at boot
-     (scripts\make-boot-art.py --game-art-only). It needs Python 3.10+, whose packages
+     the game manual, ...) and the PlayStation and Switch button prompts from your disc into
+     game\boot-art, where the game reads them at boot (scripts\make-boot-art.py --game-art-only). It needs Python 3.10+, whose packages
      (scripts\requirements.txt) it installs with pip when they're missing, and ffmpeg on PATH for
      the intro. Without them it warns and goes on, and those places keep the old logo.
   4. First run only: creates the ReXGlue project (rexglue init), which writes the manifest,
@@ -127,7 +127,8 @@ if (-not $SkipBootArt) {
     $python = Get-Python
     if (-not $python) {
         Write-Warning ('No Python 3.10+ found, so the logo art from your disc is skipped: the intro, ' +
-            'the loading screens and the game manual keep the old logo. Install Python and run setup again.')
+            'the loading screens and the game manual keep the old logo, and every pad gets Xbox button prompts. ' +
+            'Install Python and run setup again.')
     } else {
         $py = $python[0]
         $pyArgs = @($python | Select-Object -Skip 1)
@@ -142,7 +143,7 @@ if (-not $SkipBootArt) {
         Write-Host '==> Building the logo art from your disc (game\boot-art)' -ForegroundColor Cyan
         & $py @pyArgs (Join-Path $PSScriptRoot 'make-boot-art.py') --game $GameDir --game-art-only
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Building the logo art failed (exit code $LASTEXITCODE): those places keep the old logo."
+            Write-Warning "Building the logo art failed (exit code $LASTEXITCODE): those places keep the old logo, and pads get Xbox button prompts."
         }
     }
 }

@@ -22,6 +22,11 @@
 // is checked again (the hash of what we last put there): a movie that was unloaded leaves memory
 // that may hold something else by now, and is forgotten instead.
 //
+// Words: the loading screens' "Press START" is a string, looked up by id like all the game's text
+// through the string service (sub_8296B2A8, hooked below: it writes the text, NUL-ended, into the
+// caller's buffer). For the ids in kWords the text is the pad's word instead. A screen looks its
+// text up when it shows, so a word changes the next time its screen comes up, not on the spot.
+//
 // What decides the style: nhllegacy.button_prompts. "auto" follows the pad used last, as the F1
 // menu's hints do (nhllegacy_menu.cpp: NotePad, by SDL's pad type); keys count only with the
 // keyboard playing as a controller (hid.mnk_mode), and give Xbox prompts. Before anything is
@@ -65,6 +70,16 @@ constexpr const char* kStyleFiles[] = {nullptr, "NHLLEGACY_PROMPTS_PLAYSTATION",
 constexpr const char* kStyleNames[] = {"Xbox", "PlayStation", "Switch"};
 constexpr size_t kStyles = std::size(kStyleNames);
 
+// The game's strings that name an Xbox button, and what the other pads say (nullptr: the game's
+// text). Found by logging every id the screens on docs/BUTTON-PROMPTS.md look up.
+struct Word {
+  const char* id;
+  std::array<const char*, kStyles> text;
+};
+constexpr Word kWords[] = {
+    {"PressStart", {nullptr, "Press OPTIONS", "Press +"}},  // the loading screens' footer
+};
+
 // One of the game's button textures, and what each style puts in it (empty: the Xbox texels).
 struct Button {
   const u8* header = nullptr;
@@ -98,10 +113,19 @@ struct Pending {
 thread_local std::optional<Pending> g_pending;
 bool g_loaded = false;
 
+PromptStyle Wanted() {
+  const std::string setting = GetSettings().button_prompts.Get();
+  if (setting == "xbox") return PromptStyle::kXbox;
+  if (setting == "playstation") return PromptStyle::kPlayStation;
+  if (setting == "switch") return PromptStyle::kSwitch;
+  return g_pad.load();
+}
+
 // The boot-art files, read once (under g_mutex).
 void Load() {
   if (g_loaded) return;
   g_loaded = true;
+  g_style = Wanted();  // the setting's style from the first texture on
   for (size_t style = 1; style < kStyles; ++style) {
     const std::span<const u8> data = BootArtData(kStyleFiles[style]);
     if (data.empty()) {
@@ -180,13 +204,6 @@ bool Rewrite(Live& live, PromptStyle style) {
   return true;
 }
 
-PromptStyle Wanted() {
-  const std::string setting = GetSettings().button_prompts.Get();
-  if (setting == "xbox") return PromptStyle::kXbox;
-  if (setting == "playstation") return PromptStyle::kPlayStation;
-  if (setting == "switch") return PromptStyle::kSwitch;
-  return g_pad.load();
-}
 
 void Apply() {
   const PromptStyle style = Wanted();
@@ -272,6 +289,27 @@ void PromptsTextureParsed(u8* base, u32 address, u32 texture) {
   if (live.style != g_style) Rewrite(g_live.back(), g_style);
 }
 
+// The string service wrote the text of `id` into `out` (`size` bytes): the pad's word for a
+// button's name instead.
+void PromptWordLookedUp(u8* base, u32 out, u32 id, u32 size) {
+  if (out == 0 || id == 0) return;
+  const PromptStyle style = Wanted();
+  if (style == PromptStyle::kXbox) return;
+  for (const Word& w : kWords) {
+    u32 i = 0;
+    while (w.id[i] && REX_LOAD_U8(id + i) == static_cast<u8>(w.id[i])) ++i;
+    if (w.id[i] != 0 || REX_LOAD_U8(id + i) != 0) continue;
+    const char* text = w.text[size_t(style)];
+    if (!text) return;
+    const u32 n = static_cast<u32>(std::strlen(text));
+    if (n >= size) return;
+    for (u32 k = 0; k <= n; ++k) {
+      REX_STORE_U8(out + k, static_cast<u8>(text[k]));
+    }
+    return;
+  }
+}
+
 // UI thread: the pad used last (or, before anything is pressed, the first one connected).
 void SetPadPromptStyle(PromptStyle style) {
   if (g_pad.exchange(style) != style) Apply();
@@ -292,4 +330,13 @@ REX_HOOK_RAW(sub_82748A20) {
   const u32 xpr = ctx.r4.u32;
   __imp__sub_82748A20(ctx, base);
   nhllegacy::PromptsTextureParsed(base, xpr, ctx.r3.u32);
+}
+
+// The string service's lookup: sub_8296B2A8(r3 = service, r4 = out, r5 = id, r6 = out's size,
+// r7) writes the id's text into out. ION_Localization.LocalizeString (sub_826F3830) reaches it
+// through the localizer (sub_829AF510), as the C++ screens do.
+REX_HOOK_RAW(sub_8296B2A8) {
+  const u32 out = ctx.r4.u32, id = ctx.r5.u32, size = ctx.r6.u32;
+  __imp__sub_8296B2A8(ctx, base);
+  nhllegacy::PromptWordLookedUp(base, out, id, size);
 }
