@@ -628,6 +628,14 @@ game gets it for free.
   the older SDK's `rex::ReXApp`. Port them to 0.13's `rex::app::TitleApp` (its hooks, overlay
   and drawer API, the pixel-sized ImGui the settings sheet already handles) inside dock-ui,
   keeping the old SDK building. Update dock-ui's back-port table when it's done.
+  - Start from dock-ui's branch `claude/youthful-curie-36utn6` (commit `ce82d5e`, 2026-12-13,
+    not in dock-ui's `main`): prompts that follow the pad pressed last, done in the library.
+    It has `dock_input.h` (`dock::App` learns each pad's name and USB ids from SDL's GUID),
+    `ReportPadStyle`, a throttled pad watcher (`SetPadWatcher` / `PollPads`) and an SDK 0.13
+    version, `dock::rex13::WatchPads`, on `GetPadInfo`. The game does this itself today
+    (`PollPads` and `dock::SetPadStyle` in `src/nhllegacy_menu.cpp`); once the branch is in
+    dock-ui, the game should use it instead. Merge or rebase it onto dock-ui's `main`
+    (`06f6ef3` onward came after it), don't rewrite it.
 - **The game on `dock::App`.** `NhllegacyApp` derives from it, with NHL Legacy's name and
   accent. Link `dock_ui_rex`, add `dock_ui_copy_fonts`. The game's own setup moves into overrides
   that call `dock::App`'s version first. Shutdown closes the panel before the SDK's drawers go.
