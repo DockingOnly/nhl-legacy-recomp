@@ -322,6 +322,22 @@ latency, the performance overlay, and VRR checked on real displays.
         no jumps after, in either mode. In the game, every shader drawn at 2x had exactly one
         constant scaled, the literal its microcode multiplies the coordinate by
         (`python scripts/shadow-ucode-scan.py --log <run>/nhllegacy.log`).
+- [ ] Found 2026-12-15: lined shadows on the players in cutscenes (reported by the user). In the
+      pre-game team intro's goalie shot (the goalie at his net under a spotlight), thin dark,
+      mostly vertical lines cross his jersey and pads, very visible there.
+      - What's known: seen at 1x at 60 and 120 fps in every build that night, including the
+        worktree build from 15:34 (SDK from 14:16), so it predates that night's patches; at 1x
+        `shadow_detail` and patches 0010 and 0012 don't act. The lines are curved and roughly
+        parallel, not the net's diamond mesh, so more likely the goalie shadowing himself (depth
+        precision or bias) than a shadow cast on him.
+      - Repro: `scripts/routes/cinematic.txt`, the first frame of burst c04
+        (`captures/20261215-223836-cine60-now/c04-000.png`).
+      - Next: a RenderDoc capture of that shot. Debug a pixel on a line to find the shadow map
+        and shader, the map's depth format (D24S8 or the console's 24-bit float) and the
+        compare. If it's 24-bit float, try `gpu.xenos.depth_float24_round` and
+        `depth_float24_convert_in_pixel_shader`. Compare the shot at 2x and with the stock SDK.
+      - **Done when:** the goalie shot has no lines at 1x and 2x, or it's shown to be the game's
+        own look.
 - [x] Crash in live play (found 2026-12-15 during the shadow runs, fixed the same day, SDK
       patch 0011): an integer divide by zero in the XMA decoder, as a movie opened. The game
       enabled a context whose output buffer was marked valid but had 0 blocks, and the ring
