@@ -229,8 +229,9 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   rows.push_back({s, "Refresh rate (fullscreen)",
                   "The game makes 60 or 30 frames a second. Automatic switches a 144 or 165 Hz "
                   "display to 120 Hz while the game runs, so every frame shows for the same "
-                  "time, unless G-Sync or FreeSync already does that. Leave as is keeps your "
-                  "display's rate.",
+                  "time, unless G-Sync or FreeSync already does that. With Frame rate 144 it "
+                  "keeps a 144 Hz display as it is and switches a 165 or 240 Hz one to 144 Hz if "
+                  "it can. Leave as is keeps your display's rate.",
                   {{"Automatic", {{"nhllegacy.refresh_rate", "auto"}}},
                    {"Leave as is", {{"nhllegacy.refresh_rate", "off"}}},
                    {"120 Hz", {{"nhllegacy.refresh_rate", "120"}}},
@@ -239,12 +240,15 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   rows.push_back({s, "Frame rate",
                   "60 is the console's rate. 120 needs a display at 120 Hz or faster (in "
                   "fullscreen, Refresh rate Automatic switches a 144 or 165 Hz display to 120) and "
-                  "a fast PC.",
+                  "a fast PC. 144 needs a 144 Hz display, or G-Sync or FreeSync at 144 Hz or "
+                  "faster, and a faster PC; elsewhere it runs at 120. In fullscreen, a change to "
+                  "or from 144 picks the display's rate at the next start.",
                   {{"60", {{"nhllegacy.frame_rate", "60"}}},
-                   {"120", {{"nhllegacy.frame_rate", "120"}}}}});
+                   {"120", {{"nhllegacy.frame_rate", "120"}}},
+                   {"144", {{"nhllegacy.frame_rate", "144"}}}}});
   rows.push_back({s, "Menus and cutscenes",
                   "The game shows menus, replays and cutscenes at half its frame rate, as on the "
-                  "console. Full rate shows them at 60 (or 120) too: they play at the same "
+                  "console. Full rate shows them at 60 (or 120 or 144) too: they play at the same "
                   "speed, only smoother.",
                   {{"Full rate", {{"nhllegacy.force_60fps", "true"}}},
                    {"Half (as on the console)", {{"nhllegacy.force_60fps", "false"}}}}});

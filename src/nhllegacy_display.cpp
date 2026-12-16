@@ -17,6 +17,11 @@
 // (6.94 ms at 144 Hz). With VRR a refresh lasts as long as the game's frame (16.7 ms at 60 fps).
 // When the frames show the fixed period, auto switches; when they don't, the display is left
 // alone. A number for refresh_rate switches at once, without watching.
+//
+// With frame_rate=144 (2026-12-15) the frames come 144 a second: auto leaves a display at a
+// multiple of 144 Hz alone and switches another to a 144 Hz mode if it has one (165 or 240 Hz ->
+// 144), the same way. Without one, a display at a multiple of 60 is left alone and any other
+// switches as above; the game then runs at 120 (nhllegacy_vblank.cpp).
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -94,6 +99,9 @@ std::wstring MonitorDevice(int index) {
 
 // 59 and 119 are how Windows names 59.94 and 119.88 Hz.
 bool MultipleOf60(DWORD hz) { return hz >= 59 && (hz % 60 <= 1 || hz % 60 == 59); }
+
+// 143 is how Windows names 143.86 Hz.
+bool MultipleOf144(DWORD hz) { return hz >= 143 && (hz % 144 <= 1 || hz % 144 == 143); }
 
 bool Switch(const std::wstring& device, DEVMODEW mode, const std::string& where,
             const std::string& want, DWORD hz, const std::string& why) {
@@ -190,9 +198,11 @@ void ApplyRefreshRate() {
   const std::string where = std::format("{} {}x{} at {} Hz", Narrow(device.c_str()),
                                         current.dmPelsWidth, current.dmPelsHeight, hz);
   DWORD target = 0;
+  const bool at144 = GetSettings().frame_rate.Get() >= 144;
   if (want == "auto") {
-    if (MultipleOf60(hz)) {
-      REXLOG_INFO("nhllegacy: display {}: a multiple of 60, left as it is", where);
+    if (at144 ? MultipleOf144(hz) : MultipleOf60(hz)) {
+      REXLOG_INFO("nhllegacy: display {}: a multiple of {}, left as it is", where,
+                  at144 ? 144 : 60);
       return;
     }
   } else {
@@ -200,9 +210,11 @@ void ApplyRefreshRate() {
     if (target == 0 || target == hz) return;
   }
   // The mode to use: the same size and colour depth, at the asked rate or, for auto, the
-  // highest multiple of 60 below the current rate, whole rates (120) before 119.88 (119).
+  // highest multiple of 60 below the current rate, whole rates (120) before 119.88 (119). With
+  // frame_rate=144, a multiple of 144 first (144 before 143), at any rate.
   DEVMODEW best = {};
   DWORD best_score = 0;
+  bool best_144 = false;
   DEVMODEW mode = {};
   mode.dmSize = sizeof(mode);
   for (DWORD i = 0; EnumDisplaySettingsW(device.c_str(), i, &mode); ++i) {
@@ -214,17 +226,27 @@ void ApplyRefreshRate() {
     DWORD score = 0;
     if (target) {
       score = f == target ? 2 : 0;
+    } else if (at144 && MultipleOf144(f)) {
+      score = 100000 - f * 2 + (f % 144 == 0 ? 1 : 0);
     } else if (MultipleOf60(f) && f < hz) {
       score = f * 2 + (f % 60 == 0 ? 1 : 0);
     }
     if (score > best_score) {
       best_score = score;
       best = mode;
+      best_144 = !target && at144 && MultipleOf144(f);
     }
+  }
+  if (!target && at144 && !best_144 && MultipleOf60(hz)) {
+    REXLOG_INFO("nhllegacy: display {}: no 144 Hz mode at this size, and a multiple of 60, left "
+                "as it is",
+                where);
+    return;
   }
   if (!best_score) {
     REXLOG_INFO("nhllegacy: display {}: no {} Hz mode at this size; left as it is", where,
-                target ? std::to_string(target) : std::string("60/120"));
+                target ? std::to_string(target)
+                       : std::string(at144 ? "144, 60 or 120" : "60/120"));
     return;
   }
   if (target) {

@@ -22,6 +22,12 @@
 // lock works the same way against 120 (a 120 Hz display: every refresh; 240 Hz: every second).
 // On a display under 110 Hz it stays at 60. Unlocked, it writes 120 itself.
 //
+// --nhllegacy.frame_rate=144 (2026-12-15) runs it at 144 on a display at a multiple of 144 Hz
+// (locked like 120: every refresh at 144 Hz) or one with VRR at 144 Hz or faster (unlocked, its
+// own timer at 144). Anywhere else 144 can't show evenly, so it falls back to 120's rules. Live
+// play keeps its speed: the HUD clock ran 24-25 game seconds per 4 s at 60 and at 144, and 8-10
+// at 60 and 240 in a stretch where the game's clock ran slower (rate-probe route, 1x).
+//
 // Displays whose rate isn't within 0.6 Hz of a multiple of 60 (144, 165 Hz) are left on the SDK's
 // own timer (once locked, it lets go past 1 Hz, so a rate measured near the edge doesn't flap).
 // So is a VRR display (G-Sync, FreeSync), even in a 120 Hz mode: it refreshes when each frame
@@ -136,11 +142,17 @@ bool SetRate(rex::SettingBase* rate, double hz) {
 }
 
 // The frame rate wanted on a display whose mode is `mode_hz`: 120 with frame_rate=120 on a display
-// that can show it. The mode's rate, not the measured one: on a VRR display WaitForVBlank follows
-// our own presents, and a measured rate sitting at the line flipped 60/120 about 30 times in 3 s
-// (tester log 005, 2026-12-14, FreeSync at "110 Hz" in a 120 Hz mode).
-int TargetHz(double mode_hz) {
-  if (GetSettings().frame_rate.Get() < 120) return 60;
+// that can show it, 144 with frame_rate=144 on one at a multiple of 144 Hz or with VRR (`vrr`).
+// The mode's rate, not the measured one: on a VRR display WaitForVBlank follows our own presents,
+// and a measured rate sitting at the line flipped 60/120 about 30 times in 3 s (tester log 005,
+// 2026-12-14, FreeSync at "110 Hz" in a 120 Hz mode).
+int TargetHz(double mode_hz, bool vrr) {
+  const u32 wanted = GetSettings().frame_rate.Get();
+  if (wanted < 120) return 60;
+  if (wanted >= 144 && mode_hz >= 143.0) {
+    const double k = std::round(mode_hz / 144.0);
+    if (vrr || std::abs(mode_hz / k - 144.0) < 1.0) return 144;
+  }
   return mode_hz >= 110.0 ? 120 : 60;
 }
 
@@ -230,7 +242,7 @@ void Run() {
       }
     }
     if (!output) {
-      target = TargetHz(mode_hz);
+      target = TargetHz(mode_hz, vrr || nhllegacy::DisplayFoundVrr());
       g_guest_hz.store(target);
       unlock("no display output");
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -259,14 +271,16 @@ void Run() {
     last_vblank = t;
 
     const double display_hz = 1.0 / period;
-    target = TargetHz(mode_hz);
+    target = TargetHz(mode_hz, vrr || nhllegacy::DisplayFoundVrr());
     g_guest_hz.store(target);
     if (target != reported_target) {
       if (reported_target || target != 60) {
+        const u32 wanted = GetSettings().frame_rate.Get();
         REXLOG_INFO("nhllegacy: frame rate {} ({})", target,
-                    target == 120 ? "frame_rate=120"
-                    : GetSettings().frame_rate.Get() < 120 ? "frame_rate=60"
-                    : std::format("the display is at {:.0f} Hz", mode_hz));
+                    static_cast<u32>(target) == wanted || (wanted < 120 && target == 60)
+                        ? std::format("frame_rate={}", wanted)
+                        : std::format("frame_rate={}, the display is at {:.0f} Hz{}", wanted,
+                                      mode_hz, vrr ? " with VRR" : ""));
       }
       reported_target = target;
       if (locked) {

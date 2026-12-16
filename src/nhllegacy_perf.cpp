@@ -47,6 +47,7 @@
 namespace nhllegacy {
 
 std::string SaveSettingsFile();  // nhllegacy_menu.cpp
+int GuestFrameRate();            // nhllegacy_vblank.cpp
 void FrameTimeOnInput();         // nhllegacy_frametime.cpp
 
 namespace {
@@ -99,7 +100,8 @@ std::string SettingText(std::string_view name) {
 
 // The details' own lines, each time the figures change (4 times a second, while open).
 void ExtraRows(std::vector<dock::DebugRow>& rows) {
-  dock::perf::SetTargetFps(double(GetSettings().frame_rate.Get()));
+  // The rate the game runs at: frame_rate=144 on a 120 Hz display runs at 120.
+  dock::perf::SetTargetFps(double(GuestFrameRate()));
 
   // The frames the GPU finished in the last second.
   const int64_t now = NowNs();

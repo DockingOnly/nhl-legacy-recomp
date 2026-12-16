@@ -327,13 +327,16 @@ latency, the performance overlay, and VRR checked on real displays.
       enabled a context whose output buffer was marked valid but had 0 blocks, and the ring
       buffer wraps its offsets modulo the size. Such a kick is now skipped like an invalid buffer
       (logged once). Seen once in about a dozen runs that day; not reproduced on purpose.
-- [ ] Carried from M3: frame rates past 120 (asked 2026-12-15). First a probe:
-      `scripts/routes/rate-probe.txt` at `--gpu.vblank_rate=144` and `240`, and at 60 to
-      compare. Check that the HUD clock and play keep normal speed, and the GPU time against
-      144's budget of 6.9 ms a frame. Then choose between:
-      - a fixed 144 option, for 144 Hz displays;
-      - an unlocked rate for G-Sync/FreeSync displays, which fits any refresh rate but leaves
-        the game's vblank without a fixed rate.
+- [x] Carried from M3: frame rates past 120 (asked 2026-12-15). The probe
+      (`scripts/routes/rate-probe.txt` at `--gpu.vblank_rate=144` and `240`) kept the HUD clock
+      and play at normal speed. **Built 2026-12-15:** Frame rate 144 in the menu
+      (`nhllegacy.frame_rate=144`): the guest vblank runs at 144 on a display at a multiple of
+      144 Hz, or VRR at 144 Hz or faster, else as 120; with `refresh_rate` it keeps a 144 Hz
+      display and switches a 165 or 240 Hz one to 144 Hz. The overlay's target and the
+      session totals know 144. Checked at 2x in a match on the user's 144 Hz display
+      (`captures/20261215-211435-rate144-2x`): 70 of 72 five-second periods at 144 fps, 105 of
+      50,828 game frames late, 3.7% of frames stayed up 2 refreshes. 240, an unlocked rate and
+      a VRR cap were dropped by the user (2026-12-15).
 - [ ] Carried from M3 (found after it closed): small hitches when the on-ice camera switches
       to a new shot (reported 2026-12-15). It's M3's kind of work, listed here with the other
       M3 leftovers. The heavy-scenes item above may be the same thing: its remaining late frames
@@ -544,11 +547,9 @@ latency, the performance overlay, and VRR checked on real displays.
       read slow boot frames; the 60/120 choice flipped); no tester has run the fixed build yet.
       - A G-Sync or FreeSync tester runs the next build with `frame_log` on: the probe finds
         VRR, the display stays at its own rate, and the vblank lock stands down.
-      - M3's planned VRR pacing mode, a frame cap just under the refresh rate, isn't built. It
-        meets the "frame rates past 120" item above (an unlocked rate for VRR displays), so
-        decide them together.
-      - **Done when:** a tester's VRR log shows the probe and lock behaving, and the pacing mode
-        exists or is folded into the past-120 choice.
+      - M3's planned VRR pacing mode, a frame cap just under the refresh rate, was dropped with
+        the unlocked rate (the user, 2026-12-15): VRR displays run at 60, 120 or 144.
+      - **Done when:** a tester's VRR log shows the probe and lock behaving.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings

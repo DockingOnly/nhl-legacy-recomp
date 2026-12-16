@@ -50,12 +50,14 @@ class Settings final : public rex::SettingOwner {
               "once, the rest at read_mbps (0: every read waits its turn)");
   REX_SETTING(bool, vblank_lock, true,
               "Lock the guest vblank (what the game paces its frames on) to the display's own "
-              "refreshes on a display at a multiple of the frame rate (60, 120, 240 Hz), so every "
-              "frame reaches the screen at the next refresh; off: the SDK's free-running timer");
+              "refreshes on a display at a multiple of the frame rate (60, 120, 144, 240 Hz), so "
+              "every frame reaches the screen at the next refresh; off: the SDK's free-running "
+              "timer");
   REX_SETTING(u32, frame_rate, 60,
-              "Frames a second in live play: 60 (as on the console) or 120 (the guest vblank runs "
-              "at 120; needs a display at 120 Hz or faster, or VRR, else 60). Scenes the game "
-              "made for 30 follow force_60fps at the same rate");
+              "Frames a second in live play: 60 (as on the console), 120 (the guest vblank runs "
+              "at 120; needs a display at 120 Hz or faster, or VRR, else 60) or 144 (needs a "
+              "display at a multiple of 144 Hz, or VRR at 144 Hz or faster, else as 120). Scenes "
+              "the game made for 30 follow force_60fps at the same rate");
   REX_SETTING(bool, force_60fps, true,
               "Show every scene at 60 frames a second: the game asks for 30 (a swap every second "
               "vblank) in replays, cutscenes and menus; this makes those swaps wait for one "

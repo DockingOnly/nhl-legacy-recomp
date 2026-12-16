@@ -374,10 +374,11 @@ std::string LatencyText(std::vector<double>& v) {
                      v[std::min(v.size() - 1, v.size() * 99 / 100)]);
 }
 
-// Totals over the session, logged when the game stops: how much of it ran at 120, 60 or 30 fps, how
-// many game frames came late (over 1.5x their period's median) and how evenly frames showed.
+// Totals over the session, logged when the game stops: how much of it ran at 144, 120, 60 or 30
+// fps, how many game frames came late (over 1.5x their period's median) and how evenly frames
+// showed.
 struct Totals {
-  u32 periods = 0, at120 = 0, at60 = 0, at30 = 0, other = 0;
+  u32 periods = 0, at144 = 0, at120 = 0, at60 = 0, at30 = 0, other = 0;
   u64 frames = 0, late = 0;
   u64 refreshes[5] = {};
   u64 cuts = 0, cuts_late = 0;
@@ -396,11 +397,12 @@ void LogTotals(const char* what) {
                 LatencyText(g_session_lat[4]), g_session_ahead[0], g_session_ahead[1],
                 g_session_ahead[2]);
   }
-  REXLOG_INFO("nhllegacy: frames: {}: {} periods of 5 s: {} at 120 fps, {} at 60, {} at 30, {} "
+  REXLOG_INFO("nhllegacy: frames: {}: {} periods of 5 s: {}{} at 120 fps, {} at 60, {} at 30, {} "
               "mixed or other; {} of {} game frames late (over 1.5x the median); refreshes each "
               "displayed frame stayed up: 1:{} 2:{} 3:{} 4:{} 5+:{} of {}; camera cuts {}, {} "
               "with a late frame",
-              what, t.periods, t.at120, t.at60, t.at30, t.other, t.late, t.frames, t.refreshes[0],
+              what, t.periods, t.at144 ? std::format("{} at 144 fps, ", t.at144) : std::string(),
+              t.at120, t.at60, t.at30, t.other, t.late, t.frames, t.refreshes[0],
               t.refreshes[1], t.refreshes[2], t.refreshes[3], t.refreshes[4], shown, t.cuts,
               t.cuts_late);
 }
@@ -520,7 +522,9 @@ void Report(std::vector<Event>& events) {
   if (game.n) {
     const double fps = 1000.0 / game.mean;
     ++g_totals.periods;
-    if (fps > 114 && fps < 126) {
+    if (fps > 137 && fps < 151) {
+      ++g_totals.at144;
+    } else if (fps > 114 && fps < 126) {
       ++g_totals.at120;
     } else if (fps > 57 && fps < 63) {
       ++g_totals.at60;

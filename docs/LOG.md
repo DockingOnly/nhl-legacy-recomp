@@ -2339,3 +2339,21 @@ the package promises no game files. Now:
 Checked: the setup step on its own (through `py`, 12 files), the script without ffmpeg (11
 files, intro skipped), the full build (the committed assets byte for byte the same), and the
 worktree's Release build, whose resources are the nine.
+
+## 2026-12-15 (night): frame rate 144
+
+The probe for frame rates past 120 (`scripts/routes/rate-probe.txt`, 1x, the user's 144 Hz
+display): at `--gpu.vblank_rate=144` the HUD clock and play kept normal speed, 66,768 game frames
+in 8 minutes (139 a second with menus and loads), 585 late. At 240 the game managed 154 a second
+and 2,852 frames came late (3.9%). The user chose a fixed 144 and dropped 240, an unlocked rate
+and a VRR cap.
+
+- **Built.** `nhllegacy.frame_rate=144` (Frame rate 144 in the menu). `TargetHz` gives 144 only
+  when it's asked for and the display is at a multiple of 144 Hz, or VRR at 144 Hz or faster;
+  elsewhere the game runs as at 120. With `refresh_rate` it keeps a 144 Hz display as it is and
+  switches a 165 or 240 Hz one to 144 Hz if it can. The overlay's target follows the rate the
+  game really runs at, and the session totals count periods at 144. At 60 and 120 nothing
+  changes.
+- **Checked** (`captures/20261215-211435-rate144-2x`, 2x, a match): 70 of 72 five-second periods
+  at 144 fps, 105 of 50,828 game frames late, 3.7% of shown frames stayed up 2 refreshes. Every
+  run since (60 and 120) used this build.
