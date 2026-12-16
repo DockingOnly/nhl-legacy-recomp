@@ -4,44 +4,43 @@ NHL Legacy Recomp - test build
 A PC port of NHL Legacy Edition (Xbox 360), made by static recompilation. This is a test build:
 expect bugs, and please report them (see "Reporting a problem" below).
 
-TEST ME (RTX 4070, 2560x1440, 165 Hz with G-Sync)
--------------------------------------------------
-This build is for you first. Your logs show your setup (fullscreen, 1440p render, FXAA, 4x
-texture filtering, 120 fps, G-Sync at 165 Hz), so this list is written for it. Keep your usual
-settings unless a step says otherwise. For each step, a few words, a screenshot or a clip is
-plenty. Run Share Logs at the end.
+TEST ME
+-------
+For each step, a few words, a screenshot or a clip is plenty. Run Share Logs at the end. Keep
+your usual settings unless a step says otherwise. Frame timing goes into the log already
+(frame_log = true in nhllegacy.toml): leave it on.
 
-Please play at least one full game this time. Your last log was an 8-second launch, so we have
-nothing new on long play at 120 on your PC.
+Everyone with G-Sync or FreeSync:
+1. Start the game in fullscreen and play a match for 3-4 minutes at 60 (F1 > Display > Frame
+   rate), then 3-4 minutes at 120, and 144 if your display goes that high. Your display should
+   keep its own refresh rate the whole time (no black flash a few seconds after the start), and
+   each change of frame rate should happen once. Close the game and run Share Logs. Say your
+   display's model and refresh rate, and whether G-Sync/FreeSync is on for fullscreen only or
+   for windows too. The last two builds fixed the game switching these displays to 120 Hz and
+   flipping between 60 and 120; no one with such a display has tried the fixes yet.
 
-1. Startup with G-Sync. Your display should stay at 165 Hz: no black flash a few seconds after
-   the game starts. Your monitor's on-screen info should show the refresh rate following the
-   game (about 120 in play). In the last build, a FreeSync display at 144 Hz was wrongly
-   switched to 120 Hz.
-2. Switching between 60 and 120. In F1 > Display > Frame rate, go 60 -> 120 -> 60 -> 120 during
-   a match. Each change should happen once, smoothly. In the last build, one tester's game
-   flipped between 60 and 120 about 30 times in 3 seconds right after picking 120.
-3. A full game at 120: three periods, through the post-game screens and the save. How does play
-   feel next to 60? Is it smooth, and does the stick answer as fast as at 60? ("120 felt
-   sluggish" was your note on an older build.) If you can, play one period with your streaming
-   software off and one with it on, and say which was which: capture can change frame pacing.
-4. Heavy scenes at 120: the penalty-box close-up after a fight, bench shots, crowd shots at
-   stoppages. These can still dip below 120 at 1440p render on cards like yours (our RTX 4080
-   does at 2x in the split-screen ones); speeding them up is our next job. Tell us how often you
-   notice it and whether it bothers you.
-5. Cutscene pans at 120 and at 60: the close-ups before faceoffs and after goals and whistles.
-   Look for anything that still steps or wobbles, or a player who lags behind the camera.
-6. NHL 94 Anniversary Mode: the star under the player with the puck should now be solid red
-   inside its outline, with no stripes of ice across it. Look at it in play and at faceoffs, at
-   120 and at 60. A screenshot if anything is off.
-7. Checks: Audio > Check volume starts at 200%. Is that loud enough, or too loud? Which value
-   sounds right to you?
-8. Exiting: EXIT GAME in the main menu (under CUSTOMIZE), and F1 > Exit. Say if closing takes
-   long.
-9. Shadows under the skaters: if you still see banding or steps on the ice, take a screenshot at
-   your 1440p render, then one at 720p (F1 > Graphics > Render resolution) of the same kind of
-   scene. The pair tells us which of two causes it is.
-10. Anything else that looks wrong: helmets, gloves and pads in team colours, the ice, text.
+Everyone with a controller:
+2. The settings menu: hold Back and Start (Create and Options on a PlayStation controller) for
+   a second to open it, and again to close it. Go through every tab with the D-pad and with the
+   left stick, switch tabs with LB and RB (L1 and R1), change a setting and change it back. The
+   hints at the bottom should show your controller's buttons. Then use the keyboard or mouse in
+   the menu and go back to the controller: the hints should switch each time. Tell us which
+   controller you used (Xbox, PlayStation, Switch Pro) and anything that didn't respond.
+
+RTX 4070 at 1440p (165 Hz, G-Sync):
+3. Stoppages at 120: the penalty-box close-up after a fight, bench shots and crowd shots at
+   whistles. Do they hold 120 now, and how often do you see a dip or a hitch at a camera cut?
+   F9 shows the frame rate and a graph if you want to watch it.
+4. Shadows under the skaters at your 1440p render: they should be smooth at the edges, with no
+   stripes or steps. A screenshot of anything that still looks banded.
+5. 144: if 120 holds, try Frame rate 144 for a period. With G-Sync at 165 Hz it should run at
+   144. Does it hold?
+
+And for everyone:
+6. Equipment in team colours: goalie pads, helmets and gloves at the start of a match and in
+   close-ups. Anything in the wrong team's colours (green pads were one), a screenshot.
+7. Cutscenes at 60: the close-ups before faceoffs. In the last build a pan could jump ahead and
+   stand still for a moment about once a second.
 
 When you're done, run Share Logs and send the zip with your notes.
 
@@ -70,12 +69,12 @@ Settings
 Press F1, or hold Back and Start (Create and Options on a PlayStation controller) for a second,
 for the settings menu. It has a tab for each group:
 - Display: fullscreen or window, which display, window size, black bars or stretched, the
-  refresh rate, the frame rate (60, or 120 on a fast PC with a 120 Hz or faster display), menus
-  and cutscenes at full rate or the console's half rate, movie smoothing, and a frame rate
-  counter.
+  refresh rate, the frame rate (60; 120 or 144 on a fast PC with a fast enough display), menus
+  and cutscenes at full rate or the console's half rate, movie smoothing, and the performance
+  overlay.
 - Graphics: render resolution (720p as on the console, or 1440p/2160p for a sharper picture),
   anti-aliasing (FXAA) and texture filtering.
-- Performance (graphics readback, shaders, CPU use), Audio
+- Performance (low latency, graphics readback, shaders, CPU use), Audio
   (volume, check volume, mute), Controls (vibration, stick dead zones, keyboard and mouse) and Diagnostics
   (open the logs folder, share logs).
 - Exit: closes the game and goes back to the desktop (press Exit twice). The game's own main
@@ -97,7 +96,9 @@ seconds; move the mouse and it comes back.
 The menu is new and uses our new look. Please tell us if anything in it is hard to read, doesn't
 respond to your controller, or changes the wrong thing.
 
-F4 opens the full list of every setting, for the curious. F3 shows the frame rate.
+F4 opens the full list of every setting, for the curious. F9 cycles the performance overlay:
+the frame rate, a small window with a frame-time graph, its details (input delay and the
+graphics card's time per frame), off.
 
 If your PC struggles: keep Render resolution at 720p, Anti-aliasing off, and Graphics readback
 on Fast. With power to spare: 1440p suits an RTX 3070 or 4070 class card, and 2160p needs an RTX
@@ -128,7 +129,10 @@ A display rate that isn't a multiple of 60 can't show 60 frames evenly:
   says which it chose.
 - In a window, frames follow your desktop's refresh rate. At 144 Hz that judders unless G-Sync or
   FreeSync is on for windowed games. Fullscreen avoids it.
-- F3 shows the frame rate and a frame-time graph.
+- Frame rate 144 runs at 144 on a 144 Hz display (it stays at 144 Hz), or with G-Sync or
+  FreeSync at 144 Hz or faster; in fullscreen a 165 or 240 Hz display is switched to 144 Hz.
+  Anywhere else it runs as 120.
+- F9 shows the frame rate, then a frame-time graph with pacing.
 
 Everything stays in this folder: saves in "user", logs in "logs", shader caches in "cache".
 Delete the folder to remove it all.

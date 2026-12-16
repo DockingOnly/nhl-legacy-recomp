@@ -7,6 +7,62 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Test build 2026-12-16
+
+Built from `m4-pc` (M4 in progress) in a clean worktree, with SDK patches 0001-0019. Everything
+since the 2026-12-15 build (`67add28`, patches 0001-0008). Its README-TESTERS.txt opens with a
+TEST ME list: a VRR run with `frame_log`, the settings menu with a real pad, and for the RTX 4070
+tester the stoppage scenes at 120 fps and shadows at 1440p. The 12-15 build's two VRR fixes are
+in this one too; no tester has run them yet.
+
+### Faster
+- **Heavy scenes at 120 fps** (verified, RTX 4080, 2x). SDK 0009: resolves that read only
+  sample 0 dump only it, clears leave their rectangle out of transfers, colour clears are
+  forwarded like 0006's depth clears. Penalty-box split screen 80% to 70% GPU busy (frame median
+  6.5-6.7 to 5.9 ms, worst 9.2 to 7.3); crowd shots 5.5-5.9 to 4.1-4.4 ms.
+- **Camera cuts** (verified). SDK 0013: readbacks the CPU must see fresh are deferred and handed
+  to the readback copy thread with the fences behind them. Stoppages at 2x, 120 fps: command
+  processor readback waits 130 ms to 0, worst frames at cuts 18-23 to 13-15 ms.
+- **First-sight textures** (verified). SDK 0015: textures placed in 64 MB heaps
+  (`gpu.d3d12.texture_heap_mb`). The match's opening creates 270 textures in one frame: 62 ms
+  to 3.5 ms; the opening frames 76 and 101 ms to 61 and 66.
+- **Shader stutter** (verified). SDK 0016: depth-only pipelines are made on the creation threads
+  (30 on an empty cache, 14.4 ms, were made while the frame waited). SDK 0017: the render target
+  cache's own pipelines are recorded and made at boot (22 in 6 ms; the package ships the file).
+- **Input latency** (verified, windowed). `nhllegacy.low_latency` (on, Performance > Low
+  latency): the render thread waits after each swap until the emulated GPU reaches it, so the
+  game no longer runs a frame ahead. Bench match at 2x: 120 fps 34.7 to 27.0 ms, 60 fps 59.3 to
+  43.5 ms; late game frames 2.47% to 0.08% at 120. Fullscreen and VRR not measured.
+
+### New
+- **Frame rate 144** (verified on the user's 144 Hz display): `nhllegacy.frame_rate=144`. Runs
+  at 144 on a display at a multiple of 144 Hz, or VRR at 144 Hz or faster; elsewhere as at 120.
+  `refresh_rate=auto` keeps a 144 Hz display and switches a 165 or 240 Hz one to 144 Hz. At 2x
+  in a match: 70 of 72 five-second periods at 144 fps, 105 of 50,828 frames late.
+- **F9 performance overlay** (verified): Dock UI's overlay, F9 cycles counter, window, details,
+  off (`nhllegacy.performance_overlay`, also Display > Performance overlay). The details show
+  input to swap and the GPU's time per frame (SDK 0014). The F9 cycle was checked by hand.
+- **Detailed shadows above 1x** (verified, 2x): `nhllegacy.shadow_detail` (on). SDK 0012 scales
+  the shadow filter's map-size constant with the render scale, so the 1536x1536 map at 2x gets
+  the console's filter at twice the detail, with no stripes. SDK 0010 (the console's coarser
+  shape) is kept as an option.
+- **The new logo** (verified): on the press start screen, the main menu and the loading screen's
+  panels, from art in the exe. The places where it sits on the game's own art (the intro's end,
+  the game manual's cover, the HUT tutorial, the world map) are built from the player's disc by
+  `setup.ps1` into `boot-art`; a package has none, so testers see the old logo there.
+
+### Fixed
+- **Choppy cutscenes at 60 fps** (verified; the user watched two runs). About once a second a
+  pan jumped ahead and held 3 frames: the smoothing took a logic step one frame after the last
+  for live play. 120 was smooth and is unchanged. `nhllegacy_hooks.cpp`.
+- **Wrong equipment colours** (verified at 1x, 60 fps). Green goalie pads, helmets in another
+  team's colours: fast readback took a resolve repeated 2 frames later as steady, and the game
+  builds each player's equipment in one scratch range every 2-3 frames. SDK 0019: steady now
+  means resolved in each of the last 2 frames (`gpu.xenos.readback_steady_frames`).
+- **2x and 3x readback combed** (verified): SDK 0018 reads scaled resolves in the layout the
+  resolve shaders write. What the CPU reads (equipment colours at load) is right at 2x and 3x.
+- **A crash as a movie opened** (seen once): SDK 0011, an XMA output buffer with 0 blocks.
+
 ## Test build 2026-12-15 (`NHLLegacyRecomp-test-20261215-67add285`)
 
 Built from `67add28` on `main` (M3 closed), clean tree, with SDK patches 0001-0008. Its

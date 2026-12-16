@@ -3,6 +3,57 @@ NHL Legacy Recomp - patch notes
 
 Newest build first. See README-TESTERS.txt for setup, settings and how to report a problem.
 
+Test build 2026-12-16
+---------------------
+New
+- Frame rate 144 (F1 > Display > Frame rate). It needs a 144 Hz display, or G-Sync or FreeSync
+  at 144 Hz or faster, and a fast PC; elsewhere it runs as 120. In fullscreen a 165 or 240 Hz
+  display is switched to 144 Hz while the game runs. On our RTX 4080 at 1440p render, a match
+  held 144 in 70 of 72 five-second stretches.
+- Lower input latency (F1 > Performance > Low latency, on). The game used to run a frame ahead
+  of the graphics card; now what you press shows a frame sooner. In our window tests a press
+  reached the screen in 27 ms instead of 35 at 120, and 44 instead of 59 at 60. Turn it off if
+  the game stutters on your PC, and tell us.
+- F9 shows a performance overlay: the frame rate, then a small window with a frame-time graph,
+  then its details (input delay, the graphics card's time per frame), then off. Also F1 >
+  Display > Performance overlay.
+- Sharper shadows at 1440p render and above. The game softens shadow edges by reading its
+  shadow map 16 times; at higher render resolutions it now uses the larger map's detail, with no
+  stripes or steps.
+- A new logo on the title screen, the main menu and the loading screen. A few places where the
+  logo sits on the game's own art (the end of the intro movie, the game manual's cover) keep the
+  old one in test builds: that art is made from your own disc by our setup tool, which test
+  builds don't have yet.
+
+Faster
+- Heavy scenes at 120: the penalty-box split screen after a fight and crowd shots at stoppages
+  take about a quarter less graphics work.
+- Camera cuts: the hitch at a cut is shorter (the worst frames at stoppages went from about 20 ms
+  to 14). The first cuts of a match, from the lineups to the opening faceoff, make their
+  textures in a few milliseconds instead of about 60.
+- Less stutter the first time a scene is shown: shadows and a few of the game's own drawing
+  steps no longer make the frame wait while their shaders are built.
+
+Fixed
+- Cutscenes at 60 could chop: about once a second a camera pan jumped ahead and then stood still
+  for a moment. 120 was smooth and stays as it was.
+- Wrong colours on equipment: goalie pads in green, or helmets in another team's colours. The
+  game builds each player's equipment one after another, and the speed-up for reading pictures
+  back from the graphics card gave some players the previous player's.
+- At 1440p render and above, the pictures the game reads back (those equipment colours) came out
+  with every other column shifted.
+- A rare crash when a movie started (seen once).
+
+Please check
+- With G-Sync or FreeSync: a few minutes of a match with the log's frame timing on (see TEST ME
+  in README-TESTERS.txt). The 12-15 build's fixes for these displays haven't been tried on one
+  yet.
+- The settings menu with your controller: hold Back and Start (Create and Options on
+  PlayStation) for a second to open it.
+- Heavy scenes and cuts at 120: the penalty box after a fight, crowd and bench shots at
+  stoppages.
+- Equipment in team colours, at the start of a match and in close-ups.
+
 Test build 2026-12-15
 ---------------------
 Fixed
