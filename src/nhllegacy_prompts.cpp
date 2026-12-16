@@ -44,6 +44,13 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
 #include <rex/settings_registry.h>
@@ -188,17 +195,73 @@ u64 HashFor(const Button& b, PromptStyle style) {
   return b.texels[size_t(style)].empty() ? b.xbox_hash : b.hashes[size_t(style)];
 }
 
+// A live texture's memory may be gone by the time a pad switch comes: when the game frees it, the
+// SDK takes its pages away (no access), and touching them crashed the game (2026-12-16, the
+// user's DualSense test). So these look first, and catch the fault if the game frees it between
+// the look and the touch. (A write to a watched page still faults into the SDK's own handler
+// first, which runs before this one.)
+bool Present(const u8* p, size_t n) {
+#ifdef _WIN32
+  const u8* end = p + n;
+  while (p < end) {
+    MEMORY_BASIC_INFORMATION info{};
+    if (!VirtualQuery(p, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+        (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || info.Protect == 0) {
+      return false;
+    }
+    p = static_cast<const u8*>(info.BaseAddress) + info.RegionSize;
+  }
+#endif
+  return true;
+}
+
+bool LiveHash(const u8* p, size_t n, u64* out) {
+  if (!Present(p, n)) return false;
+#ifdef _WIN32
+  __try {
+    *out = BootArtHash(p, n);
+  } __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER
+                                                               : EXCEPTION_CONTINUE_SEARCH) {
+    return false;
+  }
+#else
+  *out = BootArtHash(p, n);
+#endif
+  return true;
+}
+
+bool LiveCopy(u8* to, const u8* from, size_t n) {
+  if (!Present(to, n)) return false;
+#ifdef _WIN32
+  __try {
+    std::memcpy(to, from, n);
+  } __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER
+                                                               : EXCEPTION_CONTINUE_SEARCH) {
+    return false;
+  }
+#else
+  std::memcpy(to, from, n);
+#endif
+  return true;
+}
+
+// Whether a live texture still holds the button as we left it.
+bool StillThere(const Live& live) {
+  const Button& b = g_buttons[live.button];
+  u64 hash = 0;
+  return LiveHash(g_base + live.address, b.size, &hash) && hash == HashFor(b, live.style);
+}
+
 // Puts `style` into a live texture; false (and nothing written) if the place no longer holds
 // the button as we left it.
 bool Rewrite(Live& live, PromptStyle style) {
   const Button& b = g_buttons[live.button];
-  u8* texels = g_base + live.address;
-  if (BootArtHash(texels, b.size) != HashFor(b, live.style)) return false;
+  if (!StillThere(live)) return false;
   const std::span<const u8> wanted = TexelsFor(b, style);
   if (wanted.size() != b.size) return false;
   if (HashFor(b, style) != HashFor(b, live.style)) {
     // A watched page faults here, and the SDK's handler drops the GPU's copy of the texture.
-    std::memcpy(texels, wanted.data(), b.size);
+    if (!LiveCopy(g_base + live.address, wanted.data(), b.size)) return false;
   }
   live.style = style;
   return true;
@@ -279,10 +342,7 @@ void PromptsTextureParsed(u8* base, u32 address, u32 texture) {
   // The game loads a button's movie again on most screens: forget the ones that are gone now and
   // then, so the list stays short between switches.
   if (g_live.size() >= kPruneAt) {
-    std::erase_if(g_live, [](const Live& l) {
-      const Button& c = g_buttons[l.button];
-      return BootArtHash(g_base + l.address, c.size) != HashFor(c, l.style);
-    });
+    std::erase_if(g_live, [](const Live& l) { return !StillThere(l); });
   }
   g_live.push_back(live);
   // The game may have changed style while it loaded (a pad press during a load).

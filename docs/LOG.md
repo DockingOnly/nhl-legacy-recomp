@@ -2559,4 +2559,22 @@ type). Before anything is pressed, the first pad connected decides. Keys count o
   the Xbox 360 controller pictures on Select Teams and Select Jerseys.
 - Shootouts weren't reached (only an online route).
 - Switch is untested on a real pad.
-- The user's walk with a real DualSense and Xbox pad.
+- A real switch between the DualSense and the Xbox pad mid-menu.
+
+**The user's DualSense check, later the same day.**
+- First try: the game crashed. It was started without its output kept, so no log or dump. The
+  settings file was changed at 9:49 (2x scale, FXAA, 144 fps), so a settings restart may also
+  have been taken for a crash.
+- Likeliest cause: a pad switch rewrites every texture it swapped earlier. When the game frees
+  one, the SDK takes the pages away (no access), and the next switch's read or write faults.
+  The walks never covered it: every switch said "0 unloaded".
+- Fix: each read or write of a loaded texture checks its pages first (`VirtualQuery`) and catches
+  an access fault in case the game frees it in between. The SDK's write watch still runs first.
+- A repro walk switching every 25 s (`-095835-crash-repro`) didn't crash. It switched 20 times,
+  15 textures each, none freed. The user changed the render resolution mid-run, and the game
+  restarted itself.
+- Second try, fixed build (`-100814-user-dualsense`): the glyphs show PlayStation and nothing
+  crashed. The DualSense was the only pad, so nothing switched.
+- Live switch on the fixed build (`-101418-prompts-live-fix`): switches rewrote 1, then 3
+  textures, 0 skipped. The user's DualSense was still connected and set PlayStation again within
+  20 ms of each simulated Xbox press, so the scripted Switch step didn't show.

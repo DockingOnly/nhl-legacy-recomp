@@ -300,8 +300,14 @@ latency, the performance overlay, and VRR checked on real displays.
           GM, Create Pro / Be a Pro, practice and a fight. Every icon prompt is PlayStation.
         - Smoke with Xbox prompts: match passes. Boot fails only on the menus' animated
           background and daily content; the prompts in those shots match the reference.
+        - The user's DualSense check, 2026-12-16: the glyphs show PlayStation. Their first try
+          crashed with no log kept. The likeliest cause is a switch rewriting a texture the game
+          had freed (the SDK takes freed pages away), which no walk had covered. Every touch of a
+          loaded texture is now checked first and the fault is caught. Not reproduced, so not
+          proven.
         - Left:
-          - The user's check with a real DualSense and Xbox pad.
+          - A real switch between the DualSense and the Xbox pad mid-menu: the user's session had
+            only the DualSense, so nothing switched.
           - Three pictures still show Xbox: the title's "PRESS START", the practice rink's
             "LS"/"RS", and the Xbox 360 controller pictures on Select Teams / Jerseys.
           - Shootouts weren't reached offline.
