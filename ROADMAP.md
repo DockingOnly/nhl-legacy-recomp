@@ -479,6 +479,46 @@ latency, the performance overlay, and VRR checked on real displays.
       cut what's queued without breaking the even pacing M3 built.
       - **Done when:** the measured latency is known for each mode, and is lower than before
         in each with no new late frames.
+      - **Measure (2026-12-15):** `frame_log` now logs a latency line every 5 s and for the
+        session, in four parts:
+        - the first pad read after a swap (`XamInputGetState`) to the next swap;
+        - the swap to the GPU reaching it (the swap callback);
+        - from there to the host present;
+        - from the present to the screen (DXGI's present statistics).
+        A frame replaced before it was presented isn't counted.
+      - **Before** (bench-match, 2x, windowed on a 144 Hz display, vsync):
+        - 120 fps: 34.7 ms (p99 38.6) = 7.8 to the swap + 15.1 to the GPU + 0.3 + 11.4.
+        - 60 fps: 59.3 ms (p99 63.6) = 16.1 + 31.6 + 0.4 + 11.3.
+        - The game ran a frame ahead of the GPU. Its render thread swapped, then spent most of
+          its time (84% at 120 fps) waiting for room in the command buffers, so a swap reached
+          the GPU a frame and a half after it was made. At 120 fps 2.5% of game frames were
+          late and 4-5% never reached the screen (114-116 new frames a second).
+      - **Built: `nhllegacy.low_latency`** (on; Performance > Low latency in the menu,
+        `src/nhllegacy_hooks.cpp`). After each blocking swap the render thread hands the
+        segment to the GPU and waits until the GPU has reached the swap. The game's main
+        thread, which waits for the render thread to take each frame, then reads the pads
+        that much later.
+        - 120 fps: 26.9 ms (p99 30.8) = 7.8 + 7.6 + 0.4 + 11.4. Late game frames 0.09% (from
+          2.47%); in live play 0.39% (from 1.07%). Every frame reaches the screen (120 a
+          second).
+        - 60 fps: 43.5 ms (p99 47.5) = 16.1 + 15.9 + 0.4 + 11.3. Late frames 0.07% (from
+          0.30%); in live play 0.01% (from 0.09%).
+        - Captures: `20261215-163534-lat-120`, `-164230-lat-60` (before);
+          `-164947-lat-120-a0`, `-165643-lat-60-a0` (after). The final build at default
+          settings measured the same: 27.0 and 43.5 ms, late frames 0.08% and 0.07%
+          (`-173413-lat-120-final`, `-174109-lat-60-final`).
+      - **Tried and dropped:**
+        - Waiting only for the swap before: no change (34.9 and 59.4 ms). The game never ran
+          more than one frame ahead.
+        - Waiting on until the vblank has flipped the frame before: 25.5 ms at 120 fps and
+          41.6 at 60. But the present then waits for the host GPU to draw the frame, and at
+          120 fps 1.0% of frames came late and 150 stayed up three refreshes.
+      - **Left:**
+        - VRR and fullscreen aren't measured: the runs are windowed, in the background. Present
+          to screen (11 ms) is the window: the 2.5 ms vblank lead plus a refresh of desktop
+          composition. Fullscreen's independent flip should take most of that refresh off.
+        - Pad read to swap (one game frame) is the game's own: it reads the pads at the start
+          of a frame and swaps at the end.
 - [ ] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey. **Built
       2026-12-15** (`src/nhllegacy_perf.cpp`, SDK patch 0014): Dock UI's overlay on F9
       (`ui.bind.performance`), cycling counter -> window -> details -> off. A Display row in the

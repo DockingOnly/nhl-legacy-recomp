@@ -123,6 +123,11 @@ class Settings final : public rex::SettingOwner {
               "display flip. The game's D3D stalls the GPU after every swap until the flip; here "
               "that stall moves to just before the next swap, so flips still land on the vblank "
               "the game asked for but the GPU isn't idle meanwhile (nhllegacy_hooks.cpp)");
+  REX_SETTING(bool, low_latency, true,
+              "Hold the game's render thread after each swap until the emulated GPU has reached "
+              "it, so the game doesn't run a frame ahead of the GPU: what the player presses "
+              "shows a frame sooner (8 ms at 120 fps, 16 at 60). Off, it runs as far ahead as "
+              "its command buffers allow (nhllegacy_hooks.cpp)");
   REX_SETTING(bool, gpu_wait_sleep, true,
               "Let the game's render thread sleep while it waits for the GPU (D3D's spin helper "
               "sub_827E2BC8) instead of spinning a whole CPU core");

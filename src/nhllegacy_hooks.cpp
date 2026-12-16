@@ -9,6 +9,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <synchapi.h>
 #include <immintrin.h>
 
 #include <algorithm>
@@ -26,6 +27,8 @@
 #include <unordered_map>
 #include <vector>
 
+#pragma comment(lib, "Synchronization.lib")  // WaitOnAddress
+
 #include <rex/kernel/export.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
@@ -34,6 +37,7 @@
 
 namespace nhllegacy {
 void FrameTimeOnSwap();    // nhllegacy_frametime.cpp
+void FrameTimeOnSwapDone();
 void PerfOnSwap();         // nhllegacy_perf.cpp
 void FrameTimeOnVblank();
 void VblankLockOnGuestVblank();  // nhllegacy_vblank.cpp
@@ -883,6 +887,54 @@ void QueueFlipWait(u8* base, u32 device) {
 
 }  // namespace
 
+// ---------------------------------------------------------------------------------------------
+// Low latency (--nhllegacy.low_latency, M4 input latency, 2026-12-15). The game's main thread
+// reads the pads and simulates a frame; the render thread draws it and swaps, then spends most
+// of its time (84% at 120 fps) waiting for room in the command buffers while the GPU works
+// through the frame before. So a swap reached the GPU about 15 ms after it was made, a frame and
+// a half, and the pads had been read 8 ms before that: 34.7 ms from pad read to screen at 120 fps
+// in a window, 59.3 at 60 (frame_log's latency line). Now the render thread waits after its swap
+// until the GPU has reached it (the swap callback); the main thread, which waits for the render
+// thread to take each frame, reads the pads that much later: 26.9 and 43.5 ms, with fewer late
+// frames and every frame reaching the screen. The swap's segment is handed to the GPU first
+// (sub_827ED9A8, as the game does when a segment fills), or the GPU could never reach it.
+// Tried and dropped: waiting for the swap before (no change), and waiting on until the frame
+// before has flipped (1.4 ms less, but the present then waits for the host GPU to draw the
+// frame, and frames came late).
+// ---------------------------------------------------------------------------------------------
+namespace {
+
+std::atomic<u32> g_blocking_swaps{0};       // blocking swaps the game made
+std::atomic<u32> g_blocking_swaps_done{0};  // ... whose swap callback ran
+static_assert(sizeof(g_blocking_swaps_done) == sizeof(u32));  // WaitOnAddress reads it as a u32
+
+void HoldForGpu(PPCContext& ctx, u8* base, u32 device, u32 swap) {
+  u32 done = g_blocking_swaps_done.load();
+  // Until the GPU has reached a first swap (boot), there is nothing to keep up with.
+  if (done == 0) return;
+  const PPCContext saved = ctx;
+  ctx.r3.u64 = device;
+  sub_827ED9A8(ctx, base);
+  ctx = saved;
+  const auto start = std::chrono::steady_clock::now();
+  while (static_cast<i32>(done - swap) < 0) {
+    // The callback notifies; the timeout only guards against a swap the GPU never reaches.
+    if (std::chrono::steady_clock::now() - start > std::chrono::milliseconds(100)) {
+      static std::atomic<u32> timeouts{0};
+      if (timeouts++ < 3) {
+        REXLOG_WARN("nhllegacy: low latency: the GPU didn't reach swap {} within 100 ms "
+                    "(it's at {})",
+                    swap, done);
+      }
+      return;
+    }
+    WaitOnAddress(&g_blocking_swaps_done, &done, sizeof(done), 2);
+    done = g_blocking_swaps_done.load();
+  }
+}
+
+}  // namespace
+
 REX_HOOK_RAW(sub_827ED650) {
   ++t_ring_submits;
   __imp__sub_827ED650(ctx, base);
@@ -910,8 +962,10 @@ REX_HOOK_RAW(sub_827F0F38) {
   if (const u32 word = g_flip_wait_owed.exchange(0)) EmitFlipWait(ctx, base, device, word);
   const bool queue = blocking && REX_LOAD_U32(device + 24584) == 0 &&
                      nhllegacy::GetSettings().flip_queue.Get();
+  const u32 swap = blocking ? ++g_blocking_swaps : 0;
   __imp__sub_827F0F38(ctx, base);
   if (queue) QueueFlipWait(base, device);
+  if (blocking && nhllegacy::GetSettings().low_latency.Get()) HoldForGpu(ctx, base, device, swap);
 }
 
 // The callback's argument: front buffer (bits 12-31) | interval (vblanks, bits 8-11) | a lateness
@@ -940,6 +994,11 @@ bool Force60Now(u32 interval) {
 }  // namespace
 
 REX_HOOK_RAW(sub_827F0D88) {
+  if ((ctx.r3.u32 & 0xFFFFF000) == 0) {
+    nhllegacy::FrameTimeOnSwapDone();
+    ++g_blocking_swaps_done;
+    WakeByAddressAll(&g_blocking_swaps_done);
+  }
   const u32 asked = (ctx.r3.u32 >> 8) & 0xF;
   if (Force60Now(asked)) {
     ctx.r3.u64 = (ctx.r3.u32 & ~0xF00u) | 0x100u;

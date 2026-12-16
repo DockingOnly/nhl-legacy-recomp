@@ -47,6 +47,7 @@
 namespace nhllegacy {
 
 std::string SaveSettingsFile();  // nhllegacy_menu.cpp
+void FrameTimeOnInput();         // nhllegacy_frametime.cpp
 
 namespace {
 
@@ -209,5 +210,6 @@ namespace {
 // window's input latency.
 REX_HOOK_RAW(__imp__XamInputGetState) {
   if (nhllegacy::g_recording.load(std::memory_order_relaxed)) dock::perf::InputRead();
+  nhllegacy::FrameTimeOnInput();
   OriginalXamInputGetState()(ctx, base);
 }

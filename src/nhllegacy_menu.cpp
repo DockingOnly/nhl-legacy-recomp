@@ -305,6 +305,11 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   "Lets the game's render thread sleep while it waits for the graphics card, "
                   "instead of keeping a CPU core busy.",
                   {On("nhllegacy.gpu_wait_sleep"), Off("nhllegacy.gpu_wait_sleep")}});
+  rows.push_back({s, "Low latency",
+                  "Keeps the game from running a frame ahead of the graphics card, so what you "
+                  "press shows a frame sooner: 8 ms sooner at 120 frames a second, 16 at 60. Turn "
+                  "it off if the game stutters on a slower PC.",
+                  {On("nhllegacy.low_latency"), Off("nhllegacy.low_latency")}});
 
   s = "Audio";
   rows.push_back({s, "Volume", "The game's overall volume.",

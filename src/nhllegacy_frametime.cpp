@@ -9,6 +9,12 @@
 // each game frame got, and how evenly new game frames reached the screen. With frame_csv it also
 // writes every event to a CSV file.
 //
+// It also times input to screen (M4, 2026-12-15) for each frame that reaches the screen: the
+// game's first pad read after a swap (XamInputGetState), its swap, the swap callback (run when the
+// command processor reaches that swap: before it, the frame waits in the ring buffer), the present
+// that shows it and the refresh it went out on. Not counted: the pad's own polling and the
+// display's processing.
+//
 // Presents are seen by patching the IDXGISwapChain vtable in dxgi.dll (Present and Present1),
 // found from a throwaway D3D12 swap chain on a hidden window. Every swap chain in the process
 // shares that vtable, so the SDK's is seen too. The recorder is diagnostic only, off by default;
@@ -27,6 +33,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <deque>
 #include <format>
 #include <map>
 #include <mutex>
@@ -49,7 +56,7 @@ void DisplayOnShown(int64_t qpc, u32 refresh, u32 present_count);
 
 namespace {
 
-enum class Ev : u8 { kSwap, kVblank, kPresent, kDisplay, kGpuWait, kCut };
+enum class Ev : u8 { kSwap, kVblank, kPresent, kDisplay, kGpuWait, kCut, kInput, kSwapDone };
 
 struct Event {
   int64_t qpc;
@@ -61,6 +68,7 @@ struct Event {
 };
 // cut: a = why (1 turn, 2 move, 3 lens, 4 not finite or not rigid), b = 1 when the camera steps
 // at the logic rate (cutscenes), 0 when it changes every drawn frame (live play).
+// input: the first pad read after a swap. swapdone: the swap callback of a blocking swap.
 
 std::atomic<bool> g_on{false};
 int64_t g_qpf = 1;
@@ -69,6 +77,7 @@ std::vector<Event> g_events;
 std::atomic<u32> g_vblanks{0};
 std::atomic<int64_t> g_ring_wait{0};  // QPC ticks the render thread spent waiting for ring space
 std::atomic<u32> g_ring_waits{0};
+std::atomic<bool> g_input_seen{false};  // a pad read since the last swap
 
 int64_t Now() {
   LARGE_INTEGER t;
@@ -341,6 +350,30 @@ bool g_stop = false;
 FILE* g_csv = nullptr;
 int64_t g_start = 0;
 
+// Input to screen. The report thread follows each game frame from its swap to its present; the
+// state carries over from one report to the next.
+struct LatencyFrame {
+  int64_t input = 0, swap = 0, done = 0, present = 0;
+  u32 ahead = 0;  // swaps the command processor had yet to reach when the game made this one
+  u32 count = 0;  // its present's count, once presented
+};
+std::deque<LatencyFrame> g_lat_pending;  // swapped, not yet reached by the command processor
+LatencyFrame g_lat_ready;                // reached, waiting for a present
+bool g_lat_have_ready = false;
+int64_t g_lat_input = 0;                 // the frame being made: its first pad read
+LatencyFrame g_lat_presented[64];        // by present count
+// Over the session: input to swap, swap to command processor, to present, to screen, input to
+// screen (ms), and how far ahead the game was.
+std::vector<double> g_session_lat[5];
+u64 g_session_ahead[3] = {};
+
+std::string LatencyText(std::vector<double>& v) {
+  if (v.empty()) return "none";
+  std::sort(v.begin(), v.end());
+  return std::format("{:.1f} (p99 {:.1f})", v[v.size() / 2],
+                     v[std::min(v.size() - 1, v.size() * 99 / 100)]);
+}
+
 // Totals over the session, logged when the game stops: how much of it ran at 120, 60 or 30 fps, how
 // many game frames came late (over 1.5x their period's median) and how evenly frames showed.
 struct Totals {
@@ -354,6 +387,15 @@ void LogTotals(const char* what) {
   const Totals& t = g_totals;
   const u64 shown = t.refreshes[0] + t.refreshes[1] + t.refreshes[2] + t.refreshes[3] +
                     t.refreshes[4];
+  if (!g_session_lat[4].empty() || !g_session_lat[1].empty()) {
+    REXLOG_INFO("nhllegacy: frames: {}: latency medians (p99) in ms: input to swap {}, swap to "
+                "command processor {}, to present {}, to screen {}; input to screen {}; game "
+                "ahead of the command processor by 0 frames {}, 1 {}, 2+ {}",
+                what, LatencyText(g_session_lat[0]), LatencyText(g_session_lat[1]),
+                LatencyText(g_session_lat[2]), LatencyText(g_session_lat[3]),
+                LatencyText(g_session_lat[4]), g_session_ahead[0], g_session_ahead[1],
+                g_session_ahead[2]);
+  }
   REXLOG_INFO("nhllegacy: frames: {}: {} periods of 5 s: {} at 120 fps, {} at 60, {} at 30, {} "
               "mixed or other; {} of {} game frames late (over 1.5x the median); refreshes each "
               "displayed frame stayed up: 1:{} 2:{} 3:{} 4:{} 5+:{} of {}; camera cuts {}, {} "
@@ -384,9 +426,32 @@ void Report(std::vector<Event>& events) {
   u32 since_swap = 0;
   bool new_frame = false;
   double in_present = 0, in_present_max = 0;
+  std::vector<double> lat[5];  // as g_session_lat, this period's frames that reached the screen
+  u32 ahead[3] = {}, replaced = 0;
   for (const Event& e : events) {
     switch (e.type) {
-      case Ev::kSwap:
+      case Ev::kInput:
+        g_lat_input = e.qpc;
+        break;
+      case Ev::kSwapDone:
+        if (!g_lat_pending.empty()) {
+          if (g_lat_have_ready) ++replaced;
+          g_lat_ready = g_lat_pending.front();
+          g_lat_pending.pop_front();
+          g_lat_ready.done = e.qpc;
+          g_lat_have_ready = true;
+        }
+        break;
+      case Ev::kSwap: {
+        LatencyFrame f;
+        f.input = g_lat_input;
+        f.swap = e.qpc;
+        f.ahead = static_cast<u32>(g_lat_pending.size());
+        g_lat_input = 0;
+        // More than a few means swap callbacks went unseen: start over.
+        if (g_lat_pending.size() >= 8) g_lat_pending.clear();
+        g_lat_pending.push_back(f);
+      }
         swaps.push_back(e.qpc);
         if (new_frame || !swaps.empty()) per_frame.push_back(since_swap);
         since_swap = 0;
@@ -398,6 +463,16 @@ void Report(std::vector<Event>& events) {
       case Ev::kDisplay: {
         const PresentTime& p = g_present_times[e.b % 64];
         if (p.count == e.b && p.qpc && e.qpc > p.qpc) to_screen.push_back(Ms(e.qpc - p.qpc));
+        LatencyFrame& f = g_lat_presented[e.b % 64];
+        if (f.count == e.b && f.present && e.qpc > f.present) {
+          if (f.input) lat[0].push_back(Ms(f.swap - f.input));
+          lat[1].push_back(Ms(f.done - f.swap));
+          lat[2].push_back(Ms(f.present - f.done));
+          lat[3].push_back(Ms(e.qpc - f.present));
+          if (f.input) lat[4].push_back(Ms(e.qpc - f.input));
+          ++ahead[std::min<u32>(f.ahead, 2)];
+          f.count = 0;
+        }
       }
         // Only consecutive presents (b = PresentCount) say how long the earlier one stayed up.
         if (have_display && e.b == last_count + 1 && e.a > last_refresh) {
@@ -411,6 +486,13 @@ void Report(std::vector<Event>& events) {
         break;
       case Ev::kPresent:
         g_present_times[e.c % 64] = {e.c, e.qpc};
+        // The newest frame the command processor finished, if this present began after it did.
+        if (g_lat_have_ready && e.qpc > g_lat_ready.done) {
+          g_lat_ready.present = e.qpc;
+          g_lat_ready.count = e.c;
+          g_lat_presented[e.c % 64] = g_lat_ready;
+          g_lat_have_ready = false;
+        }
         presents.push_back(e.qpc);
         ++since_swap;
         if (new_frame) fresh.push_back(e.qpc);
@@ -425,7 +507,8 @@ void Report(std::vector<Event>& events) {
         break;
     }
     if (g_csv) {
-      static const char* kNames[] = {"swap", "vblank", "present", "display", "gpuwait", "cut"};
+      static const char* kNames[] = {"swap", "vblank", "present", "display",
+                                     "gpuwait", "cut", "input", "swapdone"};
       std::fprintf(g_csv, "%.3f,%s,%u,%u,%.3f\n", Ms(e.qpc - g_start),
                    kNames[static_cast<int>(e.type)], e.a, e.b, Ms(e.dur));
     }
@@ -498,6 +581,17 @@ void Report(std::vector<Event>& events) {
                 to_screen[std::min(to_screen.size() - 1, to_screen.size() * 99 / 100)],
                 to_screen.back(), to_screen.size());
   }
+  if (!lat[1].empty()) {
+    for (int i = 0; i < 5; ++i) {
+      g_session_lat[i].insert(g_session_lat[i].end(), lat[i].begin(), lat[i].end());
+    }
+    for (int i = 0; i < 3; ++i) g_session_ahead[i] += ahead[i];
+    REXLOG_INFO("nhllegacy: frames: latency of {} frames shown, medians (p99) in ms: input to "
+                "swap {}, swap to command processor {}, to present {}, to screen {}; input to "
+                "screen {}; game ahead by 0 frames {}, 1 {}, 2+ {}; {} replaced before a present",
+                lat[1].size(), LatencyText(lat[0]), LatencyText(lat[1]), LatencyText(lat[2]),
+                LatencyText(lat[3]), LatencyText(lat[4]), ahead[0], ahead[1], ahead[2], replaced);
+  }
   const int64_t ring = g_ring_wait.exchange(0);
   const u32 ring_n = g_ring_waits.exchange(0);
   REXLOG_INFO("nhllegacy: frames: render thread waited {:.0f} ms for the GPU ({:.0f}%, {} waits)",
@@ -537,7 +631,22 @@ double ShareOfFramesOnOneRefresh() {
 }
 
 void FrameTimeOnSwap() {
-  if (g_on) Push({Now(), Ev::kSwap, g_vblanks.load(), 0, 0});
+  if (!g_on) return;
+  g_input_seen.store(false, std::memory_order_relaxed);
+  Push({Now(), Ev::kSwap, g_vblanks.load(), 0, 0});
+}
+
+// The game reads its pads (XamInputGetState): the first read after a swap starts a frame's input
+// to screen time.
+void FrameTimeOnInput() {
+  if (g_on && !g_input_seen.exchange(true, std::memory_order_relaxed)) {
+    Push({Now(), Ev::kInput, 0, 0, 0});
+  }
+}
+
+// The swap callback of a blocking swap: the command processor reached the swap.
+void FrameTimeOnSwapDone() {
+  if (g_on) Push({Now(), Ev::kSwapDone, 0, 0, 0});
 }
 
 void FrameTimeOnVblank() {
