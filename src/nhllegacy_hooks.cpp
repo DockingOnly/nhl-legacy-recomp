@@ -1426,8 +1426,8 @@ constexpr u32 kViewFirst = 144;
 constexpr u32 kViewStride = 176;
 
 // Logic steps come about 30.5 times a second, so at 120 fps most last 4 drawn frames and some 3 (at
-// 144 fps: 4 or 5). Blending each step over the frames it happened to get moves the picture
-// unevenly, so the camera and the players share one clock fitted to the steps, and each drawn frame
+// 144 fps: 4 or 5; at 60 fps 2, and about once a second 1). Blending each step over the frames it
+// happened to get moves the picture unevenly, so the camera and the players share one clock fitted to the steps, and each drawn frame
 // shows the game as it was a fixed delay ago (a step and a bit): every frame then moves the same
 // share of a step, and the camera and the players stay in step with each other.
 struct FrameClock {
@@ -1444,11 +1444,18 @@ struct StepClock {
   double t = 0;             // fitted time of the newest logic step
   double period = 1.0 / 30;
   double last_seen = -1;
+  u32 seq = 0;              // count of logic steps seen
   bool have = false;
-  // A stream that changes once per logic step reports it; another stream seeing the same step a
-  // frame later gets the same time.
-  double OnStep(double now) {
-    if (have && now - last_seen < 0.5 * period) return t;
+  // A stream that changes once per logic step reports it (seen: the last step that stream
+  // reported). Another stream seeing the same step up to a frame later gets the same time. A
+  // stream's own next change is always a new step, however soon it comes: at 60 fps a step
+  // sometimes follows the one before after a single frame (16.7 ms), which is more than half a step
+  // (16.4 ms) only by frame-time noise, and merging the two showed one step late and held the next.
+  double OnStep(double now, u32& seen) {
+    if (have && seen != seq && now - last_seen < std::max(0.5 * period, 1.5 * g_frame.dt)) {
+      seen = seq;
+      return t;
+    }
     if (have) {
       const double n = std::max(1.0, std::round((now - t) / period));
       const double pred = t + n * period;
@@ -1464,11 +1471,32 @@ struct StepClock {
       have = true;
     }
     last_seen = now;
+    seen = ++seq;
     return t;
   }
   double Delay() const { return period + 1.25 * g_frame.dt; }
 };
 StepClock g_steps;
+
+// Whether a stream changes on every drawn frame (live play: passed through) or once per logic step
+// (cutscenes: blended). A change within 1.5 frames of the one before is quick. At 60 fps logic
+// steps are 2 frames apart, and about once a second only 1 (they come 30.5 times a second), so one
+// quick change alone isn't live play: taking it for that threw the history away, and the picture
+// jumped ahead a step and a bit, then held for 3 frames, about once a second. A stream turns live
+// after 3 quick changes in a row and back after 2 slow ones in a row.
+struct ChangeRate {
+  bool per_frame = true;
+  int against = 0;  // changes in a row that disagree with per_frame
+  void OnChange(double gap) {
+    const bool quick = gap < g_frame.dt * 1.5;
+    if (quick == per_frame) {
+      against = 0;
+    } else if (++against >= (per_frame ? 2 : 3)) {
+      per_frame = quick;
+      against = 0;
+    }
+  }
+};
 
 // The last three logic values of one stream. cut: the value starts a new shot, so nothing is
 // blended into it from the value before.
@@ -1533,8 +1561,9 @@ struct ViewSnap {
 
 struct ViewSmoothState {
   StepHistory<ViewSnap> hist;
-  bool per_frame = true;
+  ChangeRate rate;
   double t_change = 0;
+  u32 seen = 0;
 };
 ViewSmoothState g_view;
 
@@ -1579,20 +1608,20 @@ void SmoothViewList(uint8_t* base, u32 src_addr) {
     return;
   }
   if (std::memcmp(&raw, &s.hist.Newest(), sizeof(raw)) != 0) {
-    s.per_frame = now - s.t_change < g_frame.dt * 1.5;
+    s.rate.OnChange(now - s.t_change);
     s.t_change = now;
     const char* cut = ViewCutReason(s.hist.Newest(), raw);
     if (cut) {
       // For frame_log / frame_csv: late frames lined up with camera cuts.
       const u32 code = cut[0] == 't' ? 1 : cut[0] == 'm' ? 2 : cut[0] == 'l' ? 3 : 4;
-      nhllegacy::FrameTimeOnCut(code, !s.per_frame);
+      nhllegacy::FrameTimeOnCut(code, !s.rate.per_frame);
     }
-    if (s.per_frame)
+    if (s.rate.per_frame)
       s.hist.Reset(raw, now);
     else
-      s.hist.PushStep(raw, g_steps.OnStep(now), cut != nullptr, g_steps.period);
+      s.hist.PushStep(raw, g_steps.OnStep(now, s.seen), cut != nullptr, g_steps.period);
   }
-  if (!nhllegacy::GetSettings().smooth_cutscene_camera.Get() || s.per_frame) return;
+  if (!nhllegacy::GetSettings().smooth_cutscene_camera.Get() || s.rate.per_frame) return;
   int ia, ib;
   float tf;
   s.hist.Pick(now - g_steps.Delay(), ia, ib, tf);
@@ -1639,8 +1668,10 @@ constexpr u32 kPoseBytes = kBones * 64;
 struct PoseSlot {
   std::vector<uint8_t> raw;
   StepHistory<std::vector<float>> hist;
+  ChangeRate rate;
   double t_change = 0;
-  bool have = false, per_frame = true;
+  u32 seen = 0;
+  bool have = false;
 };
 
 struct PoseState {
@@ -1685,20 +1716,21 @@ void SmoothPoses(uint8_t* base, u32 obj) {
       sl.hist.Reset(pose, now);
       sl.t_change = now;
       sl.have = true;
-      sl.per_frame = true;
+      sl.rate = ChangeRate{};
       continue;
     }
     if (std::memcmp(sl.raw.data(), p, kPoseBytes) != 0) {
-      sl.per_frame = now - sl.t_change < g_frame.dt * 1.5;
+      sl.rate.OnChange(now - sl.t_change);
       sl.t_change = now;
       sl.raw.assign(p, p + kPoseBytes);
       ReadPose(p, pose);
-      if (sl.per_frame)
+      if (sl.rate.per_frame)
         sl.hist.Reset(pose, now);
       else
-        sl.hist.PushStep(pose, g_steps.OnStep(now), PoseCut(sl.hist.Newest(), pose), g_steps.period);
+        sl.hist.PushStep(pose, g_steps.OnStep(now, sl.seen), PoseCut(sl.hist.Newest(), pose),
+                         g_steps.period);
     }
-    if (!on || sl.per_frame) continue;
+    if (!on || sl.rate.per_frame) continue;
     int ia, ib;
     float tf;
     sl.hist.Pick(now - g_steps.Delay(), ia, ib, tf);

@@ -1,0 +1,96 @@
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -2885,12 +2885,24 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+   // one. That is right only for a resolve the title repeats once every frame (a shadow map, a
+   // reflection): the CPU sees last frame's picture. For one it does once, or again after a while,
+   // or more than once a frame at the same place in the frame (render to texture at load, a scratch
+-  // target reused for a varying number of textures), the previous resolve is another picture, and copying it into guest
+-  // memory also replaces the GPU's fresh copy when the range is next uploaded: textures built
+-  // that way come out black or wrong. Those wait for the GPU, as full does.
++  // target reused for a varying number of textures), the previous resolve is another picture, and
++  // copying it into guest memory also replaces the GPU's fresh copy when the range is next
++  // uploaded: textures built that way come out black or wrong. Those wait for the GPU, as full
++  // does. A title that builds textures one after another in the same scratch range at load can do
++  // it every second or third frame (NHL Legacy's equipment, a texture each 2-3 frames for ~8 in a
++  // row), so steady means resolved in each of the last readback_steady_frames frames; after that,
++  // a frame without it (gap 2) doesn't start the count again. Each frame of that count is a wait
++  // for every range the title starts again at a camera cut, so it is kept short.
++  const u32 steady_frames =
++      std::clamp(GetXenosSettings().readback_steady_frames.Get(), 1u, 255u);
+   const bool first_use = rb.last_used_frame == 0;
+   const u64 gap = frame_current_ - rb.last_used_frame;  // frames since this range's last resolve
+-  const bool steady = rb.last_used_frame && (gap == 1 || gap == 2);
++  if (rb.last_used_frame && gap == 1) {
++    rb.frames_in_a_row = std::min(rb.frames_in_a_row + 1, 255u);
++  } else if (!rb.last_used_frame || gap != 2 || rb.frames_in_a_row < steady_frames) {
++    rb.frames_in_a_row = 0;
++  }
++  const bool steady = rb.frames_in_a_row >= steady_frames;
+   rb.last_used_frame = frame_current_;
+ 
+   ReadbackResolveMode readback_mode =
+@@ -3133,7 +3145,8 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+   if (readback_mode == ReadbackResolveMode::kFast) {
+     // How many resolves took each path, every 10 s when any had to wait.
+     static u64 waited_same = 0, waited_other = 0, delayed = 0;
+-    static u64 gap_hist[5] = {};  // waits after a gap of 3, 4, 5-8, 9+ frames, and first ever
++    // Waits after a gap of 1-2 frames (not yet steady), 3, 4, 5-8, 9+ frames, and first ever.
++    static u64 gap_hist[6] = {};
+     double& waited_ms = ReadbackWaitMs();
+     static auto since = std::chrono::steady_clock::now();
+     if (use_delayed_sync) {
+@@ -3141,18 +3154,18 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+     } else {
+       ++(gap == 0 ? waited_same : waited_other);
+       if (gap) {
+-        ++gap_hist[first_use ? 4 : gap == 3 ? 0 : gap == 4 ? 1 : gap <= 8 ? 2 : 3];
++        ++gap_hist[first_use ? 5 : gap <= 2 ? 0 : gap == 3 ? 1 : gap == 4 ? 2 : gap <= 8 ? 3 : 4];
+       }
+     }
+     const auto now = std::chrono::steady_clock::now();
+     if (now - since >= std::chrono::seconds(10)) {
+       if (waited_same || waited_other) {
+         REXGPU_INFO("Readback: {} resolves waited for the GPU ({} repeated within a frame, {} "
+-                    "new or after a gap: 3 frames {}, 4 {}, 5-8 {}, more {}, first {}) for "
+-                    "{:.0f} ms in all, {} read the previous one, in {:.0f} s",
++                    "new or after a gap: 1-2 frames {}, 3 {}, 4 {}, 5-8 {}, more {}, first {}) "
++                    "for {:.0f} ms in all, {} read the previous one, in {:.0f} s",
+                     waited_same + waited_other, waited_same, waited_other, gap_hist[0],
+-                    gap_hist[1], gap_hist[2], gap_hist[3], gap_hist[4], waited_ms, delayed,
+-                    std::chrono::duration<double>(now - since).count());
++                    gap_hist[1], gap_hist[2], gap_hist[3], gap_hist[4], gap_hist[5], waited_ms,
++                    delayed, std::chrono::duration<double>(now - since).count());
+       }
+       DeferredReadbackStats& ds = deferred_readback_stats_;
+       if (ds.deferred) {
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -503,6 +503,9 @@ class D3D12CommandProcessor : public CommandProcessor {
+     std::chrono::steady_clock::time_point last_steady_readback{};
+     u32 current_index = 0;
+     u64 last_used_frame = 0;
++    // How many frames in a row, up to the last, this range has been resolved in (fast's steady
++    // test), counted to 255.
++    u32 frames_in_a_row = 0;
+   };
+   bool IsReadbackSlotDone(const ReadbackBuffer& rb, u32 slot) const;
+   void AwaitReadbackSlot(const ReadbackBuffer& rb, u32 slot);
+diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+--- a/src/gpu/xenos/xenos_settings.h
++++ b/src/gpu/xenos/xenos_settings.h
+@@ -94,6 +94,13 @@ class XenosSettings : public SettingOwner {
+               "Copy resolve readbacks the CPU gets a frame late (readback_resolve fast) into "
+               "system memory on a copy queue, beside the GPU's other work, rather than on the "
+               "queue that draws");
++  REX_SETTING(u32, readback_steady_frames, 2,
++              "With readback_resolve fast, a resolve counts as one the title repeats every frame "
++              "(the CPU gets the previous one instead of waiting) once it was resolved in this "
++              "many frames in a row before; after that, one frame without it doesn't start the "
++              "count again. Textures built one after another in the same range at load (NHL's "
++              "equipment, every 2-3 frames) never are. Higher waits for more frames after each "
++              "camera cut. At least 1");
+   REX_SETTING(u32, readback_steady_interval_ms, 30,
+               "With readback_resolve fast, read back a resolve the title repeats every frame at "
+               "most once in this many milliseconds; guest memory keeps the last copy in between "

@@ -550,6 +550,21 @@ latency, the performance overlay, and VRR checked on real displays.
       - M3's planned VRR pacing mode, a frame cap just under the refresh rate, was dropped with
         the unlocked rate (the user, 2026-12-15): VRR displays run at 60, 120 or 144.
       - **Done when:** a tester's VRR log shows the probe and lock behaving.
+- [x] Found 2026-12-15: autoplay's shots at 2x and 3x combed (every second column a row out),
+      and so was what the game reads of a resolve with the CPU at those scales. The SDK's
+      downscale shader read the scaled resolve in the wrong layout. Fixed by SDK patch 0018; at
+      2x the main menu shot matches RenderDoc's frame (mean error 2.3 of 255, was 4.5). See LOG,
+      2026-12-15 (night).
+- [x] Found 2026-12-15: wrong equipment colours with `readback_resolve` fast (green goalie pads,
+      helmets off), more often since the low-latency hold. The game builds each player's equipment textures
+      in one scratch range every 2-3 frames, and fast took those resolves for ones repeated every
+      frame, so the CPU got the previous player's. Fixed by SDK patch 0019
+      (`gpu.xenos.readback_steady_frames`, 2): pads, blockers and helmets right at 1x in the
+      `equipment` route.
+- [x] Found 2026-12-15: choppy cutscenes at 60 fps (pans jumped ahead and held 3 frames about
+      once a second; 120 was smooth). The cutscene smoothing took a logic step one frame after
+      the last for live play. Fixed in `nhllegacy_hooks.cpp`; the user watched two runs at 60
+      with no chop, and 120 is unchanged. See LOG, 2026-12-15 (night).
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings

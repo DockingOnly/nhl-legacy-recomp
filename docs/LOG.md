@@ -2340,6 +2340,58 @@ Checked: the setup step on its own (through `py`, 12 files), the script without 
 files, intro skipped), the full build (the committed assets byte for byte the same), and the
 worktree's Release build, whose resources are the nine.
 
+## 2026-12-15 (night): resolve readback at 2x and 3x, SDK patch 0018
+
+Autoplay's shots at 2x had a comb on everything: every second column a row out. What's on screen
+was always clean (RenderDoc's capture of the main menu at 2x), so it was the CPU's copy of a
+resolve, which autoplay's shots and the game's readbacks (the equipment colours at load) both
+read.
+
+- **Cause.** The SDK's `resolve_downscale.cs.hlsl` turns a resolution-scaled resolve back into
+  guest pixels for the CPU. It read each guest pixel's `scale_x * scale_y` host pixels as one
+  block. The scaled resolve shaders (decoded from their DXBC) write host pixels in groups of 16
+  bytes on one row: 8 pixels at 8 and 16 bits, 4 at 32, 2 at 64. A guest group's host groups
+  sit column-major (host group column * `scale_y` + host row) at the guest group's address
+  times `scale_x * scale_y`. At 2x and 32 bits, sample 1 of a guest pixel was the next guest
+  pixel's top-left and sample 2 this pixel's bottom-left, so every odd column took the pixel a
+  row down and one to the left.
+- **Fix (patch 0018).** The shader now finds the host group and the pixel in it. A model of the
+  layout reproduced the old broken shot, and a simulation of the new formula read the right
+  host pixel in all 40 cases (every pixel size at 2x2, 3x3, 2x1, 1x2 and 3x2). The first build
+  was worse: fxc compiled `(offset & mask) >> size` into a `ubfe` of the mask's width, which
+  kept the bits above the group. Shifting first, then masking, gives the right width.
+- **Checked** (`to-main` route, the main menu): at 2x the shot now matches a point downsample
+  of RenderDoc's frame, mean error 2.3 of 255 (4.5 before, 11.6 with the first build). The
+  doubled EA SPORTS badge and the jagged logo edges are gone
+  (`captures/20261215-205830-comb-fixed2-2x`). 3x looks clean (`-211251-comb-fixed2-3x`). At 1x
+  the shader doesn't run.
+
+## 2026-12-15 (night): equipment colours with fast readback, SDK patch 0019
+
+After the low-latency hold, runs at 1x showed green goalie pads and helmets in the wrong colours
+(the user, several runs). The equipment textures are built at load on the GPU and read back by
+the CPU through resolves (see 0002 and 0007), and `readback_resolve` fast gives the CPU the
+previous copy of a resolve it counts as steady instead of waiting.
+
+- **Cause.** Fast counted a range as steady when it was last resolved 1 or 2 frames ago. An
+  instrumented SDK logged each resolve's range and gap: in the pre-game the game builds each
+  player's equipment textures one after another in the same scratch range, one every 2-3 frames
+  (1030C000: gaps 0, 2, 2, 2, 2, 2, 3, 2). Every gap of 2 passed as steady, so the CPU took the
+  previous player's texture: 18 such resolves at 1x. With the hold the gaps were mostly 2; before
+  it mostly 3, which waited, so it showed less often (the build from before the hold also had
+  Quick's blocker wrong).
+- **Fix (patch 0019).** Steady now means resolved in each of the last
+  `gpu.xenos.readback_steady_frames` frames (default 2); once steady, a frame without it (gap 2)
+  doesn't start the count again. A strict version (gap 1 only, 8 frames) tripled the waits and
+  bunched them at camera cuts (160-184 in bursts, about 20 ranges each starting again), hence
+  the setting and its short default. The readback stats line gains a 1-2 frames column.
+- **Checked** (`equipment` route, the LA-MTL save copy, 1x, 60 fps): Quick's and Price's pads and
+  blockers and every helmet in the lineup are right with 1 and 2
+  (`captures/20261215-221103-equip-1x-steady2`, `-221540-equip-1x-steady1`). Whole route with 2:
+  154 waits, 16 late frames of 14,413, 1 of 28 cuts with a late frame (1: 100 waits, 14 of
+  14,422). At 2x, 120 fps in play every range repeats every frame:
+  11,948 readbacks steady, 12,271 with the old rule.
+
 ## 2026-12-15 (night): frame rate 144
 
 The probe for frame rates past 120 (`scripts/routes/rate-probe.txt`, 1x, the user's 144 Hz
@@ -2357,3 +2409,33 @@ and a VRR cap.
 - **Checked** (`captures/20261215-211435-rate144-2x`, 2x, a match): 70 of 72 five-second periods
   at 144 fps, 105 of 50,828 game frames late, 3.7% of shown frames stayed up 2 refreshes. Every
   run since (60 and 120) used this build.
+
+## 2026-12-15 (night): choppy cutscenes at 60 fps
+
+At 60 fps the pre-game cinematics stuttered: about once a second a pan jumped ahead and then held
+for 3 frames. 120 fps was smooth. With `nhllegacy.smooth_cutscene_camera=false` the camera stepped
+at an even 30 Hz and looked fine, so it was the smoothing (12-14), which had only been tuned at
+120. It went unnoticed until tonight because nearly every run before 20:27 was at 120 fps; the
+equipment and comb runs after it used the default, 60.
+
+- **Cause.** Logic steps come about 30.5 times a second: at 120 fps every 3 or 4 drawn frames, at
+  60 every 2 and about once a second after 1. A stream (the camera views, each player's skeleton)
+  that changed within 1.5 frames of its last change was taken for live play: its history was
+  dropped and the raw value shown, a step and a bit ahead of the blended picture, and the next
+  change (2 frames later) went back to blending from the dropped point, which held until the
+  delay caught up: the jump and the 3 held frames. Separately, the step clock took any change
+  within half a step (16.4 ms) of the last as the same step seen by another stream, and one
+  frame at 60 (16.7 ms) is more only by frame-time noise; merged, a step showed late and the
+  next held.
+- **Fix** (`nhllegacy_hooks.cpp`). A stream turns live after 3 quick changes in a row and back
+  after 2 slow ones in a row (`ChangeRate`). Each stream remembers the last step it reported, so
+  its own next change is always a new step; another stream's change within the larger of half a
+  step and 1.5 frames is the same one.
+- **Checked** (`cinematic` route, 1x, 60 fps). Mid-pan stalls of 2+ held frames between moving
+  frames, before: 4 (`captures/20261215-223836-cine60-now`), 6 (low_latency off), 5 (the worktree
+  build from 15:34), 4 (smoothing on, 23:07). The jump-then-3-held pattern was 3-5 of them per
+  run. After: none of that pattern in `-231949-cine60-fix` or `-232541-cine60-fix-lamtl` (the
+  LA-MTL save copy); the stalls left are at cuts, among them a 10-frame freeze before one cut
+  that every run has, smoothing on or off. The user watched both fixed runs: no chop. At 120
+  (`-233135-cine120-fix`) the same stalls as the old code's run (`-223231-cine-now`): the intro's
+  fast camera and a cut chain in c04.

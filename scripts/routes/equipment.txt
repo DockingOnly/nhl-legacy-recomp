@@ -1,0 +1,43 @@
+# Equipment colours (helmets, gloves, pads) by eye: Play Now to Starting Lineups (as cinematic.txt),
+# then Start and no presses, so the pre-game plays out the same way each run, with a shot every 2 s.
+# Compare runs shot for shot; --gpu.xenos.readback_resolve=full is the reference. About 5 minutes.
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 30
+shot 00-play-menu
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-04
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-08
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 01-advance-12
+wait 10
+shot 2-lineups
+press start
+wait 2
+shots 3-pregame 45 2
