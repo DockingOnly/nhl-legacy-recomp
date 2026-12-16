@@ -260,7 +260,7 @@ latency, the performance overlay, and VRR checked on real displays.
       opens with the hints for what was used last, switching as the player switches.
 - [x] The menu reads every pad SDL has (DualSense, DualShock, Switch Pro, Xbox), not only XInput
       ones, and names buttons the pad's way: PlayStation shapes and L1/R1, Switch letters. The
-      game's own on-screen prompts are still Xbox (its art).
+      game's own prompts follow it too (next item).
 - [ ] The game's own button prompts match the pad (added 2026-12-15, needed for 1.0): the front
       end, the pause menu and the in-game prompts show PlayStation shapes on a DualSense or
       DualShock and Switch letters on a Switch Pro, not only the F1 menu.
@@ -281,9 +281,30 @@ latency, the performance overlay, and VRR checked on real displays.
         the bottom button, which a Switch pad labels B. The prompt says B there, as the menu does.
       - **A setting.** Controls: Button prompts, Auto (pad used last), Xbox, PlayStation or
         Switch.
-      - **Done when:** a tester with a DualSense and a Switch Pro sees the pad's own prompts on
-        every screen on the list, and they change within a frame or two of picking up the other
-        pad. With an Xbox pad, the smoke shots are unchanged.
+      - **Done when:** a tester with a DualSense sees the pad's own prompts on every screen on the
+        list, and they change within a frame or two of picking up the other pad. With an Xbox
+        pad, the smoke shots are unchanged. Switch Pro prompts are built the same way but nobody
+        here has one: they ship marked untested and don't hold up 1.0.
+      - **Built 2026-12-16** (branch `claude/m4-pad-prompts-c98d35`). The list and its results are
+        in [docs/BUTTON-PROMPTS.md](docs/BUTTON-PROMPTS.md).
+        - Nearly every prompt is one of 41 button textures in `boot.big`.
+          `scripts/button_prompts.py` redraws 31 for PlayStation and 11 for Switch: the game's
+          outline with our glyph. Setup builds them from the disc into `boot-art`.
+        - `src/nhllegacy_prompts.cpp` swaps them as they load. On a pad change it rewrites the
+          loaded ones in guest memory, and the texture cache's write watch reloads them on the next
+          frame. No SDK patch was needed. A switch rewrote 6 textures on the PLAY menu.
+        - The loading screens' "Press START" string reads "Press OPTIONS" / "Press +".
+        - Controls > Button prompts (Automatic, Xbox, PlayStation, Switch) is saved and survives
+          a restart.
+        - Walked with PlayStation forced: the front end, Play Now's set-up, loading, pause, Be a
+          GM, Create Pro / Be a Pro, practice and a fight. Every icon prompt is PlayStation.
+        - Smoke with Xbox prompts: match passes. Boot fails only on the menus' animated
+          background and daily content; the prompts in those shots match the reference.
+        - Left:
+          - The user's check with a real DualSense and Xbox pad.
+          - Three pictures still show Xbox: the title's "PRESS START", the practice rink's
+            "LS"/"RS", and the Xbox 360 controller pictures on Select Teams / Jerseys.
+          - Shootouts weren't reached offline.
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.
 - [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX

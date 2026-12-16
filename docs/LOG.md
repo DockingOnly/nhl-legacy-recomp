@@ -2485,3 +2485,78 @@ keyboard/mouse and back, and the game ignores the pad while the menu is open. No
   ROADMAP has the choice (guest vblank at the cap, 144 on VRR only above 144 Hz, or leave it).
 - **Shadows.** The user saw no lined shadows on the goalie in this match at 2x (the 12-15 report
   was at 1x).
+
+## 2026-12-16: the game's own button prompts follow the pad
+
+M4 item "The game's own button prompts match the pad". The list and its results are in
+[BUTTON-PROMPTS.md](BUTTON-PROMPTS.md).
+
+**Where the prompts come from.** A sweep of every texture of 128 px or less in the archives found
+the button art: 41 small movies in `boot.big` (`a.big`, `lb.big`, `start.big`, `las_u.big` ...).
+Each is one XPR2 texture of 32x32 to 64x64 DXT5, stored as 0x60 header + 16 KB of tiled texels,
+with a shape file that maps it. `cache.big` has the same copies. The other small pad pictures
+(`stdcontroller.big`, `nhlcontrollers.big`, the `controller_360.big` diagrams) are controller
+drawings, not prompts.
+
+**The art.** `scripts/button_prompts.py` ports the 3 on 3 port's prompt tool (the user's MIT
+code) from RW4 to XPR2. It keeps the game's outline and fills in our glyph:
+- PlayStation: the four shapes, L1/R1/L2/R2, L/R for the sticks (also L3/R3), and marks for
+  OPTIONS, Create and Home (31 textures).
+- Switch: B/A/Y/X by position, L/R/ZL/ZR, plus, minus and Home (11 textures).
+
+Only the 4x4 blocks that changed are re-encoded. Setup builds `prompts-playstation.bin` (511 KB)
+and `prompts-switch.bin` (181 KB) into `boot-art`. They hold the game's pixels, so they are never
+in the repo or a package.
+
+**The swap** (`src/nhllegacy_prompts.cpp`).
+- The APT loader hook already sees every XPR2 (boot art). A button is known by its header and the
+  hash of its texels. Its texels are replaced before the parser copies them.
+- The parser (`sub_82748A20`, hooked) copies the texels into a 4 KB-aligned block and returns the
+  texture header. Word 1 of the fetch constant, masked to 0xFFFFF000, is that block in the
+  0xE0000000 view; that copy is what the GPU reads.
+  - Two wrong turns first: re-checking the XPR2 after load (the GPU never reads it), and masking
+    to the physical address + 0xA0000000 (that view is 0x1000 off: hash mismatch).
+- On a pad change, every remembered block is checked against the hash we left there and
+  rewritten. The SDK's shared-memory write watch invalidates the cached texture, and the next
+  frame shows the new art: no SDK patch.
+- Blocks whose hash no longer matches (unloaded movies) are forgotten. The list is pruned at 128.
+
+**Words.** A temporary hook logged every id the string service looks up (`sub_8296B2A8`: what
+ION_Localization and the C++ screens both reach). That covered 396 ids in a practice run and 120
+in the front-end walk. Only `PressStart` ("Press START", the loading screens' footer) names a
+button. The hook now writes "Press OPTIONS" / "Press +" for it. The title's "PRESS START" is not
+a string: the title movie loads a picture (`artAssets/pressStart/...`).
+
+**The setting.** Controls > Button prompts: Automatic, Xbox, PlayStation, Switch
+(`nhllegacy.button_prompts`). Automatic follows `NotePad` (the F1 menu's pad-kind test, by SDL
+type). Before anything is pressed, the first pad connected decides. Keys count only with
+`hid.mnk_mode` (Xbox prompts). The F1 menu's own hints follow the same choice.
+
+**Checked** (all with PlayStation forced unless said):
+- **Live switching** (`menu_script` `pad ps` / `pad switch` / `pad`, `20261216-033648-prompts-live4`):
+  the PLAY menu footer goes LT/RT, L2/R2, ZL/ZR, LT/RT on the frame after each switch. 6 textures
+  rewritten each time.
+- **Walks:** the front end, Play Now's set-up, loading, the pause menu (`-034459-prompts-ps`),
+  Be a GM (`-034950`), Create Pro / Be a Pro (`-035727`), practice (`-040718`) and a fight
+  (`-041218`). Every icon prompt is PlayStation, including the on-screen keyboard and the fight
+  HUD. No prompts in live play.
+- **"Press OPTIONS"** on What's New and Starting Lineups (`-044205-mode-training`).
+- **The setting:** set to PlayStation through the menu with a scratch config (`-044747-persist1`,
+  saved as `button_prompts = 'playstation'`). After a restart with that file, the main menu showed
+  L2/R2, R and square (`-044913-persist2`).
+- **Smoke, Xbox (Automatic, no pad):** match passed (`20261216-045246-smoke-match`). Boot failed
+  on the main menu and PLAY menu shots (`-045057-smoke-boot`, worst blocks 94 and 207 of 12).
+  - The prompts in those shots match the reference: A, LT/RT, RS, X.
+  - The failed blocks are the animated background (ribbons, the Canadiens logo), the footer bar,
+    the EATRAX song and featured text, and the coin count / REDEEM COINS, which the reference
+    doesn't have. That is the menu's own changing content, as on earlier days.
+  - Not rerun on the base build to prove it.
+- **60 and 120 fps:** prompts are textures swapped at load and on a pad change, with no per-frame
+  work. The walks ran at the default 60.
+
+**Left.**
+- Three pictures still show Xbox: the title's "PRESS START", the practice rink's "LS"/"RS", and
+  the Xbox 360 controller pictures on Select Teams and Select Jerseys.
+- Shootouts weren't reached (only an online route).
+- Switch is untested on a real pad.
+- The user's walk with a real DualSense and Xbox pad.
