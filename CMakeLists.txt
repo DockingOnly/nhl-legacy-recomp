@@ -17,7 +17,7 @@ rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
 set(NHLLEGACY_HOST_SOURCES src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
-    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
+    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.

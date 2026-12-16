@@ -557,6 +557,14 @@ class Splash final : public rex::ui::DialogBase {
 
 namespace nhllegacy {
 
+void PromptsTextureLoaded(u8* base, u32 address);  // nhllegacy_prompts.cpp: the button prompts
+
+// A file in the boot-art folder (the name as a resource's: NHLLEGACY_PROMPTS_SWITCH ->
+// prompts-switch.xpr or .bin), kept for the life of the process; empty if it isn't there.
+std::span<const u8> BootArtData(const char* name) { return BootArtFile(name); }
+
+u64 BootArtHash(const u8* data, size_t size) { return Fnv1a64Words(data, size); }
+
 // Called by the APT relocator hook (nhllegacy_exitmenu.cpp) for every movie's Apt data.
 void BootArtMovieLoaded(u8* base, u32 movie) {
   if (GetSettings().boot_art.Get()) ScaleMenuLogo(base, movie);
@@ -585,5 +593,6 @@ REX_HOOK_RAW(sub_8282B500) {
   if (nhllegacy::GetSettings().boot_art.Get()) {
     MaybeReplaceTexture(base, ctx.r4.u32);
   }
+  nhllegacy::PromptsTextureLoaded(base, ctx.r4.u32);
   __imp__sub_8282B500(ctx, base);
 }

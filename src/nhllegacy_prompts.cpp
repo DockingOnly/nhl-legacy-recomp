@@ -1,0 +1,295 @@
+// nhllegacy - the game's own button prompts follow the pad: PlayStation art on a DualSense or
+// DualShock, Switch letters on a Switch pad, Xbox otherwise.
+//
+// The game draws every prompt (the help bar, the menus' A, the pause menu, the loading screens)
+// from a small APT movie per button in boot.big (a.big, b.big, lb.big, start.big ...): one 32x32
+// to 64x64 DXT5 texture each, which every other movie imports. scripts/button_prompts.py redraws
+// them for each pad and writes the texels into the boot-art folder (prompts-playstation.bin,
+// prompts-switch.bin: they keep the game's outlines, so they are built from the player's disc
+// like the rest of the boot art, never shipped). The APT loader hook (nhllegacy_bootart.cpp) hands
+// every XPR2 it loads to PromptsTextureLoaded; a button's texture is known by its header and the
+// hash of its texels, as the logos are.
+//
+// The XPR2 is only the file as read: the parser (sub_82748A20, hooked below) copies the texels
+// into a 4 KB-aligned block of its own and returns the texture's header, whose fetch constant
+// holds the block's address (in the 0xE0000000 view, as the CPU wrote it). The texels are
+// swapped in the XPR2 before that copy, and the copy is what is remembered.
+//
+// Switching pads rewrites the texels of every remembered button in guest memory. The GPU's
+// texture cache watches the memory it uploaded textures from (the page protection the SDK's
+// shared memory sets up): the write invalidates the cached copy and the next draw loads the new
+// texels, so the prompts change on the next frame without an SDK patch. Before a write, the place
+// is checked again (the hash of what we last put there): a movie that was unloaded leaves memory
+// that may hold something else by now, and is forgotten instead.
+//
+// What decides the style: nhllegacy.button_prompts. "auto" follows the pad used last, as the F1
+// menu's hints do (nhllegacy_menu.cpp: NotePad, by SDL's pad type); keys count only with the
+// keyboard playing as a controller (hid.mnk_mode), and give Xbox prompts. Before anything is
+// pressed, the first pad connected decides.
+
+#include "generated/default/nhllegacy_funcs.h"
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <mutex>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include <rex/logging/log_category.h>
+#include <rex/ppc/hook.h>
+#include <rex/settings_registry.h>
+
+#include "nhllegacy_settings.h"
+
+namespace nhllegacy {
+
+std::span<const u8> BootArtData(const char* name);  // nhllegacy_bootart.cpp: the boot-art folder
+u64 BootArtHash(const u8* data, size_t size);      // nhllegacy_bootart.cpp: Fnv1a64Words
+
+enum class PromptStyle : u8 { kXbox, kPlayStation, kSwitch };
+
+namespace {
+
+// --- checked by scripts/button_prompts.py: keep in sync -----------------------------------------
+constexpr char kPromptMagic[] = "NHLPRM01";
+constexpr u32 kHeaderSize = 0x60u;  // XPR2 header + texture header
+constexpr size_t kPruneAt = 128;    // live textures kept before checking which are gone
+// -------------------------------------------------------------------------------------------------
+
+constexpr const char* kStyleFiles[] = {nullptr, "NHLLEGACY_PROMPTS_PLAYSTATION",
+                                       "NHLLEGACY_PROMPTS_SWITCH"};
+constexpr const char* kStyleNames[] = {"Xbox", "PlayStation", "Switch"};
+constexpr size_t kStyles = std::size(kStyleNames);
+
+// One of the game's button textures, and what each style puts in it (empty: the Xbox texels).
+struct Button {
+  const u8* header = nullptr;
+  u32 size = 0;
+  u64 xbox_hash = 0;
+  std::vector<u8> xbox;  // copied from the game the first time it loads
+  std::array<std::span<const u8>, kStyles> texels{};
+  std::array<u64, kStyles> hashes{};
+};
+
+// A button texture the game has loaded: where its texels are, and the style they're in now.
+struct Live {
+  u32 address;
+  u16 button;
+  PromptStyle style;
+};
+
+std::mutex g_mutex;
+std::vector<Button> g_buttons;
+std::vector<Live> g_live;
+u8* g_base = nullptr;
+PromptStyle g_style = PromptStyle::kXbox;  // what the textures show
+std::atomic<PromptStyle> g_pad{PromptStyle::kXbox};  // the pad used last, for "auto"
+// A button XPR2 between the loader hook and its parse, on this thread (loaders run on several):
+// where it was, which button, in what style.
+struct Pending {
+  u32 address;
+  u16 button;
+  PromptStyle style;
+};
+thread_local std::optional<Pending> g_pending;
+bool g_loaded = false;
+
+// The boot-art files, read once (under g_mutex).
+void Load() {
+  if (g_loaded) return;
+  g_loaded = true;
+  for (size_t style = 1; style < kStyles; ++style) {
+    const std::span<const u8> data = BootArtData(kStyleFiles[style]);
+    if (data.empty()) {
+      REXLOG_INFO("nhllegacy: button prompts: no {} art in the boot-art folder (run setup again "
+                  "to build it); those pads get Xbox prompts",
+                  kStyleNames[style]);
+      continue;
+    }
+    size_t at = sizeof(kPromptMagic) - 1 + 4;
+    u32 count = 0;
+    if (data.size() < at || std::memcmp(data.data(), kPromptMagic, at - 4) != 0) {
+      REXLOG_WARN("nhllegacy: button prompts: {} art doesn't parse", kStyleNames[style]);
+      continue;
+    }
+    std::memcpy(&count, data.data() + at - 4, 4);
+    size_t found = 0;
+    for (u32 i = 0; i < count; ++i) {
+      u32 size = 0;
+      u64 hash = 0;
+      if (at + 12 + kHeaderSize > data.size()) break;
+      std::memcpy(&size, data.data() + at, 4);
+      std::memcpy(&hash, data.data() + at + 4, 8);
+      const u8* header = data.data() + at + 12;
+      const u8* texels = header + kHeaderSize;
+      if (size == 0 || size > 0x100000u || texels + size > data.data() + data.size()) break;
+      at += 12 + kHeaderSize + size;
+      Button* b = nullptr;
+      for (Button& c : g_buttons) {
+        if (c.size == size && c.xbox_hash == hash && !std::memcmp(c.header, header, kHeaderSize)) {
+          b = &c;
+        }
+      }
+      if (!b) {
+        b = &g_buttons.emplace_back();
+        b->header = header;
+        b->size = size;
+        b->xbox_hash = hash;
+        b->hashes[0] = hash;
+      }
+      b->texels[style] = {texels, size};
+      b->hashes[style] = BootArtHash(texels, size);
+      ++found;
+    }
+    if (found != count) {
+      REXLOG_WARN("nhllegacy: button prompts: {} art is cut short ({} of {})", kStyleNames[style],
+                  found, count);
+    }
+    REXLOG_INFO("nhllegacy: button prompts: {} {} button textures", found, kStyleNames[style]);
+  }
+}
+
+// The texels `style` puts in button b: its own, else the Xbox ones (when known).
+std::span<const u8> TexelsFor(const Button& b, PromptStyle style) {
+  const std::span<const u8> own = b.texels[size_t(style)];
+  if (!own.empty()) return own;
+  return {b.xbox.data(), b.xbox.size()};
+}
+
+u64 HashFor(const Button& b, PromptStyle style) {
+  return b.texels[size_t(style)].empty() ? b.xbox_hash : b.hashes[size_t(style)];
+}
+
+// Puts `style` into a live texture; false (and nothing written) if the place no longer holds
+// the button as we left it.
+bool Rewrite(Live& live, PromptStyle style) {
+  const Button& b = g_buttons[live.button];
+  u8* texels = g_base + live.address;
+  if (BootArtHash(texels, b.size) != HashFor(b, live.style)) return false;
+  const std::span<const u8> wanted = TexelsFor(b, style);
+  if (wanted.size() != b.size) return false;
+  if (HashFor(b, style) != HashFor(b, live.style)) {
+    // A watched page faults here, and the SDK's handler drops the GPU's copy of the texture.
+    std::memcpy(texels, wanted.data(), b.size);
+  }
+  live.style = style;
+  return true;
+}
+
+PromptStyle Wanted() {
+  const std::string setting = GetSettings().button_prompts.Get();
+  if (setting == "xbox") return PromptStyle::kXbox;
+  if (setting == "playstation") return PromptStyle::kPlayStation;
+  if (setting == "switch") return PromptStyle::kSwitch;
+  return g_pad.load();
+}
+
+void Apply() {
+  const PromptStyle style = Wanted();
+  std::lock_guard lock(g_mutex);
+  if (style == g_style) return;
+  g_style = style;
+  if (!g_base) {
+    REXLOG_INFO("nhllegacy: button prompts: {}", kStyleNames[size_t(style)]);
+    return;
+  }
+  size_t done = 0, gone = 0;
+  std::erase_if(g_live, [&](Live& live) {
+    if (Rewrite(live, style)) {
+      ++done;
+      return false;
+    }
+    ++gone;
+    return true;
+  });
+  REXLOG_INFO("nhllegacy: button prompts: {} ({} textures rewritten, {} unloaded)",
+              kStyleNames[size_t(style)], done, gone);
+}
+
+}  // namespace
+
+// The APT image loader hook (nhllegacy_bootart.cpp): an XPR2 the game just loaded, before it
+// parses it. A button's texels are swapped here already, so the copy the parse makes (below)
+// starts in the style in use.
+void PromptsTextureLoaded(u8* base, u32 address) {
+  if (address == 0) return;
+  std::lock_guard lock(g_mutex);
+  Load();
+  if (g_buttons.empty()) return;
+  g_base = base;
+  u8* xpr = base + address;
+  u32 hashed_size = 0;
+  u64 hash = 0;
+  for (size_t i = 0; i < g_buttons.size(); ++i) {
+    Button& b = g_buttons[i];
+    if (std::memcmp(xpr, b.header, kHeaderSize) != 0) continue;
+    if (hashed_size != b.size) {
+      hash = BootArtHash(xpr + kHeaderSize, b.size);
+      hashed_size = b.size;
+    }
+    if (hash != b.xbox_hash) continue;
+    if (b.xbox.empty()) b.xbox.assign(xpr + kHeaderSize, xpr + kHeaderSize + b.size);
+    Live live{address + kHeaderSize, u16(i), PromptStyle::kXbox};
+    if (g_style != PromptStyle::kXbox) Rewrite(live, g_style);
+    g_pending = {address, live.button, live.style};
+    return;
+  }
+}
+
+// The XPR2 parser hook (below): it copied the texels of the XPR2 at `address` into memory of
+// its own, 4 KB aligned, and returned the texture's header there, whose fetch constant (word 1,
+// at +32) holds their physical address. That copy is what the GPU reads and what a switch
+// rewrites.
+void PromptsTextureParsed(u8* base, u32 address, u32 texture) {
+  std::lock_guard lock(g_mutex);
+  if (!g_pending || g_pending->address != address) return;
+  Live live{0, g_pending->button, g_pending->style};
+  g_pending.reset();
+  if (texture == 0) return;
+  live.address = REX_LOAD_U32(texture + 32) & 0xFFFFF000u;
+  const Button& b = g_buttons[live.button];
+  if (BootArtHash(base + live.address, b.size) != HashFor(b, live.style)) {
+    REXLOG_WARN("nhllegacy: button prompts: a button's texels aren't at {:08X} (from XPR2 at "
+                "{:08X}): it keeps them",
+                live.address, address);
+    return;
+  }
+  std::erase_if(g_live, [&](const Live& l) { return l.address == live.address; });
+  // The game loads a button's movie again on most screens: forget the ones that are gone now and
+  // then, so the list stays short between switches.
+  if (g_live.size() >= kPruneAt) {
+    std::erase_if(g_live, [](const Live& l) {
+      const Button& c = g_buttons[l.button];
+      return BootArtHash(g_base + l.address, c.size) != HashFor(c, l.style);
+    });
+  }
+  g_live.push_back(live);
+  // The game may have changed style while it loaded (a pad press during a load).
+  if (live.style != g_style) Rewrite(g_live.back(), g_style);
+}
+
+// UI thread: the pad used last (or, before anything is pressed, the first one connected).
+void SetPadPromptStyle(PromptStyle style) {
+  if (g_pad.exchange(style) != style) Apply();
+}
+
+// The style the F1 menu's own hints should use: the setting's, or the pad's with "auto".
+PromptStyle CurrentPromptStyle() { return Wanted(); }
+
+// After nhllegacy.button_prompts changes (the F1 menu).
+void ApplyPromptSetting() { Apply(); }
+
+}  // namespace nhllegacy
+
+// The XPR2 parser: sub_82748A20(r3, r4 = the XPR2) copies its texels into an aligned block and
+// returns the texture's header (r3). APT's loader (sub_8282B500) calls it, as do other loaders;
+// only a button XPR2 the loader hook just saw is followed.
+REX_HOOK_RAW(sub_82748A20) {
+  const u32 xpr = ctx.r4.u32;
+  __imp__sub_82748A20(ctx, base);
+  nhllegacy::PromptsTextureParsed(base, xpr, ctx.r3.u32);
+}

@@ -59,6 +59,12 @@ void SetPerformanceOverlay(u32 mode);  // nhllegacy_perf.cpp
 
 void RestoreRefreshRate();  // nhllegacy_display.cpp
 
+// nhllegacy_prompts.cpp: the game's own button prompts.
+enum class PromptStyle : u8 { kXbox, kPlayStation, kSwitch };
+void SetPadPromptStyle(PromptStyle style);
+PromptStyle CurrentPromptStyle();
+void ApplyPromptSetting();
+
 namespace {
 
 constexpr std::string_view kOverlayName = "game_settings";
@@ -335,6 +341,17 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   Percent("hid.left_stick_deadzone", {0, 5, 10, 15, 20, 25, 30}, 0.01)});
   rows.push_back({s, "Right stick dead zone", "The same for the right stick.",
                   Percent("hid.right_stick_deadzone", {0, 5, 10, 15, 20, 25, 30}, 0.01)});
+  rows.push_back({s, "Button prompts",
+                  "The buttons the game shows in its menus and help. Automatic follows the "
+                  "controller used last: PlayStation shapes on a DualSense or DualShock, Switch "
+                  "letters on a Switch controller (by position: the bottom button is B), Xbox on "
+                  "any other. The PlayStation and Switch art is made from your disc by setup.",
+                  {{"Automatic", {{"nhllegacy.button_prompts", "auto"}}, [] { ApplyPromptSetting(); }},
+                   {"Xbox", {{"nhllegacy.button_prompts", "xbox"}}, [] { ApplyPromptSetting(); }},
+                   {"PlayStation", {{"nhllegacy.button_prompts", "playstation"}},
+                    [] { ApplyPromptSetting(); }},
+                   {"Switch", {{"nhllegacy.button_prompts", "switch"}},
+                    [] { ApplyPromptSetting(); }}}});
   rows.push_back({s, "Controller in the background",
                   "Keep the controller working while another window is in front.",
                   {Off("hid.sdl.background_events"), On("hid.sdl.background_events")}});
@@ -703,6 +720,7 @@ dock::PadState ToPadState(const Pad& p) {
 // itself after that). The SDK still owns the cursor otherwise: one its pointer mode hides stays
 // hidden.
 std::atomic<bool> g_pad_last{false};
+bool g_pad_noted = false;  // a pad was used since the start; UI thread
 std::atomic<dock::PadStyle> g_pad_glyphs{dock::PadStyle::kXbox};
 bool g_cursor_hidden = false;  // by us, not by the SDK; UI thread
 rex::hid::IInputSystem* g_input = nullptr;
@@ -717,14 +735,32 @@ bool PadUsed(const Pad& p) {
                                .lt = p.lt, .rt = p.rt});
 }
 
+PromptStyle ToPromptStyle(dock::PadStyle glyphs) {
+  switch (glyphs) {
+    case dock::PadStyle::kPlayStation: return PromptStyle::kPlayStation;
+    case dock::PadStyle::kNintendo: return PromptStyle::kSwitch;
+    default: return PromptStyle::kXbox;
+  }
+}
+
+dock::PadStyle ToPadStyle(PromptStyle style) {
+  switch (style) {
+    case PromptStyle::kPlayStation: return dock::PadStyle::kPlayStation;
+    case PromptStyle::kSwitch: return dock::PadStyle::kNintendo;
+    default: return dock::PadStyle::kXbox;
+  }
+}
+
 // UI thread: the controller was used. Hides the cursor (again, if the SDK showed it since).
 void NotePad(dock::PadStyle glyphs) {
   g_pad_last = true;
   if (g_pad_glyphs.exchange(glyphs) != glyphs) {
     REXLOG_INFO("nhllegacy: controller in use: {} buttons", GlyphsName(glyphs));
   }
-  // Dock UI's prompts (the settings sheet's hints) follow the pad used last, in its names.
-  dock::SetPadStyle(glyphs);
+  // The game's own prompts follow the pad too (nhllegacy_prompts.cpp), and Dock UI's (the
+  // settings sheet's hints), in its names, unless Button prompts names one style for both.
+  SetPadPromptStyle(ToPromptStyle(glyphs));
+  dock::SetPadStyle(ToPadStyle(CurrentPromptStyle()));
   const SdlApi& sdl = Sdl();
   if (sdl.HasCursor() && sdl.cursor_visible()) {
     sdl.hide_cursor();
@@ -737,6 +773,13 @@ void NotePad(dock::PadStyle glyphs) {
 // SDK's pointer mode hides it now.
 void NoteKeyboardMouse(bool mouse) {
   g_pad_last = false;
+  // Keys play the game only as a controller (Keyboard as a controller): then its prompts are
+  // Xbox's, as the keys stand in for an Xbox pad. The mouse and other keys (F1) leave them.
+  if (!mouse) {
+    if (rex::SettingBase* mnk = Find("hid.mnk_mode"); mnk && mnk->GetText() == "true") {
+      SetPadPromptStyle(PromptStyle::kXbox);
+    }
+  }
   if (!mouse || !g_cursor_hidden) return;
   g_cursor_hidden = false;
   if (g_input && g_input->GetPointerModeToApply() != rex::PointerMode::kFree) return;
@@ -919,7 +962,13 @@ void PollPads() {
       REXLOG_INFO("nhllegacy: menu sees no controller");
     }
   }
-  if (pad.connected && PadUsed(pad)) NotePad(pad.glyphs);
+  if (pad.connected && PadUsed(pad)) {
+    NotePad(pad.glyphs);
+    g_pad_noted = true;
+  } else if (pad.connected && !g_pad_noted) {
+    // Nothing pressed yet: the game's prompts start as the pad that's there.
+    SetPadPromptStyle(ToPromptStyle(pad.glyphs));
+  }
   const bool both = pad.connected && (pad.buttons & XINPUT_GAMEPAD_BACK) &&
                     (pad.buttons & XINPUT_GAMEPAD_START);
   if (!both) {

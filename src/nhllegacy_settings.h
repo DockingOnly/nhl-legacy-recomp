@@ -169,6 +169,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, net_log, false,
               "Log the game's DNS lookups and connects even with online off (online logs them "
               "always)");
+  REX_SETTING(std::string, button_prompts, "auto",
+              "The game's own button prompts: auto (the pad used last: PlayStation art on a "
+              "DualSense or DualShock, Switch letters on a Switch pad, Xbox on anything else or "
+              "the keyboard), xbox, playstation or switch. The PlayStation and Switch art is built "
+              "from the disc by setup into the boot-art folder");
   REX_SETTING(bool, boot_art, true,
               "Show the PC splash at launch and the PC background on the language select "
               "(off: the game's own boot)");

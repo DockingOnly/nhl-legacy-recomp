@@ -18,6 +18,8 @@
       The old logo everywhere else the game shows it (ELSEWHERE: 16 textures in other movies):
       the user's art alone where the old logo was alone (assets/boot/), else the game's art with
       the new logo in the old one's place (game/boot-art/).
+  boot.big's button movies          -> game/boot-art/prompts-playstation.bin, prompts-switch.bin
+      The game's button prompts redrawn for PlayStation and Switch pads (scripts/button_prompts.py).
 
 What is in assets/boot/ is the user's art alone: it is committed and goes into the exe. What
 holds pixels of the game's own goes to a boot-art folder beside the game files (game/boot-art/
@@ -928,6 +930,9 @@ def main() -> None:
         print(f'splash.jpg: {(ASSETS / "splash.jpg").stat().st_size} bytes, {splash.size[0]}x{splash.size[1]}')
 
     table.update(elsewhere(args.game, out_dir, args.game_art_only, args.preview))
+    # The game's button prompts for PlayStation and Switch pads (scripts/button_prompts.py): our
+    # drawing on the game's own outlines, so they go with the game's art.
+    import_module('button_prompts').write(args.game, out_dir, args.preview)
     check_cpp(table, partial=args.game_art_only)
     check_cmake()
     if args.game_art_only:
