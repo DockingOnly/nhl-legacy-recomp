@@ -480,16 +480,26 @@ latency, the performance overlay, and VRR checked on real displays.
         - Cuts late over the route: 4 of 49 before, 7 of 46 and 8 of 36 with it (the count
           swings from run to run). Apart from the opening, each late one has under 1.5 ms of
           texture work; they come from elsewhere (binding, shaders).
-      - **Left:** 3-4 ms of `UpdateBindings` in 3,000-4,900-draw crowd shots, the opening
-        frames' render targets and resolves, and whatever else makes the late cut frames above.
+      - **Left:** the opening frames' render targets and resolves, and whatever else makes the
+        late cut frames above (crowd-shot binding: done, below).
         (First-sight shaders: done, see shader stutter below.)
-      - **Next: crowd-shot binding.**
-        - Profile `UpdateBindings` in a crowd shot, with `gpu_time_log` off (its timestamps are
-          `EndQuery` calls too): the runs with it on replayed about 600,000 constant buffer binds
-          and 300,000-570,000 `EndQuery` calls a second, against 80,000-225,000 draws.
-        - Skip binds whose root parameters haven't changed since the last draw. If occlusion
-          queries still show up with the log off, check the game asked for them. It helps every
-          heavy scene, not only cuts.
+      - **Crowd-shot binding done (2026-12-17, SDK patch 0021).** Timed by step (a temporary
+        `rdtsc` log, `captures/20261217-125524-bind-fine`), `UpdateBindings` was almost all one
+        step: the pixel shader's float constants, about 1 us a draw (210-260 ms a second in the
+        heaviest seconds, against about 50 ms for everything else in it). Patch 0012's texture
+        size constants read each constant back out of the upload buffer to compare it, and that
+        buffer is write-combined memory, slow to read from the CPU. 0021 reads the register
+        file instead (the same bytes). The route's float-constant time went from 2,663 to 387 ms
+        and the busiest second of `UpdateBindings` from 368 to 120 ms.
+        - Root parameters were already bound only when changed, and the `EndQuery` calls were
+          `gpu_time_log`'s own timestamps. Constant buffers rebuilt with the same bytes: about
+          half of the pixel float ones, 11-17% of the vertex ones, 3-7% of fetch, so reusing them
+          wouldn't pay much.
+        - Full stoppages route, 2x, 120 fps, warm cache, back to back without and with 0021
+          (`captures/20261217-131323-ab-before`, `-130600-ab-after`): 5-second periods at 120 fps
+          70 of 72 -> 72 of 72 (the slowest 107.4 and 111.7 fps -> 116.0); the command
+          processor thread's busiest periods 74-81% of a core -> 52%. Cuts with a late frame 5 of
+          44 -> 7 of 45 (noise; the late cut frames aren't binding).
       - **Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
         over the stoppages route, and a tester confirms on their PC.
 - [ ] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.

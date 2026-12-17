@@ -2661,3 +2661,41 @@ plain copy of guest memory, so the game's own code squeezes the frame when it co
 textures, and the wipe shader's constants pass Y through (white comes out 236). Whether its
 alpha constant expands the squeezed alpha back wasn't read. Closed as the game's look; a real
 console wasn't compared.
+
+## 2026-12-17: crowd-shot binding, SDK patch 0021
+
+The M4 lead from 12-15: 3-4 ms of `UpdateBindings` in crowd shots of 3,000-4,900 draws, with
+about 600,000 constant buffer binds and 300,000-570,000 `EndQuery` calls a second.
+
+**Ruled out first.** Root parameters are already set only when they change (the SDK keeps an
+up-to-date bit per root parameter), and the `EndQuery` calls are `gpu_time_log`'s own
+timestamps. A temporary log of constant buffers rebuilt with the same bytes as the previous one:
+about half of the pixel float buffers, 11-17% of vertex float, 3-7% of fetch. The game writes
+its constants before every draw, and any write marks the buffer stale. Reusing identical
+buffers would save little.
+
+**Where the time went.** A temporary `rdtsc` log by step (`REX_BINDDBG`, gone now;
+`captures/20261217-125524-bind-fine`, short stoppages route, 2x, 120 fps): in the heaviest
+seconds `UpdateBindings` took 265-370 ms, and 210-260 ms of it was one step, the pixel
+shader's float constants. Everything else together was about 50 ms. Patch 0012 (texture size
+constants) copies each constant into the upload buffer and then, for a marked shader drawn with
+a scaled texture, reads it back from there to compare it with the texture's size. The upload
+buffer is write-combined memory, and CPU reads from it are uncached: about 1 us a draw.
+
+**Fix (SDK patch 0021).** The comparison reads the constant from the register file, the same
+16 bytes it was just copied from. Nothing drawn changes. Same short route
+(`-130045-bind-fix`): the step's total over the route went from 2,663 to 387 ms, and the busiest
+second of `UpdateBindings` from 368 to 120 ms.
+
+**Full route, A/B** (stoppages, 2x, 120 fps, warm cache `out/cutcache`, `frame_log`, no timing
+log; `captures/20261217-131323-ab-before`, `-130600-ab-after`):
+
+| | without 0021 | with 0021 |
+|---|---|---|
+| 5 s periods at 120 fps | 70 of 72 | 72 of 72 |
+| Slowest 5 s periods | 107.4, 111.7 fps | 116.0, 116.9 fps |
+| Command processor thread, busiest periods | 74-81% of a core | 52% |
+| Cuts with a late frame | 5 of 44 | 7 of 45 |
+
+The late cut frames don't move (they swing from run to run); they aren't binding. What's left
+in `UpdateBindings` (up to 120 ms a second in the busiest scene) is spread over the steps.
