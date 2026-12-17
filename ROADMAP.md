@@ -305,6 +305,14 @@ latency, the performance overlay, and VRR checked on real displays.
           had freed (the SDK takes freed pages away), which no walk had covered. Every touch of a
           loaded texture is now checked first and the fault is caught. Not reproduced, so not
           proven.
+        - 2026-12-17, switching stress run (`captures/20261217-112719-prompt-switch`, a route
+          from the stoppages one with `set nhllegacy.button_prompts` after every wait; autoplay's
+          `set` now calls `ApplyPromptSetting` like the menu): 58 switches through the front end,
+          Play Now's set-up, the loading screen, a match, replays and a fight, 1-12 textures
+          rewritten each, no crash. Every switch logged "0 unloaded", so the game never freed a
+          tracked texture between switches: the freed-texture path behind the user's crash still
+          wasn't exercised. A shot taken at the moment of a switch mixes styles for that frame (each
+          texture reloads on the next one); 3 s later the fight HUD was all PlayStation.
         - Left:
           - A real switch between the DualSense and the Xbox pad mid-menu: the user's session had
             only the DualSense, so nothing switched.
@@ -358,24 +366,33 @@ latency, the performance overlay, and VRR checked on real displays.
         no jumps after, in either mode. In the game, every shader drawn at 2x had exactly one
         constant scaled, the literal its microcode multiplies the coordinate by
         (`python scripts/shadow-ucode-scan.py --log <run>/nhllegacy.log`).
-- [ ] Found 2026-12-15: lined shadows on the players in cutscenes (reported by the user). In the
-      pre-game team intro's goalie shot (the goalie at his net under a spotlight), thin dark,
-      mostly vertical lines cross his jersey and pads, very visible there.
-      - What's known: seen at 1x at 60 and 120 fps in every build that night, including the
-        worktree build from 15:34 (SDK from 14:16), so it predates that night's patches; at 1x
-        `shadow_detail` and patches 0010 and 0012 don't act. The lines are curved and roughly
-        parallel, not the net's diamond mesh, so more likely the goalie shadowing himself (depth
-        precision or bias) than a shadow cast on him.
-      - Repro: `scripts/routes/cinematic.txt`, the first frame of burst c04
-        (`captures/20261215-223836-cine60-now/c04-000.png`).
-      - Next: a RenderDoc capture of that shot. Debug a pixel on a line to find the shadow map
-        and shader, the map's depth format (D24S8 or the console's 24-bit float) and the
-        compare. If it's 24-bit float, try `gpu.xenos.depth_float24_round` and
-        `depth_float24_convert_in_pixel_shader`. Compare the shot at 2x and with the stock SDK.
-      - 2026-12-16: the user saw no lines in a 21-minute Play Now match at 2x render, 144 fps
-        (build `f494c216`, SDK 0001-0019, `shadow_detail` on). 1x not checked on this build.
-      - **Done when:** the goalie shot has no lines at 1x and 2x, or it's shown to be the game's
-        own look.
+- [x] Found 2026-12-15, fixed 2026-12-17 (SDK patch 0020): lined shadows on the players in
+      cutscenes (reported by the user). In the pre-game team intro's goalie shot (the goalie at
+      his net under a spotlight), thin dark, mostly vertical lines crossed his jersey and pads, at
+      render scales 1x and 3x (720p and 2160p), not 2x.
+      - Cause: our own SDK patch 0009, `gpu.xenos.dump_sample0_only`. A depth resolve of an MSAA
+        target dumped only sample 0 of each pixel into the EDRAM buffer and left the other
+        samples' old contents there. The goalie shot's 768x768 4x shadow maps (tiles 0-1920) and
+        the 2x scene depth (tiles 736-1456) share EDRAM, and with both dumped that way something
+        later read the stale samples. Only both together drew the lines.
+      - Found by bisecting at 1x on the goalie shot (`captures/20261217-*-goalie-1x-*`, scored by
+        thin dark dips in the crop): the ROV path and all five of 0006/0009's settings off were
+        clean; turning off each one alone left the lines except `dump_sample0_only`. The
+        half-pixel-offset theory was wrong (lines with `half_pixel_offset=false` too). Writing
+        sample 0 into every sample slot fixed it; sample-0 dumps of only the 4x or only the 2x
+        targets were each clean.
+      - Fix (patch 0020): the sample-0 dump still loads only sample 0 (a quarter of the threads
+        and loads for 4x), but stores it into all the pixel's samples. Also, a target with more
+        samples than the resolve is dumped whole (a 1x resolve over a 4x target, seen 17 times
+        in a traced frame, reads its samples as pixels).
+      - Checked: the goalie shot at 1x, 2x and 3x (`captures/20261217-goalie-compare/fixed.png`,
+        `fixed-3x.png`); 1x scores like the setting off.
+      - Cost: the same as the setting off. Dumps 58 ms a second in the goalie cutscene at 2x
+        either way; on the stoppages route at 120 fps 2x the same busy share and frame times
+        (no fight, so no split screen, in either run). 0009's saving was in the stores it
+        skipped, so it is gone: the split screen's dumps go back toward 150 ms a second (about
+        +6% GPU busy there on the RTX 4080, from 0009's numbers). Getting it back means finding
+        what reads the other samples, then skipping only stores nothing reads.
 - [x] Crash in live play (found 2026-12-15 during the shadow runs, fixed the same day, SDK
       patch 0011): an integer divide by zero in the XMA decoder, as a movie opened. The game
       enabled a context whose output buffer was marked valid but had 0 blocks, and the ring
@@ -641,6 +658,65 @@ latency, the performance overlay, and VRR checked on real displays.
       once a second; 120 was smooth). The cutscene smoothing took a logic step one frame after
       the last for live play. Fixed in `nhllegacy_hooks.cpp`; the user watched two runs at 60
       with no chop, and 120 is unchanged. See LOG, 2026-12-15 (night).
+- [ ] Found 2026-12-15 (logged under the shader item, not filed until 2026-12-16): presents stop
+      for 0.3-2 s while the game keeps swapping, so the picture freezes and then jumps ahead.
+      Most stoppages and equipment runs from 2026-12-15 had one or two (frame CSVs in `out/`):
+      several in the first 15 s, the rest anywhere. The next present takes its usual 0.2 ms, so
+      the thread that presents (the UI thread, when an overlay is up) is busy elsewhere. The
+      5-second summary's present line misses a stall that crosses two periods; its "presents
+      per game frame" count of 0 shows it.
+      - Now: `frame_log` samples the presenting thread's stack when presents stop for 150 ms
+        while swaps go on (`present stall` lines in the log).
+      - 2026-12-16 (`captures/20261216-00*-stall1..3`): one stall per boot, 400-470 ms, about
+        5 s in, while the boot splash (the game's only overlay dialog) was up. The present
+        thread waits in `UISystem::DrawOverlays` > `RunSynchronous` for the UI thread, which
+        sits in SDL's `WIN_PumpEvents` > `PeekMessage`, handling a message sent to its window:
+        DefWindowProc > uxtheme > `SendMessageW`, nested once, blocked in `NtUserMessageCall`.
+        Only the UI thread owns windows in the process, so the reply it waits for is another
+        process's. Without an overlay the present loop doesn't wait on the UI thread at all.
+      - 2026-12-17, the PC idle (user away): no stall in 7 runs (3 boots, the 12-15 cuts route
+        warm and with an empty shader cache, which had stalls of 0.3-2 s at 58-235 s then, and 2
+        stoppages runs). So it needs something on the desktop, not this build alone.
+      - Now also: hooks on the UI thread (`WH_CALLWNDPROC` and `RET`) log which sent messages
+        it is inside during a stall ("UI thread inside WM_... from another thread N ms").
+      - Next: the user's normal desktop. Boot a few times and play with `frame_log` on, then
+        read the message lines. If a stall comes without an overlay, the stack says where.
+      - **Done when:** three stoppages runs have no gap over 100 ms between presents.
+- [ ] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
+      split-screen dump saving that patch 0020 gave up. 0009's `dump_sample0_only` skipped the
+      stores of samples 1-3 (dumps 150 to 92 ms a second in the split screen); something later
+      reads those samples where the 4x shadow maps (tiles 0-1920) and the 2x scene depth (tiles
+      736-1456) share EDRAM, which drew the lines. 0020 stores sample 0 into every sample: right,
+      but as costly as the setting off.
+      - Next: find the reader. Candidates: a transfer or host depth store that reads the EDRAM
+        buffer, a resolve or clear whose dump doesn't cover what it reads, the copy's sample
+        select at 2x. A temporary build that fills the skipped samples with a marker value
+        (NaN for depth) and a RenderDoc capture of the goalie shot at 1x show which dispatch or
+        draw reads it. Then skip only stores nothing reads.
+      - **Done when:** the split screen's dumps are back near 92 ms a second at 120 fps 2x with
+        the goalie shot still clean at 1x, 2x and 3x, or the reader is shown to need them.
+- [x] Found 2026-12-12 (LOG, "Settings menu (M4) and a second performance sweep"), gone by
+      2026-12-17: on today's build the Play menu held 130 s at frame rate 60 and 120 with no
+      frame over 1.4x the median (`scripts/long-frames.py`, from 85 s; `captures/20261217-*-menu-hold-*`).
+      The menu now swaps at the set rate, not 30. Original report: one 66 ms
+      frame every 6-13 s in 30 fps menus, at the same times from boot in every run. The game's
+      swap returns a present late; the command processor runs late on something the menu
+      cycles. Not the GPU wait sleep, not the texture cache. Check it again on today's build
+      first: the command processor has changed a lot since (patches 0005-0019).
+      - **Done when:** the Play menu holds 30 fps for 2 minutes with no frame over 1.5x the
+        median, or the cause is shown to be the game's own.
+- [x] Parked 2026-12-08 (LOG, "The white frame at a stoppage"), settled 2026-12-17: the replay
+      wipe's flat white is 235, not 255, and that's the game's own look. A RenderDoc capture of
+      the wipe (`captures/20261217-105356-rdc-wipe`, `--nhllegacy.vp6_rdcapture`) shows the
+      movie's Y and alpha planes on the GPU hold exactly 16 + 219/255 x the decoded value (fit
+      against ffmpeg's frames, rms under 0.5), while the decoder's own frames match ffmpeg: the
+      game's code squeezes them into TV range when it copies the frame into its textures, and
+      the wipe's pixel shader (the game's constants) doesn't expand them back. See LOG,
+      2026-12-17.
+- [ ] Open since 2026-12-10 (LOG, "A crash: A on the loading screen"): whether the console
+      cancels the same loading-screen requests that `load_poll_fix` turns into a failure, or the
+      cancel is a recomp timing difference. The fix holds (8 of 8); this needs a Canary run of
+      the same presses, with the screen.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings

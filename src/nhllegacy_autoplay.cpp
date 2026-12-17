@@ -64,6 +64,7 @@
 REX_EXTERN(__imp__VdSwap);
 
 namespace nhllegacy {
+void ApplyPromptSetting();  // nhllegacy_prompts.cpp
 
 namespace {
 
@@ -697,6 +698,8 @@ class Route {
         if (auto done = (*found)->SetText(rex::SettingLayer::kTitle, w[2]); !done) {
           Log(std::format("warning: set {} {}: {}", w[1], w[2], done.error().GetDescription()));
         }
+        // As the F1 menu does: the prompts switch at once, rewriting the loaded textures.
+        if (w[1] == "nhllegacy.button_prompts") ApplyPromptSetting();
       }
     }
     return rex::Ok();

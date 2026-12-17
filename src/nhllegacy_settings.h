@@ -24,6 +24,11 @@ class Settings final : public rex::SettingOwner {
               "Test only: <text>=<path> plays <path> instead of the first movie whose path "
               "contains <text> (e.g. ealogo=fe/movies/ntsc/attract_eng.vp6), to check movies "
               "the offline game never plays (empty: off)");
+  REX_SETTING(std::string, vp6_rdcapture, "",
+              "Test only: <w>x<h>:<n>,<n>,... asks RenderDoc (when attached) for a capture of the "
+              "next frame when a movie of that size decodes one of those frame numbers, at most "
+              "6 a run, into the autoplay dir (e.g. 1024x512:20,24,44,47 for the alpha wipes' "
+              "white; empty: off)");
   REX_SETTING(std::string, vp6_environment, "",
               "Test only: replace every arena clip the pre-game asks for with "
               "rendering/movies/environment_<id>_<half|full>.vp6, given as <id>_<half|full> "

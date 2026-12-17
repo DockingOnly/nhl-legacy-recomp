@@ -47,6 +47,11 @@
 
 #include "nhllegacy_motion.h"
 #include "nhllegacy_settings.h"
+#include "thirdparty/renderdoc/renderdoc_app.h"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 
 namespace {
 
@@ -436,8 +441,55 @@ bool IntroLogoWants(u32 n, u32 width, u32 height);                  // nhllegacy
 bool IntroLogoApply(u32 n, const motion::MutableFrame& top_down);  // nhllegacy_bootart.cpp
 }  // namespace nhllegacy
 
+namespace {
+// --nhllegacy.vp6_rdcapture: a RenderDoc capture of the next frame at chosen movie frames.
+void MaybeRenderDocCapture(u32 n, u32 w, u32 h) {
+  static const auto wanted = [] {
+    struct Wanted {
+      u32 w = 0, h = 0;
+      std::vector<u32> frames;
+    } r;
+    const std::string v = nhllegacy::GetSettings().vp6_rdcapture.Get();
+    unsigned ww = 0, hh = 0;
+    int used = 0;
+    if (v.empty() || std::sscanf(v.c_str(), "%ux%u:%n", &ww, &hh, &used) != 2 || !used) return r;
+    r.w = ww;
+    r.h = hh;
+    for (const char* p = v.c_str() + used; *p;) {
+      char* end = nullptr;
+      const unsigned long f = std::strtoul(p, &end, 10);
+      if (end == p) break;
+      r.frames.push_back(static_cast<u32>(f));
+      p = *end == ',' ? end + 1 : end;
+    }
+    return r;
+  }();
+  static std::atomic<int> taken{0};
+  if (!wanted.w || w != wanted.w || h != wanted.h) return;
+  if (std::find(wanted.frames.begin(), wanted.frames.end(), n) == wanted.frames.end()) return;
+  if (taken.load() >= 6) return;
+  HMODULE module = GetModuleHandleA("renderdoc.dll");
+  auto get = module ? reinterpret_cast<pRENDERDOC_GetAPI>(GetProcAddress(module, "RENDERDOC_GetAPI"))
+                    : nullptr;
+  RENDERDOC_API_1_0_0* api = nullptr;
+  if (!get || !get(eRENDERDOC_API_Version_1_0_0, reinterpret_cast<void**>(&api)) || !api) {
+    REXLOG_INFO("nhllegacy: vp6_rdcapture: movie frame {} of {}x{}, RenderDoc isn't attached", n, w, h);
+    return;
+  }
+  const int k = ++taken;
+  std::string dir = nhllegacy::GetSettings().autoplay_dir.Get();
+  if (dir.empty()) dir = ".";
+  const std::string path = (std::filesystem::path(dir) / std::format("wipe{}_f{}", k, n)).string();
+  api->SetLogFilePathTemplate(path.c_str());
+  api->TriggerCapture();
+  REXLOG_INFO("nhllegacy: vp6_rdcapture: movie frame {} of {}x{}, capturing the next frame to {}_*.rdc",
+              n, w, h, path);
+}
+}  // namespace
+
 // Player A's frame-ready call: r3 = frame number, r4 = frame, r5 = width, r6 = height, r9 = player.
 REX_HOOK_RAW(sub_8278AE90) {
+  MaybeRenderDocCapture(ctx.r3.u32, ctx.r5.u32, ctx.r6.u32);
   if (!DumpDir().empty()) {
     g_player_a.Frame(base, ctx.r3.u32, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32);
   }

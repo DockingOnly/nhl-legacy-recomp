@@ -27,6 +27,7 @@
 #include <d3d12.h>
 #include <dxgi1_4.h>
 #include <tlhelp32.h>
+#include <dbghelp.h>
 
 #include <algorithm>
 #include <atomic>
@@ -47,6 +48,7 @@
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "dbghelp.lib")
 
 namespace nhllegacy {
 
@@ -78,6 +80,10 @@ std::atomic<u32> g_vblanks{0};
 std::atomic<int64_t> g_ring_wait{0};  // QPC ticks the render thread spent waiting for ring space
 std::atomic<u32> g_ring_waits{0};
 std::atomic<bool> g_input_seen{false};  // a pad read since the last swap
+// For the present stall watcher: the last real present, the thread that made it, game swaps.
+std::atomic<int64_t> g_last_present{0};
+std::atomic<DWORD> g_present_thread{0};
+std::atomic<u32> g_swap_count{0};
 
 int64_t Now() {
   LARGE_INTEGER t;
@@ -138,7 +144,10 @@ void AfterPresent(IDXGISwapChain* self, UINT sync, UINT flags, int64_t t0) {
   if (g_on) {
     UINT count = 0;
     self->GetLastPresentCount(&count);
-    Push({t0, Ev::kPresent, sync, flags, Now() - t0, count});
+    const int64_t done = Now();
+    Push({t0, Ev::kPresent, sync, flags, done - t0, count});
+    g_present_thread.store(GetCurrentThreadId(), std::memory_order_relaxed);
+    g_last_present.store(done, std::memory_order_release);
   }
   if (g_on && g_described.exchange(self) != self) {
     DXGI_SWAP_CHAIN_DESC d = {};
@@ -349,6 +358,301 @@ std::condition_variable g_wake;
 bool g_stop = false;
 FILE* g_csv = nullptr;
 int64_t g_start = 0;
+
+// --- Present stalls -----------------------------------------------------------------------------
+// Runs of 0.3-2 s with no present while the game kept swapping (M4, 2026-12-15: about one a run
+// in the frame CSVs). The thread that presents is busy elsewhere then, so when presents stop for
+// kStallMs while swaps go on, this samples that thread's stack and logs it, named from the PDBs.
+
+constexpr double kStallMs = 150.0;
+std::thread g_stall_thread;
+std::atomic<bool> g_stall_stop{false};
+HANDLE g_sym_process = nullptr;
+
+// The thread's return addresses, innermost first. While the thread is suspended nothing here
+// allocates or locks (it may hold the heap or loader lock): x64 unwind data only.
+size_t SampleStack(DWORD tid, DWORD64* pcs, size_t max) {
+  HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                        FALSE, tid);
+  if (!h) return 0;
+  size_t n = 0;
+  if (SuspendThread(h) != static_cast<DWORD>(-1)) {
+    CONTEXT ctx = {};
+    ctx.ContextFlags = CONTEXT_FULL;
+    if (GetThreadContext(h, &ctx)) {
+      while (n < max && ctx.Rip) {
+        pcs[n++] = ctx.Rip;
+        DWORD64 base = 0;
+        PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(ctx.Rip, &base, nullptr);
+        if (!fn) {  // a leaf function: the return address is on top of the stack
+          if (!ctx.Rsp) break;
+          ctx.Rip = *reinterpret_cast<DWORD64*>(ctx.Rsp);
+          ctx.Rsp += 8;
+        } else {
+          void* handler_data = nullptr;
+          DWORD64 frame = 0;
+          RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, fn, &ctx, &handler_data, &frame,
+                           nullptr);
+        }
+      }
+    }
+    ResumeThread(h);
+  }
+  CloseHandle(h);
+  return n;
+}
+
+std::string SymbolText(DWORD64 pc) {
+  if (!g_sym_process) {
+    // A handle of our own, so the SDK's or a crash handler's dbghelp session isn't disturbed.
+    DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(),
+                    &g_sym_process, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+    SymInitialize(g_sym_process, nullptr, TRUE);
+  }
+  IMAGEHLP_MODULE64 module = {};
+  module.SizeOfStruct = sizeof(module);
+  std::string mod = SymGetModuleInfo64(g_sym_process, pc, &module) ? module.ModuleName : "?";
+  alignas(SYMBOL_INFO) char buffer[sizeof(SYMBOL_INFO) + 256] = {};
+  auto* symbol = reinterpret_cast<SYMBOL_INFO*>(buffer);
+  symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+  symbol->MaxNameLen = 255;
+  DWORD64 displacement = 0;
+  if (SymFromAddr(g_sym_process, pc, &displacement, symbol)) {
+    return std::format("{}!{}+{:X}", mod, symbol->Name, displacement);
+  }
+  return std::format("{}+{:X}", mod, pc - module.BaseOfImage);
+}
+
+// The thread that owns the game's visible window: the UI thread, which the SDK's present loop
+// waits for when it draws the overlays (UISystem::DrawOverlays runs ImGui there).
+DWORD WindowThread() {
+  struct Find {
+    DWORD pid;
+    DWORD tid = 0;
+  } find{GetCurrentProcessId()};
+  EnumWindows(
+      [](HWND hwnd, LPARAM param) -> BOOL {
+        auto* f = reinterpret_cast<Find*>(param);
+        DWORD pid = 0;
+        const DWORD tid = GetWindowThreadProcessId(hwnd, &pid);
+        if (pid != f->pid || !IsWindowVisible(hwnd)) return TRUE;
+        f->tid = tid;
+        return FALSE;
+      },
+      reinterpret_cast<LPARAM>(&find));
+  return find.tid;
+}
+
+std::string StackText(DWORD tid) {
+  DWORD64 pcs[64];
+  const size_t n = SampleStack(tid, pcs, 64);
+  std::string text;
+  for (size_t i = 0; i < n && i < 40; ++i) text += (i ? " < " : "") + SymbolText(pcs[i]);
+  return text;
+}
+
+// Every other thread of the process that is inside a window manager or GDI call (innermost frame
+// in win32u or gdi32): the UI thread was seen waiting in NtUserMessageCall during a stall, so
+// this shows who it waits for, when that's in the process.
+void LogWin32kThreads(DWORD skip_a, DWORD skip_b) {
+  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  if (snap == INVALID_HANDLE_VALUE) return;
+  const DWORD pid = GetCurrentProcessId(), self = GetCurrentThreadId();
+  std::vector<DWORD> tids;
+  THREADENTRY32 te = {sizeof(te)};
+  for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+    if (te.th32OwnerProcessID == pid && te.th32ThreadID != self && te.th32ThreadID != skip_a &&
+        te.th32ThreadID != skip_b) {
+      tids.push_back(te.th32ThreadID);
+    }
+  }
+  CloseHandle(snap);
+  u32 seen = 0;
+  for (DWORD tid : tids) {
+    DWORD64 pcs[64];
+    const size_t n = SampleStack(tid, pcs, 64);
+    if (!n) continue;
+    const std::string top = SymbolText(pcs[0]);
+    if (top.rfind("win32u", 0) != 0 && top.rfind("gdi32", 0) != 0) continue;
+    ++seen;
+    std::string name;
+    if (HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid)) {
+      name = ThreadName(h);
+      CloseHandle(h);
+    }
+    std::string text;
+    for (size_t i = 0; i < n && i < 24; ++i) text += (i ? " < " : "") + SymbolText(pcs[i]);
+    REXLOG_INFO("nhllegacy: frames: present stall; thread {} ({}) in win32k: {}", tid,
+                name.empty() ? "?" : name, text);
+  }
+  REXLOG_INFO("nhllegacy: frames: present stall; {} of {} other threads in win32k", seen,
+              tids.size());
+}
+
+// The messages the UI thread is inside, sent to its windows (by SendMessage, from this thread or
+// another; posted messages don't pass these hooks): a WH_CALLWNDPROC / WH_CALLWNDPROCRET pair on
+// that thread, so a stall says what the window was handling while the UI thread blocked.
+struct SentMessage {
+  std::atomic<u32> message{0};
+  std::atomic<bool> other_thread{false};
+  std::atomic<int64_t> since{0};
+};
+constexpr int kSentDepth = 8;
+SentMessage g_sent[kSentDepth];
+std::atomic<int> g_sent_depth{0};
+HHOOK g_call_hook = nullptr;
+HHOOK g_ret_hook = nullptr;
+
+LRESULT CALLBACK CallWndHook(int code, WPARAM wparam, LPARAM lparam) {
+  if (code == HC_ACTION) {
+    const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lparam);
+    const int depth = g_sent_depth.load(std::memory_order_relaxed);
+    if (depth < kSentDepth) {
+      g_sent[depth].message.store(cwp->message, std::memory_order_relaxed);
+      g_sent[depth].other_thread.store(wparam == 0, std::memory_order_relaxed);
+      g_sent[depth].since.store(Now(), std::memory_order_relaxed);
+    }
+    g_sent_depth.store(depth + 1, std::memory_order_release);
+  }
+  return CallNextHookEx(nullptr, code, wparam, lparam);
+}
+
+LRESULT CALLBACK CallWndRetHook(int code, WPARAM wparam, LPARAM lparam) {
+  if (code == HC_ACTION) {
+    const int depth = g_sent_depth.load(std::memory_order_relaxed);
+    if (depth > 0) g_sent_depth.store(depth - 1, std::memory_order_release);
+  }
+  return CallNextHookEx(nullptr, code, wparam, lparam);
+}
+
+std::string MessageName(u32 message) {
+  switch (message) {
+    case 0x0006: return "WM_ACTIVATE";
+    case 0x0007: return "WM_SETFOCUS";
+    case 0x0008: return "WM_KILLFOCUS";
+    case 0x000C: return "WM_SETTEXT";
+    case 0x0018: return "WM_SHOWWINDOW";
+    case 0x001A: return "WM_SETTINGCHANGE";
+    case 0x001C: return "WM_ACTIVATEAPP";
+    case 0x0046: return "WM_WINDOWPOSCHANGING";
+    case 0x0047: return "WM_WINDOWPOSCHANGED";
+    case 0x007E: return "WM_DISPLAYCHANGE";
+    case 0x007F: return "WM_GETICON";
+    case 0x0080: return "WM_SETICON";
+    case 0x0083: return "WM_NCCALCSIZE";
+    case 0x0085: return "WM_NCPAINT";
+    case 0x0086: return "WM_NCACTIVATE";
+    case 0x0281: return "WM_IME_SETCONTEXT";
+    case 0x0282: return "WM_IME_NOTIFY";
+    case 0x02E0: return "WM_DPICHANGED";
+    case 0x031A: return "WM_THEMECHANGED";
+    case 0x031E: return "WM_DWMCOMPOSITIONCHANGED";
+    case 0x031F: return "WM_DWMNCRENDERINGCHANGED";
+    case 0x0320: return "WM_DWMCOLORIZATIONCOLORCHANGED";
+    default: return std::format("0x{:04X}", message);
+  }
+}
+
+// "WM_NCACTIVATE from another thread 420 ms < ..." (innermost first), or empty.
+std::string SentMessagesText() {
+  const int depth = std::min(g_sent_depth.load(std::memory_order_acquire), kSentDepth);
+  const int64_t now = Now();
+  std::string text;
+  for (int i = depth - 1; i >= 0; --i) {
+    text += std::format("{}{} from {} thread {:.0f} ms", text.empty() ? "" : " < ",
+                        MessageName(g_sent[i].message.load(std::memory_order_relaxed)),
+                        g_sent[i].other_thread.load(std::memory_order_relaxed) ? "another" : "its own",
+                        Ms(now - g_sent[i].since.load(std::memory_order_relaxed)));
+  }
+  return text;
+}
+
+void StallWatch() {
+  bool stalled = false;
+  DWORD ui_thread = 0;
+  std::string last_ui;
+  int64_t stall_from = 0;
+  u32 swaps_at = 0, samples = 0;
+  uint64_t last_hash = 0;
+  int64_t next_sample = 0;
+  while (!g_stall_stop.load(std::memory_order_relaxed)) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    if (!ui_thread) {
+      ui_thread = WindowThread();
+      if (ui_thread) {
+        // hMod null: the procedures are in this module and the thread is this process's.
+        g_call_hook = SetWindowsHookExW(WH_CALLWNDPROC, CallWndHook, nullptr, ui_thread);
+        g_ret_hook = SetWindowsHookExW(WH_CALLWNDPROCRET, CallWndRetHook, nullptr, ui_thread);
+        if (!g_call_hook || !g_ret_hook) {
+          REXLOG_INFO("nhllegacy: frames: no message hooks on the UI thread ({})", GetLastError());
+        }
+      }
+    }
+    const int64_t last = g_last_present.load(std::memory_order_acquire);
+    const DWORD tid = g_present_thread.load(std::memory_order_relaxed);
+    if (!last || !tid) continue;
+    const int64_t now = Now();
+    if (stalled) {
+      if (last > stall_from) {
+        REXLOG_INFO("nhllegacy: frames: present stall over: {:.0f} ms with no present, {} game "
+                    "swaps meanwhile, {} stack samples",
+                    Ms(last - stall_from), g_swap_count.load() - swaps_at, samples);
+        stalled = false;
+        continue;
+      }
+    } else {
+      if (Ms(now - last) < kStallMs) {
+        swaps_at = g_swap_count.load(std::memory_order_relaxed);
+        continue;
+      }
+      // Only while the game goes on swapping: in a load the game itself stops.
+      if (g_swap_count.load(std::memory_order_relaxed) - swaps_at < 3) continue;
+      stalled = true;
+      stall_from = last;
+      samples = 0;
+      last_hash = 0;
+      next_sample = now;
+    }
+    if (now < next_sample || samples >= 12) continue;
+    next_sample = now + g_qpf / 10;  // every 100 ms
+    DWORD64 pcs[64];
+    const size_t n = SampleStack(tid, pcs, 64);
+    uint64_t hash = 1469598103934665603ull;
+    for (size_t i = 0; i < n; ++i) hash = (hash ^ pcs[i]) * 1099511628211ull;
+    ++samples;
+    if (hash == last_hash) continue;  // the same stack as the last sample: not logged again
+    last_hash = hash;
+    std::string name;
+    if (HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid)) {
+      name = ThreadName(h);
+      CloseHandle(h);
+    }
+    std::string text;
+    for (size_t i = 0; i < n && i < 32; ++i) text += (i ? " < " : "") + SymbolText(pcs[i]);
+    REXLOG_INFO("nhllegacy: frames: present stall {:.0f} ms, {} swaps; presenting thread {} ({}): "
+                "{}",
+                Ms(now - stall_from), g_swap_count.load() - swaps_at, tid,
+                name.empty() ? "?" : name, text);
+    if (ui_thread && ui_thread != tid) {
+      std::string ui = StackText(ui_thread);
+      if (ui != last_ui) {
+        REXLOG_INFO("nhllegacy: frames: present stall {:.0f} ms; UI thread {}: {}",
+                    Ms(now - stall_from), ui_thread, ui);
+        last_ui = std::move(ui);
+      }
+    }
+    if (ui_thread) {
+      const std::string sent = SentMessagesText();
+      REXLOG_INFO("nhllegacy: frames: present stall {:.0f} ms; UI thread inside {}",
+                  Ms(now - stall_from), sent.empty() ? "no sent message" : sent);
+    }
+    if (samples == 1) LogWin32kThreads(tid, ui_thread);
+  }
+  if (g_call_hook) UnhookWindowsHookEx(g_call_hook);
+  if (g_ret_hook) UnhookWindowsHookEx(g_ret_hook);
+  g_call_hook = g_ret_hook = nullptr;
+}
 
 // Input to screen. The report thread follows each game frame from its swap to its present; the
 // state carries over from one report to the next.
@@ -637,6 +941,7 @@ double ShareOfFramesOnOneRefresh() {
 void FrameTimeOnSwap() {
   if (!g_on) return;
   g_input_seen.store(false, std::memory_order_relaxed);
+  g_swap_count.fetch_add(1, std::memory_order_relaxed);
   Push({Now(), Ev::kSwap, g_vblanks.load(), 0, 0});
 }
 
@@ -708,6 +1013,8 @@ void StartFrameTime() {
   g_stop = false;
   g_on = true;
   g_thread = std::thread(Run, 5u);
+  g_stall_stop = false;
+  g_stall_thread = std::thread(StallWatch);
 }
 
 void StopFrameTime() {
@@ -719,6 +1026,8 @@ void StopFrameTime() {
   }
   g_wake.notify_all();
   g_thread.join();
+  g_stall_stop = true;
+  if (g_stall_thread.joinable()) g_stall_thread.join();
   g_on = false;
   if (g_csv) {
     std::fclose(g_csv);

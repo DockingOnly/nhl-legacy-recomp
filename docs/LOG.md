@@ -2578,3 +2578,86 @@ type). Before anything is pressed, the first pad connected decides. Keys count o
 - Live switch on the fixed build (`-101418-prompts-live-fix`): switches rewrote 1, then 3
   textures, 0 skipped. The user's DualSense was still connected and set PlayStation again within
   20 ms of each simulated Xbox press, so the scripted Switch step didn't show.
+
+## 2026-12-17: the lined shadows in cutscenes were ours, SDK patch 0020
+
+The M4 item from 12-15: thin dark lines across the goalie in the team intro's spotlight shot, at
+render scales 1x and 3x, not 2x. Route: `cinematic.txt` cut after burst c04 (the goalie shot);
+the runs line up by the spotlight flash (the first frame whose crop is brighter than 130 on
+average), and a score counts thin dark vertical dips in the goalie's crop 8, 10 and 12 frames after
+it (clean about 17.7k at 1x, lined about 20k).
+
+**Bisect at 1x** (`captures/20261217-*-goalie-1x-*`). Lines with `half_pixel_offset=false` too,
+so the half-pixel theory was wrong. Clean on the ROV path, and clean with the five EDRAM settings
+of 0006 and 0009 all off. One off at a time: still lined with each one off except
+`dump_sample0_only` (17.8k). A RenderDoc capture at 1x: the 768x768 4x D24S8 shadow maps
+(3 a frame, each resolved with a depth clear, one dump of a single 4x target each). The copy
+reads only sample 0, and the dump shader's math is right.
+
+**What reads the stale samples.** Writing sample 0 into every sample slot (every thread loading
+sample 0 of its own pixel) was clean. Sample-0 dumps of only the 4x targets, or of only the 2x
+ones, were each clean too; only both together drew the lines. The 4x shadow maps (tiles
+0-1920, 20-tile pitch) and the 2x scene depth (tiles 736-1456) share EDRAM, so something later
+reads samples that one target's sample-0 dump left stale from the other. Which reader wasn't
+pinned down: every resolve in a traced frame had its dump first.
+
+**Fix, SDK patch 0020.** The sample-0 dump still loads only sample 0 (a quarter of the threads
+for 4x), but stores it into all the pixel's samples. Also, a target with more samples than the
+resolve is now dumped whole: a 1x resolve over a 4x target reads its samples as pixels (17
+such dumps in a traced frame, 8x23-tile 4x targets beside 1x ones). The goalie shot is clean at
+1x (17.8k), 2x and 3x (19.0k to 18.3k) (`captures/20261217-goalie-compare/fixed.png`,
+`fixed-3x.png`).
+
+**Cost.** Dumps 58 ms a second in the goalie cutscene at 2x 120 fps both with the fix and with
+the setting off (`*-goalie-2x-gpu-fix`, `-off`). The stoppages route at 120 fps 2x
+(`*-stoppages-s0fix`, `-s0off`): heavy seconds about 50% busy, dumps 60 and 58 ms a second,
+frame median 4.1 ms both, none over 8.33 ms; no fight in either run, so no split screen. 0009's
+saving was in the stores it skipped, and that's what drew the lines, so it is gone: the split
+screen's dumps go back toward the 150 ms a second they took before 0009.
+
+## 2026-12-17: present stalls don't come on an idle PC; the 66 ms menu hitch is gone
+
+**Present stalls.** The 12-16 watcher samples (`captures/20261216-00*-stall1..3`) were all one
+stall per boot, 400-470 ms, about 5 s in, while the boot splash was up. The splash is the game's
+only overlay dialog, and only while one is open does the SDK's present loop wait for the UI
+thread (`UISystem::DrawOverlays` > `RunSynchronous`). The UI thread was in SDL's
+`WIN_PumpEvents` > `PeekMessage`, handling a message sent to its window: DefWindowProc >
+uxtheme > `SendMessageW`, nested once, blocked in `NtUserMessageCall`. Only the UI thread owns
+windows in the process (listed with `EnumThreadWindows`), so it waits for another process.
+Today, with the PC idle, there was no stall in 7 runs: 3 boots, the 12-15 cuts route (stalls of
+0.3-2 s at 58-235 s then) warm and with an empty shader cache, and 2 stoppages runs. The
+watcher now also hooks the UI thread's sent messages (`WH_CALLWNDPROC` and `WH_CALLWNDPROCRET`)
+and logs which ones it is inside during a stall; the next stall on the user's own desktop says
+which message.
+
+**The 66 ms menu hitch** (12-12: one 66 ms frame every 6-13 s on the 30 fps Play menu). On
+today's build the Play menu held for 130 s at frame rate 60 and at 120 with no frame over 1.4x
+the median (`captures/20261217-*-menu-hold-60`, `-120`, `scripts/long-frames.py` from 85 s).
+The menu now swaps at the set rate. Closed.
+
+## 2026-12-17: the replay wipe's 235 white is the game's own
+
+Parked since 12-08: the alpha wipes (`transition_replayout`, `transition_eas`, `replaywipe`)
+show the movie's 255 white as 235, as if squeezed into TV range, while the 1280x720 transition
+shows full range.
+
+**Catching the wipe.** The wipes play at stoppages, at a different time in each run. A new
+test setting, `--nhllegacy.vp6_rdcapture=<w>x<h>:<frames>`, asks RenderDoc (when attached) for
+a capture of the next frame when a movie of that size decodes one of those frame numbers, at
+most 6 a run, into the autoplay dir. The stoppages route under `renderdoc-cli capture` with
+`1024x512:20,24,44,47` caught `transition_replayout` mid-sweep
+(`captures/20261217-105356-rdc-wipe/wipe5_f20_frame16245.rdc`, event 9233: a full-screen quad,
+one crowd pixel goes from 204 to 236 there). Some 1024x512 movies are arena clips, so not every
+capture has a wipe.
+
+**Where the range goes.** The draw's pixel shader is the game's YUV-to-RGB: four 8-bit planes
+(Y, U, V, alpha) and three float constants. RenderDoc's debugger loops on the translated
+shader's switch inside a loop, and a replacement shader didn't take, so the planes themselves
+were checked: the 4 sets of 1024x512 / 512x256 R8 textures in the capture, exported and fitted
+against ffmpeg's decode of the movie (flipped vertically). Y and alpha are both exactly
+16 + 219/255 x the decoded value (0 -> 16, 255 -> 235, rms 0.2-0.4 levels). The decoder's
+frames match ffmpeg at the frame-ready call (12-10), and the SDK uploads 8-bit textures as a
+plain copy of guest memory, so the game's own code squeezes the frame when it copies it into its
+textures, and the wipe shader's constants pass Y through (white comes out 236). Whether its
+alpha constant expands the squeezed alpha back wasn't read. Closed as the game's look; a real
+console wasn't compared.
