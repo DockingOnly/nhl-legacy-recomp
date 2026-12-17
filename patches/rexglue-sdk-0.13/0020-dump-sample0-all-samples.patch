@@ -1,0 +1,119 @@
+diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
+index 7ed1364..cfe8d6d 100644
+--- a/src/gpu/xenos/d3d12/render_target_cache.cpp
++++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
+@@ -1151,7 +1151,7 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
+           u32 dump_pitch;
+           resolve_info.GetCopyEDRAMTileSpan(dump_base, dump_row_length_used, dump_rows, dump_pitch);
+           if (!DumpRenderTargets(dump_base, dump_row_length_used, dump_rows, dump_pitch,
+-                                 IsResolveSample0Only(resolve_info))) {
++                                 GetResolveSample0OnlyUpTo(resolve_info))) {
+             REXGPU_FAIL(false,
+                         "D3D12RenderTargetCache: Failed to dump host render targets for resolve");
+           }
+@@ -4741,10 +4741,14 @@ ID3D12PipelineState* D3D12RenderTargetCache::GetOrCreateDumpPipeline(DumpPipelin
+ 
+   dxbc::Src thread_id_src = dxbc::Src::VThreadID(0b01000100);
+   if (key.sample0_only && key.msaa_samples >= xenos::MSAASamples::k2X) {
+-    // Only sample 0 (even X for 4x, even Y for 2x and 4x) is written. Instead of every thread
+-    // loading and every fourth one storing, threads in the first half of the group's rows (and,
+-    // for 4x, the first half of its columns) take sample 0 of the pixels of the whole 40x16
+-    // sample group, and the rest return: whole waves in the lower half end at once.
++    // Only sample 0 is loaded. Instead of every thread loading its own sample, threads in the
++    // first half of the group's rows (and, for 4x, the first half of its columns) take sample 0
++    // (even X for 4x, even Y for 2x and 4x) of the pixels of the whole 40x16 sample group, and
++    // the rest return: whole waves in the lower half end at once. Each worker stores its value
++    // into every sample of its pixel, not only sample 0: other EDRAM readers (such as a later
++    // resolve of a range overlapping another render target's) may read the other samples, and
++    // leaving them stale drew thin dark lines across the shadowed players in NHL Legacy's 1x
++    // cutscenes.
+     bool msaa_4x = key.msaa_samples >= xenos::MSAASamples::k4X;
+     // r0.xy = thread XY within the group.
+     a.OpUDiv(dxbc::Dest::Null(), dxbc::Dest::R(0, 0b0011), dxbc::Src::VThreadID(0b01000100),
+@@ -4952,6 +4956,22 @@ ID3D12PipelineState* D3D12RenderTargetCache::GetOrCreateDumpPipeline(DumpPipelin
+ 
+   a.OpStoreUAVTyped(dxbc::Dest::U(0, 0), dxbc::Src::R(0, dxbc::Src::kZZZZ), 1,
+                     dxbc::Src::R(1, format_is_64bpp ? 0b0100 : dxbc::Src::kXXXX));
++  if (key.sample0_only && key.msaa_samples >= xenos::MSAASamples::k2X) {
++    // Sample 0 is at even X and Y, so the other samples of the pixel are in the same 40-sample
++    // half (the depth half swap moves both columns together) and the same tile: one sample to
++    // the right for 4x, and one row down. r0.x is free after the conversion.
++    bool msaa_4x = key.msaa_samples >= xenos::MSAASamples::k4X;
++    u32 sample0_store_offsets[] = {1, tile_width, tile_width + 1};
++    for (u32 sample0_store_offset : sample0_store_offsets) {
++      if (!msaa_4x && sample0_store_offset != tile_width) {
++        continue;
++      }
++      a.OpIAdd(dxbc::Dest::R(0, 0b0001), dxbc::Src::R(0, dxbc::Src::kZZZZ),
++               dxbc::Src::LU(sample0_store_offset));
++      a.OpStoreUAVTyped(dxbc::Dest::U(0, 0), dxbc::Src::R(0, dxbc::Src::kXXXX), 1,
++                        dxbc::Src::R(1, format_is_64bpp ? 0b0100 : dxbc::Src::kXXXX));
++    }
++  }
+ 
+   a.OpRet();
+ 
+@@ -5075,18 +5095,22 @@ bool D3D12RenderTargetCache::TryResolveCopyDirectly(const draw_state::ResolveReq
+   }
+ 
+   return DumpRenderTargets(dump_base, dump_row_length_used, dump_rows, dump_pitch,
+-                           IsResolveSample0Only(resolve_info));
++                           GetResolveSample0OnlyUpTo(resolve_info));
+ }
+ 
+-bool D3D12RenderTargetCache::IsResolveSample0Only(
++xenos::MSAASamples D3D12RenderTargetCache::GetResolveSample0OnlyUpTo(
+     const draw_state::ResolveRequest& resolve_info) const {
+-  return command_processor_.GetXenosSettings().dump_sample0_only.Get() &&
+-         resolve_info.copy_dest_coordinate_info.copy_sample_select == xenos::CopySampleSelect::k0;
++  if (!command_processor_.GetXenosSettings().dump_sample0_only.Get() ||
++      resolve_info.copy_dest_coordinate_info.copy_sample_select != xenos::CopySampleSelect::k0) {
++    return xenos::MSAASamples::k1X;
++  }
++  return resolve_info.IsCopyingDepth() ? resolve_info.depth_edram_info.msaa_samples
++                                       : resolve_info.color_edram_info.msaa_samples;
+ }
+ 
+ bool D3D12RenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_length_used,
+                                                u32 dump_rows, u32 dump_pitch,
+-                                               bool sample0_only) {
++                                               xenos::MSAASamples sample0_only_up_to) {
+   REX_ASSERT(GetPath() == Path::kHostRenderTargets);
+ 
+   GetResolveCopyRectanglesToDump(dump_base, dump_row_length_used, dump_rows, dump_pitch,
+@@ -5143,7 +5167,10 @@ bool D3D12RenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_lengt
+     DumpPipelineKey pipeline_key;
+     pipeline_key.msaa_samples = rt_key.msaa_samples;
+     pipeline_key.resource_format = rt_key.resource_format;
+-    pipeline_key.sample0_only = sample0_only && rt_key.msaa_samples != xenos::MSAASamples::k1X;
++    // A target with more samples than the resolve has its samples read as separate pixels, so it
++    // is dumped whole.
++    pipeline_key.sample0_only = rt_key.msaa_samples != xenos::MSAASamples::k1X &&
++                                rt_key.msaa_samples <= sample0_only_up_to;
+     pipeline_key.is_depth = rt_key.is_depth;
+     if (pipeline_key.sample0_only) {
+       ++gpu_work.dump_sample0_rectangles;
+diff --git a/src/gpu/xenos/d3d12/render_target_cache.h b/src/gpu/xenos/d3d12/render_target_cache.h
+index 66a43b6..596d37d 100644
+--- a/src/gpu/xenos/d3d12/render_target_cache.h
++++ b/src/gpu/xenos/d3d12/render_target_cache.h
+@@ -650,12 +650,15 @@ class D3D12RenderTargetCache final : public RenderTargetCache {
+    * ResolveRequest::GetCopyEDRAMTileSpan to edram_buffer_. The dump_* arguments are in tiles.
+    *
+    * @param dump_base The first tile.
+-   * @param sample0_only Write only sample 0 of MSAA render targets (the resolve reads no other).
++   * @param sample0_only_up_to Load only sample 0 of render targets with 2x up to this MSAA, and
++   *        store it into all their samples (k1X: none).
+    */
+   bool DumpRenderTargets(u32 dump_base, u32 dump_row_length_used, u32 dump_rows, u32 dump_pitch,
+-                         bool sample0_only = false);
+-  /** Whether a resolve reads only sample 0, so its dump can skip the other samples. */
+-  bool IsResolveSample0Only(const draw_state::ResolveRequest& resolve_info) const;
++                         xenos::MSAASamples sample0_only_up_to = xenos::MSAASamples::k1X);
++  // The highest MSAA of the render targets a resolve may dump only sample 0 of (it reads only that
++  // sample, and a target with more samples than the resolve would have them read as pixels), k1X
++  // when none.
++  xenos::MSAASamples GetResolveSample0OnlyUpTo(const draw_state::ResolveRequest& resolve_info) const;
+ 
+   bool use_stencil_reference_output_ = false;
+ 
