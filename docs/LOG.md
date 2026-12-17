@@ -2699,3 +2699,28 @@ log; `captures/20261217-131323-ab-before`, `-130600-ab-after`):
 
 The late cut frames don't move (they swing from run to run); they aren't binding. What's left
 in `UpdateBindings` (up to 120 ms a second in the busiest scene) is spread over the steps.
+
+## 2026-12-17: what the late frames at camera cuts are, after 0021
+
+With crowd-shot binding fixed, the stoppages route (2x, 120 fps, warm cache) still has a late
+frame at 5-7 of about 40 cuts. Three temporary logs, all removed again:
+
+- **The swap thread's CPU time per frame** (`QueryThreadCycleTime` at each `VdSwap`): 1.2 ms in
+  a normal 8.3 ms frame, 2-4 ms in a late one. The thread that swaps mostly waits.
+- **Every thread's CPU time per frame** (`captures/20261217-*-thrcpu`; its own thread list
+  refresh every 240 frames made a late frame every 2 s, ignored). At the late cuts either the
+  command processor (2 ms a normal frame) takes 5-9 ms, and 36 ms at the first stoppage cut, or
+  one game thread (XThread2CC0, F8000058) runs 6-7 ms of guest code while the command processor
+  idles.
+- **The command processor's time by phase** (`rdtsc` at the `GpuTimeMark` tags, plus idle waits
+  and submission; `-cpdbg`, `-pagedbg`): in the whole route after boot only 3 frames kept it busy
+  12 ms or more: the match opening (48 ms: render targets 13, textures 12, readback 6, submit 5),
+  the first stoppage cut (50 ms: textures and the texture code's untagged time 34, submit 7),
+  and one 10 ms readback wait. With `gpu_time_log` off the "other" tag is mostly time after the
+  texture code restores its tag, so it's texture work too. Upload pages (2 MB, kept once made):
+  8 made at the opening and 20 at the first stoppage cut, 0.3-0.5 ms each, 4 and 7 ms in all.
+  Making them at boot would cost about 60 MB and leave 40+ ms in those frames, so it wasn't done.
+
+So the late cut frames are: first sight once a match (40-50 ms), an occasional readback wait,
+and the game's own work at a cut (13-16 ms frames, over the 12.5 ms "late" line). The roadmap
+item stays open; what's left worth doing is first sight.

@@ -500,6 +500,21 @@ latency, the performance overlay, and VRR checked on real displays.
           70 of 72 -> 72 of 72 (the slowest 107.4 and 111.7 fps -> 116.0); the command
           processor thread's busiest periods 74-81% of a core -> 52%. Cuts with a late frame 5 of
           44 -> 7 of 45 (noise; the late cut frames aren't binding).
+      - **What the late cut frames are (2026-12-17, after 0021;** temporary per-frame logs, all
+        removed: each thread's CPU time per frame, and the command processor's time by phase).
+        The thread that swaps uses about 1.2 ms of CPU a frame and waits the rest, so a late
+        frame is another thread being late. Three kinds, over a route with 38 cuts, 5 late:
+        - **First sight, once a match:** the opening (48 ms of command processor work) and the
+          first stoppage cut (50 ms): render targets, texture loads, command submission, and
+          new 2 MB upload pages (8 and 20 of them, 4 and 7 ms). Making pages ahead would cost
+          about 60 MB and leave 40+ ms, so it wasn't done.
+        - **A resolve readback wait,** 4-10 ms in a cut frame (async fences, 0013, already
+          cover most).
+        - **The game's own threads** at a cut, 6-7 ms of guest code on one thread
+          (XThread2CC0, F8000058) while the command processor idles: frames of 13-16 ms.
+        The command processor busy 12 ms or more: 3 frames in the whole route after boot.
+        At 1.5x the median (12.5 ms) the "done when" below can't be met while the game's own
+        cut work takes 13-16 ms; the open question is first sight.
       - **Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
         over the stoppages route, and a tester confirms on their PC.
 - [ ] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.
