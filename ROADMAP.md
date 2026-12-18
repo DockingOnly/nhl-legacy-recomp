@@ -414,7 +414,7 @@ latency, the performance overlay, and VRR checked on real displays.
       (`captures/20261215-211435-rate144-2x`): 70 of 72 five-second periods at 144 fps, 105 of
       50,828 game frames late, 3.7% of frames stayed up 2 refreshes. 240, an unlocked rate and
       a VRR cap were dropped by the user (2026-12-15).
-- [ ] Carried from M3 (found after it closed): small hitches when the on-ice camera switches
+- [x] Carried from M3 (found after it closed): small hitches when the on-ice camera switches
       to a new shot (reported 2026-12-15). It's M3's kind of work, listed here with the other
       M3 leftovers. The heavy-scenes item above may be the same thing: its remaining late frames
       (about 2% over 1.5x the median) aren't GPU time.
@@ -521,8 +521,28 @@ latency, the performance overlay, and VRR checked on real displays.
         The command processor busy 12 ms or more: 3 frames in the whole route after boot.
         At 1.5x the median (12.5 ms) the "done when" below can't be met while the game's own
         cut work takes 13-16 ms; the open question is first sight.
-      - **Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
-        over the stoppages route, and a tester confirms on their PC.
+      - ~~**Done when:** at 120 fps on the 4080, no frame at a cut takes more than 1.5x the median
+        over the stoppages route, and a tester confirms on their PC.~~ Can't be met: the game's
+        own work at a cut takes 13-16 ms.
+      - **New target (decided by the user 2026-12-17):** at 120 fps, no frame at a cut over
+        16.7 ms, so a cut holds the picture one extra refresh at most, never two; at 60, no late
+        frame at a cut. First sight (the match opening and its first stoppage) isn't counted: it
+        is its own item below. One confirming run at each rate, then close.
+        `python scripts/cut-frames.py <csv> 120 --limit 16.7` lists every frame over the line.
+      - **Met, closed 2026-12-17** (stoppages, 2x, warm cache, `captures/20261217-192232-cut-target-120`,
+        `-192940-cut-target-60`):
+        - 120 fps, 56 cuts: frames over 16.7 ms only at the opening (134-135 s, 23-54 ms) and
+          the first stoppage (180 and 185 s, 23-59 ms), and one of 19.1 ms where two cuts came
+          20 ms apart (288.1 s). Its presents missed one vblank only, so the picture held one
+          extra refresh. The two runs from earlier the same day (`-131323-ab-before`,
+          `-130600-ab-after`) had nothing over the line past first sight.
+        - 60 fps, 158 cuts: 2 with a late frame, both first sight (180 and 185 s).
+- [ ] Added 2026-12-17 (optional, from the cut item above): first sight, once a match. The
+      match opening (lineups to the opening faceoff) and its first stoppage each have one or two
+      frames of 40-60 ms: render targets, texture creation and upload, new upload pages (LOG,
+      2026-12-17, "what the late frames at camera cuts are"). Making upload pages ahead costs
+      about 60 MB and leaves 40+ ms, so it would take preparing that scene's textures and render
+      targets during the loading screen. Doesn't hold up 1.0.
 - [ ] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.
       Players get only the shader cache the test package ships, built from the mode routes, so
       a shader those routes never drew still compiles on first sight. The cut numbers above
@@ -718,7 +738,44 @@ latency, the performance overlay, and VRR checked on real displays.
         it is inside during a stall ("UI thread inside WM_... from another thread N ms").
       - Next: the user's normal desktop. Boot a few times and play with `frame_log` on, then
         read the message lines. If a stall comes without an overlay, the stack says where.
+      - **Decided 2026-12-17 (the user): both.** Fix the known cause now, and catch a stall
+        on the user's own desktop for the rest.
+      - **Fixed: SDK patch 0023.** While an overlay is up the present waited for the UI thread
+        to build the overlay frame, so a UI thread stuck in another program's message froze the
+        picture. The present now waits 3 ms, then draws the last overlay frame again and goes on
+        (the first frame an overlay is up still waits). Test: `--nhllegacy.ui_busy_test_ms=500`
+        (debug only) keeps the UI thread busy 3 s into the boot splash. Without 0023, 508 ms
+        with no present (`captures/20261217-193921-ui-busy-old`); with it, no stall, "the
+        overlays were drawn again for 29 frames" (`-193851-ui-busy-0023`, `-193956-ui-busy-0023b`).
+      - **One caught on the user's desktop (2026-12-17,** the 60 fps cut run,
+        `captures/20261217-192940-cut-target-60`, 184 s in, in a match): 763 ms with no present,
+        the present in `DrawOverlays` > `RunSynchronous`, the UI thread inside `WM_SYSCOMMAND`
+        (0x0112) sent from another thread for 419 ms, in uxtheme. The same cause, so 0023 covers
+        it. Which overlay was up mid-match isn't known.
+      - **Left: catch one on the user's desktop with 0023.** Play normally with
+        `--nhllegacy.frame_log=true` (any session, using the PC as usual). A `present stall`
+        line means something else stops presents; "the UI thread was busy" lines are 0023
+        doing its job.
       - **Done when:** three stoppages runs have no gap over 100 ms between presents.
+      - **The user's own 22-minute match with 0023 (2026-12-17, 2160p, 144, FXAA):** no present
+        stall at all.
+- [x] Found 2026-12-17 by the user (2160p, 144 fps, FXAA): the penalty-box split screen turned
+      choppy. Measured (`captures/20261217-201424-split-3x-144`, gpu_time_log): the split screen
+      takes about 14 ms of GPU time a frame at 3x (98% busy, 94 fps), stoppage close-ups 8-10 ms,
+      live play about 5 ms, against 6.9 ms at 144. At 2x the split screen took 5.9 ms. **Decided
+      (the user): say so in the menu.** Render resolution and Frame rate now say 2160p is for 60
+      and 120 or 144 wants 1440p or lower; README-TESTERS says the same. No code fallback.
+- [ ] Found 2026-12-17 by the user (2160p, 144 fps, FXAA, readback fast): when the score showed
+      at the end of the game, its digits were wrong or garbled for about a second.
+      - Suspects: `readback_resolve` fast handing the CPU a previous resolve (it once gave wrong
+        equipment colours), or a 3x-only readback path.
+      - First try (`captures/20261217-202138-endgame-3x-fast`, `scripts/routes/match-full-end.txt`):
+        the route stopped pressing A too early and sat on the first intermission's score screen;
+        its 1,200 shots (one every 0.5 s) all have clean digits. Not caught.
+      - Next: a route that keeps pressing through intermissions and takes the dense shots only
+        after the final horn, at 3x/144 with readback fast; if it shows, again with full.
+      - **Done when:** the end score shows clean digits through the final horn at 3x with readback
+        fast, or the cause is found and fixed.
 - [ ] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
       split-screen dump saving that patch 0020 gave up. 0009's `dump_sample0_only` skipped the
       stores of samples 1-3 (dumps 150 to 92 ms a second in the split screen); something later
@@ -914,7 +971,31 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
   2026-12-13).
 - HD texture packs (higher-resolution ice, boards, crowds, jerseys).
 - Widescreen-native replays and camera options (free camera for screenshots).
-- Online play between PC players, if a practical route exists.
+- **Hockey Ultimate Team, offline, saved locally.** HUT's state (cards, coins, squads, packs)
+  lived on EA's Blaze server, so playing it needs a local server that answers it, with the
+  progress kept in a file in the user folder. The spike (2026-12-14, Go;
+  [docs/HUT-SPIKE.md](docs/HUT-SPIKE.md)) built on the NBA Jam port's Blaze work:
+  - [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
+        `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
+        `server/nhl_server.py`.
+  - [x] The OSDK setup the menus need (settings groups, a main-menu message, the roster and
+        tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
+  - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
+        command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
+  - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
+        0x2C4) and the card search (0x322), then packs, the store, match rewards and
+        tournaments. The auction house off or simulated; friends and head-to-head empty.
+  - [ ] Progress saved in a local file, which is the point of it.
+  - [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
+        isn't on the disc, build it from the rosters.
+  - [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
+        values, so edited or downloaded rosters don't bring back the update prompt.
+  - [ ] Started from the game for the player (no separate server to run), with the spike's
+        diagnostic hooks removed.
+  - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards
+    and coins still there after a restart.
+- Online play between PC players, if a practical route exists. HUT's local server above is the
+  base: the same sign-in and Blaze login, pointed at a shared server instead.
 
 ## Risks
 

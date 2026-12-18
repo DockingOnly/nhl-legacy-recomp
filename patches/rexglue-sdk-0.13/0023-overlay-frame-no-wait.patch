@@ -1,0 +1,142 @@
+diff --git a/src/ui/ui_state.h b/src/ui/ui_state.h
+index c63e80d..d24b243 100644
+--- a/src/ui/ui_state.h
++++ b/src/ui/ui_state.h
+@@ -100,6 +100,13 @@ struct UISystem::State {
+   std::mutex delivery_mutex;
+ 
+   std::mutex frame_mutex;
++  /** The overlay frame the last DrawOverlays built, drawn again while the UI thread is too busy
++   * to build the next (null once a frame had no overlays). Only builds change it, and they run
++   * one at a time under frame_mutex. */
++  std::atomic<ImDrawData*> last_overlay_frame{nullptr};
++  /** Frames in a row whose overlays were reused, and when the run started (for its log line). */
++  u32 overlay_reused = 0;
++  std::chrono::steady_clock::time_point overlay_reused_since;
+ 
+   std::unique_ptr<ui::ImGuiHost> imgui;
+   ui::Style style;
+diff --git a/src/ui/ui_system.cpp b/src/ui/ui_system.cpp
+index 6056d51..018a94b 100644
+--- a/src/ui/ui_system.cpp
++++ b/src/ui/ui_system.cpp
+@@ -514,13 +514,13 @@ bool UISystem::HasDialogs() const {
+ void UISystem::DrawOverlays(IOverlayRenderer& renderer) {
+   State& s = *state_;
+   if (s.stopping.load() || s.dialog_count.load(std::memory_order_relaxed) == 0) {
++    s.last_overlay_frame.store(nullptr, std::memory_order_relaxed);
+     return;
+   }
+   std::lock_guard frame(s.frame_mutex);
+-  ImDrawData* data = nullptr;
+-  (void)RunSynchronous([&s, &data] {
++  const auto build = [&s]() -> ImDrawData* {
+     if (!s.imgui) {
+-      return;
++      return nullptr;
+     }
+     if (!(s.style.palette == s.applied_style.palette) ||
+         !(s.style.metrics == s.applied_style.metrics)) {
+@@ -528,9 +528,100 @@ void UISystem::DrawOverlays(IOverlayRenderer& renderer) {
+       s.applied_style = s.style;
+     }
+     s.imgui->SetDisplay(s.window_width, s.window_height, s.content_scale);
+-    data = s.imgui->BuildFrame();
++    ImDrawData* built = s.imgui->BuildFrame();
+     s.SyncOverlayBlock();
+-  });
++    return built;
++  };
++  ImDrawData* data = nullptr;
++  if (s.IsUIThread() || !s.started.load() || rex::detail::IsInSettingChange()) {
++    (void)RunSynchronous([&data, &build] { data = build(); });
++  } else {
++    // The present waits for the UI thread to build the overlay frame, but only briefly. The UI
++    // thread can sit for hundreds of milliseconds inside a message another program has to answer
++    // (seen under the boot splash: DefWindowProc > uxtheme > SendMessageW), and every present
++    // waited with it, so the picture froze while the game ran on. Past the wait the build is
++    // called off and the last frame's overlays are drawn again. ImGui's draw data stays valid
++    // until the next build, and builds run one at a time under frame_mutex: one that has already
++    // started is waited for, one that hasn't never starts.
++    struct Job {
++      std::mutex mutex;
++      std::condition_variable done_cv;
++      enum class Step { kQueued, kRunning, kDone, kCalledOff } step = Step::kQueued;
++      ImDrawData* data = nullptr;
++    };
++    using Step = Job::Step;
++    constexpr auto kWait = std::chrono::milliseconds(3);
++    auto job = std::make_shared<Job>();
++    {
++      std::lock_guard lock(s.post_mutex);
++      if (s.stopped.load()) {
++        return;
++      }
++      ++s.sync_calls;
++      s.posts.push_back([job, build] {
++        {
++          std::lock_guard lock(job->mutex);
++          if (job->step != Step::kQueued) {
++            return;
++          }
++          job->step = Step::kRunning;
++        }
++        ImDrawData* built = nullptr;
++        const auto finish = [&job, &built] {
++          {
++            std::lock_guard lock(job->mutex);
++            job->data = built;
++            job->step = Step::kDone;
++          }
++          job->done_cv.notify_all();
++        };
++        try {
++          built = build();
++        } catch (...) {
++          finish();
++          throw;
++        }
++        finish();
++      });
++    }
++    s.WakeLoop();
++    bool reused = false;
++    // With no frame to draw again (the first frame an overlay is up), wait as before: drawing
++    // none would show the game's picture under a full-screen overlay for a frame.
++    const bool can_reuse = s.last_overlay_frame.load(std::memory_order_relaxed) != nullptr;
++    {
++      std::unique_lock lock(job->mutex);
++      if (!job->done_cv.wait_for(lock, can_reuse ? kWait : std::chrono::hours(1),
++                                 [&] { return job->step == Step::kDone; })) {
++        if (job->step == Step::kQueued) {
++          job->step = Step::kCalledOff;
++          reused = true;
++        } else {
++          job->done_cv.wait(lock, [&] { return job->step == Step::kDone; });
++        }
++      }
++      data = reused ? s.last_overlay_frame.load(std::memory_order_relaxed) : job->data;
++    }
++    {
++      std::lock_guard lock(s.post_mutex);
++      --s.sync_calls;
++    }
++    s.sync_idle.notify_all();
++    if (reused) {
++      if (s.overlay_reused++ == 0) {
++        s.overlay_reused_since = std::chrono::steady_clock::now();
++      }
++    } else if (s.overlay_reused) {
++      const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
++                          std::chrono::steady_clock::now() - s.overlay_reused_since)
++                          .count();
++      REXUI_INFO("the UI thread was busy for {} ms: the overlays were drawn again for {} frames, "
++                 "the picture kept going",
++                 ms, s.overlay_reused);
++      s.overlay_reused = 0;
++    }
++  }
++  s.last_overlay_frame.store(data, std::memory_order_relaxed);
+   if (data) {
+     renderer.RenderOverlays(*data);
+   }

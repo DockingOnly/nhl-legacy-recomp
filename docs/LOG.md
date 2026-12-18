@@ -2795,3 +2795,52 @@ restarts then and does nothing otherwise; `menu_script` takes `x`. Window shots
 (`captures/20261217-185933-menu-restart-x`): after Rest the CPU off and a move down, the footer
 shows "X Restart now"; `x` logged "restart to apply changes" and the game came back (the
 relaunched copy, which had the same script, was stopped by hand).
+
+## 2026-12-17: the camera-cut target, and the present stalls' first fix (SDK patch 0023)
+
+**Camera cuts.** The old "done when" (no cut frame over 1.5x the median) can't be met while the
+game's own cut work takes 13-16 ms at 120 fps. The user set a new target: at 120 no cut frame over
+16.7 ms (one extra refresh at most), at 60 no late cut frame, first sight not counted.
+`scripts/cut-frames.py --limit MS` lists every frame over a line with its time from the last cut
+(a first-sight frame can end 58 ms after its cut, past the old cut window). Stoppages, 2x, warm
+cache, today's build:
+- 120 (`captures/20261217-192232-cut-target-120`): over 16.7 ms only the opening (134-135 s),
+  the first stoppage (180, 185 s) and one 19.1 ms frame where two cuts came 20 ms apart
+  (288.1 s). Every vblank around it had a present but one, so it held one extra refresh.
+- 60 (`-192940-cut-target-60`): 2 of 158 cuts late, both first sight.
+
+Met; the roadmap item is closed, and first sight is a new optional item.
+
+**Present stalls.** The user chose both: fix the known cause, and catch one on their desktop. The
+60 fps run above caught one: 184 s in, in a match, 763 ms with no present while the game swapped
+37 times. The present thread was in `DrawOverlays` > `RunSynchronous`, the UI thread inside
+`WM_SYSCOMMAND` sent from another thread for 419 ms (uxtheme > `NtUserMessageCall`), the same
+cause as the boot splash ones. Which overlay was up mid-match isn't known (the splash closed at
+8 s; the F1 menu and F9 overlay weren't opened).
+
+SDK patch 0023: `DrawOverlays` waits 3 ms for the UI thread to build the overlay frame, then calls
+the build off and draws the last frame's overlays again. A build that already started is waited
+for, so ImGui's draw data is never read while it's rebuilt; the first frame an overlay is up waits
+as before. `--nhllegacy.ui_busy_test_ms` (debug only) posts a sleep to the UI thread 3 s into the
+boot splash. At 500 ms: without 0023, "present stall over: 508 ms with no present"
+(`captures/20261217-193921-ui-busy-old`); with it, no stall and "the UI thread was busy for 480
+ms: the overlays were drawn again for 29 frames" (`-193851-ui-busy-0023`, `-193956-ui-busy-0023b`).
+Left: a session on the user's desktop with `frame_log` on, to see whether anything else stops
+presents.
+
+**The user's match with 0023** (2160p, 144 fps, FXAA, 22 minutes, `nhllegacy_1167.log`): no present
+stall. The 258 ms one in the session before it was the Restart now display change.
+
+**The penalty-box split screen at 3x, 144** (`captures/20261217-201424-split-3x-144`, stoppages,
+`gpu_time_log`): the split screen took about 14 ms of GPU time a frame (98% busy, that stretch
+94 fps), stoppage close-ups 8-10 ms, live play about 5 ms. 144 leaves 6.9 ms; at 2x the split
+screen took 5.9 ms. The user's session dipped less (about 123 fps over 10 s), since GPU timing
+adds its own cost. The user chose to say so in the menu: Render resolution and Frame rate now say
+2160p is for 60, and 120 or 144 wants 1440p or lower.
+
+**The end score's garbled digits** (the user saw them for about a second at the end of their
+match, 3x, readback fast). `scripts/routes/match-full-end.txt` plays `match-full.txt` up to
+`08-full-26` and then takes 1,200 shots 0.5 s apart without pressing anything. At 3x/144 that was
+too early: the game sat on the first intermission's score screen, whose digits were clean in all
+1,200 shots (`captures/20261217-202138-endgame-3x-fast`). Not caught yet; the route needs to keep
+pressing through intermissions and start the dense shots after the final horn.

@@ -252,7 +252,9 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   "fullscreen, Refresh rate Automatic switches a 144 or 165 Hz display to 120) and "
                   "a fast PC. 144 needs a 144 Hz display, or G-Sync or FreeSync at 144 Hz or "
                   "faster, and a faster PC; elsewhere it runs at 120. In fullscreen, a change to "
-                  "or from 144 picks the display's rate at the next start.",
+                  "or from 144 picks the display's rate at the next start. At 120 or 144, keep "
+                  "Render resolution at 1440p or lower: 2160p can't keep up in replays and "
+                  "close-ups, even on an RTX 4080.",
                   {{"60", {{"nhllegacy.frame_rate", "60"}}, [] { UpdatePerformanceTarget(); }},
                    {"120", {{"nhllegacy.frame_rate", "120"}}, [] { UpdatePerformanceTarget(); }},
                    {"144", {{"nhllegacy.frame_rate", "144"}}, [] { UpdatePerformanceTarget(); }}},
@@ -294,8 +296,10 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   s = "Graphics";
   rows.push_back({s, "Render resolution",
                   "The game draws at 1280x720, as on the console. Higher draws more pixels for a "
-                  "sharper picture and costs more of the graphics card: 1440p suits an RTX "
-                  "3070 or 4070 class card, 2160p an RTX 4080 class one.",
+                  "sharper picture and costs more of the graphics card. 1440p suits an RTX "
+                  "3070 or 4070 class card, and an RTX 4080 class one holds 120 or 144 with it. "
+                  "2160p needs an RTX 4080 class card and is for 60: at 120 or 144, replays, "
+                  "close-ups and the penalty-box split screen can't keep up and turn choppy.",
                   {{"720p (console)",
                     {{"gpu.resolution_scale_x", "1"}, {"gpu.resolution_scale_y", "1"}}},
                    {"1440p (2x)", {{"gpu.resolution_scale_x", "2"}, {"gpu.resolution_scale_y", "2"}}},

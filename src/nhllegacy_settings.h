@@ -145,6 +145,11 @@ class Settings final : public rex::SettingOwner {
               "'right', 'a', 'b', 'x', 'y', 'lb', 'rb'), run in "
               "order from the start (nhllegacy_menu.cpp)",
               rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(u32, ui_busy_test_ms, 0,
+              "Test: 3 s into the boot splash, keep the UI thread busy this many ms (as a message "
+              "another program is slow to answer does); with SDK patch 0023 the picture keeps "
+              "going (nhllegacy_bootart.cpp)",
+              rex::kNoSave, rex::kDebugOnly);
   REX_SETTING(bool, dump_settings, false,
               "Log every setting at startup with its value, default, help, range and allowed "
               "values, then carry on", rex::kNoSave, rex::kDebugOnly);

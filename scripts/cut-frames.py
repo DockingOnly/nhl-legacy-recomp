@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Late game frames at camera cuts, from a --nhllegacy.frame_csv recording.
 
-    python scripts/cut-frames.py <csv> [from_s] [--list N]
+    python scripts/cut-frames.py <csv> [from_s] [--list N] [--limit MS]
 
 A cut is a `cut` event (src/nhllegacy_hooks.cpp: the main camera turned over 12 degrees, moved
 over 4 units or changed its lens by over a quarter between two changes). A frame is late when its
@@ -12,6 +12,10 @@ ends within 4.5 median frames after it.
 Prints how many cuts there were, how many had a late frame, the late frames at cuts and away from
 them, and (with --list) the worst N cuts with their frame times and the render thread's GPU waits
 (`gpuwait`) in that window.
+
+--limit MS lists every frame over MS milliseconds and how long after the last cut it started, for M4's target (2026-12-17): at 120
+fps no cut frame over 16.7 ms (a cut may hold the picture one extra refresh, never two), not
+counting first sight (the match opening and its first stoppage cut); at 60 no late cut frames.
 """
 import csv
 import statistics
@@ -23,6 +27,10 @@ if '--list' in sys.argv:
     list_n = int(sys.argv[sys.argv.index('--list') + 1])
     if str(list_n) in args:
         args.remove(str(list_n))
+limit_ms = 0.0
+if '--limit' in sys.argv:
+    limit_ms = float(sys.argv[sys.argv.index('--limit') + 1])
+    args.remove(sys.argv[sys.argv.index('--limit') + 1])
 path = args[0]
 start_ms = float(args[1]) * 1000 if len(args) > 1 else 0.0
 
@@ -77,3 +85,15 @@ if list_n:
     for worst, t, why, kind, frames, gw in sorted(rows, reverse=True)[:list_n]:
         print(f'    {t / 1000:8.2f} s {why:4s} {kind:4s} x{worst:4.2f}  '
               + ' '.join(f'{f:.1f}' for f in frames) + (f'  wait {gw:.1f}' if gw else ''))
+if limit_ms:
+    # Every frame over the limit, at a cut or not: a first-sight frame can end well past the cut
+    # window above (it starts at the cut and runs 40-60 ms).
+    over = [i for i in range(len(iv)) if iv[i] > limit_ms]
+    print(f'  frames over {limit_ms:g} ms: {len(over)} (time, ms, ms from the last cut to the '
+          f'frame start)')
+    cut_t = [c[0] for c in cuts]
+    for i in over:
+        end, start = swaps[i + 1], swaps[i]
+        k = max((j for j in range(len(cut_t)) if cut_t[j] <= end), default=None)
+        since = f'{start - cut_t[k]:7.0f}' if k is not None else '  no cut'
+        print(f'    {end / 1000:8.2f} s {iv[i]:5.1f} ms  {since}')

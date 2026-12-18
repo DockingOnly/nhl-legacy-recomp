@@ -455,6 +455,8 @@ class IntroLogo {
   mutable std::atomic<bool> applied_logged_{false}, mismatch_logged_{false};
 };
 
+rex::ui::IUISystem* g_splash_ui = nullptr;  // ShowSplash's, for ui_busy_test_ms
+
 class Splash final : public rex::ui::DialogBase {
  public:
   bool Draw(ImGuiIO& io) override {
@@ -477,6 +479,14 @@ class Splash final : public rex::ui::DialogBase {
     }
 
     if (destroying_ || (fading_out_ && now >= fade_out_at_ + kFadeOut)) return Release();
+
+    // --nhllegacy.ui_busy_test_ms: the UI thread busy outside the overlay build, once.
+    if (const u32 busy_ms = nhllegacy::GetSettings().ui_busy_test_ms.Get();
+        busy_ms && !busy_tested_ && now - shown_at_ > std::chrono::seconds(3) && g_splash_ui) {
+      busy_tested_ = true;
+      REXLOG_INFO("nhllegacy: ui_busy_test_ms: the UI thread sleeps {} ms", busy_ms);
+      g_splash_ui->PostTask([busy_ms] { Sleep(busy_ms); });
+    }
 
     // It fades in from black (the game's own splash stays hidden), and out to the game.
     const float fade_in = std::min(1.0f, Seconds(now - shown_at_) / Seconds(kFadeIn));
@@ -548,6 +558,7 @@ class Splash final : public rex::ui::DialogBase {
   bool failed_ = false;
   bool fading_out_ = false;
   bool destroying_ = false;
+  bool busy_tested_ = false;
   int wait_frames_ = 0;
   Clock::time_point shown_at_{};
   Clock::time_point fade_out_at_{};
@@ -583,6 +594,7 @@ bool IntroLogoApply(u32 n, const motion::MutableFrame& image) {
 
 void ShowSplash(rex::ui::IUISystem& ui) {
   if (!GetSettings().boot_art.Get()) return;
+  g_splash_ui = &ui;
   ui.PostTask([&ui] { ui.AddDialog(std::make_unique<Splash>()); });
 }
 

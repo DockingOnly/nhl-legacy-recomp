@@ -115,6 +115,9 @@ graphics card's time per frame), off.
 If your PC struggles: keep Render resolution at 720p, Anti-aliasing off, and Graphics readback
 on Fast. With power to spare: 1440p suits an RTX 3070 or 4070 class card, and 2160p needs an RTX
 4080 class one (in our tests 2160p took about twice the graphics work of 720p per frame).
+2160p is for 60 frames a second: at 120 or 144, replays, close-ups and the penalty-box split
+screen can't keep up even on an RTX 4080 and turn choppy (the split screen took 14 ms a frame
+there, against 6.9 at 144). For 120 or 144, use 1440p.
 
 Smoothness
 ----------
