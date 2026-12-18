@@ -28,6 +28,7 @@ there; without them it builds and runs as before.
 | `0021-size-constants-no-upload-readback.patch` | Fixes 0012's cost in crowd shots: its texture size constants read each pixel shader constant back out of the upload buffer (write-combined memory, about 1 us a draw). Now read from the register file, the same bytes. The heaviest second of `UpdateBindings` 368 -> 120 ms; the stoppages route's slowest 5 s 107 -> 116 fps. |
 | `0022-texture-load-filter.patch` | Adds `rex/gpu/texture_load_filter.h`: a title callback (`SetTextureLoadFilter`, in rexbase) that `TextureCache::PrepareTextureLoad` calls with each texture's base level (guest address, size, width, height, format, tiling) and a writable pointer to it, before the GPU loads it from guest memory. The title rewrites the practice rink's "LS"/"RS" stick labels with it (RenderWare textures the engine streams itself, outside the APT hooks the other prompts use). Also makes `SharedMemory::GetPhysicalMemory()` public for it. Nothing happens without a filter set. |
 | `0023-overlay-frame-no-wait.patch` | Fixes the picture freezing for 0.3-2 s while an overlay is up (the boot splash, menus, the performance overlay). The present asked the UI thread to build the overlay frame and waited, and the UI thread can sit for hundreds of milliseconds inside a message another program has to answer (DefWindowProc > uxtheme > `SendMessageW`, seen under the boot splash and with `WM_SYSCOMMAND` mid-match). `UISystem::DrawOverlays` now waits 3 ms, then calls the build off (a build that has already started is waited for; one that hasn't never starts) and draws the last frame's overlays again, whose ImGui draw data stays valid until the next build. The first frame an overlay is up still waits, so a full-screen overlay never shows the game under it for a frame. A log line says how long the UI thread was busy. Checked with the game's `--nhllegacy.ui_busy_test_ms=500`: 508 ms with no present before, none after. Only `rexui` changes. |
+| `0024-audio-output-device.patch` | Adds `apu.device`: the playback device by name, empty (the default) for the system default. The SDL3 driver opens the device whose SDL name matches, else the default (logged once); the mix thread reopens the device within a period when the setting changes, so a menu can switch it live. `IAudioDriver::SetDevice` names the device for the next `OpenDevice` (a no-op for other drivers). Each open logs the device and its channels. |
 
 ## Building the patched SDK
 
@@ -60,6 +61,7 @@ git apply "E:\Dev\nhl legacy recomp\patches\rexglue-sdk-0.13\0020-dump-sample0-a
 git apply "E:\Dev\nhl legacy recomp\patches\rexglue-sdk-0.13\0021-size-constants-no-upload-readback.patch"
 git apply "E:\Dev\nhl legacy recomp\patches\rexglue-sdk-0.13\0022-texture-load-filter.patch"
 git apply "E:\Dev\nhl legacy recomp\patches\rexglue-sdk-0.13\0023-overlay-frame-no-wait.patch"
+git apply "E:\Dev\nhl legacy recomp\patches\rexglue-sdk-0.13\0024-audio-output-device.patch"
 cmake --preset win-amd64
 cmake --build --preset win-amd64-relwithdebinfo
 cmake --build --preset win-amd64-release

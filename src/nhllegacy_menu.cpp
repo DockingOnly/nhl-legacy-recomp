@@ -161,6 +161,8 @@ std::vector<Choice> MonitorChoices() {
   return out;
 }
 
+std::vector<Choice> AudioDeviceChoices();  // after Sdl(), which it calls
+
 // The largest desktop any attached display has: window sizes past it can't be seen whole.
 std::pair<DWORD, DWORD> LargestDisplay() {
   DWORD w = 0, h = 0;
@@ -347,6 +349,11 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   "How loud body checks are, against the game's own level. Only checks change: "
                   "boards, puck, skates and the crowd stay as they are.",
                   Percent("nhllegacy.check_volume", {100, 125, 150, 200, 250, 300}, 1), true});
+  rows.push_back({s, "Output device",
+                  "Where the sound plays. System default follows the device Windows picks. "
+                  "Music, commentary, effects and crowd have their own levels in the game's "
+                  "own Settings menu.",
+                  AudioDeviceChoices()});
   rows.push_back({s, "Mute", "Silence the game.", {Off("apu.mute"), On("apu.mute")}});
   rows.push_back({s, "Mute in the background",
                   "Silence the game while another window is in front.",
@@ -551,6 +558,8 @@ struct SdlApi {
   bool (*gamepad_button)(void*, int) = nullptr;
   i16 (*gamepad_axis)(void*, int) = nullptr;
   void (*free)(void*) = nullptr;
+  u32* (*audio_devices)(int*) = nullptr;
+  const char* (*audio_device_name)(u32) = nullptr;
 
   bool HasCursor() const { return hide_cursor && show_cursor && cursor_visible; }
   bool HasPads() const {
@@ -578,6 +587,8 @@ const SdlApi& Sdl() {
         Load(m, api.gamepad_button, "SDL_GetGamepadButton");
         Load(m, api.gamepad_axis, "SDL_GetGamepadAxis");
         Load(m, api.free, "SDL_free");
+        Load(m, api.audio_devices, "SDL_GetAudioPlaybackDevices");
+        Load(m, api.audio_device_name, "SDL_GetAudioDeviceName");
         break;
       }
     }
@@ -586,6 +597,34 @@ const SdlApi& Sdl() {
     return api;
   }();
   return sdl;
+}
+
+// apu.device's choices: the system default, then SDL's playback devices by name (the SDK opens
+// the one whose name matches), and the saved name if it isn't connected, so the row shows it.
+std::vector<Choice> AudioDeviceChoices() {
+  std::vector<Choice> out = {{"System default", {{"apu.device", ""}}}};
+  const SdlApi& sdl = Sdl();
+  if (sdl.audio_devices && sdl.audio_device_name && sdl.free) {
+    int count = 0;
+    if (u32* ids = sdl.audio_devices(&count)) {
+      for (int i = 0; i < count; ++i) {
+        const char* name = sdl.audio_device_name(ids[i]);
+        if (!name || !*name) continue;
+        const bool seen = std::any_of(out.begin(), out.end(), [&](const Choice& c) {
+          return c.sets[0].second == name;
+        });
+        if (!seen) out.push_back({name, {{"apu.device", name}}});
+      }
+      sdl.free(ids);
+    }
+  }
+  const std::string saved = Text("apu.device");
+  if (!saved.empty() && std::none_of(out.begin(), out.end(), [&](const Choice& c) {
+        return c.sets[0].second == saved;
+      })) {
+    out.push_back({saved + " (not connected)", {{"apu.device", saved}}});
+  }
+  return out;
 }
 
 // SDL_GamepadType, SDL_GamepadButton and SDL_GamepadAxis values (SDL3's SDL_gamepad.h).

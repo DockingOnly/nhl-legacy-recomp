@@ -560,7 +560,7 @@ class Route {
     } else if (op == "rdcapture" || op == "pixcapture") {
       if (w.size() == 2) return rex::Ok();
     } else if (op == "set") {
-      if (w.size() == 3 && rex::GetSettingsRegistry().Find(w[1])) return rex::Ok();
+      if (w.size() >= 3 && rex::GetSettingsRegistry().Find(w[1])) return rex::Ok();
       return Bad("set needs a known setting and a value");
     } else if (op == "record") {
       return Bad("record needs the screen (autoplay.ps1 without -Background)");
@@ -693,10 +693,14 @@ class Route {
       PixCapture(w[1]);
     } else if (op == "set") {
       // At the title layer: not saved, and a value from the command line still wins.
+      // The value is the rest of the line (a device name has spaces); "" sets it empty.
+      std::string value = w[2];
+      for (size_t i = 3; i < w.size(); ++i) value += " " + w[i];
+      if (value == "\"\"") value.clear();
       auto found = rex::GetSettingsRegistry().Find(w[1]);
       if (found && *found) {
-        if (auto done = (*found)->SetText(rex::SettingLayer::kTitle, w[2]); !done) {
-          Log(std::format("warning: set {} {}: {}", w[1], w[2], done.error().GetDescription()));
+        if (auto done = (*found)->SetText(rex::SettingLayer::kTitle, value); !done) {
+          Log(std::format("warning: set {} {}: {}", w[1], value, done.error().GetDescription()));
         }
         // As the F1 menu does: the prompts switch at once, rewriting the loaded textures.
         if (w[1] == "nhllegacy.button_prompts") ApplyPromptSetting();

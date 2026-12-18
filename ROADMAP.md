@@ -337,8 +337,13 @@ latency, the performance overlay, and VRR checked on real displays.
             PlayStation one over it. Not started.
           - Shootouts weren't reached offline. The online lobby (`room.big`) has its own Xbox pad
             picture; online isn't reachable.
-- [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
-      per channel (the SDK has one gain), achievements, save import.
+- [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR,
+      achievements, save import.
+- [x] Volume per channel and output device (2026-12-18, LOG "audio: the output device"). The
+      game's own Settings already has its seven volume groups (commentary, menu music, arena
+      music, SFX, crowd, rink speech, goal horn, 0-10), so ours stays one overall gain plus
+      check volume. New: Audio > Output device (SDK patch 0024, `apu.device`), live, by the
+      device's name, System default following Windows.
 - [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
       4070). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
       penalty-box split screen went from 80% GPU busy to 70%, a frame's GPU time from a median of

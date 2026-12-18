@@ -2959,3 +2959,31 @@ save 6 ms a second, 0.05 ms a frame, and would need the goalie checked again at 
 worth carrying. The item is closed with no SDK change. Which pass reads the skipped samples
 was not found.
 
+
+## 2026-12-18: audio: the output device
+
+M4's "volume per channel" item: the game already has it. Its own volume table (`82051734`, see
+"check volume" 2026-12-15) holds seven groups, 0-10, set from its Settings menu: commentary,
+menu music, arena music, SFX, crowd, rink speech, goal horn. A PC slider per channel would only
+repeat those, so the F1 menu keeps one overall Volume (`apu.gain`) and Check volume, and the
+row's help points to the game's own levels. The missing piece was the output device: the SDK
+opened only the system default.
+
+**SDK patch 0024** (`apu.device`, a string, empty = system default):
+- `IAudioDriver::SetDevice(name)`, a no-op by default; the SDL3 driver opens the playback device
+  whose `SDL_GetAudioDeviceName` matches, else the default with one warning per missing name.
+  Both opens (6 channels, then the stereo retry) use it. Each open logs the device and channels.
+- The mix thread compares the setting with the name it opened every 20 ms device check, and on
+  a change closes the device and opens the new one on the next period.
+
+**Menu:** Audio > Output device: System default, then SDL's playback devices by name, and a
+saved name that isn't connected as "<name> (not connected)" so the row still shows it. The list
+is read when the menu opens, so a device plugged in shows the next time.
+
+**Checked** (muted runs): `set apu.device ...` in an autoplay route
+(`captures/20261218-161925-audio-device`; `set` now takes the rest of the line as the value, `""`
+for empty): Razer headset, Realtek digital out, LG TV, then a bogus name (warning, default) and
+empty (default), each reopened in 50-160 ms. Through the menu with `menu_script` (Audio tab,
+right, right, left, left; `-162154-menu-device`): Realtek, LG TV, Realtek, System default, each
+logged as the row's value and then reopened. Autoplay shots don't show overlays, so the row
+itself wasn't seen. Every device reported 2 channels on this PC.
