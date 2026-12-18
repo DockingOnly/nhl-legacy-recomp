@@ -902,7 +902,6 @@ and pleasant to use, not to build them from nothing.
 - Master, music, effects and commentary volume, and output device selection.
 
 **Comfort**
-- Skip the EA logos and intro movies (optional).
 - Fast boot: no unneeded waits at start-up.
 - Achievements: the game's achievement list read from the XEX (the SDK has an
   `rexglue init achievements` tool), with unlock pop-ups, a list screen and local tracking.
