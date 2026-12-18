@@ -662,7 +662,7 @@ latency, the performance overlay, and VRR checked on real displays.
         held 120.0 in 13 of 15 five-second periods (the first after the change, and a load);
         the match was played at 144 (21 minutes). 60 and 120 in a match on VRR aren't measured. See LOG, 2026-12-16. Testers 004 and 005 have
         the 12-16 package for their own displays.
-- [ ] Found 2026-12-16 (LOG, "VRR on the user's display"): Frame rate 144 on a 144 Hz G-Sync
+- [x] Found 2026-12-16 (LOG, "VRR on the user's display"): Frame rate 144 on a 144 Hz G-Sync
       display runs at 138, not 144. The guest vblank ran at 144.0 a second, but each Present
       waited about 5 ms (3.3 s of every 5), so game frames and presents held 138.0. That is the
       NVIDIA driver's own cap: the user has Low Latency Mode on Ultra, which with G-Sync limits
@@ -674,6 +674,12 @@ latency, the performance overlay, and VRR checked on real displays.
         (138), offer 144 on VRR only above 144 Hz, or leave it and say so in the README.
       - **Done when:** 144 on a 144 Hz VRR display has a game frame for every vblank, or it's
         decided to leave it.
+      - **Decided 2026-12-17 (the user): leave it at 144.** The cap is the driver's, set by the
+        player. The game's clock is real time, so play runs at the right speed at 138, and VRR
+        shows each frame as it comes, so it stays smooth (the user saw it so). The cost is the
+        driver's own ~5 ms wait in Present, which a player chooses with that setting. Running the
+        guest vblank at 138 would take 6 fps from every 144 Hz VRR player without the cap. The
+        tester README says F9 shows 138 there.
 - [x] Found 2026-12-15: autoplay's shots at 2x and 3x combed (every second column a row out),
       and so was what the game reads of a resolve with the CPU at those scales. The SDK's
       downscale shader read the scaled resolve in the wrong layout. Fixed by SDK patch 0018; at

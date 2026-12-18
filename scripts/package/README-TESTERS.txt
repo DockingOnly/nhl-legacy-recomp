@@ -144,6 +144,8 @@ A display rate that isn't a multiple of 60 can't show 60 frames evenly:
 - Frame rate 144 runs at 144 on a 144 Hz display (it stays at 144 Hz), or with G-Sync or
   FreeSync at 144 Hz or faster; in fullscreen a 165 or 240 Hz display is switched to 144 Hz.
   Anywhere else it runs as 120.
+  With G-Sync on a 144 Hz display, NVIDIA's Low Latency Mode on Ultra (or Reflex) caps
+  games at 138, so F9 shows 138: that's the driver's limit, and it's still smooth.
 - F9 shows the frame rate, then a frame-time graph with pacing.
 
 Everything stays in this folder: saves in "user", logs in "logs", shader caches in "cache".
