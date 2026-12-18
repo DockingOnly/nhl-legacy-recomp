@@ -344,6 +344,13 @@ latency, the performance overlay, and VRR checked on real displays.
       music, SFX, crowd, rink speech, goal horn, 0-10), so ours stays one overall gain plus
       check volume. New: Audio > Output device (SDK patch 0024, `apu.device`), live, by the
       device's name, System default following Windows.
+- [x] Sharpening and upscaling (2026-12-18, LOG "FSR 1 and CAS"). Graphics > Sharpening and
+      upscaling: Off, CAS, CAS (strong), FSR 1, live (SDK patch 0025, `gpu.xenos.present_effect`;
+      0.13 had dropped Xenia's FidelityFX passes). Direct3D 12 only. Checked on screen at 720p
+      and 1440p into a 2560x1440 window and 1440p into fullscreen 4K: sharper, no edge garbage,
+      144 held. Anti-aliasing stays FXAA / FXAA (strong) (the SDK's swap effect, in the menu
+      since M4's start). The game's MSAA can't be raised: its sample counts are part of the EDRAM
+      layout the game itself sets up. SMAA not added (FXAA covers post-process AA).
 - [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
       4070). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
       penalty-box split screen went from 80% GPU busy to 70%, a frame's GPU time from a median of
@@ -887,9 +894,10 @@ and pleasant to use, not to build them from nothing.
 - Ultrawide (21:9, 32:9) and 16:10: the camera widened properly, the HUD and menus kept at 16:9
   in the centre, no stretching.
 - Windowed, borderless and exclusive fullscreen; monitor selection; remembers the window size.
-- Anti-aliasing: the game's own MSAA raised to 4×/8× where the host path allows, plus a
-  post-process option (FXAA/SMAA) for paths without MSAA.
-- Anisotropic filtering up to 16×, and a sharpening option (FSR 1 / CAS) for upscaled output.
+- Anti-aliasing: FXAA (done). Raising the game's own MSAA isn't possible (the game sets the
+  EDRAM layout and sample counts); SMAA not added.
+- Anisotropic filtering up to 16×, and a sharpening option (FSR 1 / CAS) for upscaled output
+  (both done).
 - HDR output (stretch goal).
 
 **Input**

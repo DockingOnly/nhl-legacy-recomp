@@ -311,6 +311,20 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   {{"Off", {{"gpu.xenos.swap_post_effect", "none"}}},
                    {"FXAA", {{"gpu.xenos.swap_post_effect", "fxaa"}}},
                    {"FXAA (strong)", {{"gpu.xenos.swap_post_effect", "fxaa_extreme"}}}}});
+  rows.push_back({s, "Sharpening and upscaling",
+                  "Sharpens the picture on its way to your screen. CAS brings back detail lost "
+                  "to blur, and scales the picture up more sharply than plain filtering. FSR 1 "
+                  "is made for a render resolution below your screen's, such as 1440p on a 4K "
+                  "screen; at your screen's own resolution it works as CAS. Off scales with "
+                  "plain filtering.",
+                  {{"Off", {{"gpu.xenos.present_effect", "bilinear"}}},
+                   {"CAS", {{"gpu.xenos.present_effect", "cas"},
+                            {"gpu.xenos.present_cas_additional_sharpness", "0"}}},
+                   {"CAS (strong)", {{"gpu.xenos.present_effect", "cas"},
+                                     {"gpu.xenos.present_cas_additional_sharpness", "0.5"}}},
+                   {"FSR 1", {{"gpu.xenos.present_effect", "fsr"},
+                              {"gpu.xenos.present_cas_additional_sharpness", "0"},
+                              {"gpu.xenos.present_fsr_sharpness_reduction", "0.2"}}}}});
   rows.push_back({s, "Texture filtering",
                   "Keeps the ice, boards and crowd sharp at an angle. Costs very little.",
                   {{"Game's choice", {{"gpu.anisotropic_override", "-1"}}},
@@ -1072,9 +1086,16 @@ void RunScript(std::string script) {
                                                             : dock::PadStyle::kXbox;
       g_ui->PostTask([glyphs] { NotePad(glyphs); });
       std::this_thread::sleep_for(std::chrono::milliseconds(300));
-    } else if (step == "open" || step == "close") {
-      const bool show = step == "open";
-      g_ui->PostTask([show] { g_ui->ShowOverlay(kOverlayName, show); });
+    } else if (step == "open") {
+      g_ui->PostTask([] { g_ui->ShowOverlay(kOverlayName, true); });
+      std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    } else if (step == "close") {
+      // As the menu's own close (B, Esc, F1): the sheet closes and fades, then the overlay hides.
+      // Hiding the overlay directly left the sheet drawn (2026-12-18).
+      {
+        std::lock_guard lock(g_script_mutex);
+        g_script_keys.push_back(dock::SheetInput::kClose);
+      }
       std::this_thread::sleep_for(std::chrono::milliseconds(300));
     } else {
       using I = dock::SheetInput;

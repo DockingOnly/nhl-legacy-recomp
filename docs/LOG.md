@@ -2987,3 +2987,47 @@ empty (default), each reopened in 50-160 ms. Through the menu with `menu_script`
 right, right, left, left; `-162154-menu-device`): Realtek, LG TV, Realtek, System default, each
 logged as the row's value and then reopened. Autoplay shots don't show overlays, so the row
 itself wasn't seen. Every device reported 2 channels on this PC.
+
+## 2026-12-18: FSR 1 and CAS
+
+M4's anti-aliasing and sharpening item. Anti-aliasing was already there: Graphics >
+Anti-aliasing (FXAA, FXAA strong) is the SDK's `swap_post_effect`, applied at next start. What
+was missing was sharpening. SDK 0.13's presenter had only bilinear and bilinear-dither left;
+Xenia's AMD FidelityFX passes (CAS, FSR 1 EASU + RCAS) were in the SDK before 0.13
+(`E:\Dev\rexglue-sdk`, behind `REX_HAS_FIDELITYFX_SDK`) and were dropped.
+
+SDK patch 0025 brings them back for Direct3D 12:
+- `gpu.xenos.present_effect` = bilinear | cas | fsr, plus `present_cas_additional_sharpness`
+  (0-1) and `present_fsr_sharpness_reduction` (0-2 stops, 0.2). The paint config is rebuilt
+  every frame from the settings, so the menu applies it at the next frame.
+- The chain is Xenia's: FSR runs EASU in 2x2 steps (up to 4) to the output size, then RCAS at
+  1:1; CAS sharpens at 1:1 or resamples by up to 2x2; bilinear stretches whatever is left.
+  Dithering, if on, goes on the last pass only. 0.13's flow had one effect, so the passes before
+  the last go into intermediate textures (R10G10B10A2, at most 5, made at the size needed and
+  destroyed when not), and the last pass writes the swap chain as before.
+- The seven DXBC pixel shaders are the old SDK's, unchanged (their bindings, t0 / s0 / b0
+  root constants, match 0.13's bilinear shader). Vulkan keeps bilinear. A root signature or
+  pipeline that fails falls back to bilinear with an error in the log, not a black screen.
+- The overlay backdrop blur still samples the guest output itself.
+
+Menu: Graphics > Sharpening and upscaling: Off, CAS, CAS (strong, sharpness 0.5), FSR 1.
+
+Checked on screen (foreground autoplay, screen captures, title screen):
+- 720p into a 2560x1440 window (`-175325/-175435/-175544-ffx-s1-*`): edge strength 2.37
+  bilinear, 2.91 CAS, 4.15 FSR. FSR's edges are the cleanest (logo, shield, lettering), no
+  ringing or garbage at the picture's edges.
+- 1440p into 2560x1440, 1:1 (`-ffx-s2-*`): CAS sharpens (2.86 to 3.39); FSR gives CAS's picture
+  (difference 0.007, the pulsing prompt).
+- 1440p into fullscreen 4K (`-180048/-180200-ffx-4k-s2-*`): FSR sharper (1.54 to 2.33), 144
+  held, pacing the same as bilinear.
+- Live through the menu (`-180545-ffx-menu-live2`): Off, CAS, CAS (strong), FSR 1 each logged;
+  after closing, the picture's edge strength equals the FSR reference (16.84 on the logo crop).
+  The row was seen on screen (help text fits).
+- The GPU cost of the passes wasn't timed separately: no run lost frames with them on.
+
+Found on the way: `menu_script`'s `close` hid the overlay directly, which left the sheet drawn
+(`-180341-ffx-menu-live`). It now sends the menu's own close, like B (checked:
+`-180753-menu-close-check`). Only the test script used that path.
+
+Not done: MSAA raised to 4x/8x (the roadmap's wish) isn't possible on this path, the game sets
+up its EDRAM render targets and their sample counts. SMAA wasn't added.
