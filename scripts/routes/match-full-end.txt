@@ -1,8 +1,8 @@
-# match-full.txt to its 26th shot (late in the third period on 2026-12-05, whose game ended between
-# shots 34 and 35), then no more presses and a shot every 0.5 s for 10 minutes: the final horn and
-# the end-of-game score screens, for a flicker that lasts about a second (2026-12-17).
-# Not right yet: at 3x/144 the 26th shot came at the first intermission, and with no presses the
-# game sat on its score screen. It needs to keep pressing through intermissions (see ROADMAP).
+# match-full.txt to its 22nd shot (about 15 minutes in), then A about every 5 s with a shot every
+# 0.5 s in between for about 25 minutes: the third period, the final horn and the end-of-game
+# screens, for a score-digit flicker that lasts about a second (2026-12-17). At 3x/144 on
+# 2026-12-17 the game ended about 20 minutes in (between shots 30 and 31 of match-full.txt).
+# A on the score screens moves on, but each screen gets about 4.5 s of shots first.
 wait 65
 press start
 wait 8
@@ -354,55 +354,602 @@ press a
 wait 4
 shot 08-full-22
 press a
-wait 5
+shots 09-d001 9 0.5
 press a
-wait 5
+shots 09-d002 9 0.5
 press a
-wait 5
+shots 09-d003 9 0.5
 press a
-wait 5
+shots 09-d004 9 0.5
 press a
-wait 5
+shots 09-d005 9 0.5
 press a
-wait 4
-shot 08-full-23
+shots 09-d006 9 0.5
 press a
-wait 5
+shots 09-d007 9 0.5
 press a
-wait 5
+shots 09-d008 9 0.5
 press a
-wait 5
+shots 09-d009 9 0.5
 press a
-wait 5
+shots 09-d010 9 0.5
 press a
-wait 5
+shots 09-d011 9 0.5
 press a
-wait 4
-shot 08-full-24
+shots 09-d012 9 0.5
 press a
-wait 5
+shots 09-d013 9 0.5
 press a
-wait 5
+shots 09-d014 9 0.5
 press a
-wait 5
+shots 09-d015 9 0.5
 press a
-wait 5
+shots 09-d016 9 0.5
 press a
-wait 5
+shots 09-d017 9 0.5
 press a
-wait 4
-shot 08-full-25
+shots 09-d018 9 0.5
 press a
-wait 5
+shots 09-d019 9 0.5
 press a
-wait 5
+shots 09-d020 9 0.5
 press a
-wait 5
+shots 09-d021 9 0.5
 press a
-wait 5
+shots 09-d022 9 0.5
 press a
-wait 5
+shots 09-d023 9 0.5
 press a
-wait 4
-shot 08-full-26
-shots 08-end 1200 0.5
+shots 09-d024 9 0.5
+press a
+shots 09-d025 9 0.5
+press a
+shots 09-d026 9 0.5
+press a
+shots 09-d027 9 0.5
+press a
+shots 09-d028 9 0.5
+press a
+shots 09-d029 9 0.5
+press a
+shots 09-d030 9 0.5
+press a
+shots 09-d031 9 0.5
+press a
+shots 09-d032 9 0.5
+press a
+shots 09-d033 9 0.5
+press a
+shots 09-d034 9 0.5
+press a
+shots 09-d035 9 0.5
+press a
+shots 09-d036 9 0.5
+press a
+shots 09-d037 9 0.5
+press a
+shots 09-d038 9 0.5
+press a
+shots 09-d039 9 0.5
+press a
+shots 09-d040 9 0.5
+press a
+shots 09-d041 9 0.5
+press a
+shots 09-d042 9 0.5
+press a
+shots 09-d043 9 0.5
+press a
+shots 09-d044 9 0.5
+press a
+shots 09-d045 9 0.5
+press a
+shots 09-d046 9 0.5
+press a
+shots 09-d047 9 0.5
+press a
+shots 09-d048 9 0.5
+press a
+shots 09-d049 9 0.5
+press a
+shots 09-d050 9 0.5
+press a
+shots 09-d051 9 0.5
+press a
+shots 09-d052 9 0.5
+press a
+shots 09-d053 9 0.5
+press a
+shots 09-d054 9 0.5
+press a
+shots 09-d055 9 0.5
+press a
+shots 09-d056 9 0.5
+press a
+shots 09-d057 9 0.5
+press a
+shots 09-d058 9 0.5
+press a
+shots 09-d059 9 0.5
+press a
+shots 09-d060 9 0.5
+press a
+shots 09-d061 9 0.5
+press a
+shots 09-d062 9 0.5
+press a
+shots 09-d063 9 0.5
+press a
+shots 09-d064 9 0.5
+press a
+shots 09-d065 9 0.5
+press a
+shots 09-d066 9 0.5
+press a
+shots 09-d067 9 0.5
+press a
+shots 09-d068 9 0.5
+press a
+shots 09-d069 9 0.5
+press a
+shots 09-d070 9 0.5
+press a
+shots 09-d071 9 0.5
+press a
+shots 09-d072 9 0.5
+press a
+shots 09-d073 9 0.5
+press a
+shots 09-d074 9 0.5
+press a
+shots 09-d075 9 0.5
+press a
+shots 09-d076 9 0.5
+press a
+shots 09-d077 9 0.5
+press a
+shots 09-d078 9 0.5
+press a
+shots 09-d079 9 0.5
+press a
+shots 09-d080 9 0.5
+press a
+shots 09-d081 9 0.5
+press a
+shots 09-d082 9 0.5
+press a
+shots 09-d083 9 0.5
+press a
+shots 09-d084 9 0.5
+press a
+shots 09-d085 9 0.5
+press a
+shots 09-d086 9 0.5
+press a
+shots 09-d087 9 0.5
+press a
+shots 09-d088 9 0.5
+press a
+shots 09-d089 9 0.5
+press a
+shots 09-d090 9 0.5
+press a
+shots 09-d091 9 0.5
+press a
+shots 09-d092 9 0.5
+press a
+shots 09-d093 9 0.5
+press a
+shots 09-d094 9 0.5
+press a
+shots 09-d095 9 0.5
+press a
+shots 09-d096 9 0.5
+press a
+shots 09-d097 9 0.5
+press a
+shots 09-d098 9 0.5
+press a
+shots 09-d099 9 0.5
+press a
+shots 09-d100 9 0.5
+press a
+shots 09-d101 9 0.5
+press a
+shots 09-d102 9 0.5
+press a
+shots 09-d103 9 0.5
+press a
+shots 09-d104 9 0.5
+press a
+shots 09-d105 9 0.5
+press a
+shots 09-d106 9 0.5
+press a
+shots 09-d107 9 0.5
+press a
+shots 09-d108 9 0.5
+press a
+shots 09-d109 9 0.5
+press a
+shots 09-d110 9 0.5
+press a
+shots 09-d111 9 0.5
+press a
+shots 09-d112 9 0.5
+press a
+shots 09-d113 9 0.5
+press a
+shots 09-d114 9 0.5
+press a
+shots 09-d115 9 0.5
+press a
+shots 09-d116 9 0.5
+press a
+shots 09-d117 9 0.5
+press a
+shots 09-d118 9 0.5
+press a
+shots 09-d119 9 0.5
+press a
+shots 09-d120 9 0.5
+press a
+shots 09-d121 9 0.5
+press a
+shots 09-d122 9 0.5
+press a
+shots 09-d123 9 0.5
+press a
+shots 09-d124 9 0.5
+press a
+shots 09-d125 9 0.5
+press a
+shots 09-d126 9 0.5
+press a
+shots 09-d127 9 0.5
+press a
+shots 09-d128 9 0.5
+press a
+shots 09-d129 9 0.5
+press a
+shots 09-d130 9 0.5
+press a
+shots 09-d131 9 0.5
+press a
+shots 09-d132 9 0.5
+press a
+shots 09-d133 9 0.5
+press a
+shots 09-d134 9 0.5
+press a
+shots 09-d135 9 0.5
+press a
+shots 09-d136 9 0.5
+press a
+shots 09-d137 9 0.5
+press a
+shots 09-d138 9 0.5
+press a
+shots 09-d139 9 0.5
+press a
+shots 09-d140 9 0.5
+press a
+shots 09-d141 9 0.5
+press a
+shots 09-d142 9 0.5
+press a
+shots 09-d143 9 0.5
+press a
+shots 09-d144 9 0.5
+press a
+shots 09-d145 9 0.5
+press a
+shots 09-d146 9 0.5
+press a
+shots 09-d147 9 0.5
+press a
+shots 09-d148 9 0.5
+press a
+shots 09-d149 9 0.5
+press a
+shots 09-d150 9 0.5
+press a
+shots 09-d151 9 0.5
+press a
+shots 09-d152 9 0.5
+press a
+shots 09-d153 9 0.5
+press a
+shots 09-d154 9 0.5
+press a
+shots 09-d155 9 0.5
+press a
+shots 09-d156 9 0.5
+press a
+shots 09-d157 9 0.5
+press a
+shots 09-d158 9 0.5
+press a
+shots 09-d159 9 0.5
+press a
+shots 09-d160 9 0.5
+press a
+shots 09-d161 9 0.5
+press a
+shots 09-d162 9 0.5
+press a
+shots 09-d163 9 0.5
+press a
+shots 09-d164 9 0.5
+press a
+shots 09-d165 9 0.5
+press a
+shots 09-d166 9 0.5
+press a
+shots 09-d167 9 0.5
+press a
+shots 09-d168 9 0.5
+press a
+shots 09-d169 9 0.5
+press a
+shots 09-d170 9 0.5
+press a
+shots 09-d171 9 0.5
+press a
+shots 09-d172 9 0.5
+press a
+shots 09-d173 9 0.5
+press a
+shots 09-d174 9 0.5
+press a
+shots 09-d175 9 0.5
+press a
+shots 09-d176 9 0.5
+press a
+shots 09-d177 9 0.5
+press a
+shots 09-d178 9 0.5
+press a
+shots 09-d179 9 0.5
+press a
+shots 09-d180 9 0.5
+press a
+shots 09-d181 9 0.5
+press a
+shots 09-d182 9 0.5
+press a
+shots 09-d183 9 0.5
+press a
+shots 09-d184 9 0.5
+press a
+shots 09-d185 9 0.5
+press a
+shots 09-d186 9 0.5
+press a
+shots 09-d187 9 0.5
+press a
+shots 09-d188 9 0.5
+press a
+shots 09-d189 9 0.5
+press a
+shots 09-d190 9 0.5
+press a
+shots 09-d191 9 0.5
+press a
+shots 09-d192 9 0.5
+press a
+shots 09-d193 9 0.5
+press a
+shots 09-d194 9 0.5
+press a
+shots 09-d195 9 0.5
+press a
+shots 09-d196 9 0.5
+press a
+shots 09-d197 9 0.5
+press a
+shots 09-d198 9 0.5
+press a
+shots 09-d199 9 0.5
+press a
+shots 09-d200 9 0.5
+press a
+shots 09-d201 9 0.5
+press a
+shots 09-d202 9 0.5
+press a
+shots 09-d203 9 0.5
+press a
+shots 09-d204 9 0.5
+press a
+shots 09-d205 9 0.5
+press a
+shots 09-d206 9 0.5
+press a
+shots 09-d207 9 0.5
+press a
+shots 09-d208 9 0.5
+press a
+shots 09-d209 9 0.5
+press a
+shots 09-d210 9 0.5
+press a
+shots 09-d211 9 0.5
+press a
+shots 09-d212 9 0.5
+press a
+shots 09-d213 9 0.5
+press a
+shots 09-d214 9 0.5
+press a
+shots 09-d215 9 0.5
+press a
+shots 09-d216 9 0.5
+press a
+shots 09-d217 9 0.5
+press a
+shots 09-d218 9 0.5
+press a
+shots 09-d219 9 0.5
+press a
+shots 09-d220 9 0.5
+press a
+shots 09-d221 9 0.5
+press a
+shots 09-d222 9 0.5
+press a
+shots 09-d223 9 0.5
+press a
+shots 09-d224 9 0.5
+press a
+shots 09-d225 9 0.5
+press a
+shots 09-d226 9 0.5
+press a
+shots 09-d227 9 0.5
+press a
+shots 09-d228 9 0.5
+press a
+shots 09-d229 9 0.5
+press a
+shots 09-d230 9 0.5
+press a
+shots 09-d231 9 0.5
+press a
+shots 09-d232 9 0.5
+press a
+shots 09-d233 9 0.5
+press a
+shots 09-d234 9 0.5
+press a
+shots 09-d235 9 0.5
+press a
+shots 09-d236 9 0.5
+press a
+shots 09-d237 9 0.5
+press a
+shots 09-d238 9 0.5
+press a
+shots 09-d239 9 0.5
+press a
+shots 09-d240 9 0.5
+press a
+shots 09-d241 9 0.5
+press a
+shots 09-d242 9 0.5
+press a
+shots 09-d243 9 0.5
+press a
+shots 09-d244 9 0.5
+press a
+shots 09-d245 9 0.5
+press a
+shots 09-d246 9 0.5
+press a
+shots 09-d247 9 0.5
+press a
+shots 09-d248 9 0.5
+press a
+shots 09-d249 9 0.5
+press a
+shots 09-d250 9 0.5
+press a
+shots 09-d251 9 0.5
+press a
+shots 09-d252 9 0.5
+press a
+shots 09-d253 9 0.5
+press a
+shots 09-d254 9 0.5
+press a
+shots 09-d255 9 0.5
+press a
+shots 09-d256 9 0.5
+press a
+shots 09-d257 9 0.5
+press a
+shots 09-d258 9 0.5
+press a
+shots 09-d259 9 0.5
+press a
+shots 09-d260 9 0.5
+press a
+shots 09-d261 9 0.5
+press a
+shots 09-d262 9 0.5
+press a
+shots 09-d263 9 0.5
+press a
+shots 09-d264 9 0.5
+press a
+shots 09-d265 9 0.5
+press a
+shots 09-d266 9 0.5
+press a
+shots 09-d267 9 0.5
+press a
+shots 09-d268 9 0.5
+press a
+shots 09-d269 9 0.5
+press a
+shots 09-d270 9 0.5
+press a
+shots 09-d271 9 0.5
+press a
+shots 09-d272 9 0.5
+press a
+shots 09-d273 9 0.5
+press a
+shots 09-d274 9 0.5
+press a
+shots 09-d275 9 0.5
+press a
+shots 09-d276 9 0.5
+press a
+shots 09-d277 9 0.5
+press a
+shots 09-d278 9 0.5
+press a
+shots 09-d279 9 0.5
+press a
+shots 09-d280 9 0.5
+press a
+shots 09-d281 9 0.5
+press a
+shots 09-d282 9 0.5
+press a
+shots 09-d283 9 0.5
+press a
+shots 09-d284 9 0.5
+press a
+shots 09-d285 9 0.5
+press a
+shots 09-d286 9 0.5
+press a
+shots 09-d287 9 0.5
+press a
+shots 09-d288 9 0.5
+press a
+shots 09-d289 9 0.5
+press a
+shots 09-d290 9 0.5
+press a
+shots 09-d291 9 0.5
+press a
+shots 09-d292 9 0.5
+press a
+shots 09-d293 9 0.5
+press a
+shots 09-d294 9 0.5
+press a
+shots 09-d295 9 0.5
+press a
+shots 09-d296 9 0.5
+press a
+shots 09-d297 9 0.5
+press a
+shots 09-d298 9 0.5
+press a
+shots 09-d299 9 0.5
+press a
+shots 09-d300 9 0.5

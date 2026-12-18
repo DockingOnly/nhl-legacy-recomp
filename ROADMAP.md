@@ -772,10 +772,33 @@ latency, the performance overlay, and VRR checked on real displays.
       - First try (`captures/20261217-202138-endgame-3x-fast`, `scripts/routes/match-full-end.txt`):
         the route stopped pressing A too early and sat on the first intermission's score screen;
         its 1,200 shots (one every 0.5 s) all have clean digits. Not caught.
-      - Next: a route that keeps pressing through intermissions and takes the dense shots only
-        after the final horn, at 3x/144 with readback fast; if it shows, again with full.
+      - Second try (`captures/20261217-205350-endgame-3x-fast`): the game ended about 20 minutes
+        in, before the dense shots began, so the final horn was missed; the post-game screen came
+        back 195 times (A cycles Rematch's dialog) and its digits were clean in all 3,510 shots
+        (only the boxes' shine sweep and fade-in differ). The route now starts the dense shots at
+        about 15 minutes.
+      - May be the pink garbage below on the digit texture: both were seen at 3x only.
+      - 2026-12-18, with the dense shots from about 15 minutes: the last seconds of the clock, the
+        final horn and Game Awards were caught in three 3x games (120 fast, 144 full, 144 fast),
+        with clean digits every time. Not seen again.
+      - Next: keep it open as rare; if it comes back, note the scene, and a shot of it helps.
       - **Done when:** the end score shows clean digits through the final horn at 3x with readback
         fast, or the cause is found and fixed.
+- [ ] Found 2026-12-17 by the user (2160p, 144 fps, FXAA, readback fast): pink patches on goalie
+      pads and gloves in replays and close-ups. The shots show noisy rainbow garbage, not a wrong
+      colour, on gloves, pads, pants, the referee's sleeves and a coach's jacket: a texture holding
+      the wrong memory. Late in the game: `captures/20261217-202138-endgame-3x-fast` 08-full-20
+      (about 14 minutes in), `-205350-endgame-3x-fast` 08-full-25 and 08-full-30 (17-20 minutes).
+      None in any 2x run on 2026-12-16 or 17 (their pink hits were crowd colours), nor in the
+      7-minute stoppages run at 3x (`-201424-split-3x-144`). Nothing in the log points at it.
+      - Three more full games at 3x on 2026-12-18, none with garbage (2,736 shots each, the
+        third period a shot every 0.5 s): 120 fast (`captures/20261218-080731-endgame-3x-120-fast`),
+        144 full (`-085042-endgame-3x-144-full`) and 144 fast again (`-093457-endgame-3x-144-fast`,
+        the setup that showed it twice). So it's rare, and these runs can't say which setting
+        brings it.
+      - Next: what texture holds the garbage, the next time it shows (RenderDoc on a close-up late
+        in a 3x game, or a log of the texture loads around it).
+      - **Done when:** two full games at 3x show no garbage in any shot.
 - [ ] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
       split-screen dump saving that patch 0020 gave up. 0009's `dump_sample0_only` skipped the
       stores of samples 1-3 (dumps 150 to 92 ms a second in the split screen); something later

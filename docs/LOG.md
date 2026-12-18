@@ -2844,3 +2844,32 @@ match, 3x, readback fast). `scripts/routes/match-full-end.txt` plays `match-full
 too early: the game sat on the first intermission's score screen, whose digits were clean in all
 1,200 shots (`captures/20261217-202138-endgame-3x-fast`). Not caught yet; the route needs to keep
 pressing through intermissions and start the dense shots after the final horn.
+
+**Second try at the end score, and pink garbage at 3x.** `match-full-end.txt` (A through the
+intermissions, then from about 28 minutes a shot every 0.5 s) missed again: at 3x/144 this game
+ended about 20 minutes in (`captures/20261217-205350-endgame-3x-fast`, between 08-full-30 and 31),
+so the dense part saw only the post-game screen. A cycled Rematch's dialog, so the screen came back
+195 times; its digits matched a clean shot in all 3,510 shots except for the boxes' shine sweep and
+fade-in. The route now starts the dense shots at about 15 minutes.
+
+During the run the user saw pink patches on goalie pads and gloves in replays and close-ups. The
+shots (a pink-pixel scan of every shot) show noisy rainbow garbage on gloves, pads, pants, the
+referee's sleeves and a coach's jacket in 08-full-25 and 08-full-30, and in 08-full-20 of the first
+3x run: late in the game, 3x only. Today's 2x runs and the 3x stoppages run have none (their pink
+hits were crowd colours). The log shows nothing new. It may also be what garbled the score digits.
+
+## 2026-12-18: three more full games at 3x, no garbage and clean end scores
+
+With the dense shots from about 15 minutes (`match-full-end.txt`, A every ~5 s and a shot every
+0.5 s), each game caught the last seconds of the clock, the final horn, the bench celebration and
+Game Awards. 2,736 shots each, scanned for pink garbage, and the end score checked by eye:
+
+| Game (3x, FXAA) | Garbage | End score |
+|---|---|---|
+| 120 fps, readback fast (`captures/20261218-080731-endgame-3x-120-fast`) | none | 0-4, clean |
+| 144 fps, readback full (`-085042-endgame-3x-144-full`) | none | 0-3, clean |
+| 144 fps, readback fast (`-093457-endgame-3x-144-fast`) | none | 0-9, clean |
+
+The third is the setup that showed garbage in both games on 2026-12-17 (3 shots of about 80 in
+play). Neither the garbage nor the garbled digits came back, so both stay open as rare; the next
+step is to see which texture holds the garbage when it shows.
