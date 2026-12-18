@@ -59,6 +59,11 @@ The **Route** column gives the walk that reached each screen.
 | Practice rink | "LS" / "RS" under the stick dials | `mode-training.txt` | L / R (2026-12-17) |
 | Fight HUD | LS (Push/Pull), RT (Dodge/Lean Back), RS (Punch) | `fight.txt` | L, R2, R |
 | Live play | No prompts seen | `match.txt`, `fight.txt` | |
+| The other modes: menus, saves, keyboard, calendar, hub, settings, Select Team(s), View Lines | Help, Advance, Back, Substitute / Swap Teams, Begin Mode, Toggle Pools, Change Scenario / Venue, Download Moment, Play/Simulate, Restore Defaults, Refresh | `modes.ps1` (live-the-life, season, playoffs, tournament, battle-cup, nhl94, winter-classic, moments-live) | PlayStation (2026-12-18) |
+| Modes' Starting Lineups | Position Lock, Reset To Defaults, R3 (Strategies), LB / RB lines, the controller picture | `modes.ps1` (season) | PlayStation; the picture was an Xbox pad (its own copy, `cache.big` `nhlcontrollers.big` 16), a DualShock since 2026-12-18 |
+| Instant Replay (pause menu) | LT/RT, A, LB/RB (Free Roam Cam), sticks, B (Save), Back (Hide), X (Set Marker), Y (Edit Clip), L3 (Take Photo) | `prompts-replay.txt` | PlayStation (2026-12-18) |
+| Post-game: Game Awards, Game Stats, Rematch, post-game menu | Help, Advance, Game Stats, A | `match-full-end.txt` | PlayStation (2026-12-18) |
+| Game Manual | Help bar: Help, Back, LT/RT (Page Filter), A (Table of Contents) | `prompts-manual.txt` | Help bar PlayStation. The controls pages are pictures (`nocache.big` `igm_02`-`igm_15`) with Xbox icons drawn in: **still Xbox** |
 | Shootouts | Not reached offline: the only route is online | | Not checked |
 
 Captures: `20261216-034459-prompts-ps`, `-034950-mode-be-a-gm`, `-035727-mode-create-pro`,
@@ -66,9 +71,13 @@ Captures: `20261216-034459-prompts-ps`, `-034950-mode-be-a-gm`, `-035727-mode-cr
 The pictures: `20261217-160435-title-playstation`, `-160544-title-switch`,
 `-160712-teams-playstation`, `-160933-teams-switch`, `-162007-mode-training` (L / R),
 `-165554-sticks-switch` (on the rink, switched PlayStation, Switch, PlayStation, Xbox: 12 textures
-rewritten each time, the labels followed). Not checked yet: a switch while the title or the
-Select Teams pad is on screen, and the title in the other languages in the game (they were
-checked in the preview sheet only).
+rewritten each time, the labels followed). 2026-12-18: `20261218-110424` to `-114812`
+(`mode-*`, the eight modes), `-115311-prompts-replays-ps`, `-120415-prompts-endgame-ps`,
+`-125414-prompts-replayhelp-ps` (Instant Replay), `-133208-mode-season` (the lineup pad, fixed),
+`-134235-prompts-manual2-ps` (the manual pages), and `-130646-prompts-live-title-teams` (switched
+live on the title and Select Teams: both followed). Not checked yet: the title in the other
+languages in the game (checked in the preview sheet only). Not reachable offline: shootouts, and
+the online lobby, whose `room.big` has its own Xbox pad picture.
 
 ## Checking it again
 

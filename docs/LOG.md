@@ -2873,3 +2873,36 @@ Game Awards. 2,736 shots each, scanned for pink garbage, and the end score check
 The third is the setup that showed garbage in both games on 2026-12-17 (3 shots of about 80 in
 play). Neither the garbage nor the garbled digits came back, so both stay open as rare; the next
 step is to see which texture holds the garbage when it shows.
+
+## 2026-12-18: the rest of the button prompts walked with PlayStation prompts
+
+Forced with `--nhllegacy.button_prompts=playstation`, while the user was away:
+
+- **The eight modes nobody had walked** (`scripts/modes.ps1`: live-the-life, season, playoffs,
+  tournament, battle-cup, nhl94, winter-classic, moments-live; `captures/20261218-110424` to
+  `-114812`). Every help bar, the saves, keyboards, calendars, hubs, settings and Select Team(s)
+  showed PlayStation buttons. One miss: the modes' Starting Lineups screen drew an Xbox 360 pad.
+- **That pad** is a third copy of the picture, not the Select Teams one. The APT loader never saw a
+  texture with its hash, so the GPU side found it: a temporary dump of every 64x64 texture the
+  texture load filter (patch 0022) was shown, decoded offline. The Xbox pad there matched no copy
+  I'd checked byte for byte; a search for its texels found `cache.big` `nhlcontrollers.big` file 16
+  (the same header as `stdcontroller.big` 26, about 2,200 bytes different; the movie also has a PS3
+  pad, file 8). My first search, by picture likeness, had scored it just past its cutoff (49 against
+  40). `scripts/prompt_pictures.py` now redraws it and `cache.big` `controllers.big` file 6 (a
+  fourth copy, not seen drawn) like Select Teams' pad: 43 PlayStation entries, 21 Switch. Season
+  again (`-133208-mode-season`): a DualShock on Starting Lineups.
+- **Instant Replay** from the pause menu (`scripts/routes/prompts-replay.txt`,
+  `-125414-prompts-replayhelp-ps`): L2/R2, Cross, L1/R1, the sticks, circle (Save), Create (Hide),
+  square (Set Marker), triangle (Edit Clip), L3 (Take Photo). All PlayStation.
+- **The end of a game** (`match-full-end.txt`, `-120415-prompts-endgame-ps`): Game Awards (Help,
+  Advance), Game Stats, the Rematch prompt and the post-game menu, all PlayStation.
+- **Live switches** on the title and Select Teams (`menu_script` pad ps / switch / xbox,
+  `-130646-prompts-live-title-teams`): the title went PRESS START, OPTIONS, +; Select Teams'
+  pad and help bar followed each switch (1 texture rewritten on the title, 9 on Select Teams).
+- **The Game Manual** (`scripts/routes/prompts-manual.txt`, `-134235-prompts-manual2-ps`): its
+  help bar is PlayStation, but the controls pages (Offense, Defense, ...) show Xbox icons (LB, RB,
+  RT, A, Y, BACK) drawn in black. Each page is one 1024-wide picture (`nocache.big`
+  `igm_02`-`igm_15`, a set per language), and the disc has no PlayStation pages. Left as an
+  open item: it means finding every icon on every page and drawing the PlayStation one over it.
+- Not reachable: the online lobby (`cache.big` `room.big` file 49 is another Xbox pad picture, in a
+  different drawing) and shootouts.

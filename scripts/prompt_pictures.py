@@ -12,7 +12,11 @@ button_prompts.py redraws the per-button movies. Two more APT pictures name an X
 - The controller on Select Teams and Select Jerseys (boot.big stdcontroller.big, file 26, an
   Xbox 360 pad in the top 64x46 of a 64x64 texture). PlayStation: the PS3 build's own pad from
   the same movie (file 19, 71x47), scaled to fit. Switch: the Xbox pad drawn dark with light
-  lines, as a Pro Controller looks (the same layout).
+  lines, as a Pro Controller looks (the same layout). Two more copies of the pad, each with the
+  same header and texels a little different, are redrawn the same way: the modes' Starting
+  Lineups screen (Season, Playoffs, Tournament, Battle for the Cup, Winter Classic) draws
+  cache.big nhlcontrollers.big file 16 (found by its texels as the GPU loaded them), and cache.big
+  controllers.big file 6 is a third.
 
 - "LS" and "RS" under the stick dials on the practice rink (cacherender.big
   rendering/controllervis/texlib_0.rx2: an LZX-packed RenderWare 4 file whose two 128x32 DXT1
@@ -67,6 +71,8 @@ DXT1 = 0x12
 
 PAD = ('boot.big', 'stdcontroller.big', '26')
 PAD_PS3 = '19'
+PAD_COPIES = {'controller-lineups': ('cache.big', 'nhlcontrollers.big', '16'),  # Starting Lineups
+              'controller-controllers': ('cache.big', 'controllers.big', '6')}
 PAD_RECT = (64, 46)       # what the movie's shape shows of file 26
 PAD_PS3_RECT = (71, 47)   # and of file 19
 
@@ -349,11 +355,17 @@ def titles(game: Path, Texture):
 # --- The controller picture ------------------------------------------------------------------
 
 def pads(game: Path, Texture):
-    """(name, Texture, {style: rgba bytes}) for Select Teams' controller."""
+    """(name, Texture, {style: rgba bytes}) for the controller on Select Teams and on the modes'
+    Starting Lineups."""
     files = movie_files(game, *PAD[:2])
-    tex = Texture(files[PAD[2]])
-    xbox = tex.image()
     ps3 = Texture(files[PAD_PS3]).image().crop((0, 0, *PAD_PS3_RECT))
+    yield pad('controller', Texture(files[PAD[2]]), ps3)
+    for name, (archive, movie, file) in PAD_COPIES.items():
+        yield pad(name, Texture(movie_files(game, archive, movie)[file]), ps3)
+
+
+def pad(name: str, tex, ps3: Image.Image):
+    xbox = tex.image()
 
     # PlayStation: the PS3 pad, as wide as the Xbox one, centred in its rectangle
     w, h = PAD_RECT
@@ -370,8 +382,8 @@ def pads(game: Path, Texture):
     sw = a.copy()
     sw[..., :3] = (44 * lum / 230) * (1 - line) + (235 - 0.6 * lum) * line
     out = {'playstation': ps, 'switch': sw}
-    yield 'controller', tex, {k: bytearray(np.clip(np.round(v), 0, 255).astype(np.uint8).tobytes())
-                              for k, v in out.items()}
+    return name, tex, {k: bytearray(np.clip(np.round(v), 0, 255).astype(np.uint8).tobytes())
+                       for k, v in out.items()}
 
 
 # --- The stick labels (RenderWare 4 textures) ---------------------------------------------------

@@ -322,9 +322,21 @@ latency, the performance overlay, and VRR checked on real displays.
             `scripts/prompt_pictures.py` draws them into the same boot-art files. The rink's
             labels are RenderWare textures outside APT, so they came with SDK patch 0022 (a
             texture load filter) and `scripts/lzx.py` (the game's LZX packing, in Python for
-            setup). A live switch on the rink was checked; on the title and Select Teams it
-            wasn't.
-          - Shootouts weren't reached offline.
+            setup). A live switch on the rink was checked; on the title and Select Teams too
+            (2026-12-18, `captures/20261218-130646-prompts-live-title-teams`: PRESS START /
+            OPTIONS / + and the pad followed each switch).
+          - 2026-12-18 walk with PlayStation prompts: the eight other modes (Live the Life,
+            Season, Playoffs, Tournament, Battle for the Cup, NHL 94, Winter Classic, Moments
+            Live), Instant Replay, and a full game to Game Awards and the post-game menu. All
+            PlayStation except the modes' Starting Lineups, which drew an Xbox 360 pad from a
+            third copy of it (`cache.big` `nhlcontrollers.big` file 16): now redrawn like Select
+            Teams' and checked in Season.
+          - The Game Manual's controls pages still show Xbox buttons: each page is one baked
+            picture (`nocache.big` `igm_02`-`igm_15`, a set per language), and the disc has no
+            PlayStation pages. Doing it means finding each icon in each page and drawing the
+            PlayStation one over it. Not started.
+          - Shootouts weren't reached offline. The online lobby (`room.big`) has its own Xbox pad
+            picture; online isn't reachable.
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.
 - [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX

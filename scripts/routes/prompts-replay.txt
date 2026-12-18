@@ -1,0 +1,109 @@
+# Instant Replay from the pause menu, for checking its prompts (with --nhllegacy.button_prompts=...).
+# The start is prompts.txt up to live play.
+# Button prompts (M4): the front end, Play Now's set-up screens, the loading screen, live play and
+# the pause menu, with a shot on each, to look for prompts in the pad's style. Run it with
+# --nhllegacy.button_prompts=playstation (or switch, or xbox to compare). match.txt's presses (A
+# repeats every 4 s because menus drop presses while they load). About 5 minutes.
+# Use: .\scripts\autoplay.ps1 -StepsFile scripts\routes\prompts.txt -Label prompts-ps -Background -Extra '--nhllegacy.button_prompts=playstation'
+wait 65
+shot 00-title
+press start
+wait 8
+shot 01-autosave
+press a
+wait 8
+shot 02-main-menu
+press a
+wait 30
+shot 03-play-menu
+press a
+wait 4
+shot 04-advance-01
+press a
+wait 4
+shot 04-advance-02
+press a
+wait 4
+shot 04-advance-03
+press a
+wait 4
+shot 04-advance-04
+press a
+wait 4
+shot 04-advance-05
+press a
+wait 4
+shot 04-advance-06
+press a
+wait 4
+shot 04-advance-07
+press a
+wait 4
+shot 04-advance-08
+press a
+wait 4
+shot 04-advance-09
+press a
+wait 4
+shot 04-advance-10
+press a
+wait 4
+shot 04-advance-11
+press a
+wait 4
+shot 04-advance-12
+wait 10
+shot 05-lineups
+press start
+wait 6
+shot 06-loading
+press a
+wait 4
+shot 07-skip-01
+press a
+wait 4
+shot 07-skip-02
+press a
+wait 4
+shot 07-skip-03
+press a
+wait 4
+shot 07-skip-04
+press a
+wait 4
+shot 07-skip-05
+press a
+wait 4
+shot 07-skip-06
+press a
+wait 4
+shot 07-skip-07
+press a
+wait 4
+shot 07-skip-08
+hold lup 2
+hold lright 2
+shots 08-play 4 3
+press start
+wait 3
+press down
+wait 2
+shot 09-pause-replay
+press a
+wait 5
+shots 10-replay 4 1.5
+press y
+wait 2
+shot 10-replay-y
+press x
+wait 2
+shot 10-replay-x
+press back
+wait 2
+shot 10-replay-back
+press b
+wait 4
+shot 11-after-replay
+press b
+wait 4
+shot 11-after-replay-b
