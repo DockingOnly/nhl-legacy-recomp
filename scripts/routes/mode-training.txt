@@ -30,8 +30,8 @@ shot 04-player
 press a
 wait 20
 shot 05-load
-# Loads take up to about a minute; Start before "Press START" shows is ignored.
-wait 75
+# Loads take up to about a minute and a half (75 s missed the rink in 2 of 5 runs on 2026-12-17); Start before "Press START" shows is ignored.
+wait 100
 shot 7-load
 press start
 wait 6
