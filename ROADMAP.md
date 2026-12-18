@@ -555,7 +555,9 @@ latency, the performance overlay, and VRR checked on real displays.
       2026-12-17, "what the late frames at camera cuts are"). Making upload pages ahead costs
       about 60 MB and leaves 40+ ms, so it would take preparing that scene's textures and render
       targets during the loading screen. Doesn't hold up 1.0.
-- [ ] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.
+- [x] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.
+      Closed 2026-12-18 by the user: the shipped cache covers the routes (below); the cold
+      driver cache on a fresh install was left unmeasured (a longer boot, not a stutter).
       Players get only the shader cache the test package ships, built from the mode routes, so
       a shader those routes never drew still compiles on first sight. The cut numbers above
       show the cost: 12 of 44 cuts late on an empty cache, 7 of 45 the second time.
@@ -618,9 +620,10 @@ latency, the performance overlay, and VRR checked on real displays.
         and **none after**, and no cache file grew. So a tester's first match compiles nothing
         while it plays, for everything the routes reach. The empty-cache opening above only
         happens without the shipped cache.
-      - **Left:** the driver's own cache. On a fresh install the 548 pipelines are made cold at
-        boot (behind the splash: a longer boot, not a stutter). Measuring it means clearing
-        NVIDIA's shader cache on the PC, which every other game would rebuild too.
+      - **Not measured (closed without it):** the driver's own cache. On a fresh install the
+        548 pipelines are made cold at boot (behind the splash: a longer boot, not a stutter).
+        Measuring it means clearing NVIDIA's shader cache on the PC, which every other game
+        would rebuild too.
       - **Done when:** the stoppages route on an empty cache is no worse at cuts than the second
         run, and a first match after a fresh install shows no frame over 1.5x the median.
 - [ ] Carried from M3 (added 2026-12-15): lower input latency. Present as soon as a frame is
