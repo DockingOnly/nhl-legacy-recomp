@@ -3,6 +3,29 @@ NHL Legacy Recomp - patch notes
 
 Newest build first. See README-TESTERS.txt for setup, settings and how to report a problem.
 
+Test build 2026-12-17
+---------------------
+New
+- F1 > Controls > Button prompts: Automatic, Xbox, PlayStation or Switch. Automatic follows the
+  controller you used last. In test builds only the loading screens' "Press START" changes (to
+  "Press OPTIONS" or "Press +"): the PlayStation and Switch button pictures are made from your
+  own disc by our setup tool, which test builds don't have yet, so the icons stay Xbox for now.
+
+Faster
+- Crowd shots at stoppages at 120: the slowest five seconds of our stoppages test went from 107
+  to 116 frames a second (RTX 4080, 1440p render).
+
+Fixed
+- Thin dark lines across players in some cutscene shots (the team intro's goalie, under the
+  spotlights), at 720p and 2160p render.
+- The settings menu now offers to restart for every change that waits for the next start.
+  "Rest the CPU while waiting" didn't, and Frame rate now does when a change to or from 144
+  needs the display's refresh rate changed (in fullscreen, that happens only at start). A change
+  between 60 and 120 still applies at once.
+- After "Later", or once you move to another setting, the bottom of the menu keeps a Restart now
+  button while changes wait: X on the controller (square on PlayStation), R on the keyboard, or a
+  click. Before, only a mouse could restart once you'd moved on.
+
 Test build 2026-12-16
 ---------------------
 New

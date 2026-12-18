@@ -7,6 +7,38 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Test build 2026-12-17
+
+Built from the working tree on `m4-pc` (`baea8ef` plus uncommitted work: the prompt pictures,
+SDK patch 0022 and the settings menu's restart fix, with Dock UI's `restart_if` uncommitted in
+its submodule), so its name ends in `-dirty`. SDK patches 0001-0022. Test builds have no setup
+tool, so `boot-art` (the button prompt art and pictures, the logo on the disc's own art) isn't in
+it: PlayStation and Switch prompts show only as the "Press OPTIONS" / "Press +" string.
+
+### New
+- **Button prompts follow the pad** (verified here with the setup-built art; in this package
+  only the string). Controls > Button prompts. See [BUTTON-PROMPTS.md](BUTTON-PROMPTS.md).
+
+### Faster
+- **Crowd-shot binding** (verified, RTX 4080, 2x, 120 fps). SDK 0021: 0012's texture size
+  constants are read from the register file, not back out of the write-combined upload buffer.
+  Stoppages route slowest 5 s 107 to 116 fps; command processor's busiest periods 74-81% to 52%
+  of a core.
+
+### Fixed
+- **Cutscene lines** (verified). SDK 0020: 0009's sample-0 dumps store the sample into all of a
+  pixel's samples, so the 4x shadow maps and 2x scene depth sharing EDRAM no longer read stale
+  samples. 0009's split-screen saving is gone (roadmap item).
+- **Restart offer in the settings menu** (verified, windowed, by `menu_script` with window
+  shots). Two rows needed a restart and didn't say so: Rest the CPU while waiting
+  (`gpu_wait_sleep` is read once) and Frame rate across 144 in fullscreen (`ApplyRefreshRate`
+  picks the display's rate at launch). Dock UI's `SettingRow::restart_if` lets a row say which
+  changes wait; Frame rate 60 to 120 stays live and offers nothing. The perf overlay's target
+  line now follows Frame rate at once. And once the player says Later or moves to another row,
+  the footer keeps a Restart now button while changes wait (Dock UI `SheetInput::kRestart`: X,
+  R or a click); before, only the header's link (mouse-only) was left. Checked with window shots
+  and an X press that restarted the game (`captures/20261217-185933-menu-restart-x`).
+
 ## Test build 2026-12-16 (`NHLLegacyRecomp-test-20261216-f494c216`)
 
 Built from `f494c21` on `m4-pc` (M4 in progress) in a clean worktree, with SDK patches 0001-0019.

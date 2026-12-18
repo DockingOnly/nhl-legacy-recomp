@@ -2724,3 +2724,74 @@ frame at 5-7 of about 40 cuts. Three temporary logs, all removed again:
 So the late cut frames are: first sight once a match (40-50 ms), an occasional readback wait,
 and the game's own work at a cut (13-16 ms frames, over the 12.5 ms "late" line). The roadmap
 item stays open; what's left worth doing is first sight.
+
+## 2026-12-17: the last three prompt pictures
+
+The three prompts that were pictures, not buttons, now follow the pad too. `scripts/prompt_pictures.py`
+draws them from the player's disc into the same `prompts-*.bin` files (PlayStation 41 textures,
+Switch 19), so nothing of EA's ships.
+
+- **Title, "PRESS START"** (`cache.big` `xenon_<lang>.big`, 512x64 DXT5, seven languages). The
+  PS3 build's own pictures (`cacheboot.big` `ps3_<lang>.big`) give the letters P, E, S, T, O and
+  N in the same face; the word is built from them (I from T's stem, + from E's arms), scaled to
+  the line by the S heights, and the line recentred. The lettering is slanted (0.21 about row
+  25), so columns are taken upright first. Cutting the glow left seams, so only the faces move
+  and the glow is drawn again: black, alpha 90 x a 2 px blur of the faces, 1 px right (RMS 2.5
+  against the original). German needed START's own cap height, since the umlauts reach higher.
+  Shots: `20261217-160435-title-playstation` "PRESS OPTIONS", `-160544-title-switch` "PRESS +".
+- **The pad on Select Teams / Jerseys** (`boot.big` `stdcontroller.big`). PlayStation: the
+  movie's own PS3 pad (file 19) resized into the Xbox pad's 64x46 rectangle. Switch: the Xbox
+  pad's shape recoloured by role (dark body, light lines). Shots `-160712-teams-playstation`,
+  `-160933-teams-switch`.
+- **"LS" / "RS" on the practice rink** (`cacherender.big`
+  `rendering/controllervis/texlib_0.rx2`: chunklzx, then an RW4 file whose rasters sit one after
+  another from 0x1000, 32x32-block aligned; LS and RS are its two 128x32 DXT1 ones). The engine
+  streams these itself, so the APT hooks never see them. SDK patch 0022 adds a texture load
+  filter: the title sees each texture's base level as the GPU is about to load it, with a
+  writable pointer. The title matches LS / RS there by size, format and hash, and writes the
+  style's texels. PlayStation shows "L" / "R" (the game's own letters, centred); Switch keeps
+  "LS" / "RS", as its stick buttons do. `scripts/lzx.py` is a Python port of libmspack's LZX
+  decoder for setup; it matches the C one byte for byte on three files.
+  - The SDK's pointer is its raw physical view, which no write watch covers and which is past
+    `base + 4 GB`, so a first try never remembered the labels for a switch. The game sees
+    physical p at `0xA0000000 + p`, `0xC0000000 + p` or `0xE0000000 + p - 0x1000`, and only
+    the view it allocated from is open. The filter now remembers the label under that view, and
+    a switch's write there faults into the watch, which reloads it. `-165554-sticks-switch`: on
+    the rink, PlayStation, Switch, PlayStation, Xbox, 12 textures rewritten each time, the
+    labels followed.
+  - The training route missed the rink in 2 of 5 runs here (the load ran past its 75 s wait and
+    Start went in before "Press START" showed); a copy with 100 s reached it.
+
+## 2026-12-17: the settings menu's restart offer
+
+The user saw "Restart" missing sometimes after a change that needs one. The sheet (Dock UI)
+offers it for a `next_start` row whose value differs from the one it had when the menu first
+showed it; a row is `next_start` if the menu flags it or an SDK setting behind it is
+`kRequiresRestart` / `kInitOnly`. A settings dump (`--nhllegacy.dump_settings`) shows only render
+resolution and anti-aliasing flagged by the SDK; the menu flagged Refresh rate, Check volume (the
+game sets its mixer levels at boot) and Frame timing. Every other row's setting was traced to
+where it's read: the SDK's window, input, audio, present, filtering and readback settings are
+read live or watched. Two weren't:
+
+- **Rest the CPU while waiting**: `GpuWaitSleepEnabled` keeps `gpu_wait_sleep` in a `static
+  const`. Now flagged.
+- **Frame rate**: the rate applies live (the vblank thread reads it every frame), but in
+  fullscreen `ApplyRefreshRate` picks the display's rate from it at launch only (a multiple of
+  144 with 144). Flagging the row would offer a restart for 60 to 120 too, so Dock UI's
+  `SettingRow` gained `restart_if(launch, now)`: the row waits only when the change crosses 144,
+  in fullscreen, with Refresh rate not "Leave as is". Such a row isn't tagged "Next start".
+  The perf overlay's target line also follows the setting now (it was set at launch).
+
+Checked with `menu_script` and window shots (`captures/20261217-183345-menu-restart`, windowed):
+Frame rate 60 to 120 offers nothing; Rest the CPU off shows "Restart to apply" on the row, the
+header line and the footer's "Restart now?". Moving to another row ends the footer offer by
+design (A goes back to the rows); the header's "Restart now" stays, but it's a mouse click only,
+so a pad player who moved on has no restart button until they change a value again.
+
+Then fixed at the user's word: while changes wait and no question has the footer, it shows a
+Restart now button left of Restore defaults (accent glass, the X cap with a pad, R with the
+keyboard). Dock UI's `SheetInput::kRestart` (X on ImGui's and the host's pad, R on the keyboard)
+restarts then and does nothing otherwise; `menu_script` takes `x`. Window shots
+(`captures/20261217-185933-menu-restart-x`): after Rest the CPU off and a move down, the footer
+shows "X Restart now"; `x` logged "restart to apply changes" and the game came back (the
+relaunched copy, which had the same script, was stopped by hand).

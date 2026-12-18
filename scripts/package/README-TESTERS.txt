@@ -6,41 +6,47 @@ expect bugs, and please report them (see "Reporting a problem" below).
 
 TEST ME
 -------
-For each step, a few words, a screenshot or a clip is plenty. Run Share Logs at the end. Keep
-your usual settings unless a step says otherwise. Frame timing goes into the log already
-(frame_log = true in nhllegacy.toml): leave it on.
+What's new in this build (see PATCH-NOTES.txt). For each step, a few words, a screenshot or a
+clip is plenty. Run Share Logs at the end. Keep your usual settings unless a step says
+otherwise. Frame timing goes into the log already (frame_log = true in nhllegacy.toml): leave it
+on.
 
-Everyone with G-Sync or FreeSync:
-1. Start the game in fullscreen and play a match for 3-4 minutes at 60 (F1 > Display > Frame
-   rate), then 3-4 minutes at 120, and 144 if your display goes that high. Your display should
-   keep its own refresh rate the whole time (no black flash a few seconds after the start), and
-   each change of frame rate should happen once. Close the game and run Share Logs. Say your
-   display's model and refresh rate, and whether G-Sync/FreeSync is on for fullscreen only or
-   for windows too. The last two builds fixed the game switching these displays to 120 Hz and
-   flipping between 60 and 120; no one with such a display has tried the fixes yet.
+Everyone:
+1. The settings menu's restart offer. Open F1 and try each of these, one at a time:
+   a. Performance > Rest the CPU while waiting: switch it. The row should say "Restart to
+      apply", the top of the menu "Restart the game to apply 1 change. Restart now", and the
+      bottom "Restart now to apply this change?". Move down a row: the bottom should keep a
+      "Restart now" button (X on the controller, square on PlayStation; R on the keyboard).
+      Switch the setting back: all of it should go away.
+   b. Graphics > Render resolution: the same as a. Then move on and press X (or R): the game
+      should close and come back by itself with the new resolution (F9 shows "Render" in the
+      window).
+   c. Display > Frame rate, 60 to 120 and back: no restart should be offered (it applies at
+      once).
+   d. Only in fullscreen with Refresh rate on Automatic: Frame rate to or from 144 should offer
+      the restart, as in a.
+   Tell us any change that took effect only after a restart but didn't offer one.
+2. Cutscenes at 720p (console) and 2160p render: the team intros before a match, the goalie
+   under the spotlights. Thin dark lines across the players were fixed; a screenshot if any are
+   left.
 
-Everyone with a controller:
-2. The settings menu: hold Back and Start (Create and Options on a PlayStation controller) for
-   a second to open it, and again to close it. Go through every tab with the D-pad and with the
-   left stick, switch tabs with LB and RB (L1 and R1), change a setting and change it back. The
-   hints at the bottom should show your controller's buttons. Then use the keyboard or mouse in
-   the menu and go back to the controller: the hints should switch each time. Tell us which
-   controller you used (Xbox, PlayStation, Switch Pro) and anything that didn't respond.
+Everyone with a PlayStation or Switch controller:
+3. F1 > Controls > Button prompts on Automatic. Start a match: the loading screen's "Press
+   START" should read "Press OPTIONS" (PlayStation) or "Press +" (Switch). The button icons
+   stay Xbox in test builds (their art is made from your disc by a setup tool test builds don't
+   have yet): that's expected. Pick up an Xbox controller and load another screen: it should go
+   back to "Press START".
 
-RTX 4070 at 1440p (165 Hz, G-Sync):
-3. Stoppages at 120: the penalty-box close-up after a fight, bench shots and crowd shots at
-   whistles. Do they hold 120 now, and how often do you see a dip or a hitch at a camera cut?
-   F9 shows the frame rate and a graph if you want to watch it.
-4. Shadows under the skaters at your 1440p render: they should be smooth at the edges, with no
-   stripes or steps. A screenshot of anything that still looks banded.
-5. 144: if 120 holds, try Frame rate 144 for a period. With G-Sync at 165 Hz it should run at
-   144. Does it hold?
+RTX 4070 at 1440p (165 Hz, G-Sync), still open from the last build:
+4. Stoppages at 120: crowd shots and bench shots at whistles, and the penalty-box close-up
+   after a fight. Crowd shots should be steadier in this build. Do they hold 120, and how often
+   do you see a hitch at a camera cut? F9 shows the frame rate and a graph.
+5. Frame rate 144: with G-Sync at 165 Hz it should run at 144. Does it hold?
 
-And for everyone:
-6. Equipment in team colours: goalie pads, helmets and gloves at the start of a match and in
-   close-ups. Anything in the wrong team's colours (green pads were one), a screenshot.
-7. Cutscenes at 60: the close-ups before faceoffs. In the last build a pan could jump ahead and
-   stand still for a moment about once a second.
+Everyone with G-Sync or FreeSync, still open:
+6. Fullscreen, a few minutes of a match at 60, then 120, then 144 if your display goes that
+   high. The display should keep its own refresh rate (no black flash a few seconds after the
+   start) and each change should happen once. Say your display's model and refresh rate.
 
 When you're done, run Share Logs and send the zip with your notes.
 
@@ -75,20 +81,26 @@ for the settings menu. It has a tab for each group:
 - Graphics: render resolution (720p as on the console, or 1440p/2160p for a sharper picture),
   anti-aliasing (FXAA) and texture filtering.
 - Performance (low latency, graphics readback, shaders, CPU use), Audio
-  (volume, check volume, mute), Controls (vibration, stick dead zones, keyboard and mouse) and Diagnostics
+  (volume, check volume, mute), Controls (vibration, stick dead zones, button prompts, keyboard
+  and mouse) and Diagnostics
   (open the logs folder, share logs).
 - Exit: closes the game and goes back to the desktop (press Exit twice). The game's own main
   menu has an EXIT GAME item too, under CUSTOMIZE (it asks first).
 Up and down pick a setting, left and right change it (D-pad, left stick or arrow keys; with the
 mouse, click a value, or its left arrow to go back). LB and RB (Tab on the keyboard) switch tabs.
 B, Esc or F1 closes it. Changes are saved as you make them; the ones marked NEXT START (render
-resolution, refresh rate) take effect when the game next starts, and the menu offers to restart
-the game for you right away (A or Enter: Restart now; B or Esc: Later). "Restore defaults" (Y on
-the controller) asks for a second press, then puts every setting in the menu back. The game
+resolution, anti-aliasing, refresh rate, check volume, CPU rest, frame timing in the log, and
+Frame rate to or from 144 in fullscreen) take effect when the game next starts, and the menu
+offers to restart the game for you right away (A or Enter: Restart now; B or Esc: Later). Until
+you restart, the bottom of the menu keeps a Restart now button (X, square on PlayStation; R on
+the keyboard). "Restore defaults" (Y on the controller) asks for a second press, then puts every
+setting in the menu back. The game
 ignores its input while the menu is open. The hints at the bottom of the menu show the buttons of
 whatever you used last, controller or keyboard, and switch when you switch. With a PlayStation
 controller they show its buttons (cross, circle, triangle, L1, R1); a Switch Pro controller's
-show its letters. The game's own prompts stay Xbox: that's the game's art.
+show its letters. The game's own prompts follow Controls > Button prompts, but in test builds
+only the loading screens' "Press START" changes: the icons are the game's art, redrawn from your
+disc by a setup tool test builds don't have yet.
 
 The mouse cursor hides as soon as you use the controller, and when the mouse sits still for 3
 seconds; move the mouse and it comes back.

@@ -56,6 +56,7 @@
 namespace nhllegacy {
 
 void SetPerformanceOverlay(u32 mode);  // nhllegacy_perf.cpp
+void UpdatePerformanceTarget();         // nhllegacy_perf.cpp
 
 void RestoreRefreshRate();  // nhllegacy_display.cpp
 
@@ -86,6 +87,9 @@ struct Row {
   bool confirm = false;     // can leave the screen unusable: kept only if the player says so
   std::string button;       // a button row instead of a choice: its text and what it does
   std::function<void()> action = nullptr;
+  // With next_start: which changes (launch value -> now, as choice indexes) wait for the next
+  // start; null: all of them (dock::SettingRow::restart_if).
+  std::function<bool(int, int)> restart_if = nullptr;
 };
 
 rex::SettingBase* Find(std::string_view name) {
@@ -249,9 +253,19 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   "a fast PC. 144 needs a 144 Hz display, or G-Sync or FreeSync at 144 Hz or "
                   "faster, and a faster PC; elsewhere it runs at 120. In fullscreen, a change to "
                   "or from 144 picks the display's rate at the next start.",
-                  {{"60", {{"nhllegacy.frame_rate", "60"}}},
-                   {"120", {{"nhllegacy.frame_rate", "120"}}},
-                   {"144", {{"nhllegacy.frame_rate", "144"}}}}});
+                  {{"60", {{"nhllegacy.frame_rate", "60"}}, [] { UpdatePerformanceTarget(); }},
+                   {"120", {{"nhllegacy.frame_rate", "120"}}, [] { UpdatePerformanceTarget(); }},
+                   {"144", {{"nhllegacy.frame_rate", "144"}}, [] { UpdatePerformanceTarget(); }}},
+                  true});
+  // The rate itself applies at once (nhllegacy_vblank.cpp reads it every frame); what waits is
+  // the display's refresh rate, which ApplyRefreshRate picks at launch from it in fullscreen:
+  // a multiple of 144 with 144, of 60 otherwise. So only a change to or from 144 waits, and
+  // only in fullscreen with Refresh rate not left as is.
+  rows.back().restart_if = [](int launch, int now) {
+    constexpr int k144 = 2;
+    return (launch == k144) != (now == k144) && Text("ui.fullscreen") == "true" &&
+           Text("nhllegacy.refresh_rate") != "off";
+  };
   rows.push_back({s, "Menus and cutscenes",
                   "The game shows menus, replays and cutscenes at half its frame rate, as on the "
                   "console. Full rate shows them at 60 (or 120 or 144) too: they play at the same "
@@ -314,7 +328,8 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
   rows.push_back({s, "Rest the CPU while waiting",
                   "Lets the game's render thread sleep while it waits for the graphics card, "
                   "instead of keeping a CPU core busy.",
-                  {On("nhllegacy.gpu_wait_sleep"), Off("nhllegacy.gpu_wait_sleep")}});
+                  {On("nhllegacy.gpu_wait_sleep"), Off("nhllegacy.gpu_wait_sleep")},
+                  true});  // read once (nhllegacy_hooks.cpp: GpuWaitSleepEnabled)
   rows.push_back({s, "Low latency",
                   "Keeps the game from running a frame ahead of the graphics card, so what you "
                   "press shows a frame sooner: 8 ms sooner at 120 frames a second, 16 at 60. Turn "
@@ -470,6 +485,7 @@ std::vector<dock::SettingRow> SheetRows(rex::ui::IUISystem& ui) {
       continue;
     }
     r.next_start = WaitsForRestart(row);
+    r.restart_if = row.restart_if;
     r.confirm = row.confirm;
     auto choices = std::make_shared<std::vector<Choice>>(std::move(row.choices));
     for (const Choice& c : *choices) r.choices.push_back(c.label);
@@ -1022,7 +1038,8 @@ void RunScript(std::string script) {
       static const std::pair<const char*, I> kKeys[] = {
           {"up", I::kUp},         {"down", I::kDown},       {"left", I::kLeft},
           {"right", I::kRight},   {"a", I::kAccept},        {"b", I::kClose},
-          {"y", I::kDefaults},    {"lb", I::kPrevSection},  {"rb", I::kNextSection}};
+          {"y", I::kDefaults},    {"lb", I::kPrevSection},  {"rb", I::kNextSection},
+          {"x", I::kRestart}};
       for (const auto& [name, key] : kKeys) {
         if (step == name) {
           std::lock_guard lock(g_script_mutex);

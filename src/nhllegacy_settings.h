@@ -142,7 +142,7 @@ class Settings final : public rex::SettingOwner {
               "Test the settings menu without a person: steps separated by ';', each 'wait <s>', "
               "'open', 'close', 'pad' / 'pad ps' / 'pad switch' (as if that controller was used) or a pad "
               "key ('up', 'down', 'left', "
-              "'right', 'a', 'b', 'y', 'lb', 'rb'), run in "
+              "'right', 'a', 'b', 'x', 'y', 'lb', 'rb'), run in "
               "order from the start (nhllegacy_menu.cpp)",
               rex::kNoSave, rex::kDebugOnly);
   REX_SETTING(bool, dump_settings, false,

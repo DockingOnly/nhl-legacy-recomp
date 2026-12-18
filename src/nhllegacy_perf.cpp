@@ -183,6 +183,9 @@ void SetPerformanceOverlay(u32 mode) {
   dock::rex13::SetPerformanceOverlay(static_cast<dock::DebugMode>(std::min<u32>(mode, 3)));
 }
 
+// After nhllegacy.frame_rate changes (the F1 menu): the graph's target line follows it.
+void UpdatePerformanceTarget() { dock::perf::SetTargetFps(double(GetSettings().frame_rate.Get())); }
+
 // The game's blocking swap (nhllegacy_hooks.cpp), where frame_log counts its frames.
 void PerfOnSwap() {
   if (g_recording.load(std::memory_order_relaxed)) dock::perf::FrameSwapped();
