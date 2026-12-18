@@ -607,6 +607,20 @@ latency, the performance overlay, and VRR checked on real displays.
         pipelines, copies) takes several times longer. For testers this is only what the
         routes never drew. The warm opening (54-65 ms) isn't shaders; see the cut hitches
         above.
+      - **What a tester gets (2026-12-18):** the package ships the build folder's own cache,
+        which every scripted run adds to: 857 shaders, 548 pipelines and 36 render target
+        pipelines, made at boot in about 150 ms. A day of new routes (eight modes, replays, a
+        full game, the manual) added 1 pipeline, so the routes have stopped finding new ones.
+        Two runs from a fresh copy of exactly what the package ships, with
+        `--log.categories.gpu=debug` (every pipeline made is logged): a full game at 1x to the
+        post-game screens (`captures/20261218-135020-shaders-seed-1x-full`) and the stoppages
+        route at 2x (`-141842-shaders-seed-2x-stoppages`). Both made their 548 pipelines at boot
+        and **none after**, and no cache file grew. So a tester's first match compiles nothing
+        while it plays, for everything the routes reach. The empty-cache opening above only
+        happens without the shipped cache.
+      - **Left:** the driver's own cache. On a fresh install the 548 pipelines are made cold at
+        boot (behind the splash: a longer boot, not a stutter). Measuring it means clearing
+        NVIDIA's shader cache on the PC, which every other game would rebuild too.
       - **Done when:** the stoppages route on an empty cache is no worse at cuts than the second
         run, and a first match after a fresh install shows no frame over 1.5x the median.
 - [ ] Carried from M3 (added 2026-12-15): lower input latency. Present as soon as a frame is

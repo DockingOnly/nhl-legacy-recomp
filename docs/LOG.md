@@ -2906,3 +2906,24 @@ Forced with `--nhllegacy.button_prompts=playstation`, while the user was away:
   open item: it means finding every icon on every page and drawing the PlayStation one over it.
 - Not reachable: the online lobby (`cache.big` `room.big` file 49 is another Xbox pad picture, in a
   different drawing) and shootouts.
+
+## 2026-12-18: what the shipped shader cache covers
+
+- The package copies `out/build/win-amd64/RelWithDebInfo/cache/shaders/shareable` (`.xsh`,
+  `.rtv.d3d12.xpso`, `.rtv.d3d12.xrtp`), the cache every scripted run on this PC adds to. Now:
+  857 shaders (18 ms to translate at boot), 548 pipelines (113 ms), 36 render target pipelines
+  (18-21 ms). The day's new runs (eight modes, replays, a full game, the manual, all at 3x from
+  the build's settings) added 1 pipeline and about 1 KB of shaders: the routes have stopped
+  finding new ones.
+- From a fresh copy of exactly those three files (`out/seed1x`, `out/seed2x` as
+  `--app.cache_root`), with `--log.categories.gpu=debug`, which logs "Creating graphics
+  pipeline" for each one made:
+  - a full game at 1x (`match-full.txt`, `captures/20261218-135020-shaders-seed-1x-full`), to
+    the post-game screens;
+  - the stoppages route at 2x (`-141842-shaders-seed-2x-stoppages`).
+  Both logged 548 creations, all at boot, none after, and none of the three files grew. A
+  tester's first match makes no pipeline and translates no shader while it plays, for
+  everything the routes reach.
+- Not measured: the same boot with the driver's own cache cold (a fresh install). That moves the
+  548 creations' cost into the boot, behind the splash. Measuring it needs NVIDIA's shader cache
+  cleared on this PC.
