@@ -2944,7 +2944,7 @@ seconds (the penalty-box split screen), dumps in ms a second:
 
 (`-split-fill2`, `-split-fill0` and `-split-s0off-1` had no fight.) So 0009's 150 to 92 came
 from its other two fixes, `cutout_overwritten_transfers` and `forward_color_clears`, and 0020
-costs nothing against the setting off. The 1x split screen in 12-15's after-run matched 92 too.
+costs nothing against the setting off; 12-15's after-run (0009, 2x) measured the same 91-93.
 
 **Which stores the goalie needs.** A temporary SDK switch (`dump_sample0_fill`, a 2x/4x mask,
 since removed) and the goalie route at 1x, today's matchup (Toronto at home, so no spotlight
