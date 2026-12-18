@@ -27,6 +27,13 @@
 // caller's buffer). For the ids in kWords the text is the pad's word instead. A screen looks its
 // text up when it shows, so a word changes the next time its screen comes up, not on the spot.
 //
+// Textures outside APT: the practice rink's "LS" and "RS" under the stick dials are RenderWare
+// textures (cacherender.big rendering/controllervis/texlib_0.rx2), loaded by the engine's own
+// streamer. The SDK's texture load filter (patch 0022) shows the title each texture as the GPU is
+// about to load it from guest memory; one whose size, format and texels match an entry with a
+// RAWTEX01 header (scripts/prompt_pictures.py: RawTexture) gets the style's texels there, and is
+// remembered like the buttons, so a pad switch rewrites it too.
+//
 // What decides the style: nhllegacy.button_prompts. "auto" follows the pad used last, as the F1
 // menu's hints do (nhllegacy_menu.cpp: NotePad, by SDL's pad type); keys count only with the
 // keyboard playing as a controller (hid.mnk_mode), and give Xbox prompts. Before anything is
@@ -34,6 +41,7 @@
 
 #include "generated/default/nhllegacy_funcs.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -51,6 +59,7 @@
 #include <windows.h>
 #endif
 
+#include <rex/gpu/texture_load_filter.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
 #include <rex/settings_registry.h>
@@ -69,6 +78,7 @@ namespace {
 // --- checked by scripts/button_prompts.py: keep in sync -----------------------------------------
 constexpr char kPromptMagic[] = "NHLPRM01";
 constexpr u32 kHeaderSize = 0x60u;  // XPR2 header + texture header
+constexpr char kRawMagic[] = "RAWTEX01";  // a texture outside APT: then u32 w, h, format, tiled
 constexpr size_t kPruneAt = 128;    // live textures kept before checking which are gone
 // -------------------------------------------------------------------------------------------------
 
@@ -119,6 +129,18 @@ struct Pending {
 };
 thread_local std::optional<Pending> g_pending;
 bool g_loaded = false;
+
+// The raw textures' kinds, filled by Load before g_ready (and not changed after), so the texture
+// load filter can turn away every other texture without the lock.
+struct RawKind {
+  u32 width, height, format, size;
+};
+std::vector<RawKind> g_raw_kinds;
+std::atomic<bool> g_ready{false};
+
+bool IsRaw(const Button& b) {
+  return std::memcmp(b.header, kRawMagic, sizeof(kRawMagic) - 1) == 0;
+}
 
 PromptStyle Wanted() {
   const std::string setting = GetSettings().button_prompts.Get();
@@ -182,6 +204,19 @@ void Load() {
     }
     REXLOG_INFO("nhllegacy: button prompts: {} {} button textures", found, kStyleNames[style]);
   }
+  for (const Button& b : g_buttons) {
+    if (!IsRaw(b)) continue;
+    RawKind kind{0, 0, 0, b.size};
+    std::memcpy(&kind.width, b.header + 8, 4);
+    std::memcpy(&kind.height, b.header + 12, 4);
+    std::memcpy(&kind.format, b.header + 16, 4);
+    if (std::none_of(g_raw_kinds.begin(), g_raw_kinds.end(), [&](const RawKind& k) {
+          return std::memcmp(&k, &kind, sizeof(k)) == 0;
+        })) {
+      g_raw_kinds.push_back(kind);
+    }
+  }
+  g_ready.store(true, std::memory_order_release);
 }
 
 // The texels `style` puts in button b: its own, else the Xbox ones (when known).
@@ -320,6 +355,75 @@ void PromptsTextureLoaded(u8* base, u32 address) {
   }
 }
 
+// The SDK's texture load filter (patch 0022), on the GPU thread: a texture about to be loaded
+// from guest memory at `texels`. One of the raw textures (the stick labels) gets the style's
+// texels there before the GPU reads them, and is remembered for a switch.
+void TextureAboutToLoad(const rex::gpu::TextureLoadInfo& info, u8* texels) {
+  if (!g_ready.load(std::memory_order_acquire)) {
+    std::lock_guard lock(g_mutex);
+    Load();
+  }
+  if (std::none_of(g_raw_kinds.begin(), g_raw_kinds.end(), [&](const RawKind& k) {
+        return k.width == info.width && k.height == info.height && k.format == info.format &&
+               k.size <= info.size;
+      })) {
+    return;
+  }
+  u8 header[kHeaderSize]{};
+  const u32 fields[] = {info.width, info.height, info.format, info.tiled ? 1u : 0u};
+  std::memcpy(header, kRawMagic, sizeof(kRawMagic) - 1);
+  std::memcpy(header + 8, fields, sizeof(fields));
+  std::lock_guard lock(g_mutex);
+  u32 hashed_size = 0;
+  u64 hash = 0;
+  for (size_t i = 0; i < g_buttons.size(); ++i) {
+    Button& b = g_buttons[i];
+    if (b.size > info.size || std::memcmp(header, b.header, kHeaderSize) != 0) continue;
+    if (hashed_size != b.size) {
+      hash = BootArtHash(texels, b.size);
+      hashed_size = b.size;
+    }
+    // A reload after a switch (our own write invalidates the GPU's copy) finds a pad's texels.
+    std::optional<PromptStyle> found;
+    for (size_t s = 0; s < kStyles && !found; ++s) {
+      if (hash == HashFor(b, PromptStyle(s))) found = PromptStyle(s);
+    }
+    if (!found) continue;
+    if (*found == PromptStyle::kXbox && b.xbox.empty()) b.xbox.assign(texels, texels + b.size);
+    if (*found != g_style) {
+      const std::span<const u8> wanted = TexelsFor(b, g_style);
+      if (wanted.size() != b.size) return;
+      std::memcpy(texels, wanted.data(), b.size);
+    }
+    // Remembered by its guest address, as the APT textures are, for a switch to rewrite. The SDK
+    // hands us its raw view of physical memory, which no write watch covers; the game sees the
+    // same memory at 0xA0000000 + p (64 KB pages), 0xC0000000 + p (16 MB) and
+    // 0xE0000000 + p - 0x1000 (4 KB), and only the view it allocated from is open (SDK
+    // memory.cpp, kViewRanges). A write there faults into the watch, which reloads the texture.
+    // g_base is known from the first APT movie, long before the rink.
+    if (!g_base) return;
+    const u32 p = info.address & 0x1FFFFFFFu;
+    const u32 views[] = {p >= 0x1000u ? 0xE0000000u + p - 0x1000u : 0u, 0xA0000000u + p,
+                         0xC0000000u + p};
+    u32 address = 0;
+    for (const u32 v : views) {
+      if (v && Present(g_base + v, b.size)) {
+        address = v;
+        break;
+      }
+    }
+    if (!address) {
+      REXLOG_WARN("nhllegacy: button prompts: no guest view of the texture at physical {:08X}; "
+                  "a pad switch won't reach it",
+                  p);
+      return;
+    }
+    std::erase_if(g_live, [&](const Live& l) { return l.address == address; });
+    g_live.push_back({address, u16(i), g_style});
+    return;
+  }
+}
+
 // The XPR2 parser hook (below): it copied the texels of the XPR2 at `address` into memory of
 // its own, 4 KB aligned, and returned the texture's header there, whose fetch constant (word 1,
 // at +32) holds their physical address. That copy is what the GPU reads and what a switch
@@ -380,6 +484,16 @@ PromptStyle CurrentPromptStyle() { return Wanted(); }
 
 // After nhllegacy.button_prompts changes (the F1 menu).
 void ApplyPromptSetting() { Apply(); }
+
+// At launch: the texture load filter, for the prompt textures outside APT.
+void InstallPromptTextures() {
+#ifdef REX_GPU_HAS_TEXTURE_LOAD_FILTER
+  rex::gpu::SetTextureLoadFilter(&TextureAboutToLoad);
+#else
+  REXLOG_INFO("nhllegacy: button prompts: the stick labels stay LS and RS, the SDK has no texture "
+              "load filter (patch 0022)");
+#endif
+}
 
 }  // namespace nhllegacy
 

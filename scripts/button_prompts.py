@@ -17,6 +17,11 @@ This redraws each glyph in place, keeping its outline (alpha) and rim, so nothin
   home).
 The D-pad looks alike on every pad and stays.
 
+Three prompts are pictures rather than buttons; prompt_pictures.py draws those and they go into
+the same files: the title's "PRESS START", the pad on Select Teams / Select Jerseys, and the "LS"
+/ "RS" under the practice rink's stick dials (RenderWare textures, matched through the SDK's
+texture load filter, patch 0022).
+
 The drawing is the 3 on 3 port's tools/button_prompts.py (DockingOnly, MIT), moved from that
 game's RW4 textures to this one's XPR2 and given the Switch set. It is our own drawing on the
 game's own outlines, so the result holds the game's pixels: make-boot-art.py writes it into the
@@ -25,7 +30,8 @@ the repository, the exe or a package.
 
 File format (read by src/nhllegacy_prompts.cpp, kPromptMagic): 'NHLPRM01', a u32 count, then per
 texture a u32 texel size, the u64 FNV-1a of the original texels (fnv1a64 below), the XPR2's 0x60
-header bytes and the new texels; little-endian.
+header bytes (for a texture outside APT: RAWTEX01 and its size and format, prompt_pictures.py's
+RawTexture) and the new texels; little-endian.
 
     python scripts/button_prompts.py [--game game/extracted] --preview <dir>   before/after PNG
 """
@@ -46,6 +52,7 @@ from importlib import import_module  # noqa: E402
 
 archives = import_module('exitmenu-check')  # eb_entries, bigf_files
 art = import_module('make-boot-art')        # block_index, dds, fnv1a64, HEADER
+pictures = import_module('prompt_pictures')  # PRESS START, the controller, the stick labels
 
 ROOT = Path(__file__).resolve().parent.parent
 CPP = ROOT / 'src' / 'nhllegacy_prompts.cpp'
@@ -397,28 +404,33 @@ def button_movies(game: Path):
             yield button, Texture(files[textures[0]]), shapes
 
 
-def build(game: Path) -> tuple[dict[str, bytes], list]:
-    """The boot-art file for each style, and (button, original, {style: new}) for a preview."""
+def build(game: Path) -> tuple[dict[str, bytes], list, list]:
+    """The boot-art file for each style, and (name, original, {style: new}) for the previews:
+    the buttons, then the other pictures (prompt_pictures.py)."""
     entries = {style: [] for style in STYLES}
-    rows = []
     seen = set()
-    for button, tex, shapes in button_movies(game):
+
+    def add(name: str, tex: Texture, rgba_for) -> tuple:
         original = tex.xpr[art.HEADER:]
         key = (tex.xpr[:art.HEADER], art.fnv1a64(original))
-        assert key not in seen, f'{button}.big: the same texture as another button'
+        assert key not in seen, f'{name}: the same texture as another one'
         seen.add(key)
         new = {}
         for style in STYLES:
-            rgba = redraw(tex, shapes, button, style)
+            rgba = rgba_for(style)
             if rgba is None:
                 continue
             texels = tex.store(rgba)
             assert len(texels) == len(original)
             entries[style].append(struct.pack('<IQ', len(texels), key[1]) + key[0] + texels)
             new[style] = tex.decode(texels)
-        rows.append((button, tex.image(), new))
+        return name, tex.image(), new
+
+    rows = [add(button, tex, lambda style: redraw(tex, shapes, button, style))
+            for button, tex, shapes in button_movies(game)]
+    others = [add(name, tex, new.get) for name, tex, new in pictures.pictures(game, Texture)]
     files = {style: MAGIC + struct.pack('<I', len(e)) + b''.join(e) for style, e in entries.items()}
-    return files, rows
+    return files, rows, others
 
 
 def check_cpp() -> None:
@@ -428,12 +440,16 @@ def check_cpp() -> None:
     m = re.search(r'constexpr char kPromptMagic\[\] = "([^"]*)";', text)
     if not m or m.group(1).encode() != MAGIC:
         raise SystemExit(f'{CPP.name}: kPromptMagic is {m and m.group(1)}, the files have {MAGIC}')
+    m = re.search(r'constexpr char kRawMagic\[\] = "([^"]*)";', text)
+    if not m or m.group(1).encode() != pictures.RAW_MAGIC:
+        raise SystemExit(f'{CPP.name}: kRawMagic is {m and m.group(1)}, prompt_pictures.py has '
+                         f'{pictures.RAW_MAGIC}')
 
 
 def write(game: Path, out_dir: Path, preview: Path | None = None) -> None:
     """Builds the prompts into out_dir (the boot-art folder); called by make-boot-art.py."""
     check_cpp()
-    files, rows = build(game)
+    files, rows, others = build(game)
     out_dir.mkdir(parents=True, exist_ok=True)
     for style, data in files.items():
         (out_dir / f'prompts-{style}.bin').write_bytes(data)
@@ -441,17 +457,21 @@ def write(game: Path, out_dir: Path, preview: Path | None = None) -> None:
         print(f'prompts-{style}.bin: {count} button textures, {len(data)} bytes')
     if preview:
         sheet(rows, preview / 'button-prompts.png')
+        sheet(others, preview / 'prompt-pictures.png', scale=2, size=512)
 
 
-def sheet(rows, path: Path, scale: int = 4) -> None:
-    """Xbox, PlayStation and Switch side by side, scaled up, on grey."""
-    cell = 64 * scale + 8
-    out = Image.new('RGBA', (cell * 3, cell * len(rows)), (70, 74, 86, 255))
-    for i, (_, xbox, new) in enumerate(rows):
+def sheet(rows, path: Path, scale: int = 4, size: int = 64) -> None:
+    """Xbox, PlayStation and Switch side by side, scaled up, on grey (size: the widest)."""
+    cell_w = size * scale + 8
+    heights = [max(64, xbox.height) * scale + 8 for _, xbox, _ in rows]
+    out = Image.new('RGBA', (cell_w * 3, sum(heights)), (70, 74, 86, 255))
+    y = 0
+    for (_, xbox, new), h in zip(rows, heights):
         for j, img in enumerate((xbox, new.get('playstation'), new.get('switch'))):
             if img is not None:
                 big = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
-                out.alpha_composite(big, (j * cell + 4, i * cell + 4))
+                out.alpha_composite(big, (j * cell_w + 4, y + 4))
+        y += h
     out.save(path)
     print(f'preview: {path}')
 
@@ -466,8 +486,9 @@ def main() -> None:
     if args.out:
         write(args.game, args.out, args.preview)
     else:
-        _, rows = build(args.game)
+        _, rows, others = build(args.game)
         sheet(rows, args.preview / 'button-prompts.png')
+        sheet(others, args.preview / 'prompt-pictures.png', scale=2, size=512)
 
 
 if __name__ == '__main__':

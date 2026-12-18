@@ -316,8 +316,14 @@ latency, the performance overlay, and VRR checked on real displays.
         - Left:
           - A real switch between the DualSense and the Xbox pad mid-menu: the user's session had
             only the DualSense, so nothing switched.
-          - Three pictures still show Xbox: the title's "PRESS START", the practice rink's
-            "LS"/"RS", and the Xbox 360 controller pictures on Select Teams / Jerseys.
+          - ~~Three pictures still show Xbox~~ Done 2026-12-17: the title reads "PRESS OPTIONS"
+            / "PRESS +", Select Teams / Jerseys show a DualShock / a dark Pro-style pad, and the
+            practice rink's stick labels read L / R for PlayStation (Switch keeps LS / RS).
+            `scripts/prompt_pictures.py` draws them into the same boot-art files. The rink's
+            labels are RenderWare textures outside APT, so they came with SDK patch 0022 (a
+            texture load filter) and `scripts/lzx.py` (the game's LZX packing, in Python for
+            setup). A live switch on the rink was checked; on the title and Select Teams it
+            wasn't.
           - Shootouts weren't reached offline.
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR, volume
       per channel (the SDK has one gain), achievements, save import.

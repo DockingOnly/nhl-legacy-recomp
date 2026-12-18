@@ -1,0 +1,157 @@
+diff --git a/include/rex/gpu/texture_load_filter.h b/include/rex/gpu/texture_load_filter.h
+new file mode 100644
+index 0000000..0f2d000
+--- /dev/null
++++ b/include/rex/gpu/texture_load_filter.h
+@@ -0,0 +1,50 @@
++/**
++ * @file        rex/gpu/texture_load_filter.h
++ *
++ * @brief       A title's look at each texture before the GPU loads it from guest memory.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <rex/platform.h>
++#include <rex/types.h>
++
++/** Defined when the SDK has SetTextureLoadFilter. */
++#define REX_GPU_HAS_TEXTURE_LOAD_FILTER 1
++
++namespace rex::gpu {
++
++/** A texture's base level, as the texture cache is about to load it. */
++struct TextureLoadInfo {
++  u32 address;  /**< Guest physical address of the base level. */
++  u32 size;     /**< Its size in guest memory, in bytes (the layout's, padding included). */
++  u32 width;
++  u32 height;
++  u32 format;   /**< xenos::TextureFormat. */
++  bool tiled;
++};
++
++/**
++ * Called before the texture cache loads a texture's base level from guest memory, with that
++ * memory (`size` bytes, writable). A filter may rewrite it: what it leaves there is what the GPU
++ * gets. The address stays valid while the guest keeps the memory, so a title can write it again
++ * later (the write watch then reloads the texture, and the filter is called again).
++ *
++ * Runs on the command processor's thread, for every texture load (not for resolved render
++ * targets), so it has to return quickly for the ones it doesn't want.
++ */
++using TextureLoadFilter = void (*)(const TextureLoadInfo& info, u8* texels);
++
++/**
++ * Sets the filter, or null for none. Any thread. Kept in rexbase, which titles link, like
++ * SetShaderUcodeFilter.
++ */
++REX_API void SetTextureLoadFilter(TextureLoadFilter filter);
++
++/** The filter set, or null. */
++REX_API TextureLoadFilter GetTextureLoadFilter();
++
++}  // namespace rex::gpu
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 1a57357..7497063 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -40,6 +40,7 @@ target_sources(
+           settings/settings_registry.cpp
+           shader_ucode_filter.cpp
+           frame_gpu_time.cpp
++          texture_load_filter.cpp
+           settings/toml.cpp
+           status.cpp
+           string_buffer.cpp
+diff --git a/src/base/texture_load_filter.cpp b/src/base/texture_load_filter.cpp
+new file mode 100644
+index 0000000..f1ff1b9
+--- /dev/null
++++ b/src/base/texture_load_filter.cpp
+@@ -0,0 +1,28 @@
++/**
++ * @file        base/texture_load_filter.cpp
++ *
++ * @brief       The title's texture load filter (rex/gpu/texture_load_filter.h).
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include <atomic>
++
++#include <rex/gpu/texture_load_filter.h>
++
++namespace rex::gpu {
++
++namespace {
++std::atomic<TextureLoadFilter> g_texture_load_filter{nullptr};
++}  // namespace
++
++void SetTextureLoadFilter(TextureLoadFilter filter) {
++  g_texture_load_filter.store(filter, std::memory_order_release);
++}
++
++TextureLoadFilter GetTextureLoadFilter() {
++  return g_texture_load_filter.load(std::memory_order_acquire);
++}
++
++}  // namespace rex::gpu
+diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
+index b86248e..dfa7dc3 100644
+--- a/src/gpu/xenos/pipeline/texture/cache.cpp
++++ b/src/gpu/xenos/pipeline/texture/cache.cpp
+@@ -14,9 +14,11 @@
+ #include <utility>
+ 
+ #include <rex/assert.h>
++#include <rex/gpu/texture_load_filter.h>
+ #include <rex/chrono.h>
+ #include <rex/platform/perf.h>
+ #include "gpu/xenos/pipeline/texture/cache.h"
++#include "gpu/xenos/physical_memory.h"
+ #include <rex/xenos/texture.h>
+ #include <rex/xenos/register.h>
+ #include <rex/xenos/fetch.h>
+@@ -216,6 +218,24 @@ bool TextureCache::PrepareTextureLoad(Texture& texture, PendingTextureLoad& pend
+     pending_range.length =
+         static_cast<u32>(rex::RoundUpPow2(texture.GetGuestBaseSize(), UINT32_C(16)));
+     pending_ranges_out[pending_range_count_out++] = pending_range;
++    // The title may rewrite the texels first (rex/gpu/texture_load_filter.h). No lock is held
++    // here: a write to a watched page goes through the watch as any guest write does.
++    if (const TextureLoadFilter filter = GetTextureLoadFilter();
++        filter && !texture_key.scaled_resolve) {
++      const u32 size = texture.GetGuestBaseSize();
++      if (u8* texels =
++              GetPhysicalForWrite<u8>(GetSharedMemory().GetPhysicalMemory(), pending_range.start,
++                                  size)) {
++        TextureLoadInfo info{};
++        info.address = pending_range.start;
++        info.size = size;
++        info.width = texture_key.GetWidth();
++        info.height = texture_key.GetHeight();
++        info.format = static_cast<u32>(texture_key.format);
++        info.tiled = texture_key.tiled != 0;
++        filter(info, texels);
++      }
++    }
+   }
+   if (mips_outdated) {
+     PendingSharedMemoryRange pending_range;
+diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
+index 496a26b..deaff40 100644
+--- a/src/gpu/xenos/shared_memory.h
++++ b/src/gpu/xenos/shared_memory.h
+@@ -155,6 +155,9 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+    */
+   bool IsRangeValid(const ScopeGuard& lock, u32 start, u32 length) const;
+ 
++  /** The guest's physical memory (for the texture cache's title filter). */
++  IPhysicalMemory& GetPhysicalMemory() const { return physical_memory_; }
++
+  protected:
+   SharedMemory(IPhysicalMemory& memory, IPhysicalWriteWatch& watch);
+   /** Implementations call it from their initialization. */

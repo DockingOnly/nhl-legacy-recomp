@@ -39,6 +39,7 @@ void ShowSplash(rex::ui::IUISystem& ui);  // nhllegacy_bootart.cpp, --nhllegacy.
 void InstallPerformanceOverlay(rex::ui::IUISystem& ui);  // nhllegacy_perf.cpp, F9
 void UninstallPerformanceOverlay();
 void InstallShaderFixes();  // nhllegacy_shaderfix.cpp, --nhllegacy.star_fill_fix
+void InstallPromptTextures();  // nhllegacy_prompts.cpp: the stick labels (SDK patch 0022)
 }
 
 // Developer: NHLLEGACY_PIX_CAPTURER names PIX's WinPixGpuCapturer.dll, loaded here before anything
@@ -96,6 +97,7 @@ class NhllegacyApp : public rex::app::TitleApp {
       return result;
     }
     nhllegacy::InstallShaderFixes();
+    nhllegacy::InstallPromptTextures();
     nhllegacy::ApplyRefreshRate();
     nhllegacy::SetMovieHeap(&title.GetGuestHeap());
     {
