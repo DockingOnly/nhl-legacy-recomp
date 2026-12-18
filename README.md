@@ -97,5 +97,7 @@ the recompiler generates are ignored by Git.
 
 ## License
 
-MIT for this project's own code (see [LICENSE](LICENSE)). It doesn't cover the game, its code or its
-data.
+[PolyForm Strict 1.0.0](https://polyformproject.org/licenses/strict/1.0.0) (full terms in [LICENSE](LICENSE)): you may read and use it for
+noncommercial purposes, but not change it, build on it or redistribute it.
+You may build it from your own copy of the game, for your own use. The license doesn't cover the
+game, its code or its data, and third-party code keeps its own license ([THIRD_PARTY.md](THIRD_PARTY.md)).

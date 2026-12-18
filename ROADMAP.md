@@ -19,7 +19,7 @@ players are missing, and that's the bar we set:
 | The tutorial crashes after step 1 | Fixed, and every offline mode is tested end to end | M1–M2 |
 | No ultrawide; resolution hidden behind F1 | A proper settings menu, any resolution and aspect ratio | M4 |
 | Out-of-date rosters | A 2026-27 roster update and a roster loader | M5 |
-| No license, so nobody else can build on it | MIT-licensed, documented, reproducible build | M0 onward |
+| No license, so nobody knows what they may do with it | Clear terms (source-available, PolyForm Strict), documented, reproducible build | M0 onward |
 
 ## M0: Spike (2–4 days), done 2026-12-05: Go
 
