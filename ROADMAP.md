@@ -828,7 +828,7 @@ latency, the performance overlay, and VRR checked on real displays.
       - Next: what texture holds the garbage, the next time it shows (RenderDoc on a close-up late
         in a 3x game, or a log of the texture loads around it).
       - **Done when:** two full games at 3x show no garbage in any shot.
-- [ ] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
+- [x] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
       split-screen dump saving that patch 0020 gave up. 0009's `dump_sample0_only` skipped the
       stores of samples 1-3 (dumps 150 to 92 ms a second in the split screen); something later
       reads those samples where the 4x shadow maps (tiles 0-1920) and the 2x scene depth (tiles
@@ -841,6 +841,12 @@ latency, the performance overlay, and VRR checked on real displays.
         draw reads it. Then skip only stores nothing reads.
       - **Done when:** the split screen's dumps are back near 92 ms a second at 120 fps 2x with
         the goalie shot still clean at 1x, 2x and 3x, or the reader is shown to need them.
+      - **Closed 2026-12-18 (LOG, "the split-screen saving was never lost"):** measured, the
+        split screen's dumps are 92 ms a second with 0020 and 92 with `dump_sample0_only` off.
+        The 150 to 92 came from 0009's other two fixes (`cutout_overwritten_transfers`,
+        `forward_color_clears`); 0020's "back toward 150" was a guess, never measured. Skipping
+        the 4x targets' extra stores (the 2x ones kept) was clean at 1x and saved 6 ms a second
+        (0.05 ms a frame), not worth a patch. The reader of the skipped samples stays unknown.
 - [x] Found 2026-12-12 (LOG, "Settings menu (M4) and a second performance sweep"), gone by
       2026-12-17: on today's build the Play menu held 130 s at frame rate 60 and 120 with no
       frame over 1.4x the median (`scripts/long-frames.py`, from 85 s; `captures/20261217-*-menu-hold-*`).

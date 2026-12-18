@@ -2927,3 +2927,35 @@ Forced with `--nhllegacy.button_prompts=playstation`, while the user was away:
 - Not measured: the same boot with the driver's own cache cold (a fresh install). That moves the
   548 creations' cost into the boot, behind the splash. Measuring it needs NVIDIA's shader cache
   cleared on this PC.
+
+## 2026-12-18: the split-screen saving was never lost
+
+The roadmap item from 12-17 said patch 0020 (sample 0 stored into every sample of a sample-0
+dump, which fixed the goalie lines) gave back 0009's split-screen saving, dumps going "back
+toward the 150 ms a second they took before 0009". That was never measured: the 12-17 runs had
+no fight. Measured today, stoppages route at 120 fps 2x with 1-second GPU reports, heaviest
+seconds (the penalty-box split screen), dumps in ms a second:
+
+| Build | Split screen dumps | Run |
+|---|---|---|
+| 0020 as shipped (fill every sample) | 92, 92, 78 | `captures/20261218-151845-split-fill3` |
+| `dump_sample0_only=false` | 92, 92, 81 | `captures/20261218-155455-split-s0off-2` |
+| fill only 2x targets (4x skip) | 86, 85, 80 | `captures/20261218-153301-split-fill1` |
+
+(`-split-fill2`, `-split-fill0` and `-split-s0off-1` had no fight.) So 0009's 150 to 92 came
+from its other two fixes, `cutout_overwritten_transfers` and `forward_color_clears`, and 0020
+costs nothing against the setting off. The 1x split screen in 12-15's after-run matched 92 too.
+
+**Which stores the goalie needs.** A temporary SDK switch (`dump_sample0_fill`, a 2x/4x mask,
+since removed) and the goalie route at 1x, today's matchup (Toronto at home, so no spotlight
+flash for the old score script; judged by eye on brightened crops):
+- no fill (`captures/20261218-145938-goalie-1x-nofill`): the lines are back, so 0020's other half
+  (a target with more samples than the resolve dumped whole) doesn't fix them alone;
+- fill both (`-145531-goalie-1x-fill`), fill 2x only (`-150951-goalie-1x-fill2x`), fill 4x
+  only (`-151357-goalie-1x-fill4x`): clean.
+
+That matches 12-17 (lines only when both kinds skipped). Skipping the 4x targets' stores would
+save 6 ms a second, 0.05 ms a frame, and would need the goalie checked again at 2x and 3x; not
+worth carrying. The item is closed with no SDK change. Which pass reads the skipped samples
+was not found.
+
