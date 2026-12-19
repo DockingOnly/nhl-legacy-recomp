@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-19",
-  "commit": "817c2db",
+  "commit": "13a842b",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -121,7 +121,7 @@
       "effort": [3, 4],
       "status": "active",
       "started": "2026-12-12",
-      "done_when": "Each feature has a setting, survives a restart, and is checked on an NVIDIA, an AMD and an Intel GPU. The game runs on dock::App, a person with a pad has used the sheet, the panel and rebinding, and the smoke tests still pass.",
+      "done_when": "Each feature has a setting, survives a restart, and is checked on an NVIDIA GPU (AMD and Intel after 1.0, as players report). The game runs on dock::App, a person with a pad has used the menu and rebinding, and the smoke tests still pass.",
       "items": [
         {"id": "m4.menu", "text": "One settings menu on F1 or Back+Start: display, graphics, performance, audio, controls, diagnostics", "status": "done", "date": "2026-12-12"},
         {"id": "m4.dockui", "text": "The menu drawn with Dock UI", "status": "done", "date": "2026-12-12"},
@@ -131,27 +131,37 @@
         {"id": "m4.pads", "text": "Every SDL pad read, its buttons named its own way", "status": "done", "date": "2026-12-13", "ref": "b445713"},
         {"id": "m4.exit", "text": "Exit Game on the main menu", "status": "done", "date": "2026-12-14", "ref": "4afbdd9"},
         {"id": "m4.bootart", "text": "PC splash at launch and new clouds on the language select", "status": "done", "date": "2026-12-14", "ref": "9fd2d39"},
-        {"id": "m4.padtest", "text": "A person with a controller uses the menu, Back+Start included", "status": "todo"},
-        {"id": "m4.heavy", "text": "Heavy stoppage cutscenes hold 120: split screen and crowd shots under 8.3 ms at p99", "status": "todo", "w": 2, "from": "M3"},
-        {"id": "m4.banding", "text": "Shadow banding on the ice: capture at 1x and 2x, then filtered shadow tests behind a setting", "status": "todo", "from": "M3"},
-        {"id": "m4.past120", "text": "Frame rates past 120: probe 144 and 240, then choose", "status": "todo", "from": "M3"},
-        {"id": "m4.rexlayer", "text": "Dock UI's ReX layer (app, toasts, achievements panel) on SDK 0.13", "status": "todo", "w": 2},
-        {"id": "m4.dockapp", "text": "The game runs on dock::App, with NHL Legacy's name and accent", "status": "todo"},
-        {"id": "m4.toasts", "text": "Toasts for what the PC version says: pads, display mode, saves, screenshots", "status": "todo"},
-        {"id": "m4.achievements", "text": "Achievements on Dock UI: the list from the XEX, unlock toasts, a panel on F7", "status": "todo", "w": 1.5},
-        {"id": "m4.rebind", "text": "Key rebinding in the sheet for keyboard and pad, so the SDK's F4 overlay can go", "status": "todo", "w": 1.5},
-        {"id": "m4.cards", "text": "Frame counter and performance overlay as Dock cards", "status": "todo"},
-        {"id": "m4.accent", "text": "Same accent as the launcher, from dock-theme.ini", "status": "todo", "w": 0.5},
-        {"id": "m4.frostall", "text": "Toasts and panel frosted, free while hidden, readable on the ice", "status": "todo", "w": 0.5},
-        {"id": "m4.ultrawide", "text": "Ultrawide and 16:10: the camera widened, HUD and menus kept at 16:9", "status": "todo", "w": 1.5},
-        {"id": "m4.aa", "text": "More anti-aliasing (MSAA 4x/8x) and sharpening (FSR 1 or CAS)", "status": "todo"},
-        {"id": "m4.audio", "text": "Volume per channel and output device", "status": "todo"},
-        {"id": "m4.skip", "text": "Skip the EA logos and intro movies; no needless waits at start-up", "status": "todo"},
-        {"id": "m4.saveimport", "text": "Import Xbox 360 saves and profiles", "status": "todo"},
-        {"id": "m4.hdr", "text": "HDR output", "status": "todo", "w": 0.5, "tag": "stretch"},
-        {"id": "m4.gpus", "text": "Checked on an NVIDIA, an AMD and an Intel GPU", "status": "todo"},
-        {"id": "m4.shaders", "text": "Shader stutter: async compilation, a persistent pipeline cache, and an optional pre-warm on first launch", "status": "todo", "w": 1.5, "from": "M3", "note": "The test package has shipped the shader cache from the mode routes since Dec 13"},
-        {"id": "m4.latency", "text": "Lower input latency: present as soon as a frame is ready, with no extra queued frames", "status": "todo", "from": "M3"}
+        {"id": "m4.padtest", "text": "A person with a controller uses the menu, Back+Start included", "status": "done", "date": "2026-12-16", "ref": "ef0dc28"},
+        {"id": "m4.heavy", "text": "Heavy stoppage cutscenes hold 120: split screen and crowd shots under 8.3 ms at p99", "status": "done", "w": 2, "from": "M3", "date": "2026-12-18", "ref": "66ebd06"},
+        {"id": "m4.banding", "text": "Shadow banding on the ice: capture at 1x and 2x, then filtered shadow tests behind a setting", "status": "done", "from": "M3", "date": "2026-12-15", "ref": "ROADMAP.md", "note": "SDK patch 0012"},
+        {"id": "m4.past120", "text": "Frame rates past 120: probe 144 and 240, then choose", "status": "done", "from": "M3", "date": "2026-12-15", "ref": "ROADMAP.md", "note": "Frame rate 144 in the menu; VRR displays run at 60, 120 or 144"},
+        {"id": "m4.rexlayer", "text": "Dock UI's ReX layer (app, toasts, achievements panel) on SDK 0.13", "status": "done", "w": 2, "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.dockapp", "text": "The game runs on dock::App, with NHL Legacy's name and accent", "status": "done", "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.toasts", "text": "Toasts for what the PC version says: pads, display mode, saves, screenshots", "status": "done", "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.achievements", "text": "Achievements on Dock UI: the list from the XEX, unlock toasts, a panel on F7", "status": "done", "w": 1.5, "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.rebind", "text": "Key rebinding in the sheet for keyboard and pad, so the SDK's F4 overlay can go", "status": "done", "w": 1.5, "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.cards", "text": "Frame counter and performance overlay as Dock cards", "status": "done", "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.accent", "text": "Same accent as the launcher, from dock-theme.ini", "status": "done", "w": 0.5, "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.frostall", "text": "Toasts and panel frosted, free while hidden, readable on the ice", "status": "done", "w": 0.5, "date": "2026-12-18", "ref": "3fcacd7"},
+        {"id": "m4.ultrawide", "text": "Ultrawide and 16:10: the camera widened, HUD and menus kept at 16:9", "status": "done", "w": 1.5, "date": "2026-12-18", "ref": "9121c5b"},
+        {"id": "m4.aa", "text": "More anti-aliasing (MSAA 4x/8x) and sharpening (FSR 1 or CAS)", "status": "done", "date": "2026-12-18", "ref": "f25cbd7", "note": "FSR 1 and CAS built; more MSAA isn't possible (the game sets the EDRAM layout and sample counts)"},
+        {"id": "m4.audio", "text": "Volume per channel and output device", "status": "done", "date": "2026-12-18", "ref": "968d8d0", "note": "Per-channel volume is the game's own; output device added"},
+        {"id": "m4.skip", "text": "Skip the EA logos and intro movies; no needless waits at start-up", "status": "dropped", "date": "2026-12-18", "ref": "463212f", "note": "The new logo and intro are meant to be seen"},
+        {"id": "m4.saveimport", "text": "Import Xbox 360 saves and profiles", "status": "done", "date": "2026-12-19", "ref": "ad04b93", "note": "F1 > Saves imports a save at the next start"},
+        {"id": "m4.hdr", "text": "HDR output", "status": "dropped", "w": 0.5, "tag": "stretch", "date": "2026-12-19", "ref": "30f2022"},
+        {"id": "m4.gpus", "text": "Checked on an NVIDIA, an AMD and an Intel GPU", "status": "done", "date": "2026-12-19", "ref": "ROADMAP.md", "note": "NVIDIA only: no AMD or Intel testers, so those GPUs are fixed after 1.0 as players report"},
+        {"id": "m4.shaders", "text": "Shader stutter: async compilation, a persistent pipeline cache, and an optional pre-warm on first launch", "status": "done", "w": 1.5, "from": "M3", "note": "The test package has shipped the shader cache from the mode routes since Dec 13", "date": "2026-12-17", "ref": "c621dab"},
+        {"id": "m4.latency", "text": "Lower input latency: present as soon as a frame is ready, with no extra queued frames", "status": "doing", "from": "M3", "note": "Built and measured windowed; VRR and fullscreen passes wait for the user's G-Sync display"},
+        {"id": "m4.overlay", "text": "F9 performance overlay with GPU time", "status": "done", "from": "M3", "date": "2026-12-16", "ref": "231b5fa"},
+        {"id": "m4.vrr", "text": "VRR checked on real displays (G-Sync and FreeSync testers)", "status": "done", "from": "M3", "date": "2026-12-16", "ref": "ef0dc28"},
+        {"id": "m4.menuport", "text": "F1 menu on Dock UI's shared settings menu", "status": "done", "w": 0.5, "date": "2026-12-19", "ref": "ad04b93"},
+        {"id": "m4.3xbugs", "text": "3x bugs: pink garbage on goalie pads, end-score digits", "status": "done", "date": "2026-12-19", "ref": "962c732", "note": "Closed by soak: no garbage or bad digits in 7 full 3x games"},
+        {"id": "m4.persist", "text": "Every setting survives a restart", "status": "done", "w": 0.5, "date": "2026-12-19", "ref": "962c732", "note": "22 settings across five tabs"},
+        {"id": "m4.prompts", "text": "The game's own button prompts follow the pad (PlayStation, Switch)", "status": "doing", "w": 1.5, "note": "Built 2026-12-16; done when a DualSense walk of every screen checks out"},
+        {"id": "m4.hitch", "text": "Rare game hitches in live play: stacks logged, fixed or shown outside the game", "status": "doing", "note": "One in a 6-run soak, on the host side; the next one logs what the display did"},
+        {"id": "m4.canary", "text": "Load-screen cancel: check on Canary whether the console does the same", "status": "todo", "w": 0.5},
+        {"id": "m4.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5},
+        {"id": "m4.testme", "text": "A person with a pad: TEST ME 7-9 in the tester README", "status": "todo", "w": 0.5}
       ]
     },
     {
@@ -167,7 +177,8 @@
         {"id": "m5.loader", "text": "Roster loader: a reusable ROSTER save writer, picked from the menu", "status": "todo"},
         {"id": "m5.mods", "text": "Mod folder: files in mods\\ override the game's through an overlay, with a load order", "status": "todo", "w": 1.5},
         {"id": "m5.tools", "text": "Asset tools for modders: archives, textures to and from PNG, documented formats", "status": "todo"},
-        {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "todo"}
+        {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "todo"},
+        {"id": "m5.firstsight", "text": "First sight, once a match: the opening's one or two 40-60 ms frames", "status": "todo", "from": "M4", "tag": "optional"}
       ]
     },
     {
@@ -201,7 +212,8 @@
         {"id": "m7.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white (can be worked on in Windows)", "status": "todo", "from": "M1"},
         {"id": "m7.linux", "text": "Native Linux build, and Linux release builds from CI", "status": "todo", "w": 1.5},
         {"id": "m7.deck", "text": "Steam Deck preset: 800p, 40/45 Hz cap, controller prompts, suspend and resume", "status": "todo"},
-        {"id": "m7.dockui", "text": "Dock UI on Linux: backdrop blur on Vulkan, Inter fonts shipped", "status": "todo", "w": 0.5}
+        {"id": "m7.dockui", "text": "Dock UI on Linux: backdrop blur on Vulkan, Inter fonts shipped", "status": "todo", "w": 0.5},
+        {"id": "m7.parity", "text": "Vulkan parity for M4's D3D12-only patches: ultrawide HUD squeeze, FSR 1 / CAS", "status": "todo", "w": 0.5, "from": "M4"}
       ]
     },
     {
