@@ -142,8 +142,17 @@ class Settings final : public rex::SettingOwner {
               "Test the settings menu without a person: steps separated by ';', each 'wait <s>', "
               "'open', 'close', 'pad' / 'pad ps' / 'pad switch' (as if that controller was used) or a pad "
               "key ('up', 'down', 'left', "
-              "'right', 'a', 'b', 'x', 'y', 'lb', 'rb'), run in "
-              "order from the start (nhllegacy_menu.cpp)",
+              "'right', 'a', 'b', 'x', 'y', 'lb', 'rb'), or 'notice <caption>|<text>' (a toast), "
+              "run in order from the start (nhllegacy_menu.cpp)",
+              rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(std::string, achievements_script, "",
+              "Test the achievements panel without a person: steps separated by ';', each "
+              "'wait <s>', 'open', 'close', 'next' / 'prev' (tabs), 'down' / 'up' or 'unlock <id>' "
+              "(its toast only; nothing is unlocked), run in order from the start (Dock UI)",
+              rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(bool, test_toasts, false,
+              "Show Dock UI's toasts in autoplay runs too (they're kept quiet there, so shots "
+              "show the game alone)",
               rex::kNoSave, rex::kDebugOnly);
   REX_SETTING(u32, ui_busy_test_ms, 0,
               "Test: 3 s into the boot splash, keep the UI thread busy this many ms (as a message "

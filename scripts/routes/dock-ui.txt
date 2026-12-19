@@ -1,0 +1,22 @@
+# Dock UI's pieces in window shots (winshot: the overlays included): a toast, the settings menu's
+# Keys tab and a key row listening, the achievements panel (F7) and an unlock toast. The menu and
+# the panel are driven by their own test steps, timed against these:
+#   autoplay.ps1 -StepsFile scripts\routes\dock-ui.txt -Background -Visible -Width 1920 -Height 1080 -Extra @(
+#     '--nhllegacy.test_toasts=true',
+#     '--nhllegacy.menu_script=wait 50;notice Controller connected|Xbox Wireless Controller;wait 6;open;wait 2;rb;rb;rb;rb;rb;wait 2;down;wait 1;a;wait 3;b;wait 2;close',
+#     '--nhllegacy.achievements_script=wait 75;open;wait 3;next;wait 2;down;down;wait 3;close;wait 3;unlock 243')
+# The window must be on screen (behind others is fine), not minimized.
+wait 52
+winshot toast
+wait 8
+winshot menu-keys
+wait 4
+winshot key-listening
+wait 13
+winshot achievements
+wait 4
+winshot achievements-unlocked
+wait 6
+winshot unlock-toast
+wait 3
+shot game

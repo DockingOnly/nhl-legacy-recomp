@@ -1,10 +1,10 @@
 // nhllegacy - the game's PC settings menu (F1, or hold Back and Start on a controller for 1 s).
 //
-// The SDK's settings overlay (F4) lists every setting the SDK has, a few hundred, by their
-// internal names. This menu is the short list a player needs, in plain words, grouped as
-// Display, Graphics, Performance, Audio, Controls and Diagnostics. Each row picks one of a few
-// values; a value can set more than one setting (window mode sets ui.fullscreen and
-// ui.fullscreen_exclusive). Changes apply at once where the SDK allows, are marked when they
+// The SDK's settings overlay (F4, unbound by default) lists every setting the SDK has, a few
+// hundred, by their internal names. This menu is the short list a player needs, in plain words,
+// grouped as Display, Graphics, Performance, Audio, Controls, Keys and Diagnostics. Each row
+// picks one of a few values; a value can set more than one setting (window mode sets
+// ui.fullscreen and ui.fullscreen_exclusive). Changes apply at once where the SDK allows, are marked when they
 // wait for the next start, and are saved to the config file (nhllegacy.toml) straight away.
 // Window mode, display and window size ask to be kept, and go back by themselves after 15 s.
 //
@@ -48,6 +48,9 @@
 #include <dock/dock_pad.h>
 #include <dock/dock_settings.h>
 #include <dock/dock_ui.h>
+#include <dock/rex13/dock_achievements.h>
+#include <dock/rex13/dock_keys.h>
+#include <dock/rex13/dock_toasts.h>
 
 #include "nhllegacy_settings.h"
 
@@ -404,7 +407,7 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   {Off("hid.sdl.background_events"), On("hid.sdl.background_events")}});
   rows.push_back({s, "Keyboard as a controller",
                   "Play with the keyboard: WASD is the left stick, arrows the right stick, Space "
-                  "is A, Enter is Start. Keys can be changed in the full settings (F4), under hid.",
+                  "is A, Enter is Start. Change the keys under Keys.",
                   {Off("hid.mnk_mode"), On("hid.mnk_mode")}});
   rows.push_back({s, "Mouse as the right stick", "With Keyboard as a controller on.",
                   {Off("hid.mnk_mouse"), On("hid.mnk_mouse")}});
@@ -450,6 +453,8 @@ std::string Save() {
   if (auto result = rex::GetSettingsRegistry().Save(std::filesystem::path(file)); !result) {
     const std::string problem = "Couldn't save the settings: " + result.error().message;
     REXLOG_WARN("nhllegacy: settings menu: {}", problem);
+    // The menu's footer says so too, but a save from elsewhere (the game's own menus) has none.
+    dock::rex13::ShowNotice({.caption = "Settings not saved", .text = result.error().message});
     return problem;
   }
   return {};
@@ -529,9 +534,23 @@ std::vector<dock::SettingRow> SheetRows(rex::ui::IUISystem& ui) {
   return out;
 }
 
+// The Keys tab: the menus' keys, then the keyboard as a controller (dock::rex13::KeyRows).
+dock::rex13::KeyRowsOptions KeyOptions() {
+  return {.section = "Keys",
+          .overlay_keys = {{"game_settings", "Settings menu", "Opens this menu."},
+                           {"achievements", "Achievements", "Opens the achievements list."},
+                           {"performance", "Performance overlay",
+                            "Shows the frame counter, then the performance window, then nothing."},
+                           {"screenshot", "Screenshot",
+                            "Saves what's on screen to Pictures\\NHL Legacy."}},
+          .controller_keys = true,
+          .save = [] { return Save(); }};
+}
+
 // Every setting the rows touch, back to its default (those the command line holds stay).
 std::string RestoreDefaults(rex::ui::IUISystem& ui) {
   std::set<std::string> names;
+  for (const std::string& name : dock::rex13::KeyRowSettings(KeyOptions())) names.insert(name);
   for (const Row& row : BuildRows(ui)) {
     for (const Choice& c : row.choices) {
       for (const auto& [name, text] : c.sets) names.insert(name);
@@ -581,6 +600,7 @@ struct SdlApi {
   void (*free)(void*) = nullptr;
   u32* (*audio_devices)(int*) = nullptr;
   const char* (*audio_device_name)(u32) = nullptr;
+  const char* (*gamepad_name_for_id)(u32) = nullptr;
 
   bool HasCursor() const { return hide_cursor && show_cursor && cursor_visible; }
   bool HasPads() const {
@@ -610,6 +630,7 @@ const SdlApi& Sdl() {
         Load(m, api.free, "SDL_free");
         Load(m, api.audio_devices, "SDL_GetAudioPlaybackDevices");
         Load(m, api.audio_device_name, "SDL_GetAudioDeviceName");
+        Load(m, api.gamepad_name_for_id, "SDL_GetGamepadNameForID");
         break;
       }
     }
@@ -931,17 +952,30 @@ void RestartGame(rex::ui::IUISystem& ui) {
 
 // --- The overlay -----------------------------------------------------------------------------------
 
+// The menu closed with changes that wait for the next start: a toast, so it isn't forgotten.
+void SayRestartPending() {
+  const size_t n = rex::GetSettingsRegistry().GetRestartPending().size();
+  if (n == 0) return;
+  REXLOG_INFO("nhllegacy: settings menu: closed with {} change(s) waiting for a restart", n);
+  dock::rex13::ShowNotice({.caption = "Restart to apply",
+                           .text = std::format("{} change{} wait{} for the next start. F1 has "
+                                               "Restart now.",
+                                               n, n == 1 ? "" : "s", n == 1 ? "s" : "")});
+}
+
 class SettingsMenu final : public rex::ui::DialogBase {
  public:
   explicit SettingsMenu(rex::ui::IUISystem& ui)
       : ui_(ui),
         sheet_({.restore_defaults = [&ui] { return RestoreDefaults(ui); },
-                .restart = [&ui] { RestartGame(ui); },
-                .key_hints = {{"F4", "Every setting"}}}) {}
+                .on_close = [] { SayRestartPending(); },
+                .restart = [&ui] { RestartGame(ui); }}) {}
 
   bool Draw(ImGuiIO& io) override {
     if (!opened_) {
       std::vector<dock::SettingRow> rows = SheetRows(ui_);  // rebuilt each time: displays change
+      AddKeyRows(rows);
+      rows.push_back(AchievementsRow());
       rows.push_back(ExitRow());
       sheet_.SetRows(std::move(rows));
       sheet_.Open();
@@ -1007,6 +1041,32 @@ class SettingsMenu final : public rex::ui::DialogBase {
     return r;
   }
 
+  // The Keys tab, after Controls.
+  void AddKeyRows(std::vector<dock::SettingRow>& rows) {
+    if (!g_input) return;
+    std::vector<dock::SettingRow> keys = dock::rex13::KeyRows(*g_input, KeyOptions());
+    auto at = rows.end();
+    for (auto it = rows.begin(); it != rows.end(); ++it) {
+      if (it->section == "Controls") at = it + 1;
+    }
+    rows.insert(at, std::make_move_iterator(keys.begin()), std::make_move_iterator(keys.end()));
+  }
+
+  // Achievements: the panel (F7), from the menu. The menu closes first.
+  dock::SettingRow AchievementsRow() {
+    dock::SettingRow r;
+    r.section = "Achievements";
+    r.label = "Achievements";
+    r.help = "The game's achievements: the ones you have, and what the others ask. Also on F7.";
+    r.button = "Open";
+    r.press = [this] {
+      REXLOG_INFO("nhllegacy: settings menu: achievements");
+      sheet_.Close();
+      dock::rex13::ShowAchievements(true, g_pad_last);
+    };
+    return r;
+  }
+
   std::chrono::steady_clock::time_point exit_armed_{};
   rex::ui::IUISystem& ui_;
   dock::SettingsSheet sheet_;
@@ -1025,6 +1085,45 @@ std::atomic<bool> g_stop{false};
 std::atomic<bool> g_poll_posted{false};
 std::thread g_chord_thread;
 
+// UI thread. A toast when a controller is plugged in or goes, by name (SDL's list; XInput's slots
+// without SDL). The ones there at launch are only logged.
+void WatchPadList() {
+  static bool first = true;
+  static std::vector<std::pair<u32, std::string>> known;
+  std::vector<std::pair<u32, std::string>> now;
+  const SdlApi& sdl = Sdl();
+  if (sdl.HasPads()) {
+    int count = 0;
+    if (u32* ids = sdl.get_gamepads(&count)) {
+      for (int i = 0; i < count; ++i) {
+        const char* name = sdl.gamepad_name_for_id ? sdl.gamepad_name_for_id(ids[i]) : nullptr;
+        now.emplace_back(ids[i], name && *name ? name : "Controller");
+      }
+      sdl.free(ids);
+    }
+  } else if (XInputGetStateFn get = LoadXInput()) {
+    for (DWORD i = 0; i < 4; ++i) {
+      XINPUT_STATE state = {};
+      if (get(i, &state) == ERROR_SUCCESS) now.emplace_back(i, "Xbox controller");
+    }
+  }
+  const auto has = [](const auto& list, u32 id) {
+    return std::ranges::any_of(list, [id](const auto& p) { return p.first == id; });
+  };
+  for (const auto& [id, name] : now) {
+    if (has(known, id)) continue;
+    REXLOG_INFO("nhllegacy: controller connected: {}", name);
+    if (!first) dock::rex13::ShowNotice({.caption = "Controller connected", .text = name});
+  }
+  for (const auto& [id, name] : known) {
+    if (has(now, id)) continue;
+    REXLOG_INFO("nhllegacy: controller disconnected: {}", name);
+    dock::rex13::ShowNotice({.caption = "Controller disconnected", .text = name});
+  }
+  known = std::move(now);
+  first = false;
+}
+
 // UI thread.
 void PollPads() {
   using clock = std::chrono::steady_clock;
@@ -1032,6 +1131,8 @@ void PollPads() {
   static bool fired = false;
   g_poll_posted = false;
   if (!g_ui) return;
+  static int list_ticks = 0;
+  if (list_ticks++ % 10 == 0) WatchPadList();  // twice a second
   const Pad pad = ReadAnyPad();
   static int seen = -1;  // the pad kind last logged, or 0 for none
   if (const int now = pad.connected ? 1 + int(pad.glyphs) : 0; now != seen) {
@@ -1093,6 +1194,12 @@ void RunScript(std::string script) {
                                                             : dock::PadStyle::kXbox;
       g_ui->PostTask([glyphs] { NotePad(glyphs); });
       std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    } else if (step.rfind("notice ", 0) == 0) {
+      // A toast, to see one in a winshot: 'notice <caption>|<text>'.
+      const std::string text = step.substr(7);
+      const size_t bar = text.find('|');
+      dock::rex13::ShowNotice({.caption = text.substr(0, bar),
+                               .text = bar == std::string::npos ? "" : text.substr(bar + 1)});
     } else if (step == "open") {
       g_ui->PostTask([] { g_ui->ShowOverlay(kOverlayName, true); });
       std::this_thread::sleep_for(std::chrono::milliseconds(300));
@@ -1147,10 +1254,12 @@ void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input) 
   g_ui = &ui;
   g_input = &input;
   g_input_watch_guard.emplace(ui.AddEventListener(g_input_watch));
-  // Dock UI: the shared liquid-glass look (thirdparty/dock-ui). Its fonts go into the SDK's atlas
-  // on the UI thread; they reach the renderer with the next frame.
-  dock::SetTheme({.product = "NHL Legacy", .accent = ImVec4(1.0f, 0.34f, 0.36f, 1.0f)});
-  ui.PostTask([&ui] { dock::AddFonts(&ui.GetFonts()); });
+  // Dock UI's theme and fonts are set by dock::rex13::App (main.cpp).
+  // The SDK's list of every setting (F4) is for developers now: unbound unless the config file or
+  // the command line binds it. Its rows (the keyboard's keys) are in this menu's Keys tab.
+  if (rex::SettingBase* f4 = Find("ui.bind.settings"); f4 && f4->GetLayer() <= rex::SettingLayer::kTitle) {
+    (void)f4->SetText(rex::SettingLayer::kTitle, "");
+  }
   const rex::ui::OverlayConfig config[] = {
       {kOverlayName, rex::KeyChord{rex::VirtualKey::kF1, rex::KeyModifiers::kNone}, &CreateMenu}};
   if (auto result = ui.AddOverlays(config); !result) {

@@ -3236,3 +3236,76 @@ none was seen, and `nhllegacy.hud_shaders` can add one without a rebuild. The ga
 a render target as wide as the window would need the SDK's EDRAM and resolve sizes to change. The
 pause menu's Instant Replay wasn't played through the route (its "down" only selects the row; the
 game had no replay to show then), but goal replays were seen in live play.
+
+## 2026-12-18: Dock UI, all of it
+
+ROADMAP M4 "Dock UI, all of it". Dock UI branch `claude/rex13-app` (on dock-ui's `main`, with
+`claude/youthful-curie-36utn6` merged, not rebased); the submodule points at it. SDK patch 0028 (numbered 0027 on its branch).
+
+**What the game has now.** `NhllegacyApp` derives from `dock::rex13::App` (new in dock-ui): theme
+and fonts (the launcher's accent from `dock-theme.ini` when there is one, which `dock::SetTheme`
+already did), toasts, and the achievements panel with unlock toasts in place of the SDK's. The F1
+menu stays the game's own (moving it onto `dock::rex13::InstallSettingsMenu` is left) and gains a
+Keys tab and an Achievements row. New toasts: controller connected / disconnected by name (SDL's
+list, twice a second; the ones there at launch are only logged), the display switched to 120 Hz
+or not, settings that couldn't be saved, closing the menu with changes waiting for a restart, and
+screenshots: F12 (`ui.bind.screenshot`, new) saves the window as the player sees it to Pictures\NHL
+Legacy. Toasts wait for the game's first VdSwap and stay out of autoplay runs unless
+`--nhllegacy.test_toasts`. The splash fades on Dock UI's cubic curves.
+
+**SDK patch 0028.** The SDK refused an overlay named like one of its standard four, so a program
+couldn't take over F7, and its unlock toast was always made. 0028 lets `AddOverlays` replace a
+standard overlay that has no `create` of its own (keeping `ui.bind.<name>`) and adds
+`ui.achievement_toast` (init-only). Nothing else was needed from the SDK: the list, unlock times
+and the unlock callback are the title runtime's achievement manager, and the icons are the XDBF's
+PNGs (`TitleRuntime::GetTitleXDBF`, section image), decoded with the SDK's stb_image into
+`ImTextureData` registered with ImGui, as the splash does. They have to be made inside the
+frame: the first build read the list in `Open()`, outside it, cached every icon as missing and
+drew empty wells (`captures/20261218-215754-dock-ui`); the sheet now reads the list at its next
+Draw. With the icons made, the game then died the first frame the panel drew one: a fail-fast
+(CFG) in `D3D12ImmediateDrawer::Draw` → `CreateShaderResourceView` on the present thread, no crash
+report and no dump from WER (cdb attached to the run gave the stack). The frame's draw command had
+`_TexID` = the ImTextureData's address and no `_TexData`: `ImTextureRef(texture)` had picked
+ImGui 1.92's legacy `ImTextureRef(void*)` constructor, so the SDK's renderer read our
+ImTextureData as one of its `OverlayTexture`s. `GetTexRef()` (as the splash already does) fixed
+it (`captures/20261218-231636-dock-ui`: icons in the panel and on the unlock toast). At shutdown they are left registered and
+not freed: the renderer's own shutdown may still walk them.
+
+**The panel.** `dock::AchievementsSheet` (dock-ui core, so it has unit tests): All / Unlocked /
+Locked with counts, "3 of 49 unlocked • 45 / 1000 G" and a ring, the player's ones first (latest
+on top), the controller read through SDL or XInput on the UI thread (never `GetState`). A hidden
+dialog owns F7 (as the performance overlay does) and a second one draws the sheet, added while it
+shows, so it costs nothing hidden, frost included. While open it wants exclusive input (the SDK
+re-checks dialogs every frame) and broadcasts XN_SYS_UI 1, then 0 as the fade starts. The list
+and 49 icons go to `%APPDATA%\NHLLegacyRecomp\achievements\454109EC.list.json` and `icons\` at
+each launch, the format `Dock.Wpf`'s `AchievementStore` reads, beside the SDK's
+`454109EC.toml` unlocks.
+
+**Key rows.** In dock-ui's core a row with `keys` and no choices is a key row; the host reads the
+key (`KeyListen`: begin, poll every frame, end, clear). `dock::rex13::KeyRows` builds them on SDK
+0.13 for the menus' keys and the 25 `hid.keybind_*` bindings. The SDK's own `IKeyCapture` turned
+out useless inside a menu: while ImGui wants the keyboard the SDK passes key events to ImGui and
+never to its input system, so the capture's key state never changes. The rows read ImGui's keys,
+as the SDK's F4 overlay does, and the sheet calls `SetNextFrameWantCaptureKeyboard` while one
+listens, so overlay hotkeys (F1, F7) are swallowed and can be bound instead of firing. A new key
+replaces a binding's first key; a key another row had moves (the footer says from where); Delete
+unbinds; Restore defaults resets them. The SDK's F4 overlay is unbound by default now. Controller
+buttons can't be remapped: SDK 0.13 has no settings for it.
+
+**Window shots.** Background shots read the guest frontbuffer, which has no overlays. New autoplay
+step `winshot <name>`: PrintWindow with `PW_RENDERFULLCONTENT` into a PNG through WIC (the same
+code as F12). Two traps: asked for 32bppBGR the PNG encoder picks 24-bit and `WritePixels` then
+reads 4-byte pixels as 3 (vertical stripes), so it writes BGRA with alpha forced opaque; and the
+capturing thread must be per-monitor DPI aware, or `GetClientRect` gives the scaled size and only
+the top-left of the window is captured (`captures/20261218-215151-dock-ui`, both faults).
+`scripts/routes/dock-ui.txt` holds the route and the menu / panel test steps that go with it.
+
+**Checks.** dock-ui's unit tests pass (5 new: key rows bind, B cancels, closing stops listening,
+left/right don't listen, the achievements sheet opens and fades); dock-ui's SDK 0.10 sources still
+compile against `E:/Dev/rexglue-sdk`. `scripts/routes/dock-ui.txt` with its menu / panel steps
+(`captures/20261218-231636-dock-ui`): the controller toast, F1 > Keys, a key row listening, the F7
+panel (All, then Unlocked with icons and dates) and the unlock toast with its icon; the launcher's
+list and 49 icons were written. Smoke: match passes (`20261218-233309-smoke-match`); boot fails
+shots 4 and 5 by the same blocks as main's run of Dec 17 (`captures/20261217-183541-smoke-boot`:
+the date-picked featured game, the song, the coin count), so its reference wants rebuilding, not
+this change. Left for a person with a controller: README-TESTERS TEST ME 7-9.

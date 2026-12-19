@@ -40,6 +40,8 @@
 #include <rex/logging/log_category.h>
 #include <rex/settings_registry.h>
 
+#include <dock/rex13/dock_toasts.h>
+
 #include "nhllegacy_settings.h"
 
 namespace nhllegacy {
@@ -113,12 +115,18 @@ bool Switch(const std::wstring& device, DEVMODEW mode, const std::string& where,
   if (result != DISP_CHANGE_SUCCESSFUL) {
     REXLOG_WARN("nhllegacy: display {}: switching to {} Hz failed ({})", where,
                 mode.dmDisplayFrequency, result);
+    dock::rex13::ShowNotice(
+        {.caption = "Display",
+         .text = std::format("Couldn't switch to {} Hz; it stays at {} Hz", mode.dmDisplayFrequency, hz)});
     return false;
   }
   g_device = device;
   REXLOG_INFO("nhllegacy: display {}: {}switched to {} Hz while the game runs, so each frame "
               "stays up for the same number of refreshes (refresh_rate={}; off keeps {} Hz)",
               where, why, mode.dmDisplayFrequency, want, hz);
+  dock::rex13::ShowNotice(
+      {.caption = std::format("Display at {} Hz", mode.dmDisplayFrequency),
+       .text = std::format("For even frames while the game runs. Back to {} Hz when it closes.", hz)});
   return true;
 }
 

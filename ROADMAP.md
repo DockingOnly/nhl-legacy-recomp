@@ -345,8 +345,9 @@ latency, the performance overlay, and VRR checked on real displays.
             the fight HUD wasn't shot in Switch style (its icons are the same textures).
           - Shootouts weren't reached offline. The online lobby (`room.big`) has its own Xbox pad
             picture; online isn't reachable.
-- [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR,
-      achievements, save import.
+- [ ] Ultrawide, HDR, save import.
+- [x] Key rebinding in the menu and achievements (2026-12-18, "Dock UI, all of it" below): F1 >
+      Keys, F7.
 - [x] Volume per channel and output device (2026-12-18, LOG "audio: the output device"). The
       game's own Settings already has its seven volume groups (commentary, menu music, arena
       music, SFX, crowd, rink speech, goal horn, 0-10), so ours stays one overall gain plus
@@ -1013,6 +1014,38 @@ Today the game uses only Dock UI's core layer: the F1 settings sheet. Every scre
 version adds should be Dock UI, so the game looks like one product, and like the other recomps
 on it. Most of the work goes into `thirdparty/dock-ui` itself (our repo), so the next SDK 0.13
 game gets it for free.
+
+**Status (2026-12-18, LOG "Dock UI, all of it").** Dock UI branch `claude/rex13-app` (ce82d5e
+merged onto dock-ui's `main`, SDK 0.10 still building); the game's submodule points at it. SDK
+patch 0028 lets a program replace the SDK's achievements list and unlock toast.
+- [x] ReX layer on 0.13: `dock::rex13::App` (theme, fonts, toasts, achievements panel), key rows,
+      the achievements sheet in the core. dock-ui's table lists NHL Legacy "Done" for in-game.
+- [x] The game on `dock::rex13::App` (`src/main.cpp`), NHL Legacy's name and accent,
+      `dock_ui_copy_fonts`. Shutdown drops the game's overlays, then Dock UI's, then the SDK's.
+- [x] Toasts: controller connected / disconnected with its name, the display switched to 120 Hz
+      (or couldn't be), settings that couldn't be saved, screenshots (F12, new: Pictures\NHL
+      Legacy, the overlays included). Held until the game's first frame (its first VdSwap), off
+      in autoplay runs unless `--nhllegacy.test_toasts`. Closing the menu with changes waiting
+      for a restart says so in a toast too.
+- [x] Achievements on F7 and F1 > Achievements: list and unlocks from the title, XDBF icons,
+      unlock toasts, controller (LB/RB, stick, D-pad, B), XN_SYS_UI while open, the list and
+      icons written to `<user_root>/achievements/454109EC.list.json` and `icons/`.
+- [x] Key rows in F1 > Keys: the menus' keys (F1, F7, F9, F12) and every keyboard-as-controller
+      button; Enter / A listens, Esc / B cancels, Delete unbinds, a taken key moves. The F4 hint
+      is gone and the SDK's settings overlay is unbound by default (`ui.bind.settings`).
+      Controller buttons can't be remapped: SDK 0.13 has no setting for it (left for an SDK
+      patch if wanted).
+- [x] Overlays as Dock cards: the performance overlay already was (`dock::DebugWindow`); the
+      splash fades on Dock UI's curves.
+- [x] Launcher accent: `dock::SetTheme` reads `dock-theme.ini` (`LauncherAccent`) by default.
+- [x] Frosted: the panel lays the backdrop blur under itself while it draws, so it costs nothing
+      hidden (the dialog is removed after its fade); toasts are the same cards as before.
+- [ ] A person with a pad: TEST ME 7-9 in `scripts/package/README-TESTERS.txt`.
+- [ ] The F1 menu on `dock::rex13::InstallSettingsMenu` (the game keeps its own copy for now).
+- What the M6 launcher needs from this: read `<user_root>/achievements/454109EC.list.json`,
+  `icons/<image id>.png` and the SDK's `454109EC.toml` unlocks (`Dock.Wpf`'s `AchievementStore`
+  does, given that folder: `%APPDATA%\NHLLegacyRecomp\achievements`, or the portable folder),
+  and write `dock-theme.ini` next to the exe for the accent.
 
 - **ReX layer on SDK 0.13.** `dock::App`, toasts and the achievements panel were written for
   the older SDK's `rex::ReXApp`. Port them to 0.13's `rex::app::TitleApp` (its hooks, overlay

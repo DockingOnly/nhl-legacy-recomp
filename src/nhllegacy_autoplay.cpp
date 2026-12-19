@@ -14,7 +14,7 @@
 //   apart match (a still screen at once; a moving one is taken after 20 tries).
 //
 // - The route: steps.txt in autoplay_dir, the same steps as scripts/autoplay.ps1 (wait, press,
-//   hold, shot, shots; not record). It starts when the title launches. Each step goes to
+//   hold, shot, shots; not record), and `winshot <name>`: the window with its overlays. It starts when the title launches. Each step goes to
 //   steps.log with the seconds since launch; the last line is "done" or "failed: <reason>".
 //   Shots are written as .bmp, which autoplay.ps1 turns into .png after the run.
 
@@ -67,6 +67,7 @@ REX_EXTERN(__imp__VdSwap);
 namespace nhllegacy {
 void ApplyPromptSetting();  // nhllegacy_prompts.cpp
 void WidescreenScale(float& sx, float& sy);  // nhllegacy_aspect.cpp
+bool CaptureWindowPng(const std::filesystem::path& path, std::string* error);  // nhllegacy_screenshot.cpp
 
 namespace {
 
@@ -582,7 +583,7 @@ class Route {
         return rex::Ok();
     } else if (op == "hold") {
       if (w.size() == 3 && Number(w[2], n) && ApplyButton(w[1], true, scratch)) return rex::Ok();
-    } else if (op == "shot") {
+    } else if (op == "shot" || op == "winshot") {
       if (w.size() == 2) return rex::Ok();
     } else if (op == "shots") {
       if (w.size() == 4 && Number(w[2], n) && Number(w[3], n)) return rex::Ok();
@@ -711,6 +712,14 @@ class Route {
       Press(stop, w[1], n, 0);
     } else if (op == "shot") {
       return Shot(w[1]);
+    } else if (op == "winshot") {
+      // The window as the player sees it, the PC overlays (toasts, menus) included
+      // (nhllegacy_screenshot.cpp). Needs the window on screen, not minimized.
+      std::string error;
+      if (!CaptureWindowPng(dir_ / (w[1] + ".png"), &error)) {
+        Log(std::format("warning: no winshot {}: {}", w[1], error));
+      }
+      return rex::Ok();
     } else if (op == "shots") {
       double count = 0, every = 0;
       Number(w[2], count);
@@ -799,6 +808,8 @@ namespace {
 
 bool AutoplayOn() { return !AutoplayDir().empty(); }
 
+std::atomic<bool> g_guest_swapped{false};
+
 void RecordSwap(u32 fetch_address, u8* base) {
   SwapRecord record;
   for (u32 i = 0; i < 6; ++i) record.fetch[i] = REX_LOAD_U32(fetch_address + i * 4);
@@ -866,11 +877,16 @@ void StopAutoplay() {
   SetPad({});
 }
 
+void NoteGuestSwap() { g_guest_swapped.store(true, std::memory_order_relaxed); }
+bool GuestHasSwapped() { return g_guest_swapped.load(std::memory_order_relaxed); }
+bool AutoplayRunning() { return AutoplayOn(); }
+
 }  // namespace nhllegacy
 
 // VdSwap(r3 = ring buffer, r4 = frontbuffer fetch constant, ...). Keeps the fetch constant for
 // screenshots, then runs the SDK's VdSwap.
 REX_HOOK_RAW(__imp__VdSwap) {
+  nhllegacy::NoteGuestSwap();
   if (nhllegacy::AutoplayOn()) nhllegacy::RecordSwap(ctx.r4.u32, base);
   nhllegacy::OriginalVdSwap()(ctx, base);
 }

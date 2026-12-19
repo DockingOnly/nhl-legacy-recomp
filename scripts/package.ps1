@@ -52,6 +52,9 @@ New-Item -ItemType Directory -Force $dest | Out-Null
 # The game and the SDK's DLLs.
 Copy-Item $exe.FullName $dest
 Get-ChildItem $build -Filter *.dll | Copy-Item -Destination $dest
+# Dock UI's Inter, for systems without Segoe UI (dock_ui_copy_fonts).
+$fonts = Join-Path $build 'dock-fonts'
+if (Test-Path $fonts) { Copy-Item -Recurse $fonts (Join-Path $dest 'dock-fonts') }
 
 # The shader cache this PC built over every mode the routes play (shaders translated from the
 # game's, the pipeline descriptions and the render target pipelines' keys, SDK patch 0017; the

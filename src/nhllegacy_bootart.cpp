@@ -103,6 +103,8 @@
 #include <rex/settings_registry.h>
 #include <rex/ui/ui_system.h>
 
+#include <dock/dock_ui.h>
+
 #include "nhllegacy_motion.h"
 #include "nhllegacy_settings.h"
 
@@ -488,11 +490,15 @@ class Splash final : public rex::ui::DialogBase {
       g_splash_ui->PostTask([busy_ms] { Sleep(busy_ms); });
     }
 
-    // It fades in from black (the game's own splash stays hidden), and out to the game.
-    const float fade_in = std::min(1.0f, Seconds(now - shown_at_) / Seconds(kFadeIn));
-    const float fade_out = fading_out_ && now >= fade_out_at_
-                               ? 1.0f - Seconds(now - fade_out_at_) / Seconds(kFadeOut)
-                               : 1.0f;
+    // It fades in from black (the game's own splash stays hidden), and out to the game, on Dock
+    // UI's curves: it comes up quickly and settles, and leaves slowly at first.
+    const float fade_in =
+        dock::EaseOutCubic(std::min(1.0f, Seconds(now - shown_at_) / Seconds(kFadeIn)));
+    const float fade_out =
+        fading_out_ && now >= fade_out_at_
+            ? 1.0f - dock::EaseInCubic(
+                         std::min(1.0f, Seconds(now - fade_out_at_) / Seconds(kFadeOut)))
+            : 1.0f;
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     if (const int black = Alpha(fade_out); black > 0) {
       draw->AddRectFilled(ImVec2(0.0f, 0.0f), io.DisplaySize, IM_COL32(0, 0, 0, black));

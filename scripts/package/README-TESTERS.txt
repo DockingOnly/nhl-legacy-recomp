@@ -64,6 +64,31 @@ Everyone with G-Sync or FreeSync, still open:
    high. The display should keep its own refresh rate (no black flash a few seconds after the
    start) and each change should happen once. Say your display's model and refresh rate.
 
+Everyone, the new PC screens (with a controller where it says so):
+7. Achievements: press F7. A list of the game's achievements should slide up over the game
+   (frosted, the game blurred behind it), with the ones your save has at the top. With the
+   controller: LB / RB switch All, Unlocked and Locked; the stick or the D-pad scrolls; B
+   closes it. The game should ignore the controller while the list is open (nothing moves
+   behind it). F1 > Achievements > Open should open the same list, with controller hints if you
+   opened it with the controller. Earn one in a match if you can: a gold toast with its icon
+   should come up at the top.
+8. Keys: F1 > Keys. The first rows are the menus' keys (Settings menu F1, Achievements F7,
+   Performance overlay F9, Screenshot F12), then every controller button for Keyboard as a
+   controller. Pick a row and press Enter (or A on the controller): the row should say "Press a
+   key". Press a key: the row shows it, and the change is kept after a restart. Try:
+   a. Escape (or B on the controller) while it waits: nothing changes ("Not changed").
+   b. A key another row has: it moves to this row and the bottom says where from.
+   c. Delete on a row: it unbinds (shows "None").
+   d. Settings menu to F2: F1 no longer opens the menu, F2 does. Put it back.
+   e. With Controls > Keyboard as a controller on, change the A button's key and check it in a
+      menu.
+   Y (Restore defaults) should put every key back.
+9. Toasts: unplug the controller and plug it back in (or turn it off and on). A toast should say
+   "Controller disconnected" and then "Controller connected", with its name. Press F12: a toast
+   should say "Screenshot saved" and where (Pictures\NHL Legacy); check the picture is there and
+   shows what was on screen. In fullscreen with Refresh rate on Automatic, a display at 144 or 165
+   Hz without G-Sync switches to 120 at the start: a toast should say so.
+
 When you're done, run Share Logs and send the zip with your notes.
 
 You need
