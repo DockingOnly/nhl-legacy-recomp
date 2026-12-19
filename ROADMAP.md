@@ -848,7 +848,7 @@ latency, the performance overlay, and VRR checked on real displays.
         over 100 ms were left only where the game itself didn't swap: the boot and the front
         end's loads, in every run, and two long game frames in the 120 runs (750 ms and 2.6 s),
         a new problem, filed below.
-- [ ] Found 2026-12-18 (the present stall check above): single game frames of 0.75 s (318 s)
+- [x] Found 2026-12-18 (the present stall check above): single game frames of 0.75 s (318 s)
       and 2.6 s (389 s) in live play on the stoppages route at 120 fps, 2x, in two runs of two.
       None in the 60 fps run, and none over 300 ms after the first minute in 14 stoppages runs on
       2026-12-15 to 17. The game itself stopped swapping, so it isn't presentation; around the
@@ -878,10 +878,15 @@ latency, the performance overlay, and VRR checked on real displays.
         (at most once per 5 s), so the next hitch says whether the display stopped refreshing.
       - 2026-12-19 afternoon, on that change: two more full 3x games at 144
         (`captures/20261219-124215-vbfix-3x-144-1`, `-132523-vbfix-3x-144-2`): no hitch, and no
-        early `WaitForVBlank` returns logged. Kept open until the next hitch says what the display
-        did.
+        early `WaitForVBlank` returns logged.
       - **Done when:** a hitch's stacks say where the game spends the time, and it's fixed or
         shown to be outside the game.
+      - **Closed 2026-12-19 (the user's call)** by its done-when: the one hitch caught with stacks
+        (1 in 11 runs since they're logged) was outside the game, its threads waiting on a GPU
+        that didn't reach the swap. The two on 12-18 came before the stacks and had two game
+        threads busy, so they aren't explained; a hitch whose stacks show the game's own threads
+        busy reopens this. `frame_log` keeps logging the stacks and the vblank thread's early
+        returns.
       choppy. Measured (`captures/20261217-201424-split-3x-144`, gpu_time_log): the split screen
       takes about 14 ms of GPU time a frame at 3x (98% busy, 94 fps), stoppage close-ups 8-10 ms,
       live play about 5 ms, against 6.9 ms at 144. At 2x the split screen took 5.9 ms. **Decided
@@ -995,14 +1000,9 @@ latency, the performance overlay, and VRR checked on real displays.
       game's code squeezes them into TV range when it copies the frame into its textures, and
       the wipe's pixel shader (the game's constants) doesn't expand them back. See LOG,
       2026-12-17.
-- [ ] Open since 2026-12-10 (LOG, "A crash: A on the loading screen"): whether the console
-      cancels the same loading-screen requests that `load_poll_fix` turns into a failure, or the
-      cancel is a recomp timing difference. The fix holds (8 of 8); this needs a Canary run of
-      the same presses, with the screen.
-      - 2026-12-18: the user agreed to a Canary run that takes the screen, then testing was put
-        on hold before it started. Before it can run, Canary needs a profile created once in its
-        own UI (there is none, so it stops at its Sign In dialog), and the route's team picks
-        follow the day's featured match, so MTL at NYR has to be found again on the day.
+- Moved to After 1.0 on 2026-12-19 (the user's call): whether the console cancels the same
+  loading-screen requests that `load_poll_fix` fails. The fix holds (8 of 8); the question
+  doesn't change it.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings
@@ -1051,8 +1051,7 @@ and pleasant to use, not to build them from nothing.
   - [x] The game on a save folder made by the importer alone (`scripts/routes/save-import.txt`):
         main menu after the autosave notice (no first-run questions), the imported PROFILE read,
         the imported BUILDYOURAI autosaved over by the game.
-  - [ ] A real console save (and a gamer profile) from the user: packages a console signed,
-        and whether the game accepts saves made under another profile's XUID.
+  - A real console save (and a gamer profile): moved to M6 on 2026-12-19 (the user's call).
   - [x] A menu action (2026-12-19, LOG "F1 on Dock UI's menu, and F1 > Saves"): F1 > Saves,
         Import a save / Import from a folder. The picker's choice is checked (a dry run), noted in
         `save-import-pending.txt` and the game restarts; the next start imports it before the
@@ -1200,6 +1199,10 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - Crash handler: writes a minidump and log, and tells the player where to send them.
 - Docs: install guide, FAQ, known issues, build-from-source guide, contributing guide.
 - Issue templates that ask for the log, GPU, driver and render path.
+- **Save import on a real console save** (moved from M4 on 2026-12-19): a save and a gamer
+  profile packaged by an Xbox 360, not built here. Checks the console's signature and whether
+  the game accepts saves made under another profile's XUID. From the user or a tester; until
+  then the importer is tested on packages built from this PC's saves (50 checks).
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays
   a match in under 10 minutes.
 
@@ -1254,6 +1257,12 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
         diagnostic hooks removed.
   - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards
     and coins still there after a restart.
+- **The loading-screen cancel on a console** (moved from M4 on 2026-12-19): whether the console
+  cancels the same loading-screen requests that `load_poll_fix` turns into a failure (LOG, "A
+  crash: A on the loading screen"), or it's a recomp timing difference. The fix holds (8 of 8).
+  Needs a Canary run of the same presses, with the screen: a Canary profile created once in its
+  own UI first, and the route's MTL at NYR found again on the day (the team picks follow the
+  day's featured match).
 - Online play between PC players, if a practical route exists. HUT's local server above is the
   base: the same sign-in and Blaze login, pointed at a shared server instead.
 
