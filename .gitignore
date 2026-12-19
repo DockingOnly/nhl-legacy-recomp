@@ -14,6 +14,9 @@ basefile.exe
 bin/
 obj/
 
+# The asset tool's default extract folder (game files): scripts/nhl-assets.py extract
+/extracted-assets/
+
 # Spike captures (frame-time CSVs, logs, RenderDoc captures)
 /captures/
 *.log
