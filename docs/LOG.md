@@ -3075,6 +3075,5 @@ scaled resolve buffer, whose 16 MB heaps are created with `CREATE_NOT_ZEROED` (t
 bit only) or that no resolve at scale covered reads leftover video memory. The game builds the
 equipment textures with resolves, which fits pads, gloves, pants and sleeves; why only 3x is
 open. A diagnostic, `gpu.xenos.scaled_resolve_log` (partly scaled texture loads and new scaled
-heaps), is built into the SDK tree and the game's build folder but isn't a patch file yet; the
-first full 3x game with it ended about 2 minutes in, before a match. Testing was then put on hold
+heaps), is SDK patch 0026 (off by default; the game's build folder has it); the first full 3x game with it ended about 2 minutes in, before a match. Testing was then put on hold
 by the user, as was the Canary run of the loading-screen cancel (Canary still needs a profile).

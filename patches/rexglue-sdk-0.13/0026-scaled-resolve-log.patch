@@ -1,0 +1,107 @@
+diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+--- a/src/gpu/xenos/xenos_settings.h
++++ b/src/gpu/xenos/xenos_settings.h
+@@ -69,6 +69,9 @@
+               "Soft texture cache memory limit lifetime (seconds)", Range{1, 3600});
+   REX_SETTING(bool, pre_mask_resolve_l2_block, true,
+               "Mask scaled resolve L2 blocks to the write range before iterating");
++  REX_SETTING(bool, scaled_resolve_log, false,
++              "Diagnostics: log texture loads from resolution-scaled resolve memory that only "
++              "part of the texture's pages were resolved into, and new scaled resolve heaps");
+   REX_SETTING(bool, force_convert_line_loops_to_strips, false,
+               "Force convert line loops to strips");
+   REX_SETTING(bool, force_convert_quad_lists_to_triangle_lists, false,
+diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
+--- a/src/gpu/xenos/pipeline/texture/cache.h
++++ b/src/gpu/xenos/pipeline/texture/cache.h
+@@ -489,6 +489,12 @@
+    * @param length_unscaled Length in bytes, unscaled.
+    */
+   bool IsRangeScaledResolved(u32 start_unscaled, u32 length_unscaled);
++  /** Counts the 4 KB pages in the range that hold scaled resolve data (diagnostics). */
++  u32 CountScaledResolvedPages(u32 start_unscaled, u32 length_unscaled);
++  /** With scaled_resolve_log: logs a scaled texture load whose range is only partly resolved. */
++  void LogScaledTextureLoad(const Texture& texture);
++  u64 scaled_load_log_count_ = 0;
++  u64 scaled_load_partial_count_ = 0;
+   /**
+    * Global shared memory invalidation callback that unmarks scaled resolved texture data.
+    *
+diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
+--- a/src/gpu/xenos/pipeline/texture/cache.cpp
++++ b/src/gpu/xenos/pipeline/texture/cache.cpp
+@@ -736,7 +736,58 @@
+   return texture;
+ }
+ 
++u32 TextureCache::CountScaledResolvedPages(u32 start_unscaled, u32 length_unscaled) {
++  start_unscaled &= 0x1FFFFFFF;
++  length_unscaled = std::min(length_unscaled, SharedMemory::kBufferSize - start_unscaled);
++  if (!length_unscaled) {
++    return 0;
++  }
++  u32 page_first = start_unscaled >> 12;
++  u32 page_last = (start_unscaled + length_unscaled - 1) >> 12;
++  u32 count = 0;
++  auto watch_lock = GetSharedMemory().AcquireLock();
++  for (u32 page = page_first; page <= page_last; ++page) {
++    count += (scaled_resolve_pages_[page >> 5] >> (page & 31)) & 1;
++  }
++  return count;
++}
++
++void TextureCache::LogScaledTextureLoad(const Texture& texture) {
++  const TextureKey& key = texture.GetKey();
++  ++scaled_load_log_count_;
++  u32 parts[2][3] = {};  // base, mips: pages, scaled pages, start
++  if (key.base_page && texture.GetGuestBaseSize()) {
++    parts[0][2] = key.base_page << 12;
++    parts[0][0] = ((parts[0][2] + texture.GetGuestBaseSize() - 1) >> 12) - (parts[0][2] >> 12) + 1;
++    parts[0][1] = CountScaledResolvedPages(parts[0][2], texture.GetGuestBaseSize());
++  }
++  if (key.mip_page && texture.GetGuestMipsSize()) {
++    parts[1][2] = key.mip_page << 12;
++    parts[1][0] = ((parts[1][2] + texture.GetGuestMipsSize() - 1) >> 12) - (parts[1][2] >> 12) + 1;
++    parts[1][1] = CountScaledResolvedPages(parts[1][2], texture.GetGuestMipsSize());
++  }
++  bool partial = (parts[0][0] && parts[0][1] != parts[0][0]) ||
++                 (parts[1][0] && parts[1][1] != parts[1][0]);
++  if (!partial) {
++    return;
++  }
++  ++scaled_load_partial_count_;
++  if (scaled_load_partial_count_ > 400 && (scaled_load_partial_count_ % 50)) {
++    return;
++  }
++  REXGPU_INFO(
++      "scaled resolve log: partly scaled texture load #{} (of {} scaled loads): {}x{}x{} {} "
++      "{}, base 0x{:08X} {} of {} pages scaled, mips 0x{:08X} {} of {} pages scaled, pitch {}",
++      scaled_load_partial_count_, scaled_load_log_count_, key.GetWidth(), key.GetHeight(),
++      key.GetDepthOrArraySize(), xenos::FormatInfo::Get(key.format)->name,
++      key.tiled ? "tiled" : "linear", parts[0][2], parts[0][1], parts[0][0], parts[1][2],
++      parts[1][1], parts[1][0], key.pitch << 5);
++}
++
+ bool TextureCache::LoadTextureData(Texture& texture) {
++  if (texture.GetKey().scaled_resolve && settings_.scaled_resolve_log.Get()) {
++    LogScaledTextureLoad(texture);
++  }
+   PendingTextureLoad pending_load;
+   PendingSharedMemoryRange pending_ranges[2];
+   size_t pending_range_count = 0;
+diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture_cache.cpp
+--- a/src/gpu/xenos/d3d12/texture_cache.cpp
++++ b/src/gpu/xenos/d3d12/texture_cache.cpp
+@@ -1240,6 +1240,12 @@
+     }
+     scaled_resolve_heaps_[i] = scaled_resolve_heap;
+     ++scaled_resolve_heap_count_;
++    if (GetXenosSettings().scaled_resolve_log.Get()) {
++      REXGPU_INFO("scaled resolve log: heap {} made ({} in all), scaled 0x{:X}, for resolve at "
++                  "0x{:08X} size 0x{:X}",
++                  i, scaled_resolve_heap_count_, u64(i) << kScaledResolveHeapSizeLog2,
++                  start_unscaled, length_unscaled);
++    }
+     REX_PROFILE_PLOT("gpu/texture_cache/scaled_resolve_buffer_used_mb",
+                      scaled_resolve_heap_count_ << (kScaledResolveHeapSizeLog2 - 20));
+     D3D12_TILED_RESOURCE_COORDINATE region_start_coordinates;

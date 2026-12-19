@@ -883,7 +883,7 @@ latency, the performance overlay, and VRR checked on real displays.
         that the CPU wrote, or that no resolve at scale ever covered, then read whatever that
         video memory held: noise. The textures on the list (pads, gloves, pants, sleeves) are
         the ones the game builds with resolves. Why only at 3x isn't explained yet.
-      - A diagnostic is built into the SDK tree but not in a patch yet:
+      - A diagnostic, SDK patch 0026 (off by default):
         `--gpu.xenos.scaled_resolve_log=true` logs every scaled texture load whose pages are
         only partly scaled (address, size, format, pages scaled of total) and every new scaled
         heap. Next: a full 3x game with it (the first try ended at boot), then compare 2x. If
