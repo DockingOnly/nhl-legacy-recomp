@@ -31,7 +31,10 @@ the repository, the exe or a package.
 File format (read by src/nhllegacy_prompts.cpp, kPromptMagic): 'NHLPRM01', a u32 count, then per
 texture a u32 texel size, the u64 FNV-1a of the original texels (fnv1a64 below), the XPR2's 0x60
 header bytes (for a texture outside APT: RAWTEX01 and its size and format, prompt_pictures.py's
-RawTexture) and the new texels; little-endian.
+RawTexture) and the new texels; little-endian. A texture over 64 KB (the manual's pages,
+manual_prompts.py) is stored sparse: its size with the top bit set, the hash and header as
+above, then the u64 FNV-1a of the new texels, a u32 count, and per 16-byte chunk that changes a
+u32 offset, the game's 16 bytes and the new 16 (sparse_entry).
 
     python scripts/button_prompts.py [--game game/extracted] --preview <dir>   before/after PNG
 """
@@ -53,10 +56,13 @@ from importlib import import_module  # noqa: E402
 archives = import_module('exitmenu-check')  # eb_entries, bigf_files
 art = import_module('make-boot-art')        # block_index, dds, fnv1a64, HEADER
 pictures = import_module('prompt_pictures')  # PRESS START, the controller, the stick labels
+manual = import_module('manual_prompts')     # the Game Manual's controls pages
 
 ROOT = Path(__file__).resolve().parent.parent
 CPP = ROOT / 'src' / 'nhllegacy_prompts.cpp'
 MAGIC = b'NHLPRM01'
+SPARSE = 0x80000000   # in an entry's size: only the 16-byte chunks that change (the manual pages)
+SPARSE_OVER = 0x10000  # textures bigger than this are stored sparse
 STYLES = ('playstation', 'switch')
 
 FACE = {'a': ('cross', 'B'), 'b': ('circle', 'A'), 'x': ('square', 'Y'), 'y': ('triangle', 'X')}
@@ -422,15 +428,32 @@ def build(game: Path) -> tuple[dict[str, bytes], list, list]:
                 continue
             texels = tex.store(rgba)
             assert len(texels) == len(original)
-            entries[style].append(struct.pack('<IQ', len(texels), key[1]) + key[0] + texels)
+            if len(texels) > SPARSE_OVER:
+                entries[style].append(sparse_entry(key, original, texels))
+            else:
+                entries[style].append(struct.pack('<IQ', len(texels), key[1]) + key[0] + texels)
             new[style] = tex.decode(texels)
         return name, tex.image(), new
 
     rows = [add(button, tex, lambda style: redraw(tex, shapes, button, style))
             for button, tex, shapes in button_movies(game)]
     others = [add(name, tex, new.get) for name, tex, new in pictures.pictures(game, Texture)]
+    pages = [add(name, tex, new.get) for name, tex, new in manual.pictures(game, Texture)]
     files = {style: MAGIC + struct.pack('<I', len(e)) + b''.join(e) for style, e in entries.items()}
-    return files, rows, others
+    return files, rows, others, pages
+
+
+def sparse_entry(key: tuple, original: bytes, texels: bytes) -> bytes:
+    """A big texture's entry: its size with SPARSE set, the u64 hash of the original texels, the
+    header, the u64 hash of the new ones, a u32 count, and per 16-byte chunk that changes its u32
+    offset, the game's 16 bytes and ours."""
+    old = np.frombuffer(original, np.uint8).reshape(-1, 16)
+    new = np.frombuffer(texels, np.uint8).reshape(-1, 16)
+    changed = np.nonzero((old != new).any(1))[0]
+    chunks = b''.join(struct.pack('<I', int(i) * 16) + old[i].tobytes() + new[i].tobytes()
+                      for i in changed)
+    return (struct.pack('<IQ', SPARSE | len(texels), key[1]) + key[0]
+            + struct.pack('<QI', art.fnv1a64(texels), len(changed)) + chunks)
 
 
 def check_cpp() -> None:
@@ -444,12 +467,15 @@ def check_cpp() -> None:
     if not m or m.group(1).encode() != pictures.RAW_MAGIC:
         raise SystemExit(f'{CPP.name}: kRawMagic is {m and m.group(1)}, prompt_pictures.py has '
                          f'{pictures.RAW_MAGIC}')
+    m = re.search(r'constexpr u32 kSparse = (0x[0-9A-Fa-f]+)u;', text)
+    if not m or int(m.group(1), 16) != SPARSE:
+        raise SystemExit(f'{CPP.name}: kSparse is {m and m.group(1)}, this file has {SPARSE:#x}')
 
 
 def write(game: Path, out_dir: Path, preview: Path | None = None) -> None:
     """Builds the prompts into out_dir (the boot-art folder); called by make-boot-art.py."""
     check_cpp()
-    files, rows, others = build(game)
+    files, rows, others, pages = build(game)
     out_dir.mkdir(parents=True, exist_ok=True)
     for style, data in files.items():
         (out_dir / f'prompts-{style}.bin').write_bytes(data)
@@ -458,6 +484,7 @@ def write(game: Path, out_dir: Path, preview: Path | None = None) -> None:
     if preview:
         sheet(rows, preview / 'button-prompts.png')
         sheet(others, preview / 'prompt-pictures.png', scale=2, size=512)
+        print(f'manual pages: {len(pages)} (scripts/manual_prompts.py --preview draws them)')
 
 
 def sheet(rows, path: Path, scale: int = 4, size: int = 64) -> None:
@@ -486,7 +513,7 @@ def main() -> None:
     if args.out:
         write(args.game, args.out, args.preview)
     else:
-        _, rows, others = build(args.game)
+        _, rows, others, _ = build(args.game)
         sheet(rows, args.preview / 'button-prompts.png')
         sheet(others, args.preview / 'prompt-pictures.png', scale=2, size=512)
 

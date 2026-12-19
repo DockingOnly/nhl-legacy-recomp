@@ -22,6 +22,12 @@
 // is checked again (the hash of what we last put there): a movie that was unloaded leaves memory
 // that may hold something else by now, and is forgotten instead.
 //
+// The Game Manual's controls pages are 1024x1024 pictures with the Xbox icons drawn in
+// (scripts/manual_prompts.py redraws them). They load through APT like the buttons, but a page is
+// 1 MB, so its entries are sparse: only the 16-byte chunks a style changes, with the game's bytes
+// beside them. A switch puts the game's bytes back where the old style changed them, then the new
+// style's; nothing keeps a copy of the page.
+//
 // Words: the loading screens' "Press START" is a string, looked up by id like all the game's text
 // through the string service (sub_8296B2A8, hooked below: it writes the text, NUL-ended, into the
 // caller's buffer). For the ids in kWords the text is the pad's word instead. A screen looks its
@@ -79,6 +85,8 @@ namespace {
 constexpr char kPromptMagic[] = "NHLPRM01";
 constexpr u32 kHeaderSize = 0x60u;  // XPR2 header + texture header
 constexpr char kRawMagic[] = "RAWTEX01";  // a texture outside APT: then u32 w, h, format, tiled
+constexpr u32 kSparse = 0x80000000u;  // in an entry's size: only the chunks that change follow
+constexpr size_t kChunk = 16;         // a sparse entry's unit: u32 offset, then the game's and ours
 constexpr size_t kPruneAt = 128;    // live textures kept before checking which are gone
 // -------------------------------------------------------------------------------------------------
 
@@ -105,7 +113,12 @@ struct Button {
   std::vector<u8> xbox;  // copied from the game the first time it loads
   std::array<std::span<const u8>, kStyles> texels{};
   std::array<u64, kStyles> hashes{};
+  // A big texture (a manual page) keeps only the chunks each style changes: u32 offset, the
+  // game's kChunk bytes, ours. Its xbox copy stays empty.
+  bool sparse = false;
+  std::array<std::span<const u8>, kStyles> chunks{};
 };
+constexpr size_t kChunkEntry = 4 + 2 * kChunk;
 
 // A button texture the game has loaded: where its texels are, and the style they're in now.
 struct Live {
@@ -179,8 +192,30 @@ void Load() {
       std::memcpy(&hash, data.data() + at + 4, 8);
       const u8* header = data.data() + at + 12;
       const u8* texels = header + kHeaderSize;
-      if (size == 0 || size > 0x100000u || texels + size > data.data() + data.size()) break;
-      at += 12 + kHeaderSize + size;
+      const bool sparse = (size & kSparse) != 0;
+      size &= ~kSparse;
+      if (size == 0 || size > 0x100000u) break;
+      u64 new_hash = 0;
+      u32 chunk_count = 0;
+      if (sparse) {
+        if (texels + 12 > data.data() + data.size()) break;
+        std::memcpy(&new_hash, texels, 8);
+        std::memcpy(&chunk_count, texels + 8, 4);
+        texels += 12;
+        const size_t length = size_t(chunk_count) * kChunkEntry;
+        if (length > size_t(data.data() + data.size() - texels)) break;
+        bool inside = true;
+        for (u32 c = 0; c < chunk_count && inside; ++c) {
+          u32 offset = 0;
+          std::memcpy(&offset, texels + c * kChunkEntry, 4);
+          inside = offset % kChunk == 0 && offset + kChunk <= size;
+        }
+        if (!inside) break;
+        at = size_t(texels - data.data()) + length;
+      } else {
+        if (texels + size > data.data() + data.size()) break;
+        at += 12 + kHeaderSize + size;
+      }
       Button* b = nullptr;
       for (Button& c : g_buttons) {
         if (c.size == size && c.xbox_hash == hash && !std::memcmp(c.header, header, kHeaderSize)) {
@@ -194,8 +229,14 @@ void Load() {
         b->xbox_hash = hash;
         b->hashes[0] = hash;
       }
-      b->texels[style] = {texels, size};
-      b->hashes[style] = BootArtHash(texels, size);
+      if (sparse) {
+        b->sparse = true;
+        b->chunks[style] = {texels, size_t(chunk_count) * kChunkEntry};
+        b->hashes[style] = new_hash;
+      } else {
+        b->texels[style] = {texels, size};
+        b->hashes[style] = BootArtHash(texels, size);
+      }
       ++found;
     }
     if (found != count) {
@@ -227,7 +268,8 @@ std::span<const u8> TexelsFor(const Button& b, PromptStyle style) {
 }
 
 u64 HashFor(const Button& b, PromptStyle style) {
-  return b.texels[size_t(style)].empty() ? b.xbox_hash : b.hashes[size_t(style)];
+  const size_t s = size_t(style);
+  return b.texels[s].empty() && b.chunks[s].empty() ? b.xbox_hash : b.hashes[s];
 }
 
 // A live texture's memory may be gone by the time a pad switch comes: when the game frees it, the
@@ -280,6 +322,37 @@ bool LiveCopy(u8* to, const u8* from, size_t n) {
   return true;
 }
 
+// A sparse texture from `from` to `to` in place: the game's bytes back where `from` changed them,
+// then `to`'s.
+void PutChunks(u8* texels, const Button& b, PromptStyle from, PromptStyle to) {
+  const std::span<const u8> undo = b.chunks[size_t(from)], put = b.chunks[size_t(to)];
+  for (size_t c = 0; c < undo.size(); c += kChunkEntry) {
+    u32 offset = 0;
+    std::memcpy(&offset, undo.data() + c, 4);
+    std::memcpy(texels + offset, undo.data() + c + 4, kChunk);
+  }
+  for (size_t c = 0; c < put.size(); c += kChunkEntry) {
+    u32 offset = 0;
+    std::memcpy(&offset, put.data() + c, 4);
+    std::memcpy(texels + offset, put.data() + c + 4 + kChunk, kChunk);
+  }
+}
+
+bool LiveChunks(u8* texels, const Button& b, PromptStyle from, PromptStyle to) {
+  if (!Present(texels, b.size)) return false;
+#ifdef _WIN32
+  __try {
+    PutChunks(texels, b, from, to);
+  } __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER
+                                                               : EXCEPTION_CONTINUE_SEARCH) {
+    return false;
+  }
+#else
+  PutChunks(texels, b, from, to);
+#endif
+  return true;
+}
+
 // Whether a live texture still holds the button as we left it.
 bool StillThere(const Live& live) {
   const Button& b = g_buttons[live.button];
@@ -292,6 +365,13 @@ bool StillThere(const Live& live) {
 bool Rewrite(Live& live, PromptStyle style) {
   const Button& b = g_buttons[live.button];
   if (!StillThere(live)) return false;
+  if (b.sparse) {
+    if (style != live.style && !LiveChunks(g_base + live.address, b, live.style, style)) {
+      return false;
+    }
+    live.style = style;
+    return true;
+  }
   const std::span<const u8> wanted = TexelsFor(b, style);
   if (wanted.size() != b.size) return false;
   if (HashFor(b, style) != HashFor(b, live.style)) {
@@ -347,7 +427,7 @@ void PromptsTextureLoaded(u8* base, u32 address) {
       hashed_size = b.size;
     }
     if (hash != b.xbox_hash) continue;
-    if (b.xbox.empty()) b.xbox.assign(xpr + kHeaderSize, xpr + kHeaderSize + b.size);
+    if (b.xbox.empty() && !b.sparse) b.xbox.assign(xpr + kHeaderSize, xpr + kHeaderSize + b.size);
     Live live{address + kHeaderSize, u16(i), PromptStyle::kXbox};
     if (g_style != PromptStyle::kXbox) Rewrite(live, g_style);
     g_pending = {address, live.button, live.style};

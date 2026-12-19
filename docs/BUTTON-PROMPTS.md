@@ -39,6 +39,18 @@ looking at every shot.
      "L" and "R" (the game's own letters, moved to the middle), as its stick buttons do. Switch
      keeps "LS" and "RS", as its stick buttons do.
 
+4. **The Game Manual's controls pages** (2026-12-18). Each page is one 1024x1024 DXT5 picture
+   (`nocache.big` `fe/ion/artassets/ingamemanual/<language>/xenon/igm_NN.big`, 28 pages in 7
+   languages) with the Xbox icons drawn in: black with white letters in the tables, white with
+   blue letters in the blue notes. `scripts/manual_prompts.py` finds them (solid blobs of icon
+   size, compared with the game's own icons on the English pages; the sticks, the D-pad and bold
+   letters in the text are left alone) and redraws each one in place: the cross, circle, square
+   and triangle, L1/R1/L2/R2 and the Create mark (Switch: the game's own B/A/Y/X letters swapped by
+   place, L/R/ZL/ZR and -), the word "BACK" under the Back icon erased. 520 icons on 13 pages in
+   every language (igm_03-igm_15, and igm_22/23, two feature pages the manual's page cycle doesn't
+   show). A page is 1 MB, so its entries are sparse: only the 16-byte chunks that change, with
+   the game's bytes beside them (about 300 KB in each boot-art file for all 91 pages).
+
 ## The test list
 
 The **Route** column gives the walk that reached each screen.
@@ -63,7 +75,7 @@ The **Route** column gives the walk that reached each screen.
 | Modes' Starting Lineups | Position Lock, Reset To Defaults, R3 (Strategies), LB / RB lines, the controller picture | `modes.ps1` (season) | PlayStation; the picture was an Xbox pad (its own copy, `cache.big` `nhlcontrollers.big` 16), a DualShock since 2026-12-18 |
 | Instant Replay (pause menu) | LT/RT, A, LB/RB (Free Roam Cam), sticks, B (Save), Back (Hide), X (Set Marker), Y (Edit Clip), L3 (Take Photo) | `prompts-replay.txt` | PlayStation (2026-12-18) |
 | Post-game: Game Awards, Game Stats, Rematch, post-game menu | Help, Advance, Game Stats, A | `match-full-end.txt` | PlayStation (2026-12-18) |
-| Game Manual | Help bar: Help, Back, LT/RT (Page Filter), A (Table of Contents) | `prompts-manual.txt` | Help bar PlayStation. The controls pages are pictures (`nocache.big` `igm_02`-`igm_15`) with Xbox icons drawn in: **still Xbox** |
+| Game Manual | Help bar: Help, Back, LT/RT (Page Filter), A (Table of Contents); the controls pages' icons | `prompts-manual.txt`, `prompts-manual-styles.txt` | All PlayStation (help bar 2026-12-18; the pages' icons redrawn 2026-12-18, switched live Xbox / PlayStation / Switch on pages 3-15) |
 | Shootouts | Not reached offline: the only route is online | | Not checked |
 
 Captures: `20261216-034459-prompts-ps`, `-034950-mode-be-a-gm`, `-035727-mode-create-pro`,
@@ -75,7 +87,7 @@ rewritten each time, the labels followed). 2026-12-18: `20261218-110424` to `-11
 (`mode-*`, the eight modes), `-115311-prompts-replays-ps`, `-120415-prompts-endgame-ps`,
 `-125414-prompts-replayhelp-ps` (Instant Replay), `-133208-mode-season` (the lineup pad, fixed),
 `-134235-prompts-manual2-ps` (the manual pages), and `-130646-prompts-live-title-teams` (switched
-live on the title and Select Teams: both followed). Not checked yet: the title in the other
+live on the title and Select Teams: both followed). 2026-12-18, later (branch `claude/m4-pad-prompts-85bd4a`): `20261218-215328-manual-styles` (the manual's pages 3-15 switched Xbox, PlayStation, Switch and back on each, and pages loaded with a style set), and a Switch walk: `-215931-prompts-switch`, `-221335-prompts-replay-switch`, `-221813-mode-be-a-gm`, `-222550-mode-create-pro`, `-223541-mode-training` (all Switch; `-220357-prompts-fight-switch` had no fight). Not checked yet: the title in the other
 languages in the game (checked in the preview sheet only). Not reachable offline: shootouts, and
 the online lobby, whose `room.big` has its own Xbox pad picture.
 
@@ -87,6 +99,16 @@ the online lobby, whose `room.big` has its own Xbox pad picture.
 
 ```powershell
 pwsh -NoProfile -Command "& .\scripts\modes.ps1 -Modes be-a-gm,create-pro,training -Extra '--nhllegacy.button_prompts=playstation'"
+```
+
+The manual's pages, each style in turn (no flag: the route sets the style itself):
+
+```powershell
+.\scripts\autoplay.ps1 -StepsFile scripts\routes\prompts-manual-styles.txt -Label manual-styles -Background -Visible
+```
+
+```powershell
+python scripts\manual_prompts.py --preview out\manual-preview
 ```
 
 Live switching without a pad: `--nhllegacy.menu_script='wait 60;pad ps;wait 10;pad switch;wait 10;pad'`

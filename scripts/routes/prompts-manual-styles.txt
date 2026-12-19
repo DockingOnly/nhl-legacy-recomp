@@ -1,0 +1,258 @@
+# The Game Manual's pages in each pad's style, switched live (scripts/manual_prompts.py):
+# Xbox, PlayStation, Switch, then back to Xbox, on every page from Offense (3) to 23.
+wait 65
+press start
+wait 8
+press a
+wait 10
+press back
+wait 6
+press a
+wait 4
+shot 00-toc
+press rt
+wait 3
+shot p03-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p03-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p03-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p04-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p04-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p04-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p05-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p05-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p05-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p06-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p06-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p06-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p07-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p07-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p07-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p08-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p08-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p08-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p09-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p09-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p09-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p10-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p10-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p10-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p11-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p11-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p11-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p12-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p12-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p12-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p13-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p13-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p13-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p14-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p14-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p14-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p15-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p15-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p15-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p16-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p16-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p16-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p17-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p17-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p17-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p18-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p18-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p18-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p19-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p19-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p19-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p20-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p20-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p20-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p21-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p21-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p21-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p22-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p22-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p22-switch
+set nhllegacy.button_prompts xbox
+wait 1
+press rt
+wait 3
+shot p23-xbox
+set nhllegacy.button_prompts playstation
+wait 1
+shot p23-ps
+set nhllegacy.button_prompts switch
+wait 1
+shot p23-switch
+set nhllegacy.button_prompts xbox
+wait 1
+shot p23-xbox-again
+# Pages that load while a style is set start in it.
+set nhllegacy.button_prompts playstation
+wait 1
+press lt
+wait 3
+shot q22-ps-loaded
+press lt 9
+wait 3
+shot q13-ps-loaded
+set nhllegacy.button_prompts switch
+wait 1
+press lt 5
+wait 3
+shot q08-switch-loaded

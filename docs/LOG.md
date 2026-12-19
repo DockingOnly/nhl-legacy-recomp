@@ -3084,3 +3084,41 @@ The RTX 4070 tester reported smooth gameplay and cinematics across the board, so
 from M3 (heavy stoppage cutscenes at 120 fps, first seen on that card) is closed. The report came
 by word: no F9 overlay screenshots or shared logs with it, so there are no GPU times from the 4070
 to set beside the 4080's (split screen 5.9 ms median, crowd shots 4.1-4.4 ms at 2x, patch 0009).
+
+## 2026-12-18: the Game Manual's pages follow the pad; a Switch walk
+
+The last Xbox prompts on the offline screens were the Game Manual's controls pages: pictures with
+the icons drawn in (`nocache.big` `fe/ion/artassets/ingamemanual/<language>/xenon/igm_NN.big`,
+1024x1024 DXT5, 28 pages in 7 languages).
+
+- **Finding the icons** (`scripts/manual_prompts.py`): every solid blob of icon size (dark, or
+  light in the blue notes), holes filled, compared by correlation with the game's own icons on the
+  English pages (A, B, X, Y, LB, RB, LT, RT, Back, and the sticks so they win over a lettered
+  disc). 520 icons on 13 pages, the same count per page in every language: igm_03-igm_15 and
+  igm_22/23 (two feature pages the manual's page cycle doesn't reach). Bold O's in the text reach
+  0.85 against A/B/X/Y and a Cyrillic capital 0.89 against Back, so those two have higher bars
+  (0.87, 0.93) than the rest (0.83); the game's icons score 0.85 and up.
+- **Redrawing**: the outline and rim stay; inside, button_prompts.py's strokes: the cross, circle,
+  square and triangle in the letters' white, L1/R1/L2/R2 at the letters' height, the Create mark
+  (the word "BACK" under that icon erased). Switch: the face letters are the game's own icons'
+  letters swapped by place (A shows B, X shows Y), because the stroke A lost its crossbar at
+  11 texels; L/R/ZL/ZR and -.
+- **Storing it**: a page is 1 MB, so 91 pages would add 90 MB to each boot-art file. A texture
+  over 64 KB is stored sparse instead (`button_prompts.sparse_entry`): the 16-byte chunks that
+  change, each with the game's bytes beside ours, behind the size's top bit (`kSparse`). The
+  files grew by about 300 KB each (PlayStation 1.34 MB, Switch 1.00 MB). A switch puts the
+  game's bytes back where the old style changed them, then the new style's
+  (`nhllegacy_prompts.cpp` `PutChunks`), so no copy of a page is kept. The sparse entries come
+  last in the files: an older exe stops at the first one ("cut short") and keeps the rest.
+- **In the game** (`scripts/routes/prompts-manual-styles.txt`,
+  `captures/20261218-215328-manual-styles`): Xbox, PlayStation, Switch and back to Xbox on each
+  of pages 3-15 (RT cycles 3-15, then the contents), 11-12 textures rewritten a switch, the help
+  bar following too; then pages turned with PlayStation and Switch already set load in that style.
+  Pages 22 and 23 were checked in the preview only.
+- **Switch walk** (`--nhllegacy.button_prompts=switch`; until now only the title, Select Teams and
+  the rink had Switch shots): `prompts.txt` (front end, Select Teams' dark pad, Starting Lineups'
+  "Press +", pause), `prompts-replay.txt`, and `modes.ps1` be-a-gm, create-pro, training. Every
+  prompt shot shows the Switch style. `fight.txt` played without a fight this time, so the fight
+  HUD has PlayStation shots only (its icons are the same button textures).
+- Smoke with Xbox prompts: match passes; boot fails only on the main and PLAY menus' daily content (the matchup, the date, the coins), as before this change; the prompts in those shots match the reference.
+- Nothing here moves, so no 60 / 120 fps comparison was needed.

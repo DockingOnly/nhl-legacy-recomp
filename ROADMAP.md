@@ -331,10 +331,18 @@ latency, the performance overlay, and VRR checked on real displays.
             PlayStation except the modes' Starting Lineups, which drew an Xbox 360 pad from a
             third copy of it (`cache.big` `nhlcontrollers.big` file 16): now redrawn like Select
             Teams' and checked in Season.
-          - The Game Manual's controls pages still show Xbox buttons: each page is one baked
-            picture (`nocache.big` `igm_02`-`igm_15`, a set per language), and the disc has no
-            PlayStation pages. Doing it means finding each icon in each page and drawing the
-            PlayStation one over it. Not started.
+          - ~~The Game Manual's controls pages still show Xbox buttons~~ Done 2026-12-18 (branch
+            `claude/m4-pad-prompts-85bd4a`, LOG "the Game Manual's pages"):
+            `scripts/manual_prompts.py` finds the 520 icons on 13 pages in all 7 languages and
+            redraws them (PlayStation shapes, L1-R2, Create; Switch letters swapped by place from
+            the game's own icons, L/R/ZL/ZR, -). A page is stored sparse (only the chunks that
+            change), so the boot-art files grow by about 300 KB, not 90 MB. Switched live
+            Xbox / PlayStation / Switch on every page in the game (3-15), and pages loaded with a
+            style already set start in it.
+          - 2026-12-18 Switch walk (`--nhllegacy.button_prompts=switch`): the front end, Select
+            Teams, Starting Lineups ("Press +"), pause, Instant Replay, Be a GM, Create Pro and
+            practice all show Switch prompts. The fight route didn't start a fight that run, so
+            the fight HUD wasn't shot in Switch style (its icons are the same textures).
           - Shootouts weren't reached offline. The online lobby (`room.big`) has its own Xbox pad
             picture; online isn't reachable.
 - [ ] Key rebinding in the menu (the SDK's F4 overlay has it for now), ultrawide, HDR,
