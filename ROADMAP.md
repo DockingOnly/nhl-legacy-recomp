@@ -968,7 +968,25 @@ and pleasant to use, not to build them from nothing.
 - Fast boot: no unneeded waits at start-up.
 - Achievements: the game's achievement list read from the XEX (the SDK has an
   `rexglue init achievements` tool), with unlock pop-ups, a list screen and local tracking.
-- Import Xbox 360 saves and profiles from a USB/STFS package.
+- Import Xbox 360 saves and profiles from a USB/STFS package. **Done 2026-12-18** (docs/LOG.md
+  "Xbox 360 save import"; console saves still to try):
+  - [x] `nhllegacy-import.exe`, beside the game and in the test package: give it (or drop on it) a
+        CON save package, a USB drive's `Content` folder or an emulator's content folder. It takes
+        NHL Legacy saved games only (title `454109EC`), checks every block against the package's
+        hash tree, and puts them under the local profile in the game's save folder (portable or
+        `%APPDATA%`), with the content header the game's save list reads. PROFILE, BUILDYOURAI
+        and HOCKEYCARD replace every save of their kind; replaced saves move to
+        `save-backups\<time>`. Several console profiles: it asks which (`--profile`). A gamer
+        profile package adds its NHL Legacy achievement unlocks to the game's record.
+  - [x] Tested on packages built from a copy of this PC's saves (`scripts/stfs-pack.py`, one or two
+        hash-table copies, fragmented, live copies flipped, two hash levels): 50 checks in
+        `scripts/save-import-test.py` pass (byte-identical saves, backups, refusals).
+  - [x] The game on a save folder made by the importer alone (`scripts/routes/save-import.txt`):
+        main menu after the autosave notice (no first-run questions), the imported PROFILE read,
+        the imported BUILDYOURAI autosaved over by the game.
+  - [ ] A real console save (and a gamer profile) from the user: packages a console signed,
+        and whether the game accepts saves made under another profile's XUID.
+  - [ ] A menu action (F1: pick a file or folder, import, restart) once the Dock UI port lands.
 
 **Dock UI, all of it** (added 2026-12-14)
 

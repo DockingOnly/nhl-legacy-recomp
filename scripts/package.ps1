@@ -49,9 +49,11 @@ $dest = Join-Path $outRoot $name
 if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
 New-Item -ItemType Directory -Force $dest | Out-Null
 
-# The game and the SDK's DLLs.
+# The game and the SDK's DLLs, and the Xbox 360 save importer (tools/save-import.cpp; with
+# portable.txt beside it, it imports into the package's own user folder, as the game reads).
 Copy-Item $exe.FullName $dest
 Get-ChildItem $build -Filter *.dll | Copy-Item -Destination $dest
+Copy-Item (Join-Path $build 'nhllegacy-import.exe') $dest
 
 # The shader cache this PC built over every mode the routes play (shaders translated from the
 # game's, the pipeline descriptions and the render target pipelines' keys, SDK patch 0017; the

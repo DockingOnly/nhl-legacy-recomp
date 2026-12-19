@@ -71,6 +71,37 @@ this PC's runs (`cache\shaders\shareable`).
 `Get-Help .\scripts\setup.ps1 -Detailed` (and the same for the other scripts) lists all options. The `game/` folder and everything
 the recompiler generates are ignored by Git.
 
+## Importing Xbox 360 saves
+
+`nhllegacy-import.exe` (built next to the game, and in the test package) copies your console
+saves into the folder the game reads them from. Close the game first, then give it a save package
+(an STFS `CON` file, as a console keeps it, copied to a USB drive or off it with a tool such as
+Horizon or Velocity), or a folder to search: a USB drive's `Content` folder, or another
+emulator's content folder (Xenia's `content`). Dropping the file or folder onto the exe works too.
+
+```powershell
+.\out\build\win-amd64\RelWithDebInfo\nhllegacy-import.exe "E:\Content" --dry-run
+```
+
+- Only NHL Legacy saves (title `454109EC`, saved-game packages) go in; anything else is skipped and
+  named. Every block is checked against the package's hash tree; a damaged package is refused
+  (`--no-verify` takes it anyway).
+- Saves go to the game's save folder: `%APPDATA%\NHLLegacyRecomp`, or the package's `user` folder
+  when `portable.txt` is beside the exe (`--user-root` for another). They go under the local
+  profile, whatever console profile made them; a source with saves from several console profiles
+  asks which one (`--profile <XUID>`).
+- `PROFILE`, `BUILDYOURAI` (Be a Pro) and `HOCKEYCARD` are one save each to the game, written
+  under a new name each time, so the imported ones replace every save of those kinds (two of a kind
+  in the source: the newest wins); other saves go in beside yours, replacing only one of the same
+  name. Anything replaced is moved to `<save folder>\save-backups\<date and time>`, never
+  deleted.
+- A gamer profile package on the drive (`Content\<XUID>\FFFE07D1\00010000\<XUID>`) brings its NHL
+  Legacy achievements: the unlocks are added to the game's own record, with the time they were
+  earned.
+
+`python scripts\save-import-test.py` tests it on packages built from a copy of your saves
+(`scripts\stfs-pack.py`); your saves folder is only read.
+
 ## Layout
 
 | Path | What |
@@ -89,6 +120,7 @@ the recompiler generates are ignored by Git.
 | `src/nhllegacy_vp6.cpp` | VP6 movie checks against ffmpeg, which movies are playing, and full-screen movies at 60 (`movie_interpolation`: in-between frames, a steady movie clock) |
 | `src/nhllegacy_motion.cpp`, `tools/movie-interp-test.cpp` | The in-between frames: block motion search and a per-pixel blend that falls back to a plain blend where unsure; the test tool runs it on a `.y4m` dump (target `movie-interp-test`) |
 | `src/nhllegacy_menu.cpp` | The F1 settings menu (also Back+Start held 1 s): the player's short list of SDK and game settings, saved to the config file, drawn with Dock UI; `menu_script` tests it without a person |
+| `tools/save-import.cpp`, `src/nhllegacy_saveimport.cpp` | `nhllegacy-import.exe`: Xbox 360 saves (STFS packages, a USB drive's `Content` folder) into the game's save folder, with a backup of what it replaces; `scripts/stfs-pack.py` and `scripts/save-import-test.py` test it |
 | `patches/rexglue-sdk-0.13` | SDK patches the game uses when present: the overlay backdrop blur (frosted glass), right fast readback, an audio dump for diagnostics. How to build the patched SDK is in its README |
 | `thirdparty/dock-ui` | Dock UI, our recomps' shared liquid-glass look (a submodule: `git submodule update --init`); the menu uses its core |
 | `ROADMAP.md` | Milestones to 1.0, with the PC features and how each is tested |
