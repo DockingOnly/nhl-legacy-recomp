@@ -158,7 +158,8 @@ timing, not just frame rate.
 in [docs/LOG.md](docs/LOG.md)). Final pass on the closing build: all eleven mode routes reach a
 match with 0 warnings, and both smoke tests pass (`captures/modes-20261215-m3close.md`). A tester's
 livestream stood in for the PresentMon check. Carried to M4: heavy stoppage cutscenes at 120 fps,
-the shadow banding, and frame rates past 120 (see M4).
+the shadow banding, and frame rates past 120 (see M4). Shader pre-warm and input latency, two
+plan items below left open at the close, were carried to M4 on 2026-12-19.
 - [x] Measure: `--nhllegacy.frame_log` logs the game's frames, the guest vblank, the presents,
       the refreshes each frame stayed on screen (DXGI frame statistics) and CPU per thread. On
       in the test package. Live play is 60 fps, and replays and cutscenes 30, by the game's
@@ -304,6 +305,12 @@ the shadow banding, and frame rates past 120 (see M4).
       - a fixed 144 option, for 144 Hz displays;
       - an unlocked rate for G-Sync/FreeSync displays, which fits any refresh rate but leaves
         the game's vblank without a fixed rate.
+- [ ] Carried from M3 (2026-12-19): shader stutter. Asynchronous shader compilation, a
+      persistent pipeline cache, and an optional pre-warm on first launch so the first match
+      doesn't hitch. The test package has shipped the shader cache from the mode routes since
+      2026-12-13.
+- [ ] Carried from M3 (2026-12-19): lower input latency. Present as soon as a frame is ready, with
+      no extra queued frames.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings
