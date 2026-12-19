@@ -7,14 +7,18 @@ it, on a few small files.
 
 The container (worked out from the files; the game unpacks it in its stream reader,
 sub_824A2320): 'chunklzx', then big-endian u32 version (2), total size, chunk size, chunk count,
-alignment and a zero; then per chunk four u32 (0, 0, compressed size, 3) and the compressed
-bytes, padded to the alignment. A chunk is one LZX stream of XMem blocks: a u16 compressed size
-(0xFF first: a u16 uncompressed size, then it), then that many bytes; their bytes joined are the
-stream.
+alignment and a zero; then per chunk three u32 (0, n, 3 for LZX) and n - 4 compressed bytes,
+which start at the alignment (zeros pad before the three words). A chunk is one LZX stream of XMem
+blocks: a u16 compressed size (0xFF first: a u16 uncompressed size, then it), then that many
+bytes; their bytes joined are the stream. (Until 2026-12-19 this read the words as (0, 0, n, 3)
+before each chunk, which is right only where the chunks happen to line up, as in a file of one
+chunk; scripts/nhl-assets.py has the writer.)
 
     python scripts/lzx.py IN OUT      unpack a chunklzx file
 """
 
+import bisect
+import heapq
 import struct
 import sys
 
@@ -236,6 +240,211 @@ def decompress(data: bytes, out_size: int, window_bits: int = WINDOW_BITS) -> by
     return bytes(out)
 
 
+class BitWriter:
+    """MSB-first bits in 16-bit little-endian words, as LZX reads them."""
+
+    def __init__(self):
+        self.out, self.buf, self.count = bytearray(), 0, 0
+
+    def write(self, value: int, n: int) -> None:
+        self.buf = (self.buf << n) | (value & ((1 << n) - 1))
+        self.count += n
+        while self.count >= 16:
+            self.count -= 16
+            self.out += struct.pack('<H', (self.buf >> self.count) & 0xFFFF)
+        self.buf &= (1 << self.count) - 1
+
+    def align(self) -> None:
+        """To the next 16-bit boundary (the rest of the word zeros)."""
+        if self.count:
+            self.write(0, 16 - self.count)
+
+
+def huffman_lengths(freqs: list[int], limit: int) -> list[int]:
+    """Code lengths of a complete Huffman code for the symbols with a count, none over limit
+    (counts halved until it fits). Two symbols at least, so the code is complete."""
+    freqs = list(freqs)
+    used = [i for i, f in enumerate(freqs) if f]
+    for extra in range(len(freqs)):
+        if len(used) >= 2:
+            break
+        if not freqs[extra]:
+            freqs[extra] = 1
+            used.append(extra)
+    while True:
+        heap = [(freqs[i], i, [i]) for i in used]
+        heapq.heapify(heap)
+        lengths = [0] * len(freqs)
+        tie = len(freqs)
+        while len(heap) > 1:
+            w1, _, a = heapq.heappop(heap)
+            w2, _, b = heapq.heappop(heap)
+            for sym in a + b:
+                lengths[sym] += 1
+            heapq.heappush(heap, (w1 + w2, tie, a + b))
+            tie += 1
+        if max(lengths) <= limit:
+            return lengths
+        freqs = [(f + 1) // 2 if f else 0 for f in freqs]
+
+
+def canonical_codes(lengths: list[int]) -> list[int]:
+    """The codes Huffman (above) gives these lengths: by length, then by symbol."""
+    codes, code = [0] * len(lengths), 0
+    for length in range(1, max(lengths) + 1):
+        for sym, l in enumerate(lengths):
+            if l == length:
+                codes[sym] = code
+                code += 1
+        code <<= 1
+    return codes
+
+
+def write_lengths(bits: BitWriter, old: list[int], new: list[int]) -> None:
+    """new[] as read_lengths reads it over old[]: a pretree, then a code per length (17 and 18
+    for runs of zeros, otherwise the difference from the old length)."""
+    ops, x = [], 0
+    while x < len(new):
+        run = 0
+        while x + run < len(new) and new[x + run] == 0 and run < 51:
+            run += 1
+        if run >= 20:
+            ops.append((18, run - 20, 5))
+            x += run
+        elif run >= 4:
+            ops.append((17, run - 4, 4))
+            x += run
+        else:
+            ops.append(((old[x] - new[x]) % 17, 0, 0))
+            x += 1
+    freqs = [0] * 20
+    for z, _, _ in ops:
+        freqs[z] += 1
+    lengths = huffman_lengths(freqs, 15)
+    codes = canonical_codes(lengths)
+    for l in lengths:
+        bits.write(l, 4)
+    for z, extra, n in ops:
+        bits.write(codes[z], lengths[z])
+        if n:
+            bits.write(extra, n)
+    old[:] = new
+
+
+def tokenize(data: bytes, chain: int = 24) -> list[list]:
+    """Each 32 KB frame of data as literals (ints) and matches ((length, offset)): matches reach
+    back at most the window (into earlier frames too) and never past their frame's end."""
+    window = (1 << WINDOW_BITS) - 3
+    head: dict = {}
+    prev: dict = {}
+    frames = []
+    pos = 0
+    for start in range(0, len(data), FRAME):
+        end = min(start + FRAME, len(data))
+        out = []
+        while pos < end:
+            best_len, best_off = 0, 0
+            limit = min(257, end - pos)
+            if limit >= 3:
+                cand = head.get(data[pos:pos + 3])
+                tries = chain
+                while cand is not None and tries and pos - cand <= window:
+                    if data[cand + best_len] == data[pos + best_len]:
+                        n, step = 3, 32
+                        while n < limit:
+                            k = min(step, limit - n)
+                            if data[cand + n:cand + n + k] == data[pos + n:pos + n + k]:
+                                n += k
+                            elif k == 1:
+                                break
+                            else:
+                                step = max(1, k // 2)
+                        if n > best_len:
+                            best_len, best_off = n, pos - cand
+                            if n >= limit:
+                                break
+                    cand = prev.get(cand)
+                    tries -= 1
+            if best_len >= 3:
+                out.append((best_len, best_off))
+                stop = pos + best_len
+            else:
+                out.append(data[pos])
+                stop = pos + 1
+            while pos < stop:
+                key = data[pos:pos + 3]
+                prev[pos] = head.get(key)
+                head[key] = pos
+                old = pos - window - 1
+                if old >= 0:
+                    prev.pop(old, None)
+                pos += 1
+        frames.append(out)
+    return frames
+
+
+def compress_frames(data: bytes, window_bits: int = WINDOW_BITS) -> list[bytes]:
+    """data as one LZX stream (what decompress() reads), as its frames' bytes. Like the game's own
+    files: one verbatim block for all of it (theirs are aligned-offset blocks), its trees first;
+    the bits realigned to 16 at each 32 KB frame's end. Matches stay in their frame."""
+    num_main = NUM_CHARS + (POSITION_SLOTS[window_bits] << 3)
+    if not data:
+        return []
+    r0 = 1
+    frames_syms = []
+    main_freq, length_freq = [0] * num_main, [0] * SECONDARY_LENGTHS
+    for tokens in tokenize(data):
+        syms = []
+        for t in tokens:
+            if isinstance(t, int):
+                syms.append((t, None, 0, 0))
+                main_freq[t] += 1
+                continue
+            length, offset = t
+            if offset == r0:
+                slot, extra, extra_bits = 0, 0, 0
+            else:
+                formatted = offset + 2
+                slot = bisect.bisect_right(POSITION_BASE, formatted) - 1
+                extra_bits = EXTRA_BITS[slot]
+                extra = formatted - POSITION_BASE[slot]
+                r0 = offset
+            header = min(length - MIN_MATCH, PRIMARY_LENGTHS)
+            sym = NUM_CHARS + (slot << 3) + header
+            more = length - MIN_MATCH - PRIMARY_LENGTHS if header == PRIMARY_LENGTHS else None
+            syms.append((sym, more, extra, extra_bits))
+            main_freq[sym] += 1
+            if more is not None:
+                length_freq[more] += 1
+        frames_syms.append(syms)
+    main_lens = huffman_lengths(main_freq, 16)
+    length_lens = huffman_lengths(length_freq, 16)
+    main_codes, length_codes = canonical_codes(main_lens), canonical_codes(length_lens)
+    bits = BitWriter()
+    bits.write(0, 1)                    # no E8 translation
+    bits.write(VERBATIM, 3)
+    bits.write(len(data) >> 8, 16)
+    bits.write(len(data) & 0xFF, 8)
+    old = [0] * num_main
+    part = old[:256]
+    write_lengths(bits, part, main_lens[:256])
+    part = old[256:]
+    write_lengths(bits, part, main_lens[256:])
+    write_lengths(bits, [0] * SECONDARY_LENGTHS, length_lens)
+    frames = []
+    for syms in frames_syms:
+        for sym, more, extra, extra_bits in syms:
+            bits.write(main_codes[sym], main_lens[sym])
+            if more is not None:
+                bits.write(length_codes[more], length_lens[more])
+            if extra_bits:
+                bits.write(extra, extra_bits)
+        bits.align()
+        frames.append(bytes(bits.out))
+        bits.out = bytearray()
+    return frames
+
+
 def xmem_stream(payload: bytes) -> bytes:
     """The LZX bytes of one XMem chunk: its blocks' bytes, without their size words."""
     out, i = bytearray(), 0
@@ -260,12 +469,14 @@ def unchunk(data: bytes) -> bytes:
     _version, total, chunk, count, align = struct.unpack('>5I', data[8:28])
     pos, out = 0x20, bytearray()
     for _ in range(count):
-        _, _, csize, _kind = struct.unpack('>4I', data[pos:pos + 16])
-        pos += 16
-        out += decompress(xmem_stream(data[pos:pos + csize]), min(chunk, total - len(out)))
-        pos += csize
+        start = pos + 12
         if align:
-            pos = (pos + align - 1) // align * align
+            start = (start + align - 1) // align * align
+        n, method = struct.unpack('>2I', data[start - 8:start])
+        if method != 3:
+            raise LzxError(f'chunk method {method}: only LZX (3) is known')
+        out += decompress(xmem_stream(data[start:start + n - 4]), min(chunk, total - len(out)))
+        pos = start + n - 4
     if len(out) != total:
         raise LzxError(f'unpacked {len(out)} bytes of {total}')
     return bytes(out)

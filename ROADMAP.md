@@ -1164,10 +1164,16 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - **2026-27 rosters:** current teams and players, as a roster file the game loads, built by a
   repeatable script (data from public sources, no EA assets redistributed).
 - **Roster loader:** pick a roster file from the menu; community rosters are a drop-in file.
-- **Mod folder:** files in `mods\` override the game's files without touching the original dump
-  (jerseys, arenas, faces, music). A simple load-order list.
-- Asset tools for modders: unpack/repack the game's archives, convert textures to and from
-  PNG, documented formats.
+- [x] **Mod folder:** files in `mods\` override the game's files without touching the original dump
+  (jerseys, arenas, faces, music). A simple load-order list. Done 2026-12-19
+  (`src/nhllegacy_mods.cpp`, SDK patch 0029, [docs/MODDING.md](docs/MODDING.md)): whole files,
+  archive entries and entries of archives inside archives, spliced in place at run time, with
+  `mods\load-order.txt`. Checked in game with a test pattern at centre ice and in a menu logo.
+- [x] Asset tools for modders: unpack/repack the game's archives, convert textures to and from
+  PNG, documented formats. Done 2026-12-19 (`scripts/nhl-assets.py`): list and extract the
+  archives (the mods folder does the repacking, at run time), `.rx2` and menu pictures to PNG and
+  back with new mips, `.rx2` unpack and pack (its own LZX packer), the formats in its docstring.
+  Not yet: 8888 textures (jersey name bars) and cube maps; RefPack members are stored, not packed.
 - **Ready for the post-1.0 importers** ([docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md)): the
   roster save writer is a reusable library, every player row keeps a stable id (NHL API id, plus
   the EA id where known), and `mods\imported\` has its own load-order slot, tested with thousands

@@ -45,6 +45,7 @@ void UninstallPerformanceOverlay();
 void InstallShaderFixes();  // nhllegacy_shaderfix.cpp, --nhllegacy.star_fill_fix
 void InstallPromptTextures();  // nhllegacy_prompts.cpp: the stick labels (SDK patch 0022)
 void InstallScreenshotKey(rex::ui::IUISystem& ui);  // nhllegacy_screenshot.cpp, F12
+void InstallMods();  // nhllegacy_mods.cpp: mods\ (SDK patch 0029)
 void UninstallScreenshotKey();
 void RunPendingImport();  // nhllegacy_saveimport_menu.cpp: saves picked in F1 > Saves
 void StopSaveImport();
@@ -95,6 +96,8 @@ class NhllegacyApp : public dock::rex13::App {
     }
     // Before the title runs and reads its saves; after Dock UI's toasts exist, for the result.
     nhllegacy::RunPendingImport();
+    // Before the title opens its first file.
+    nhllegacy::InstallMods();
     if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
       nhllegacy::ShowSplash(*ui);
       nhllegacy::InstallSettingsMenu(*ui, GetInput());

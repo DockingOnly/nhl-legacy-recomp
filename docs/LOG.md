@@ -3484,3 +3484,57 @@ per 5 s), so the next hitch says whether the display stopped refreshing.
 `WaitForVBlank` returns, the lock at 143.99 Hz with a mean phase error under 1 ms. No pink garbage
 (`pink-scan.py`, 0.00% in all 5,472 shots), and the 51-52 scaled resolve lines are all heaps made
 in the first 3 minutes, with no partly scaled loads.
+
+## 2026-12-19: M5 starts: the mods folder and the asset tool
+
+**The mods folder** (`src/nhllegacy_mods.cpp`, SDK patch 0029, `docs/MODDING.md`). Files in
+`game\mods\<mod>\` (a package: `mods\` beside the exe) take the place of the game's: a whole
+file by its path, an archive's entry under a folder named after the archive, and an entry of a
+BIGF archive inside an archive the same way, one folder deeper. `mods\load-order.txt` orders
+the mods (lower wins). Patch 0029 lets the title serve a file's bytes in place of the file's own:
+for an archive with replaced entries the loader builds a list of pieces: the patched table, runs
+of the original, and the new files, each in its entry's own place, with the entries after it
+moved by the difference in size. Nothing is copied. A first version put new files past the
+archive's end, and the game crashed: one of its readers (`sub_82821CF8`) goes front to back and
+skips gaps by reading them into a 4 KB stack buffer, so a far jump overran the guest stack. A
+BIGF with replaced members is rebuilt in memory in its own order. A replaced member whose
+original was RefPack is stored in a RefPack stream of literals.
+
+**The asset tool** (`scripts/nhl-assets.py`): `list` and `extract` for the game's archives (EB
+v3 `.big`, BIGF inside them, RefPack), `topng` and `frompng` for textures, and `unpack` and
+`pack` for `.rx2`. The formats are written up in its docstring:
+- **EB v3 names have folders:** a u16 folder index before each name, and a folder table after
+  the names (count at +22). Bare names repeat across folders.
+- **RW4 (an `.rx2` unpacked):** its dictionary (count 0x20, offset 0x30) gives each raster's
+  fetch constant (type 0x20003, at +0x1C), and the constant's base address field is the
+  dictionary index of its texel block (type 0x10031). The mips sit where the SDK's
+  `GetGuestTextureLayout` puts them. Checked on every `.rx2`: 14,719 with textures, all their
+  sizes exact. DXT1, DXT3, DXT5 and DXN are supported. Left out: 1,161 8888 textures (jersey name
+  bars among them) and 72 cube maps.
+- **chunklzx:** `lzx.py` read the chunk records wrong until today (each chunk is u32 0, n, 3,
+  then n - 4 bytes of XMem blocks, starting at the alignment). It now has an LZX packer too (one
+  verbatim block per chunk, frames realigned to 16 bits).
+
+**What the game needs of a packed `.rx2`,** found one run at a time with centre ice in Toronto
+(`centerlogo_27_cm.rx2`):
+- The original's bytes served as a mod: the Leafs logo, as without mods (`-163521-center-same`).
+- The RW4 bytes with no packing at all: the logo too (`-163908-center-raw`). The game reads an
+  unpacked `.rx2` the same.
+- LZX stored blocks: a crash in RenderWare (`sub_82718288`) loading into the match.
+- A block per frame, no zero byte after the last: another crash there.
+- One block per chunk and a zero byte after its last XMem block: no crash, but centre ice was a
+  plain blue square (the team colour), even for the original re-packed. libmspack unpacks that
+  file to the original byte for byte (a harness on the SDK's copy), so the LZX was right.
+- All 16,358 of the game's chunklzx files end with 4 zero bytes after the last chunk. With them,
+  the re-packed original shows the logo (`-164341-center-repack-end`), and a test pattern from
+  `frompng` shows on centre ice (`-164729-center-ice-end`).
+
+**In game, all of it at once** (`-165304-mods-all`): the test pattern at centre ice, and a test
+pattern in Toronto's wide logo (`cache.big` `teamlogoswide/w27.big/42`, a RefPack member of a
+BIGF) behind its starting lineup. The lineup doesn't use `teamlogos/t27` or `teamlogossmall/s27`
+(an earlier run replaced those and the screen didn't change). No crash in any run since the
+splicing.
+
+### Left for later
+- 8888 and untiled textures (the jersey name bars) and cube maps in `topng` / `frompng`.
+- A real RefPack packer: replaced RefPack members are stored, so they are bigger than the game's.

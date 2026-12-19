@@ -1,0 +1,270 @@
+diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
+index f8b8041..ec004de 100644
+--- a/src/filesystem/file_system.cpp
++++ b/src/filesystem/file_system.cpp
+@@ -12,6 +12,7 @@
+ #include <rex/filesystem/mount.h>
+ #include <rex/filesystem/directory.h>
+ #include <rex/filesystem/file.h>
++#include <rex/filesystem/file_overlay.h>
+ #include <rex/logging/log_category.h>
+ #include <rex/result.h>
+ #include <rex/string/text.h>
+@@ -28,6 +29,52 @@ constexpr std::string_view kUpdatePartition = "\\Device\\Harddisk0\\PartitionUpd
+ constexpr std::string_view kHarddisk = "\\Device\\Harddisk0";
+ constexpr size_t kMaxLinkDepth = 64;
+ 
++// The title's file overlays (rex/filesystem/file_overlay.h).
++class OverlayBase final : public FileOverlayBase {
++ public:
++  explicit OverlayBase(NodeStream& stream) : stream_(stream) {}
++  i64 Read(std::span<u8> buffer, u64 offset) override {
++    auto read = stream_.Read(buffer, offset);
++    return read ? static_cast<i64>(*read) : -1;
++  }
++
++ private:
++  NodeStream& stream_;
++};
++
++class OverlayStream final : public NodeStream {
++ public:
++  OverlayStream(std::unique_ptr<NodeStream> base, std::shared_ptr<FileOverlay> overlay)
++      : base_(std::move(base)), overlay_(std::move(overlay)) {}
++
++  Result<size_t> Read(std::span<u8> buffer, u64 offset) override {
++    const u64 size = overlay_->Size();
++    if (offset >= size) {
++      return size_t{0};
++    }
++    buffer = buffer.first(static_cast<size_t>(std::min<u64>(buffer.size(), size - offset)));
++    OverlayBase base(*base_);
++    const i64 read = overlay_->Read(buffer, offset, base);
++    if (read < 0) {
++      return Err<size_t>(BuildError(FileSystemError::kIO, "the file's overlay failed to read"));
++    }
++    return static_cast<size_t>(read);
++  }
++
++ private:
++  std::unique_ptr<NodeStream> base_;
++  std::shared_ptr<FileOverlay> overlay_;
++};
++
++std::shared_ptr<FileOverlay> FindOverlay(Node& node, NodeStream& stream) {
++  const FileOverlayResolver resolver = GetFileOverlayResolver();
++  if (!resolver || node.IsDirectory()) {
++    return nullptr;
++  }
++  OverlayBase base(stream);
++  return resolver(node.GetProvider().GetMountPath(), node.GetPath(), node.GetInfo().size, base);
++}
++
+ Access ExpandAccess(Access access) {
+   if (HasFlags(access, Access::kReadAccess)) {
+     access |= Access::kReadData;
+@@ -257,6 +304,15 @@ Result<Opened> FileSystem::OpenFrom(Node* root, std::string_view requested,
+   }
+ 
+   REX_TRY(std::unique_ptr<NodeStream> stream, node->Open(access));
++  if (!HasFlags(access, Access::kWriteData) && !HasFlags(access, Access::kAppendData)) {
++    if (std::shared_ptr<FileOverlay> overlay = FindOverlay(*node, *stream)) {
++      const u64 size = overlay->Size();
++      auto file = std::make_unique<NodeFile>(
++          *node, access, std::make_unique<OverlayStream>(std::move(stream), std::move(overlay)));
++      file->SetOverlaySize(size);
++      return Opened{std::move(file), action};
++    }
++  }
+   return Opened{std::make_unique<NodeFile>(*node, access, std::move(stream)), action};
+ }
+ 
+@@ -405,7 +461,17 @@ Result<FileStat> FileSystem::Stat(std::string_view path) {
+   std::lock_guard lock(mutex_);
+   const auto mount_lock = LockMount(path);
+   REX_TRY(Node * node, ResolveNode(path));
+-  return node->GetInfo();
++  FileStat info = node->GetInfo();
++  if (GetFileOverlayResolver() && !node->IsDirectory()) {
++    if (auto stream = node->Open(Access::kReadAccess | Access::kReadData)) {
++      if (std::shared_ptr<FileOverlay> overlay = FindOverlay(*node, **stream)) {
++        info.size = overlay->Size();
++        info.allocation_size =
++            (info.size + kBytesPerSector - 1) / kBytesPerSector * kBytesPerSector;
++      }
++    }
++  }
++  return info;
+ }
+ 
+ Result<std::unique_ptr<IDirectory>> FileSystem::List(std::string_view path,
+diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
+index 743c16a..292e12b 100644
+--- a/src/filesystem/node_file.cpp
++++ b/src/filesystem/node_file.cpp
+@@ -25,7 +25,12 @@ NodeFile::~NodeFile() {
+ }
+ 
+ FileStat NodeFile::GetInfo() const {
+-  return node_->GetInfo();
++  FileStat info = node_->GetInfo();
++  if (overlay_size_) {
++    info.size = *overlay_size_;
++    info.allocation_size = (*overlay_size_ + kBytesPerSector - 1) / kBytesPerSector * kBytesPerSector;
++  }
++  return info;
+ }
+ 
+ void NodeFile::Refresh() {
+diff --git a/src/filesystem/node_file.h b/src/filesystem/node_file.h
+index 57fbdc1..e50e0b7 100644
+--- a/src/filesystem/node_file.h
++++ b/src/filesystem/node_file.h
+@@ -43,6 +43,9 @@ class NodeFile final : public IFile {
+ 
+   [[nodiscard]] Node& GetNode() const { return *node_; }
+ 
++  /** Makes GetInfo report this size, for a file under an overlay (rex/filesystem/file_overlay.h). */
++  void SetOverlaySize(u64 size) { overlay_size_ = size; }
++
+   [[nodiscard]] FileStat GetInfo() const override;
+   void Refresh() override;
+   [[nodiscard]] Access GetAccess() const override { return access_; }
+@@ -62,6 +65,7 @@ class NodeFile final : public IFile {
+   Node* node_;
+   Access access_;
+   std::unique_ptr<NodeStream> stream_;
++  std::optional<u64> overlay_size_;
+ };
+ 
+ /** A walk of the children of a directory node. */
+diff --git a/include/rex/filesystem/file_overlay.h b/include/rex/filesystem/file_overlay.h
+new file mode 100644
+index 0000000..7df20b2
+--- /dev/null
++++ b/include/rex/filesystem/file_overlay.h
+@@ -0,0 +1,78 @@
++/**
++ * @file        rex/filesystem/file_overlay.h
++ *
++ * @brief       A title's stand-in for a file it reads: other bytes, and another size.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <memory>
++#include <span>
++#include <string_view>
++
++#include <rex/platform.h>
++#include <rex/types.h>
++
++/** Defined when the SDK has SetFileOverlayResolver. */
++#define REX_FILESYSTEM_HAS_FILE_OVERLAY 1
++
++namespace rex::filesystem {
++
++/** The file under an overlay, as its provider has it. */
++class FileOverlayBase {
++ public:
++  /**
++   * Reads the original bytes from offset.
++   *
++   * @return The bytes read (fewer at the end of the file, 0 past it), or -1 on an error.
++   */
++  virtual i64 Read(std::span<u8> buffer, u64 offset) = 0;
++
++ protected:
++  ~FileOverlayBase() = default;
++};
++
++/** What the title sees in place of a file. */
++class FileOverlay {
++ public:
++  virtual ~FileOverlay() = default;
++
++  /** The size the title sees: in the file's information, and where its reads end. */
++  [[nodiscard]] virtual u64 Size() const = 0;
++
++  /**
++   * Fills buffer from offset. The file system clips buffer to Size() first, and calls this only
++   * with offset below it.
++   *
++   * @param base Reads the original file.
++   * @return The bytes filled, or -1 on an error (the title's read fails).
++   */
++  virtual i64 Read(std::span<u8> buffer, u64 offset, FileOverlayBase& base) = 0;
++};
++
++/**
++ * Asked about each file the title opens for reading, and each file whose information it asks
++ * for, with the mount ("\Device\Harddisk0\Partition1" is the game's), the path in the mount
++ * (backslashes, the case as the mount has it), the file's size and a reader for its bytes. Returns
++ * the overlay to use, or null to leave the file as it is. Opens for writing aren't asked.
++ *
++ * It runs with the file system's lock held, on whichever thread opened the file, so it has to be
++ * quick for the files it doesn't want, it may only read through base, and it must not open files
++ * through the title's file system. A resolver that builds an overlay from the original should
++ * build it once and keep it: it is asked again on every open. Directory listings keep the
++ * original sizes.
++ */
++using FileOverlayResolver = std::shared_ptr<FileOverlay> (*)(std::string_view mount,
++                                                             std::string_view path, u64 size,
++                                                             FileOverlayBase& base);
++
++/** Sets the resolver, or null for none. Any thread. Kept in rexbase, like SetTextureLoadFilter. */
++REX_API void SetFileOverlayResolver(FileOverlayResolver resolver);
++
++/** The resolver set, or null. */
++REX_API FileOverlayResolver GetFileOverlayResolver();
++
++}  // namespace rex::filesystem
+diff --git a/src/base/file_overlay.cpp b/src/base/file_overlay.cpp
+new file mode 100644
+index 0000000..03aaf81
+--- /dev/null
++++ b/src/base/file_overlay.cpp
+@@ -0,0 +1,28 @@
++/**
++ * @file        base/file_overlay.cpp
++ *
++ * @brief       The title's file overlay resolver (rex/filesystem/file_overlay.h).
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include <atomic>
++
++#include <rex/filesystem/file_overlay.h>
++
++namespace rex::filesystem {
++
++namespace {
++std::atomic<FileOverlayResolver> g_file_overlay_resolver{nullptr};
++}  // namespace
++
++void SetFileOverlayResolver(FileOverlayResolver resolver) {
++  g_file_overlay_resolver.store(resolver, std::memory_order_release);
++}
++
++FileOverlayResolver GetFileOverlayResolver() {
++  return g_file_overlay_resolver.load(std::memory_order_acquire);
++}
++
++}  // namespace rex::filesystem
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 98eb301..35a2411 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -41,6 +41,7 @@ target_sources(
+           shader_ucode_filter.cpp
+           frame_gpu_time.cpp
+           texture_load_filter.cpp
++          file_overlay.cpp
+           draw_squeeze.cpp
+           settings/toml.cpp
+           status.cpp

@@ -211,6 +211,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, boot_art, true,
               "Show the PC splash at launch and the PC background on the language select "
               "(off: the game's own boot)");
+  REX_SETTING(bool, mods, true,
+              "Load the mods in the mods folder, in the order of its load-order.txt "
+              "(nhllegacy_mods.cpp)");
+  REX_SETTING(std::string, mods_folder, "",
+              "The mods folder (empty: mods beside the game folder or disc image)");
 };
 
 /** The project's settings. Registered by ConfigureSettings. */
