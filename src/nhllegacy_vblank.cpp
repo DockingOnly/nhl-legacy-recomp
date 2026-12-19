@@ -192,6 +192,10 @@ void Run() {
   int samples = 0;
   double sum_margin = 0, min_margin = 1;
   int presents = 0;
+  // WaitForVBlank coming back at once (2026-12-19: the one host-side game hitch of a 3-hour soak
+  // came with this thread at 85% of a core): in a row, and in the current 5 s.
+  int early_streak = 0, early_count = 0;
+  auto last_early_report = std::chrono::steady_clock::now();
 
   const bool lock_on = GetSettings().vblank_lock.Get();
   int target = 60;
@@ -256,6 +260,25 @@ void Run() {
       continue;
     }
     const int64_t t = Qpc();
+    // A wait that ends well before a refresh could have come means the output isn't refreshing
+    // (display off or asleep, a mode change, the output lost): don't spin on it, and say so.
+    if (last_vblank && (t - last_vblank) / qpc_s < 0.25 * period) {
+      ++early_count;
+      if (++early_streak >= 8) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    } else {
+      early_streak = 0;
+    }
+    if (now_clock - last_early_report > std::chrono::seconds(5)) {
+      if (early_count >= 20)
+        REXLOG_INFO("nhllegacy: vblank lock: WaitForVBlank came back early {} times in the last "
+                    "{:.1f} s (display {:.1f} Hz): the display isn't refreshing (off, asleep or "
+                    "changing mode)",
+                    early_count,
+                    std::chrono::duration<double>(now_clock - last_early_report).count(),
+                    1.0 / period);
+      early_count = 0;
+      last_early_report = now_clock;
+    }
     if (last_vblank) {
       const double dt = (t - last_vblank) / qpc_s;
       const double n = std::round(dt / period);

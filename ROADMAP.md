@@ -864,6 +864,10 @@ latency, the performance overlay, and VRR checked on real displays.
         100 ms three times running, and the vblank lock thread, never listed otherwise, took 85%
         of a core. So this one was on the host's side (GPU, driver or display), not in the game's
         code. Nothing else ran on the PC; Windows logged nothing then.
+      - That thread spinning means `WaitForVBlank` came back at once, which it does while the
+        output isn't refreshing (display off or asleep, a mode change). Now it backs off 1 ms a
+        loop after 8 early returns in a row and logs `WaitForVBlank came back early N times`
+        (at most once per 5 s), so the next hitch says whether the display stopped refreshing.
       - **Done when:** a hitch's stacks say where the game spends the time, and it's fixed or
         shown to be outside the game.
       choppy. Measured (`captures/20261217-201424-split-3x-144`, gpu_time_log): the split screen
@@ -871,7 +875,7 @@ latency, the performance overlay, and VRR checked on real displays.
       live play about 5 ms, against 6.9 ms at 144. At 2x the split screen took 5.9 ms. **Decided
       (the user): say so in the menu.** Render resolution and Frame rate now say 2160p is for 60
       and 120 or 144 wants 1440p or lower; README-TESTERS says the same. No code fallback.
-- [ ] Found 2026-12-17 by the user (2160p, 144 fps, FXAA, readback fast): when the score showed
+- [x] Found 2026-12-17 by the user (2160p, 144 fps, FXAA, readback fast): when the score showed
       at the end of the game, its digits were wrong or garbled for about a second.
       - Suspects: `readback_resolve` fast handing the CPU a previous resolve (it once gave wrong
         equipment colours), or a 3x-only readback path.
@@ -891,6 +895,8 @@ latency, the performance overlay, and VRR checked on real displays.
         the last minutes, the final horn, Game Awards and the post-game screen, all clean.
       - 2026-12-19: three more 3x games at 144 fast, clean digits to the post-game in each (7
         clean 3x games in a row since 12-17).
+      - Closed 2026-12-19 by its done-when (7 clean 3x games, readback fast); the cause was
+        never seen.
       - Next: keep it open as rare; if it comes back, note the scene, and a shot of it helps.
       - **Done when:** the end score shows clean digits through the final horn at 3x with readback
         fast, or the cause is found and fixed.
@@ -1137,7 +1143,9 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 **Platforms**
 - Windows 10/11 (D3D12).
 - **Done when:** each feature has a setting, it survives a restart, and it's checked on an
-  NVIDIA GPU. There are no AMD or Intel testers (2026-12-15): bugs on those GPUs are fixed after
+  NVIDIA GPU. Restart checked 2026-12-19 (LOG "M4 close-out checks"): 22 settings changed in
+  F1's Display, Graphics, Performance, Audio and Controls tabs on a fresh config file came back
+  the same after a restart, in the file and in the menu. There are no AMD or Intel testers (2026-12-15): bugs on those GPUs are fixed after
   1.0, as players report them.
 
 ## M5: Content and mods (2 weeks)

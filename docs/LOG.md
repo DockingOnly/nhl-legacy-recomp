@@ -3451,3 +3451,30 @@ should say whether the vblank lock is spinning, say with a `frame_log` line of i
 **After the merge.** m4-pc 5c80d3d rebuilt (reconfigured for the new source file), and the F1 menu
 walked on it (`captures/20261219-120737-menu-tabs-merged`): all 10 tabs, Saves included, as on the
 branch.
+
+## 2026-12-19: M4 close-out checks
+
+**Settings survive a restart** (M4's done-when). On a fresh config file (`--app.config_file`) and a
+copy of the saves, one run went through F1 changing rows with the menu script, and a second run
+started on the same file and only looked (`captures/20261219-123338-persist-change`,
+`-123531-persist-look`). 22 settings changed: Picture shape, Refresh rate, Frame rate (120), Menus
+and cutscenes, Movie smoothing; Render resolution (2x), Anti-aliasing, Sharpening (CAS), Texture
+filtering; Graphics readback (Accurate), Prepare shaders, Rest the CPU, Low latency; Volume (125%),
+Check volume (250%), Output device, Mute in the background; Vibration, both dead zones, Button
+prompts, Keyboard and Mouse as a controller. All 22 came back: the file was the same after the
+second run, and every tab showed the first run's values. Not covered: Frame timing in the log (the
+script fell a step behind when the restart prompt opened) and Window mode, Display, Window size and
+Mute, which autoplay sets on the command line.
+
+**Smoke.** The boot reference was rebuilt from 3 runs of m4-pc (the main and PLAY menus' daily
+content, and the coin bar now loaded; the old reference is in the session scratchpad); boot then
+passed. The main menu's left column is masked now: it moves between the two shots a second apart.
+Match failed once at 12% of cells (limit 10%, a faceoff by the boards with the crowd in frame) and
+passed on the rerun.
+
+**The end-score digits** item is closed by its done-when (7 clean 3x games).
+
+**The vblank lock thread.** The soak's one hitch came with this thread at 85% of a core: it spins
+when `WaitForVBlank` comes back at once, which happens while the output isn't refreshing. It now
+sleeps 1 ms a loop after 8 early returns in a row and logs how many came back early (at most once
+per 5 s), so the next hitch says whether the display stopped refreshing.
