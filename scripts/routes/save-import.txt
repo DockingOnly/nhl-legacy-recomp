@@ -1,0 +1,18 @@
+# Boot on a save folder made by the importer alone (nhllegacy-import, docs/LOG.md 2026-12-18):
+# with the imported PROFILE the game goes from the autosave notice to the main menu; with no
+# profile it asks its first-run questions instead (firstrun.txt). Run with
+#   autoplay.ps1 -StepsFile scripts\routes\save-import.txt -Background -Visible
+#     -Extra '--app.user_root=<imported folder>'
+wait 15
+shot 1-language
+wait 48
+shot 2-title
+press start
+wait 10
+shot 3-autosave
+press a
+wait 8
+shots 4-after-autosave 3 4
+press a
+wait 8
+shot 5-play-menu

@@ -83,3 +83,11 @@ endif ()
 # Runs the movie interpolator on a .y4m dump (tools/movie-interp-test.cpp). Not part of the game.
 add_executable(movie-interp-test tools/movie-interp-test.cpp src/nhllegacy_motion.cpp)
 target_compile_definitions(movie-interp-test PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+# Imports Xbox 360 saves (STFS packages, a USB drive's Content folder) into the game's save folder
+# (tools/save-import.cpp, src/nhllegacy_saveimport.cpp). Ships beside the game; no SDK.
+add_executable(nhllegacy-import tools/save-import.cpp src/nhllegacy_saveimport.cpp)
+target_compile_definitions(nhllegacy-import PRIVATE _CRT_SECURE_NO_WARNINGS)
+if (WIN32)
+  target_link_libraries(nhllegacy-import PRIVATE shell32 ole32)
+endif ()

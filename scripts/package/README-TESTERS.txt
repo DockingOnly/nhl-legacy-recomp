@@ -195,6 +195,16 @@ A display rate that isn't a multiple of 60 can't show 60 frames evenly:
 Everything stays in this folder: saves in "user", logs in "logs", shader caches in "cache".
 Delete the folder to remove it all.
 
+Your Xbox 360 saves
+-------------------
+Close the game, then drop a save file from your console (copied to a USB drive, or off it with a
+tool such as Horizon or Velocity) onto nhllegacy-import.exe. You can also drop the whole Content
+folder from the USB drive: it finds the NHL Legacy saves in it and skips everything else. The
+achievements in your gamer profile come along if the profile is on the drive too.
+Your PROFILE, Be a Pro (BUILDYOURAI) and HOCKEYCARD saves are replaced by the console ones; other
+saves go in beside yours. Nothing is deleted: what's replaced is moved to user\save-backups.
+If you try it, please tell us whether the game picked up your console saves.
+
 What's in this build
 --------------------
 PATCH-NOTES.txt lists what changed in this build and the ones before it.

@@ -3309,3 +3309,68 @@ list and 49 icons were written. Smoke: match passes (`20261218-233309-smoke-matc
 shots 4 and 5 by the same blocks as main's run of Dec 17 (`captures/20261217-183541-smoke-boot`:
 the date-picked featured game, the song, the coin count), so its reference wants rebuilding, not
 this change. Left for a person with a controller: README-TESTERS TEST ME 7-9.
+
+## 2026-12-18: Xbox 360 save import
+
+**Where the game keeps saves.** Under the save folder (`app.user_root`: `%APPDATA%\NHLLegacyRecomp`,
+or `<exe>\user` when portable), the SDK's content layout: `B13EBABEBABEBABE\454109EC\00000001\<name>\`
+holding one file named like the save (`PROFILE 20261218010909`), and
+`B13EBABEBABEBABE\454109EC\Headers\00000001\<name>.header`, the SDK's 0x148-byte big-endian
+`XCONTENT_AGGREGATE_DATA` (device 1, type 1, display name, file name, XUID, title). The XUID is the
+SDK's one signed-in profile (`rex::xam::UserProfile`). No save file holds the XUID. On a console the
+same save is an STFS package named after the save in `Content\<console XUID>\454109EC\00000001\`,
+the game's file at its root.
+
+**The importer.** `src/nhllegacy_saveimport.cpp` reads STFS packages itself (no SDK, so it runs as
+a small tool, `tools/save-import.cpp` -> `nhllegacy-import.exe`, without booting the runtime). The
+block and hash-table arithmetic follows the SDK's own STFS reader (Xenia's), which mounts content
+for the game: one or two copies of each hash table, the live copy picked by the level above, files
+followed down their hash chains. Every data block, file-table block and hash table is checked
+against its SHA-1 up to the top hash in the header, so a wrong table choice or a damaged package is
+caught; `--no-verify` skips that. Sources: one package, or a folder searched for packages (a USB
+drive's `Content`) and for extracted saves (`...\454109EC\00000001\<save>\`, Xenia's `content`).
+Other games' packages, other content types and stray files are skipped and named.
+- Saves go under the local profile whatever console profile made them. A source with saves of
+  several console profiles stops and lists them (`--profile <XUID>`).
+- PROFILE, BUILDYOURAI and HOCKEYCARD are one save each to the game, rewritten under a new name, so
+  an import moves every save of those kinds to `save-backups\<time>` (two of a kind in the source:
+  the newest name wins). Other saves go in beside the player's, replacing one of the same name.
+  Files are written to `save-import-staging` first, outside the content folder the game lists.
+- A renamed package (`season copy.con`) goes in under the name of the one file inside it.
+- A gamer profile package (`FFFE07D1\00010000`) is read for `454109EC.gpd` (XDBF): achievements
+  flagged earned are added to `achievements\454109EC.toml` in the SDK's format, with their unlock
+  time; unlocks already there keep theirs.
+- The tool refuses while `nhllegacy.exe` runs (unless given `--user-root`), and waits for Enter
+  when started by a drop or a double-click.
+
+**Test.** `scripts/stfs-pack.py` builds CON packages from a folder (complete hash tree, unsigned),
+laying the blocks down in order rather than with the reader's formulas, and writes GPDs.
+`scripts/save-import-test.py` copies this PC's saves (only reading the real folder), renames
+PROFILE, BUILDYOURAI, HOCKEYCARD, a DYNASTY and a SEASON as a console would (2013 names), packs
+them in different layouts (two hash levels for PROFILE and HOCKEYCARD; read-only; fragmented
+chains; live table copies flipped, the others junk; a renamed package), adds a synthetic save with
+a subfolder and an empty file, a gamer profile, another game's package and a stray file, and
+imports the USB-style folder into a copy of the save folder. 50 checks pass: every imported file
+byte-identical, the headers right, the seven replaced singleton saves (with headers) in the backup
+unchanged, every other save untouched, achievements merged, a re-import, a damaged package
+refused with nothing written, another game's package skipped, two profiles asking which, a source
+inside the save folder refused, and a Xenia-style folder imported.
+
+**The game on an imported folder.** An empty save folder plus the importer alone (the five real
+saves as console-named packages): `scripts/routes/save-import.txt`, `-Background -Visible`, the
+`m4-pc` build, `--app.user_root` on it (`captures/20261218-213605-save-import`). Before the run every
+file's last-access time was set to 2001 (NTFS last-access updates are on here), with a control
+file beside them. The game went from the autosave notice straight to the main menu (an empty
+folder asks the first-run questions, `firstrun.txt`) and opened the Play menu. Afterwards: the imported PROFILE and all five headers had been read, the control
+file and the DYNASTY, SEASON and HOCKEYCARD files not (the main menu reads only the profile); the
+game autosaved Be a Pro as `BUILDYOURAI 20261219023721` and removed the imported
+`BUILDYOURAI 20131105120001`, so it took the import as its own save. No new warnings in the log.
+
+### Open
+
+- **A real console save.** The packages here are ours: a console's are signed, may carry
+  thumbnails and real license entries, and can only confirm the hash-tree checks on real data.
+  Nothing in a save names the profile, but whether the game accepts a save made under another
+  XUID (and a real gamer profile's GPD) needs a save from the user's console.
+- **A menu action** (F1: pick a file or folder, import, offer a restart), after the Dock UI port,
+  which is reworking the menu now.
