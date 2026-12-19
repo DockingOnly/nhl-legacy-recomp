@@ -837,6 +837,11 @@ latency, the performance overlay, and VRR checked on real displays.
       - Now: `frame_log` logs the stacks of the process's three busiest threads when no swap
         comes for 300 ms after the game has been swapping (`game hitch` lines in the log; at
         most 20 a session).
+      - 2026-12-18 evening, with it on: two more stoppages runs at 120 fps, 2x
+        (`captures/20261218-214445-hitch-120-a`, `-225744-hitch-120-b`) and a full 3x game at
+        144 (`-211611-garbage-3x-144-fast-b`): no hitch. The longest game frame in live play was
+        188 ms, and no presents were held back. So 2 runs of 20 have had one, both on the same
+        afternoon. Kept open as rare; the next one logs its stacks.
       - **Done when:** a hitch's stacks say where the game spends the time, and it's fixed or
         shown to be outside the game.
       choppy. Measured (`captures/20261217-201424-split-3x-144`, gpu_time_log): the split screen
@@ -860,6 +865,8 @@ latency, the performance overlay, and VRR checked on real displays.
       - 2026-12-18, with the dense shots from about 15 minutes: the last seconds of the clock, the
         final horn and Game Awards were caught in three 3x games (120 fast, 144 full, 144 fast),
         with clean digits every time. Not seen again.
+      - 2026-12-18 evening, a fourth 3x game (144 fast, `captures/20261218-211611-garbage-3x-144-fast-b`):
+        the last minutes, the final horn, Game Awards and the post-game screen, all clean.
       - Next: keep it open as rare; if it comes back, note the scene, and a shot of it helps.
       - **Done when:** the end score shows clean digits through the final horn at 3x with readback
         fast, or the cause is found and fixed.
@@ -887,9 +894,20 @@ latency, the performance overlay, and VRR checked on real displays.
       - A diagnostic, SDK patch 0026 (off by default):
         `--gpu.xenos.scaled_resolve_log=true` logs every scaled texture load whose pages are
         only partly scaled (address, size, format, pages scaled of total) and every new scaled
-        heap. Next: a full 3x game with it (the first try ended at boot), then compare 2x. If
-        partly scaled loads line up with the garbage, the fix is to load those textures
-        unscaled from guest memory (readback puts the resolve there) or fill the missing pages.
+        heap. If partly scaled loads line up with the garbage, the fix is to load those
+        textures unscaled from guest memory (readback puts the resolve there) or fill the
+        missing pages.
+      - A full 3x game with it (2026-12-18 evening, 144 fast, the setup that showed it twice,
+        `captures/20261218-211611-garbage-3x-144-fast-b`): no garbage in its 454 shots and **no
+        partly scaled texture load at all**; all 58 scaled heaps were made in the first 3
+        minutes. So the suspect never came up in a clean game, which neither confirms nor
+        clears it. The same flags and the same code (nothing landed between 12-17 20:53 and
+        12-18 08:07) gave garbage in 2 games and none in 4: it is rare, not fixed. (Both tries
+        ended in a clean exit, not a fault: the window was closed, the first mid-match, this
+        one in the post-game. Each time the UI thread was busy with a message for about
+        100 ms just before. No session's script closed it.)
+      - Next: keep `--gpu.xenos.scaled_resolve_log=true` in 3x runs; the next game that shows
+        garbage says whether a partly scaled load came before it.
       - **Done when:** two full games at 3x show no garbage in any shot.
 - [x] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
       split-screen dump saving that patch 0020 gave up. 0009's `dump_sample0_only` skipped the

@@ -3084,3 +3084,42 @@ The RTX 4070 tester reported smooth gameplay and cinematics across the board, so
 from M3 (heavy stoppage cutscenes at 120 fps, first seen on that card) is closed. The report came
 by word: no F9 overlay screenshots or shared logs with it, so there are no GPU times from the 4070
 to set beside the 4080's (split screen 5.9 ms median, crowd shots 4.1-4.4 ms at 2x, patch 0009).
+
+## 2026-12-18 (evening): the 3x garbage and the long game frames, not seen again
+
+With testing back on, the run-based M4 items got their runs (the other M4 pieces went to their own
+sessions and worktrees: the game's button prompts, ultrawide, Dock UI on 0.13, save import).
+
+**The 3x garbage, with SDK patch 0026's log.** A full game at 3x, 144 fps, FXAA, readback fast,
+`--gpu.xenos.scaled_resolve_log=true` (`captures/20261218-211611-garbage-3x-144-fast-b`, the setup
+that showed the garbage twice on 12-17): no garbage in its 454 shots, and no partly scaled texture
+load at all in the game. All 58 scaled resolve heaps were made in the first 3 minutes (928 MB at
+16 MB each). So the suspect (a texture with some pages scaled reading the not-zeroed heap for the
+rest) never came up, which neither confirms nor clears it. The launch flags and the code of the
+two garbage games (12-17 20:21 and 20:53) and the four clean ones (12-18 08:07, 08:50, 09:34 and
+this one) are the same apart from this log, and nothing landed in between: it's rare, not fixed.
+The next 3x runs keep the log on.
+
+**End-score digits.** The same game's last minutes, final horn, Game Awards and post-game screen:
+clean digits throughout, the fourth clean 3x game.
+
+**An odd stretch, not a hang.** From about 9:45 left in the 3rd to the horn (about 4 minutes of
+real time), two players stood pinned on the puck along the boards by the bench and the others barely
+moved, with no whistle, while the clock ran. Shots changed only at the edges (small movements),
+and the frame stats were normal. Probably the AI and the route's A every 5 s (the other full games
+moved freely); noted in case it comes back.
+
+**How the 3x runs ended.** Both tries (19:13 and 21:16) ended in a clean exit with steps left:
+the first mid-match at 5 minutes, this one in the post-game after the horn. Just before each, the
+UI thread was busy with a message for 80-110 ms, then the title terminated: the window was closed.
+The save-import session's run started 14 s after the second, but that session only waited for the
+game to be gone and closed nothing; no script of ours sends a close.
+
+**Long game frames, with the stack sampler.** Two stoppages runs at 120 fps, 2x, `frame_log` on
+(`captures/20261218-214445-hitch-120-a`, `-225744-hitch-120-b`): no `game hitch` line, the longest
+game frame in live play 188 ms, presents never held back (gaps over 100 ms only at the boot). With
+the 3x game, three runs without one; 2 of 20 runs have had one, both on the 12-18 afternoon. Kept
+open; the next one logs its stacks.
+
+Runs now wait for each other across sessions: autoplay refuses a second copy, so a run queued
+behind another session's game retries until it starts.
