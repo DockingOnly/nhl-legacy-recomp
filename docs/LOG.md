@@ -3421,3 +3421,33 @@ The toast ("6 saves from your Xbox 360. Your earlier ones are in save-backups.")
 
 **Post-merge mode pass** (m4-pc 4cc9cc7, defaults: 1x, 60): all 11 mode routes reach play with
 no warnings (`captures/mode-20261219-postmerge.md`).
+
+## 2026-12-19: A soak: one hitch, with stacks; no garbage; clean end scores
+
+While the user was away: three cycles of a full game at 3x, 144 fps, FXAA, readback fast with
+`--gpu.xenos.scaled_resolve_log=true` and `frame_log` (yesterday's `match-full-end` steps), then the
+stoppages route at 120, 2x with `frame_log` (m4-pc 4cc9cc7, `captures/20261219-093354` to `-115732`).
+
+**The 3x garbage.** None in 3 games (2,736 shots each). Every shot went through a new scan,
+`scripts/pink-scan.py` (strongly pink pixels; it picks out the 12-17 garbage shots 08-full-20 and
+08-full-25 at 0.05% and 0.12%, and every shot today is 0.00%). And again no partly scaled texture
+load: the 52-54 scaled heaps were all made in the first 3 minutes. That makes 7 clean 3x games in a
+row since the 2 bad ones on 12-17, which is the item's done-when; it's closed with the cause never
+seen, and the log and the scan stay for if it comes back.
+
+**End-score digits.** Clean to the post-game in all 3 (0-6, 0-6, 0-4).
+
+**Game hitches.** None in the 3 stoppages runs. One in the third 3x game, at 826 s (11:28:10, live
+play): no swap for 305 ms, a present of 599 ms, and the UI thread busy for 793 ms. The stacks the
+sampler logged show the game's busiest threads asleep (`KeDelayExecutionThread`) or waiting
+(`NtWaitForSingleObjectEx`, `KeWaitForMultipleObjects`) at 16% of a core each, not busy. Just
+before, low latency's wait said three times in a row that the GPU hadn't reached the swap within
+100 ms, and the 5 s stats listed the vblank lock thread at 85% of a core (it's never listed in any
+other period of these runs). So this one sat on the host's side, between the GPU, the driver and
+the display, not in the game's code. No other program was building or running a game, and the
+Windows System log has nothing at that minute. Kept open (once in 3 hours of 3x play): the next one
+should say whether the vblank lock is spinning, say with a `frame_log` line of its wait times.
+
+**After the merge.** m4-pc 5c80d3d rebuilt (reconfigured for the new source file), and the F1 menu
+walked on it (`captures/20261219-120737-menu-tabs-merged`): all 10 tabs, Saves included, as on the
+branch.

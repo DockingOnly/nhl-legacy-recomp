@@ -862,6 +862,13 @@ latency, the performance overlay, and VRR checked on real displays.
         144 (`-211611-garbage-3x-144-fast-b`): no hitch. The longest game frame in live play was
         188 ms, and no presents were held back. So 2 runs of 20 have had one, both on the same
         afternoon. Kept open as rare; the next one logs its stacks.
+      - 2026-12-19 soak (LOG "A soak: one hitch, with stacks"): three stoppages runs at 120, 2x,
+        none; three full 3x games at 144, one hitch (`captures/20261219-111423-garbage-3x-144-fast-3`,
+        826 s, no swap for 305 ms, the worst present 599 ms). Its stacks put the game's threads
+        asleep or waiting (16% of a core each), not busy: the GPU didn't reach the swap for over
+        100 ms three times running, and the vblank lock thread, never listed otherwise, took 85%
+        of a core. So this one was on the host's side (GPU, driver or display), not in the game's
+        code. Nothing else ran on the PC; Windows logged nothing then.
       - **Done when:** a hitch's stacks say where the game spends the time, and it's fixed or
         shown to be outside the game.
       choppy. Measured (`captures/20261217-201424-split-3x-144`, gpu_time_log): the split screen
@@ -887,10 +894,12 @@ latency, the performance overlay, and VRR checked on real displays.
         with clean digits every time. Not seen again.
       - 2026-12-18 evening, a fourth 3x game (144 fast, `captures/20261218-211611-garbage-3x-144-fast-b`):
         the last minutes, the final horn, Game Awards and the post-game screen, all clean.
+      - 2026-12-19: three more 3x games at 144 fast, clean digits to the post-game in each (7
+        clean 3x games in a row since 12-17).
       - Next: keep it open as rare; if it comes back, note the scene, and a shot of it helps.
       - **Done when:** the end score shows clean digits through the final horn at 3x with readback
         fast, or the cause is found and fixed.
-- [ ] Found 2026-12-17 by the user (2160p, 144 fps, FXAA, readback fast): pink patches on goalie
+- [x] Found 2026-12-17 by the user (2160p, 144 fps, FXAA, readback fast): pink patches on goalie
       pads and gloves in replays and close-ups. The shots show noisy rainbow garbage, not a wrong
       colour, on gloves, pads, pants, the referee's sleeves and a coach's jacket: a texture holding
       the wrong memory. Late in the game: `captures/20261217-202138-endgame-3x-fast` 08-full-20
@@ -929,6 +938,13 @@ latency, the performance overlay, and VRR checked on real displays.
       - Next: keep `--gpu.xenos.scaled_resolve_log=true` in 3x runs; the next game that shows
         garbage says whether a partly scaled load came before it.
       - **Done when:** two full games at 3x show no garbage in any shot.
+      - 2026-12-19 soak (LOG "A soak: one hitch, with stacks"): three more full 3x games at 144
+        fast with the log on (`captures/20261219-093354-garbage-3x-144-fast-1`, `-102411-...-2`,
+        `-111423-...-3`, 2,736 shots each): no garbage (every shot scanned for the pink noise; the
+        scan finds 08-full-20 and 08-full-25 of the 12-17 games), and again no partly scaled load
+        (52-54 heaps, all in the first 3 minutes). Seven clean 3x games in a row since the two
+        bad ones, so the done-when holds; the cause was never seen. If it comes back, the log
+        and `scripts/pink-scan.py` are the first step.
 - [x] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
       split-screen dump saving that patch 0020 gave up. 0009's `dump_sample0_only` skipped the
       stores of samples 1-3 (dumps 150 to 92 ms a second in the split screen); something later
