@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NHL Legacy roadmap</title>
+<meta name="claude:search" content="A live project roadmap for a game recompilation, drawn as a hockey rink: each milestone is a zone sized by its estimated effort, and a puck shows how far the work has come toward the 1.0 release. Below it are test results, every milestone with its checklist, recent work, side tracks, open decisions and risks. Also called a progress tracker, milestone board or project status page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1016);--ink:light-dark(#0e1620,#e8eef4);--mute:light-dark(#566270,#97a6b6);
+--line:light-dark(#0e16201c,#e8eef422);--soft:light-dark(#f2f5f8,#121a24);
+--ice:light-dark(#edf3f8,#152029);--board:light-dark(#0e1620,#6f8295);
+--blue:light-dark(#1f4fd1,#4f88ff);--red:light-dark(#cf2230,#e5484f);
+--accent:#ff575c;--acc:light-dark(color-mix(in oklab,var(--accent),#000 24%),var(--accent));
+--hatch:light-dark(#0e162024,#e8eef42a);--puck:light-dark(#0b0f14,#05070a);--edge:light-dark(#0b0f14,#c9d4df);
+--night:light-dark(#0e1620,#111a24);--nink:#e8eef4;--nmute:#9fb0c1;--pass:#86adff;
+--cond:"Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+--sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:var(--cond);font-weight:700;line-height:1.05;margin:0;letter-spacing:.005em}
+h1{font-size:clamp(36px,5.4vw,52px)}
+h2{font-size:clamp(28px,3.2vw,36px)}
+h3{font-size:22px}
+p{margin:0}
+a{color:inherit}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+small,.small{font-size:14px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+
+/* top */
+.top{padding-bottom:clamp(20px,3vw,36px)}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;font-size:14px;color:var(--mute);margin-bottom:18px}
+.meta b{color:var(--ink);font-weight:600}
+#lede{font-size:17px;max-width:68ch;margin-top:12px}
+.score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:28px 0 0;gap:16px 0}
+.score div{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:0 16px;border-left:1px solid var(--line)}
+.score div:first-child{border-left:0;padding-left:0}
+.score dd{margin:0;font:700 clamp(30px,3.6vw,44px)/1 var(--cond)}
+.score dt{font-size:14px;color:var(--mute);margin-top:6px;line-height:1.35}
+.rinkbox{margin:32px 0 0;position:relative}
+#rink{display:block;width:100%;height:240px;overflow:visible}
+#rink a{cursor:pointer}
+#rink a:focus-visible rect{stroke:var(--acc);stroke-width:3}
+#puck{will-change:transform}
+.zl{display:flex;margin-top:6px}
+.z{display:flex;flex-direction:column;gap:1px;padding:4px 6px 0;border-left:1px solid var(--line);text-decoration:none;font-size:13px;line-height:1.3}
+.z:first-child{border-left-color:transparent}
+.z b{font:700 19px/1 var(--cond)}
+.z span{color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.z em{font-style:normal;color:var(--mute)}
+.z.n span{display:none}
+.z-done b{color:var(--blue)}
+.z-active b,.z-active em{color:var(--acc)}
+.z-active em{font-weight:600}
+.z:hover span{text-decoration:underline}
+figcaption{font-size:14px;color:var(--mute);margin-top:14px}
+.strip{margin-top:28px}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:8px}
+.sh span{font-size:14px;color:var(--mute)}
+.segs{display:flex;gap:4px}
+.seg{position:relative;flex-basis:0;min-width:42px;container-type:inline-size;height:44px;border-radius:8px;background:var(--ice);overflow:hidden;text-decoration:none;display:flex;align-items:center}
+.seg i{position:absolute;inset:0 auto 0 0;background:var(--blue);opacity:.86}
+.seg span{position:relative;padding:0 7px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg b{font:700 17px/1 var(--cond);margin-right:4px}
+.s-waiting{background:repeating-linear-gradient(135deg,var(--ice) 0 6px,var(--hatch) 6px 9px)}
+.s-active{box-shadow:inset 0 0 0 2px var(--acc)}
+.seg:hover em{text-decoration:underline}
+.seg em{font-style:normal}
+@container (max-width:110px){.seg em{display:none}}
+
+/* checks */
+.night{background:var(--night);color:var(--nink)}
+.night .sh span{color:var(--nmute)}
+.mxs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:28px 32px;margin-top:20px}
+.mv{font:700 clamp(40px,4.4vw,54px)/1 var(--cond)}
+.mv small{font-size:.5em;color:var(--nmute);margin-left:2px}
+.ml{font-size:15px;margin-top:8px;line-height:1.4}
+.md{font-size:13px;color:var(--nmute);margin-top:2px}
+.mb{height:4px;border-radius:2px;background:#ffffff1f;margin-top:12px;overflow:hidden}
+.mb i{display:block;height:100%;background:var(--pass)}
+.mb.part i{background:var(--accent)}
+
+/* milestones */
+.gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin:0 0 10px}
+.gh span{color:var(--mute);font-size:15px}
+.grp+.grp{margin-top:48px}
+details.ms{border-top:1px solid var(--line)}
+details.ms:last-child{border-bottom:1px solid var(--line)}
+.ms>summary{list-style:none;display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,300px) 20px;gap:4px 20px;align-items:center;padding:16px 0;cursor:pointer;min-height:44px}
+.ms>summary::-webkit-details-marker{display:none}
+.code{font:700 34px/1 var(--cond);color:var(--mute)}
+.ms.st-done .code{color:var(--blue)}
+.ms.st-active .code{color:var(--acc)}
+.ms.st-next .code{color:var(--ink)}
+.nm b{display:block;font-size:18px;font-weight:600;line-height:1.3}
+.nm small{display:block;margin-top:2px}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;font-size:14px}
+.pl{grid-column:1/-1;font-weight:600}
+.st-done .pl{color:var(--blue)}
+.st-active .pl{color:var(--acc)}
+.st-planned .pl,.st-waiting .pl{color:var(--mute)}
+.bar{height:8px;border-radius:4px;background:var(--ice);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue)}
+.st-active .bar{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--acc),transparent 60%)}
+.pn{color:var(--mute);font-variant-numeric:tabular-nums}
+.chev{width:10px;height:10px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);justify-self:center;margin-top:-4px;transition:transform .2s}
+details[open]>summary .chev{transform:rotate(225deg);margin-top:4px}
+.mb-body{padding:0 0 24px 82px;display:grid;gap:14px}
+.goal{font-size:17px;max-width:70ch}
+.dw{max-width:76ch;background:var(--soft);padding:12px 16px;border-radius:10px;font-size:15px}
+.dw b{font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px 44px}
+.cols h4{margin:4px 0 4px;font-size:14px;font-weight:600;color:var(--mute)}
+ul.il{list-style:none;margin:0;padding:0}
+ul.il li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
+ul.il li:first-child{border-top:0}
+ul.il svg{width:18px;height:18px;margin-top:2px}
+.i-moved>span,.i-dropped>span{color:var(--mute)}
+.i-dropped .tx{text-decoration:line-through;text-decoration-color:var(--mute)}
+.chip{display:inline-block;font:500 12.5px/1.2 var(--sans);padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--mute);margin-left:6px;white-space:nowrap;vertical-align:1px}
+.chip.hot{background:color-mix(in oklab,var(--accent),transparent 84%);color:var(--acc)}
+.chip.ok{background:color-mix(in oklab,var(--blue),transparent 85%);color:var(--blue)}
+.dt{color:var(--mute);font-size:13.5px;margin-left:8px;white-space:nowrap}
+.il code a,.il a code{color:var(--mute)}
+.note{display:block;font-size:14px;color:var(--mute)}
+
+/* lower */
+.soft{background:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:44px 64px}
+.latest{list-style:none;margin:14px 0 0;padding:0}
+.latest li{display:grid;grid-template-columns:56px 44px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
+.latest time{font:600 16px/1.4 var(--cond);color:var(--mute)}
+.latest a{font:700 16px/1.4 var(--cond);text-decoration:none;color:var(--blue)}
+.tr{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.tr:first-of-type{border-top:0;padding-top:0}
+.tr header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;margin-bottom:6px}
+.tr header h3{margin-right:4px}
+.tr .bar{margin:10px 0 4px}
+.tr ul.il{margin-top:8px}
+.dcs,.rks{list-style:none;margin:14px 0 0;padding:0}
+.dcs li{display:grid;grid-template-columns:82px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.dcs li .chip{margin:2px 0 0;justify-self:start;align-self:start}
+.dcs b{font-weight:600}
+.dcs p{font-size:15px;margin-top:3px}
+.rks li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 24px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.rks b{font-weight:600}
+.rks span{color:var(--mute)}
+.foot{font-size:14px;color:var(--mute)}
+.foot .wrap{display:grid;gap:8px;max-width:1240px}
+.foot p{max-width:90ch}
+.err{color:var(--acc)}
+
+@media(max-width:760px){
+ .score{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .score div:nth-child(3){border-left:0;padding-left:0}
+ .ms>summary{grid-template-columns:44px minmax(0,1fr) 16px}
+ .ms>summary .code{grid-column:1;grid-row:1}
+ .ms>summary .nm{grid-column:2;grid-row:1}
+ .ms>summary .pg{grid-column:2;grid-row:2}
+ .ms>summary .chev{grid-column:3;grid-row:1}
+ .code{font-size:28px}
+ .mb-body{padding-left:0}
+ .rks li{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+ <div class="wrap">
+  <div class="meta"><span><b id="proj">Roadmap</b> <span id="aim"></span></span><span id="stamp"></span></div>
+  <h1 id="title">Loading the roadmap…</h1>
+  <p id="lede"></p>
+  <dl class="score" id="score"></dl>
+  <figure class="rinkbox" id="rinkbox">
+   <svg id="rink" role="img" aria-label="Milestones drawn as zones on a hockey rink"></svg>
+   <nav class="zl" id="zl" aria-label="Milestones"></nav>
+   <figcaption>Each zone is a milestone, sized by its estimated effort. Blue is work done; the puck marks how far it has come, weighted by effort.</figcaption>
+  </figure>
+  <div id="after"></div>
+ </div>
+</header>
+
+<section class="band night" id="checks" hidden>
+ <div class="wrap">
+  <div class="sh"><h2>Latest checks</h2><span>Measured results, each with the date it was taken</span></div>
+  <div class="mxs" id="mx"></div>
+ </div>
+</section>
+
+<section class="band" id="plan">
+ <div class="wrap" id="groups"></div>
+</section>
+
+<section class="band soft">
+ <div class="wrap two">
+  <div><h2>Latest work</h2><ol class="latest" id="latest"></ol></div>
+  <div id="trackbox"><h2>Side tracks</h2><div id="tracks"></div></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap two">
+  <div id="decbox"><h2>Decisions</h2><ul class="dcs" id="decisions"></ul></div>
+  <div id="riskbox"><h2>Risks</h2><ul class="rks" id="risks"></ul></div>
+ </div>
+</section>
+
+<footer class="band foot soft">
+ <div class="wrap">
+  <p><b>How the numbers work.</b> An item counts its weight (1 unless the data sets another) when done, and half while in progress; moved and dropped items don't count. A closed milestone counts in full. A milestone's share of the rink and of the overall figure is the middle of its effort estimate, in part-time weeks.</p>
+  <p id="src"></p>
+ </div>
+</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+const fd = (s, yr) => { if (!s) return ''; const d = pd(s); return MON[d.getMonth()] + ' ' + d.getDate() + (yr ? ', ' + d.getFullYear() : ''); };
+const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+const ago = s => Math.round((today - pd(s)) / 864e5);
+const span = (a, b) => { const n = Math.round((pd(b) - pd(a)) / 864e5); return n < 1 ? 'the day it started' : n === 1 ? 'took 1 day' : `took ${n} days`; };
+const counted = items => (items || []).filter(i => i.status === 'done' || i.status === 'doing' || i.status === 'todo');
+const wt = i => i.w ?? 1;
+const prog = m => {
+  if (m.status === 'done') return 1;
+  const c = counted(m.items), t = c.reduce((s, i) => s + wt(i), 0);
+  return t ? c.reduce((s, i) => s + (i.status === 'done' ? wt(i) : i.status === 'doing' ? wt(i) / 2 : 0), 0) / t : 0;
+};
+const mid = m => (m.effort[0] + m.effort[m.effort.length - 1]) / 2;
+const pct = x => Math.round(x * 100);
+const wk = (lo, hi) => { lo = Math.round(lo); hi = Math.round(hi); return lo === hi ? String(lo) : lo + '–' + hi; };
+const effortLabel = m => m.effort_label || (m.effort.length > 1 && m.effort[0] !== m.effort[1]
+  ? `${m.effort[0]}–${m.effort[1]} weeks` : `${m.effort[0]} week${m.effort[0] === 1 ? '' : 's'}`);
+const anchor = id => String(id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+const isSha = s => /^[0-9a-f]{7,40}$/.test(s || '');
+const ICON = {
+  done: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="var(--blue)"/><path d="M5.2 9.3l2.4 2.4 5-5.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  doing: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.25" fill="none" stroke="var(--acc)" stroke-width="1.5"/><path d="M9 3.6a5.4 5.4 0 0 1 0 10.8z" fill="var(--acc)"/></svg>',
+  todo: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.25" fill="none" stroke="var(--mute)" stroke-width="1.5"/></svg>',
+  moved: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9h10M10 5.2 13.8 9 10 12.8" fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  dropped: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.25" fill="none" stroke="var(--mute)" stroke-width="1.5"/><path d="M4.2 13.8 13.8 4.2" stroke="var(--mute)" stroke-width="1.5"/></svg>'
+};
+const STATUS_WORD = {done: 'Done', doing: 'In progress', todo: 'To do', moved: 'Moved', dropped: 'Dropped'};
+
+let D, G, hero, nextM, repo;
+
+function fit(vals, W, min) {
+  const small = new Set();
+  for (let k = 0; k <= vals.length; k++) {
+    const free = W - small.size * min;
+    const tot = vals.reduce((s, v, i) => small.has(i) ? s : s + v, 0);
+    let changed = false;
+    vals.forEach((v, i) => { if (!small.has(i) && v / tot * free < min) { small.add(i); changed = true; } });
+    if (!changed) return vals.map((v, i) => small.has(i) ? min : v / tot * free);
+  }
+  return vals.map(() => W / vals.length);
+}
+
+function stOf(m) { return m.status === 'planned' && m === nextM ? 'next' : m.status; }
+
+function link(text, path) {
+  return repo ? `<a href="https://github.com/${esc(repo)}/blob/main/${esc(path)}">${esc(text)}</a>` : esc(text);
+}
+function refHtml(ref) {
+  if (!ref) return '';
+  return isSha(ref) && repo
+    ? ` <a class="dt" href="https://github.com/${esc(repo)}/commit/${esc(ref)}"><code>${esc(ref)}</code></a>`
+    : ` <code class="dt">${esc(ref)}</code>`;
+}
+
+function itemLi(i) {
+  let meta = '';
+  if (i.from) meta += `<span class="chip">from ${esc(i.from)}</span>`;
+  if (i.status === 'moved' && i.to) meta += `<span class="chip">to ${esc(i.to)}</span>`;
+  if (i.status === 'doing') meta += '<span class="chip hot">In progress</span>';
+  if (i.tag) meta += `<span class="chip">${esc(i.tag)}</span>`;
+  if (i.date && i.status !== 'todo' && i.status !== 'doing') meta += `<span class="dt">${esc(fd(i.date))}</span>`;
+  meta += refHtml(i.ref);
+  return `<li class="i-${esc(i.status)}">${ICON[i.status] || ICON.todo}<span><span class="tx">${esc(i.text)}</span>${meta}${i.note ? `<span class="note">${esc(i.note)}</span>` : ''}</span></li>`;
+}
+
+function itemCols(items, closed) {
+  const open = items.filter(i => i.status === 'doing').concat(items.filter(i => i.status === 'todo'));
+  const done = items.filter(i => i.status === 'done');
+  const gone = items.filter(i => i.status === 'moved' || i.status === 'dropped');
+  const col = (h, list) => list.length ? `<div><h4>${h} (${list.length})</h4><ul class="il">${list.map(itemLi).join('')}</ul></div>` : '';
+  return `<div class="cols">${closed ? col('Done', done) + col('Open', open) : col('To do', open) + col('Done', done)}${col('Moved or dropped', gone)}</div>`;
+}
+
+/* ---------- header ---------- */
+function renderTop() {
+  const p = D.project;
+  $('proj').textContent = p.name;
+  $('aim').textContent = p.aim ? '· ' + p.aim : '';
+  $('stamp').innerHTML = `Updated ${esc(fd(D.updated, true))}${D.commit ? ' at ' + refHtml(D.commit).trim() : ''}`;
+  $('title').textContent = hero.p >= 1 ? `${hero.target} is done` : `${pct(hero.p)}% of the way to ${hero.target}`;
+  const act = hero.ms.filter(m => m.status === 'active');
+  const closed = hero.ms.filter(m => m.status === 'done');
+  const bits = [];
+  if (act.length) bits.push(act.map(m => `${m.id} ${m.name} (${pct(prog(m))}%)`).join(' and ') + (act.length > 1 ? ' are' : ' is') + ' under way');
+  if (nextM) bits.push(`${nextM.id} ${nextM.name} is next`);
+  let lede = bits.length ? bits.join('; ') + '.' : '';
+  if (closed.length) {
+    const ds = closed.map(m => m.closed).filter(Boolean).sort();
+    const ids = closed.map(m => m.id);
+    const run = ids.length > 2 ? `${ids[0]} to ${ids[ids.length - 1]}` : ids.join(' and ');
+    lede += ` ${run} closed ${ds[0] === ds[ds.length - 1] ? 'on ' + fd(ds[0]) : `between ${fd(ds[0])} and ${fd(ds[ds.length - 1])}`}.`;
+  }
+  $('lede').textContent = lede.trim();
+
+  const all = [...D.milestones, ...(D.tracks || [])].flatMap(o => o.items || []);
+  const recent = all.filter(i => i.status === 'done' && i.date && ago(i.date) >= 0 && ago(i.date) < 7).length;
+  const openDec = (D.decisions || []).filter(d => d.status === 'open').length;
+  const score = [
+    [`${closed.length} of ${hero.ms.length}`, 'milestones closed'],
+    [`${wk(hero.lo, hero.hi)} wk`, `left to ${hero.target}, by the plan's estimates`],
+    [String(recent), 'items closed in the last 7 days'],
+    [String(openDec), openDec === 1 ? 'decision still open' : 'decisions still open']
+  ];
+  $('score').innerHTML = score.map(([v, l]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('');
+}
+
+/* ---------- the rink ---------- */
+let lastW = 0, animated = false;
+function drawRink() {
+  const svg = $('rink'), W = Math.round(svg.clientWidth);
+  if (!W || W === lastW || !hero) return;
+  lastW = W;
+  const H = Math.round(Math.max(120, Math.min(360, W / 2.7)));
+  const tf = Math.max(15, Math.min(30, H * 0.085)), nd = H * 0.045;
+  const cy = H / 2, r = H * 0.3, gx = Math.max(W * 0.06, r * 0.62, nd + tf * 1.5 + 4), L = W - 2 * gx;
+  const ms = hero.ms, ws = fit(ms.map(mid), L, Math.min(38, L / ms.length));
+  let x = gx;
+  const z = ms.map((m, i) => { const o = {m, x, w: ws[i], p: prog(m)}; x += ws[i]; return o; });
+  const total = ms.reduce((s, m) => s + mid(m), 0);
+  let acc = hero.p * total, px = gx;
+  for (const o of z) { const e = mid(o.m); if (acc >= e - 1e-9) { acc -= e; px = o.x + o.w; continue; } px = o.x + o.w * acc / e; break; }
+
+  const surface = D.project.surface === 'rink';
+  const fc = H * 0.176, fy = H * 0.26, cr = H * 0.07, nw = H * 0.07, lw = Math.max(2, H * 0.012);
+  let marks = '';
+  if (surface) {
+    const bl = [W * 0.375, W * 0.625], ex = [gx + W * 0.1, W - gx - W * 0.1];
+    marks += `<g opacity=".55">`;
+    marks += `<line x1="${W / 2}" y1="0" x2="${W / 2}" y2="${H}" stroke="var(--red)" stroke-width="${lw}"/>`;
+    marks += bl.map(b => `<line x1="${b}" y1="0" x2="${b}" y2="${H}" stroke="var(--blue)" stroke-width="${lw}"/>`).join('');
+    marks += [gx, W - gx].map(g => `<line x1="${g}" y1="0" x2="${g}" y2="${H}" stroke="var(--red)" stroke-width="1.5"/>`).join('');
+    marks += `<circle cx="${W / 2}" cy="${cy}" r="${fc}" fill="none" stroke="var(--blue)" stroke-width="1.5"/><circle cx="${W / 2}" cy="${cy}" r="${lw}" fill="var(--blue)"/>`;
+    for (const cx of ex) for (const s of [-1, 1]) marks += `<circle cx="${cx}" cy="${cy + s * fy}" r="${fc}" fill="none" stroke="var(--red)" stroke-width="1.5"/><circle cx="${cx}" cy="${cy + s * fy}" r="${lw * 1.2}" fill="var(--red)"/>`;
+    for (const b of [W * 0.4, W * 0.6]) for (const s of [-1, 1]) marks += `<circle cx="${b}" cy="${cy + s * fy}" r="${lw * 1.2}" fill="var(--red)"/>`;
+    marks += `<path d="M${gx} ${cy - cr}A${cr} ${cr} 0 0 1 ${gx} ${cy + cr}Z" fill="var(--blue)" fill-opacity=".25" stroke="var(--red)" stroke-width="1.5"/>`;
+    marks += `<path d="M${W - gx} ${cy - cr}A${cr} ${cr} 0 0 0 ${W - gx} ${cy + cr}Z" fill="var(--blue)" fill-opacity=".25" stroke="var(--red)" stroke-width="1.5"/>`;
+    marks += `</g>`;
+  }
+  const fills = z.map(o => {
+    const st = o.m.status;
+    let s = '';
+    if (st === 'waiting') s += `<rect x="${o.x}" y="0" width="${o.w}" height="${H}" fill="url(#hatch)"/>`;
+    if (st === 'active') s += `<rect x="${o.x}" y="0" width="${o.w}" height="${H}" fill="var(--accent)" opacity=".13"/>`;
+    if (o.p > 0) s += `<rect x="${o.x}" y="0" width="${o.w * o.p}" height="${H}" fill="var(--blue)" opacity=".86"/>`;
+    return s;
+  }).join('');
+  const seps = z.slice(1).map(o => `<line x1="${o.x}" y1="0" x2="${o.x}" y2="${H}" stroke="var(--bg)" stroke-width="2" opacity=".9"/>`).join('');
+  const nets = surface ? [[gx, -1], [W - gx, 1]].map(([g, s]) =>
+    `<rect x="${s < 0 ? g - nd : g}" y="${cy - nw / 2}" width="${nd}" height="${nw}" rx="${nd * 0.45}" fill="var(--bg)" fill-opacity=".7" stroke="var(--red)" stroke-width="2"/>`).join('') : '';
+  const target = `<text x="${W - (gx - nd) / 2 - 1}" y="${cy + tf * 0.35}" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="${tf}" fill="var(--acc)">${esc(hero.target)}</text>`;
+  const hits = z.map(o => `<a href="#${anchor(o.m.id)}" aria-label="${esc(`${o.m.id} ${o.m.name}, ${pct(o.p)}%`)}"><rect x="${o.x}" y="0" width="${o.w}" height="${H}" fill="transparent"/><title>${esc(`${o.m.id} ${o.m.name}: ${pct(o.p)}%, ${effortLabel(o.m)}`)}</title></a>`).join('');
+  const pr = Math.max(6, H * 0.036);
+  const trail = hero.p > 0 && hero.p < 1 ? [-0.55, 0, 0.55].map((k, n) =>
+    `<line x1="${-pr * 1.7}" y1="${cy + k * pr}" x2="${-pr * (1.7 + (n === 1 ? 3.2 : 2.2))}" y2="${cy + k * pr}" stroke="var(--accent)" stroke-width="${Math.max(2, pr * 0.32)}" stroke-linecap="round" opacity="${n === 1 ? 0.95 : 0.6}"/>`).join('') : '';
+  const puck = `<g id="puck" style="transform:translateX(${px}px)">${trail}<ellipse cx="${pr * 0.25}" cy="${cy + pr * 0.55}" rx="${pr * 1.2}" ry="${pr * 0.55}" fill="#000" opacity=".2"/><circle cx="0" cy="${cy}" r="${pr}" fill="var(--puck)" stroke="var(--edge)" stroke-opacity=".35" stroke-width="1"/><ellipse cx="${-pr * 0.25}" cy="${cy - pr * 0.35}" rx="${pr * 0.45}" ry="${pr * 0.2}" fill="#fff" opacity=".18"/></g>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.height = H + 'px';
+  svg.setAttribute('aria-label', `${D.project.name}: milestones toward ${hero.target} on a rink; ${pct(hero.p)}% done`);
+  svg.innerHTML = `<defs><clipPath id="rc"><rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="${r}"/></clipPath>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="9" fill="var(--hatch)"/></pattern></defs>
+    <g clip-path="url(#rc)"><rect width="${W}" height="${H}" fill="var(--ice)"/>${marks}${fills}${seps}${nets}${target}</g>
+    <rect x="1.5" y="1.5" width="${W - 3}" height="${H - 3}" rx="${r}" fill="none" stroke="var(--board)" stroke-width="3"/>
+    ${hits}${puck}`;
+
+  const zl = $('zl');
+  zl.style.paddingLeft = gx + 'px';
+  zl.innerHTML = z.map(o => {
+    const st = stOf(o.m);
+    const note = st === 'done' ? (o.m.outcome || 'Done') : st === 'active' ? pct(o.p) + '%' : st === 'waiting' ? 'Waiting' : st === 'next' ? 'Next' : (o.m.effort_label || wk(o.m.effort[0], o.m.effort[o.m.effort.length - 1]) + ' wk');
+    return `<a href="#${anchor(o.m.id)}" class="z z-${st}${o.w < 92 ? ' n' : ''}" style="width:${o.w}px"><b>${esc(o.m.id)}</b><span>${esc(o.m.name)}</span><em>${esc(note)}</em></a>`;
+  }).join('');
+
+  const pk = $('puck');
+  if (!animated && pk) {
+    animated = true;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && hero.p > 0) {
+      pk.style.transform = `translateX(${gx}px)`;
+      pk.getBoundingClientRect();
+      pk.style.transition = 'transform 1.5s cubic-bezier(.2,.75,.25,1)';
+      requestAnimationFrame(() => { pk.style.transform = `translateX(${px}px)`; });
+    }
+  }
+}
+
+/* ---------- other groups as strips ---------- */
+function renderStrips() {
+  $('after').innerHTML = G.slice(1).map(g => `<div class="strip">
+    <div class="sh"><h3>${esc(g.name)}</h3><span>${pct(g.p)}% done · about ${esc(wk(g.lo, g.hi))} weeks of work by the plan's estimates</span></div>
+    <div class="segs">${g.ms.map(m => { const st = stOf(m), p = prog(m);
+      return `<a href="#${anchor(m.id)}" class="seg s-${st}" style="flex-grow:${mid(m)}" title="${esc(`${m.id} ${m.name}: ${pct(p)}%, ${effortLabel(m)}${m.status === 'waiting' ? ', waiting on ' + (m.waiting_on || 'something') : ''}`)}">${p > 0 ? `<i style="width:${pct(p)}%"></i>` : ''}<span><b>${esc(m.id)}</b><em>${esc(m.name)}</em></span></a>`; }).join('')}</div></div>`).join('');
+}
+
+/* ---------- checks ---------- */
+function renderChecks() {
+  const mx = D.metrics || [];
+  $('checks').hidden = !mx.length;
+  $('mx').innerHTML = mx.map(x => {
+    const has = typeof x.of === 'number' && x.of > 0, f = has ? Math.min(1, x.value / x.of) : 0;
+    return `<div><p class="mv">${esc(x.value)}${has ? `<small>/${esc(x.of)}</small>` : x.unit ? `<small>${esc(x.unit)}</small>` : ''}</p>
+      <p class="ml">${esc(x.label)}</p>${x.date ? `<p class="md">${esc(fd(x.date))}</p>` : ''}
+      ${has ? `<div class="mb${f < 1 ? ' part' : ''}"><i style="width:${f * 100}%"></i></div>` : ''}</div>`;
+  }).join('');
+}
+
+/* ---------- milestones ---------- */
+function msRow(m) {
+  const st = stOf(m), p = prog(m), c = counted(m.items), dn = c.filter(i => i.status === 'done').length;
+  const when = m.status === 'done' ? `Closed ${fd(m.closed)}${m.started ? ', ' + span(m.started, m.closed) : ''}`
+    : m.status === 'active' ? `Started ${fd(m.started)} · ${effortLabel(m)}`
+    : m.status === 'waiting' ? `Waiting on ${m.waiting_on || 'something'} · ${effortLabel(m)}`
+    : `${st === 'next' ? 'Next' : 'Planned'} · ${effortLabel(m)}`;
+  const label = m.status === 'done' ? 'Done' + (m.outcome ? ': ' + m.outcome : '')
+    : m.status === 'active' ? `Under way · ${pct(p)}%` : st === 'next' ? 'Next' : m.status === 'waiting' ? 'Waiting' : 'Planned';
+  const open = m.status === 'active';
+  return `<details class="ms st-${st}" id="${anchor(m.id)}"${open ? ' open' : ''}>
+    <summary><span class="code">${esc(m.id)}</span>
+      <span class="nm"><b>${esc(m.name)}</b><small>${esc(when)}</small></span>
+      <span class="pg"><span class="pl">${esc(label)}</span><span class="bar"><i style="width:${pct(p)}%"></i></span><span class="pn">${dn} of ${c.length}</span></span>
+      <span class="chev" aria-hidden="true"></span></summary>
+    <div class="mb-body">
+      ${m.goal ? `<p class="goal">${esc(m.goal)}</p>` : ''}
+      ${m.done_when ? `<p class="dw"><b>Done when:</b> ${esc(m.done_when)}</p>` : ''}
+      ${m.effort_note ? `<p class="small">Effort: ${esc(effortLabel(m))}. ${esc(m.effort_note)}</p>` : ''}
+      ${itemCols(m.items || [], m.status === 'done')}
+    </div></details>`;
+}
+
+function renderGroups() {
+  $('groups').innerHTML = G.map((g, gi) => {
+    const lo = g.ms.reduce((s, m) => s + m.effort[0], 0), hi = g.ms.reduce((s, m) => s + m.effort[m.effort.length - 1], 0);
+    const ids = g.ms.map(m => m.id);
+    return `<div class="grp"><div class="gh"><h2>${esc(g.name)}</h2><span>${esc(ids[0])} to ${esc(ids[ids.length - 1])} · about ${esc(wk(lo, hi))} part-time weeks in all${g.plan ? ' · plan in ' + link(g.plan, g.plan) : gi === 0 && D.project.plan ? ' · plan in ' + link(D.project.plan, D.project.plan) : ''}</span></div>
+      ${g.ms.map(msRow).join('')}</div>`;
+  }).join('');
+}
+
+/* ---------- lower sections ---------- */
+function renderLatest() {
+  const owners = [...D.milestones, ...(D.tracks || [])];
+  const all = [];
+  owners.forEach(o => (o.items || []).forEach((i, n) => { if (i.status === 'done' && i.date) all.push({i, o, n: all.length}); }));
+  all.sort((a, b) => b.i.date.localeCompare(a.i.date) || b.n - a.n);
+  $('latest').innerHTML = all.slice(0, 9).map(({i, o}) => {
+    const isTrack = !(o.group);
+    return `<li><time datetime="${esc(i.date)}">${esc(fd(i.date))}</time><a href="#${isTrack ? 't-' + anchor(o.id) : anchor(o.id)}">${esc(isTrack ? (o.kind === 'Spike' ? 'Spike' : 'Track') : o.id)}</a><span>${esc(i.text)}</span></li>`;
+  }).join('') || '<li><span></span><span></span><span class="small">Nothing closed yet.</span></li>';
+}
+
+function renderTracks() {
+  const ts = D.tracks || [];
+  $('trackbox').hidden = !ts.length;
+  $('tracks').innerHTML = ts.map(t => {
+    const c = counted(t.items), dn = c.filter(i => i.status === 'done').length, p = prog({...t, status: 'x'});
+    const dates = t.closed ? `${fd(t.started)} to ${fd(t.closed)}` : t.started ? `since ${fd(t.started)}` : '';
+    return `<article class="tr" id="t-${anchor(t.id)}"><header><h3>${esc(t.name)}</h3>${t.kind ? `<span class="chip">${esc(t.kind)}</span>` : ''}${t.outcome ? `<span class="chip ok">${esc(t.outcome)}</span>` : ''}</header>
+      ${t.goal ? `<p>${esc(t.goal)}</p>` : ''}
+      <div class="bar"><i style="width:${pct(p)}%"></i></div>
+      <p class="small">${dn} of ${c.length} done${dates ? ' · ' + esc(dates) : ''}${t.note ? ' · ' + esc(t.note) : ''}${t.doc ? ' · ' + link(t.doc, t.doc) : ''}</p>
+      <ul class="il">${(t.items || []).filter(i => i.status !== 'done').concat((t.items || []).filter(i => i.status === 'done')).map(itemLi).join('')}</ul></article>`;
+  }).join('');
+}
+
+function renderDecisions() {
+  const ds = (D.decisions || []).slice().sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1));
+  $('decbox').hidden = !ds.length;
+  $('decisions').innerHTML = ds.map(d => `<li><span class="chip ${d.status === 'open' ? 'hot' : 'ok'}">${d.status === 'open' ? 'Open' : 'Decided'}</span>
+    <div><b>${esc(d.question)}</b>${d.answer ? `<p>${esc(d.answer)}</p>` : ''}${d.open ? `<p class="small">${d.status === 'decided' ? 'Still open: ' : ''}${esc(d.open)}</p>` : ''}${d.date ? `<p class="small">${d.status === 'decided' ? 'Decided' : 'Raised'} ${esc(fd(d.date))}</p>` : ''}</div></li>`).join('');
+  const rs = D.risks || [];
+  $('riskbox').hidden = !rs.length;
+  $('risks').innerHTML = rs.map(r => `<li><b>${esc(r.risk)}</b><span>${esc(r.plan)}</span></li>`).join('');
+}
+
+function renderSource() {
+  $('src').innerHTML = `Data: <code>docs/roadmap/roadmap.json</code> (${esc(D.format)}), updated ${esc(fd(D.updated, true))}${D.commit ? ' at ' + refHtml(D.commit).trim() : ''}. Started ${esc(fd(D.project.started, true))}.${D.project.plan ? ' The reasoning behind each milestone is in ' + link(D.project.plan, D.project.plan) + '.' : ''}`;
+}
+
+function go() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (el.tagName === 'DETAILS') el.open = true;
+  el.scrollIntoView({block: 'start'});
+}
+
+function render(data) {
+  D = data;
+  repo = D.project.repo || '';
+  if (D.project.accent) document.documentElement.style.setProperty('--accent', D.project.accent);
+  G = D.groups.map(g => {
+    const ms = D.milestones.filter(m => m.group === g.id);
+    const tot = ms.reduce((s, m) => s + mid(m), 0), done = ms.reduce((s, m) => s + mid(m) * prog(m), 0);
+    return {...g, ms, p: tot ? done / tot : 0,
+      lo: ms.reduce((s, m) => s + m.effort[0] * (1 - prog(m)), 0),
+      hi: ms.reduce((s, m) => s + m.effort[m.effort.length - 1] * (1 - prog(m)), 0)};
+  }).filter(g => g.ms.length);
+  hero = G[0];
+  const hi = hero.ms;
+  const lastActive = hi.map(m => m.status).lastIndexOf('active');
+  nextM = hi.slice(lastActive + 1).find(m => m.status === 'planned') || hi.find(m => m.status === 'planned') || null;
+  renderTop(); renderStrips(); renderChecks(); renderGroups(); renderLatest(); renderTracks(); renderDecisions(); renderSource();
+  lastW = 0; drawRink();
+  go();
+}
+
+const rinkObserver = new ResizeObserver(() => drawRink());
+rinkObserver.observe($('rinkbox'));
+addEventListener('hashchange', go);
+addEventListener('claude:export', e => {
+  if (!D) return;
+  const rows = [];
+  for (const o of [...D.milestones, ...(D.tracks || [])])
+    for (const i of o.items || [])
+      rows.push({Milestone: `${o.group ? o.id + ' ' : ''}${o.name}`, Item: i.text, Status: STATUS_WORD[i.status] || i.status,
+        Date: i.date || '', From: i.from || '', To: i.to || '', Note: i.note || '', Ref: i.ref || ''});
+  e.detail.setRows('#plan', rows);
+});
+
+fetch('roadmap.json', {cache: 'no-store'})
+  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(render)
+  .catch(err => {
+    $('title').textContent = "Couldn't load the roadmap";
+    $('lede').innerHTML = `<span class="err">This page reads <code>roadmap.json</code> from its own folder.</span> Open the published page, or serve the folder (<code>python -m http.server</code> in docs/roadmap) and open it there. (${esc(err.message)})`;
+  });
+}
+</script>
+</body>
+</html>
