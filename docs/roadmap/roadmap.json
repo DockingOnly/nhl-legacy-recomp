@@ -1,0 +1,350 @@
+{
+  "format": "dock-roadmap/1",
+  "project": {
+    "name": "NHL Legacy Recomp",
+    "aim": "The best way to play NHL Legacy on PC: smooth on ordinary hardware, every frame drawn right, and the settings PC players expect.",
+    "repo": "DockingOnly/nhl-legacy-recomp",
+    "plan": "ROADMAP.md",
+    "accent": "#ff575c",
+    "surface": "rink",
+    "started": "2026-12-04"
+  },
+  "updated": "2026-12-19",
+  "commit": "0f4b8cd",
+  "groups": [
+    {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
+    {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
+  ],
+  "milestones": [
+    {
+      "id": "M0",
+      "group": "v1",
+      "name": "Spike",
+      "goal": "Can the game boot on ReXGlue SDK 0.13 and reach a match on a fast render path?",
+      "effort": [0.4, 0.8],
+      "effort_label": "2–4 days",
+      "status": "done",
+      "started": "2026-12-04",
+      "closed": "2026-12-05",
+      "outcome": "Go",
+      "done_when": "The go/no-go in docs/SPIKE.md is answered and written down.",
+      "items": [
+        {"id": "m0.build", "text": "Unpack the disc, recompile with SDK 0.13 and build", "status": "done", "date": "2026-12-04", "ref": "d5c42fb"},
+        {"id": "m0.match", "text": "Boot to the menus, play a match, try each render path, measure frame pacing", "status": "done", "date": "2026-12-05", "ref": "2e0f580"},
+        {"id": "m0.decision", "text": "Go or no-go written down: Go", "status": "done", "date": "2026-12-05", "ref": "b66730d"}
+      ]
+    },
+    {
+      "id": "M1",
+      "group": "v1",
+      "name": "Playable",
+      "goal": "A full game of hockey on the fast path, from launch to the final whistle.",
+      "effort": [2, 3],
+      "status": "done",
+      "started": "2026-12-05",
+      "closed": "2026-12-05",
+      "done_when": "Five full exhibition games in a row on rtv with no crash and no visible render bugs, checked against Xenia Canary screenshots of the same scenes.",
+      "items": [
+        {"id": "m1.rtv", "text": "A match renders on the fast path (D3D12 rtv), launch to live play", "status": "done", "date": "2026-12-05"},
+        {"id": "m1.colours", "text": "Equipment colours from GPU readback, on by default", "status": "done", "date": "2026-12-05"},
+        {"id": "m1.freelist", "text": "Live-play crashes fixed with a lock on the game's free-list", "status": "done", "date": "2026-12-05", "ref": "372b8d1"},
+        {"id": "m1.noflags", "text": "Runs with no command-line flags", "status": "done", "date": "2026-12-05"},
+        {"id": "m1.tutorial", "text": "Tutorial plays past step 1", "status": "done", "date": "2026-12-05"},
+        {"id": "m1.five", "text": "Five full games in a row with no crash", "status": "done", "date": "2026-12-05", "ref": "ab4e6ff"},
+        {"id": "m1.flash", "text": "No flashing player models in a controller session", "status": "done", "date": "2026-12-05"},
+        {"id": "m1.canary", "text": "Net, numbers, pads and helmets match Xenia Canary, and beat it on equipment colours", "status": "done", "date": "2026-12-05", "ref": "5b241c7"},
+        {"id": "m1.saves", "text": "Saves in a per-user folder", "status": "done", "date": "2026-12-05", "ref": "0c3c855"},
+        {"id": "m1.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white", "status": "moved", "to": "M7", "date": "2026-12-10"}
+      ]
+    },
+    {
+      "id": "M2",
+      "group": "v1",
+      "name": "Correct",
+      "goal": "Everything the game shows and plays is right, in every offline mode.",
+      "effort": [2, 3],
+      "status": "done",
+      "started": "2026-12-05",
+      "closed": "2026-12-15",
+      "done_when": "A playthrough checklist of every offline mode passes, and the smoke tests run clean.",
+      "items": [
+        {"id": "m2.vp6", "text": "All 49 movies, and the 39 alpha planes, match ffmpeg frame by frame", "status": "done", "date": "2026-12-10", "ref": "160f497"},
+        {"id": "m2.loadcrash", "text": "Loading-screen crash fixed: reads paced like the console's drive", "status": "done", "date": "2026-12-11"},
+        {"id": "m2.fonts", "text": "Fonts: 50 cold launches, 50 clean", "status": "done", "date": "2026-12-07", "ref": "73fc604"},
+        {"id": "m2.audio", "text": "Audio: XMA voice fix, levels measured, body checks louder", "status": "done", "date": "2026-12-15", "ref": "683bd1d"},
+        {"id": "m2.shadowfilter", "text": "Shadow filter no longer halved at higher render resolutions", "status": "done", "date": "2026-12-13"},
+        {"id": "m2.modes", "text": "All eleven offline modes reach live play; online items show a clear message", "status": "done", "date": "2026-12-15"},
+        {"id": "m2.smoke", "text": "Smoke tests: boot and match, checked against reference shots", "status": "done", "date": "2026-12-08", "ref": "687a6db"},
+        {"id": "m2.package", "text": "Portable test builds for testers, with Share Logs", "status": "done", "date": "2026-12-11"},
+        {"id": "m2.createpro", "text": "Create Pro checked by hand", "status": "moved", "to": "M3", "date": "2026-12-15"},
+        {"id": "m2.star", "text": "NHL 94 Anniversary star drawn with stripes", "status": "moved", "to": "M3", "date": "2026-12-15"}
+      ]
+    },
+    {
+      "id": "M3",
+      "group": "v1",
+      "name": "Smooth",
+      "goal": "Frame timing, not just frame rate: hockey is fast, so stutter is the first thing players notice.",
+      "effort": [2, 2],
+      "status": "done",
+      "started": "2026-12-12",
+      "closed": "2026-12-15",
+      "done_when": "In a 10-minute match on a mid-range GPU with vsync, under 1% of frames take more than 1.5× the median, and PresentMon agrees with the in-game counter. A tester's livestream stood in for PresentMon.",
+      "items": [
+        {"id": "m3.measure", "text": "Frame log: game frames, vblank, presents, refreshes on screen, CPU per thread", "status": "done", "date": "2026-12-12"},
+        {"id": "m3.readback", "text": "GPU readback without waiting: live play 79 to 128 fps on an RTX 4080", "status": "done", "date": "2026-12-12"},
+        {"id": "m3.gpuwait", "text": "Render thread sleeps while it waits for the GPU: 180% of a core down to 105%", "status": "done", "date": "2026-12-12"},
+        {"id": "m3.highhz", "text": "Even pacing on 144 and 165 Hz displays, VRR displays left alone", "status": "done", "date": "2026-12-12"},
+        {"id": "m3.cutscenes60", "text": "60 fps in cutscenes, replays, menus and the match intro", "status": "done", "date": "2026-12-13", "ref": "baebaf3"},
+        {"id": "m3.movies60", "text": "Full-screen movies at 60 with in-between frames", "status": "done", "date": "2026-12-13", "ref": "7d84b3b"},
+        {"id": "m3.bursts", "text": "Read limit lets short bursts through: reads held on the way to a match, 3.0 s to 0", "status": "done", "date": "2026-12-13"},
+        {"id": "m3.vblank", "text": "Guest vblank locked to the display: present-to-screen 14 ms down to 2.1 ms", "status": "done", "date": "2026-12-13"},
+        {"id": "m3.fps120", "text": "120 fps, the game's clock still real time", "status": "done", "date": "2026-12-13", "ref": "ae730d1"},
+        {"id": "m3.fallback", "text": "Fallback to 30 or 60 in heavy scenes", "status": "dropped", "date": "2026-12-13", "note": "Removed the same night: 120 everywhere, no fallback"},
+        {"id": "m3.cameras", "text": "Smooth cutscene cameras and players", "status": "done", "date": "2026-12-14", "ref": "34256b9"},
+        {"id": "m3.moving-rate", "text": "Vblank lock stands down on a display whose rate keeps moving", "status": "done", "date": "2026-12-15"},
+        {"id": "m3.testerlogs", "text": "Testers' logs held 120; VRR probe and 60/120 switch fixed", "status": "done", "date": "2026-12-15", "ref": "67add28"},
+        {"id": "m3.createpro", "text": "Create Pro checked by hand, on a tester's livestream", "status": "done", "date": "2026-12-15", "from": "M2"},
+        {"id": "m3.star", "text": "NHL 94 star drawn solid: SDK patch 0008 fixes its shader", "status": "done", "date": "2026-12-15", "from": "M2", "ref": "67add28"},
+        {"id": "m3.heavy", "text": "Heavy stoppage cutscenes at 120 fps", "status": "moved", "to": "M4", "date": "2026-12-15"},
+        {"id": "m3.banding", "text": "Shadow banding on the ice", "status": "moved", "to": "M4", "date": "2026-12-15"},
+        {"id": "m3.past120", "text": "Frame rates past 120", "status": "moved", "to": "M4", "date": "2026-12-15"}
+      ]
+    },
+    {
+      "id": "M4",
+      "group": "v1",
+      "name": "PC features",
+      "goal": "Everything in one settings menu, gamepad and mouse friendly, with a config file and command-line overrides for power users. Every PC-added screen is Dock UI.",
+      "effort": [3, 4],
+      "status": "active",
+      "started": "2026-12-12",
+      "done_when": "Each feature has a setting, survives a restart, and is checked on an NVIDIA, an AMD and an Intel GPU. The game runs on dock::App, a person with a pad has used the sheet, the panel and rebinding, and the smoke tests still pass.",
+      "items": [
+        {"id": "m4.menu", "text": "One settings menu on F1 or Back+Start: display, graphics, performance, audio, controls, diagnostics", "status": "done", "date": "2026-12-12"},
+        {"id": "m4.dockui", "text": "The menu drawn with Dock UI", "status": "done", "date": "2026-12-12"},
+        {"id": "m4.frosted", "text": "Frosted glass: Dock UI's backdrop blur ported to SDK 0.13 (D3D12)", "status": "done", "date": "2026-12-12"},
+        {"id": "m4.restart", "text": "Restart prompt after a change that needs one", "status": "done", "date": "2026-12-13"},
+        {"id": "m4.device", "text": "Controls follow the device in use: the cursor hides for the pad, hints switch", "status": "done", "date": "2026-12-13"},
+        {"id": "m4.pads", "text": "Every SDL pad read, its buttons named its own way", "status": "done", "date": "2026-12-13", "ref": "b445713"},
+        {"id": "m4.exit", "text": "Exit Game on the main menu", "status": "done", "date": "2026-12-14", "ref": "4afbdd9"},
+        {"id": "m4.bootart", "text": "PC splash at launch and new clouds on the language select", "status": "done", "date": "2026-12-14", "ref": "9fd2d39"},
+        {"id": "m4.padtest", "text": "A person with a controller uses the menu, Back+Start included", "status": "todo"},
+        {"id": "m4.heavy", "text": "Heavy stoppage cutscenes hold 120: split screen and crowd shots under 8.3 ms at p99", "status": "todo", "w": 2, "from": "M3"},
+        {"id": "m4.banding", "text": "Shadow banding on the ice: capture at 1x and 2x, then filtered shadow tests behind a setting", "status": "todo", "from": "M3"},
+        {"id": "m4.past120", "text": "Frame rates past 120: probe 144 and 240, then choose", "status": "todo", "from": "M3"},
+        {"id": "m4.rexlayer", "text": "Dock UI's ReX layer (app, toasts, achievements panel) on SDK 0.13", "status": "todo", "w": 2},
+        {"id": "m4.dockapp", "text": "The game runs on dock::App, with NHL Legacy's name and accent", "status": "todo"},
+        {"id": "m4.toasts", "text": "Toasts for what the PC version says: pads, display mode, saves, screenshots", "status": "todo"},
+        {"id": "m4.achievements", "text": "Achievements on Dock UI: the list from the XEX, unlock toasts, a panel on F7", "status": "todo", "w": 1.5},
+        {"id": "m4.rebind", "text": "Key rebinding in the sheet for keyboard and pad, so the SDK's F4 overlay can go", "status": "todo", "w": 1.5},
+        {"id": "m4.cards", "text": "Frame counter and performance overlay as Dock cards", "status": "todo"},
+        {"id": "m4.accent", "text": "Same accent as the launcher, from dock-theme.ini", "status": "todo", "w": 0.5},
+        {"id": "m4.frostall", "text": "Toasts and panel frosted, free while hidden, readable on the ice", "status": "todo", "w": 0.5},
+        {"id": "m4.ultrawide", "text": "Ultrawide and 16:10: the camera widened, HUD and menus kept at 16:9", "status": "todo", "w": 1.5},
+        {"id": "m4.aa", "text": "More anti-aliasing (MSAA 4x/8x) and sharpening (FSR 1 or CAS)", "status": "todo"},
+        {"id": "m4.audio", "text": "Volume per channel and output device", "status": "todo"},
+        {"id": "m4.skip", "text": "Skip the EA logos and intro movies; no needless waits at start-up", "status": "todo"},
+        {"id": "m4.saveimport", "text": "Import Xbox 360 saves and profiles", "status": "todo"},
+        {"id": "m4.hdr", "text": "HDR output", "status": "todo", "w": 0.5, "tag": "stretch"},
+        {"id": "m4.gpus", "text": "Checked on an NVIDIA, an AMD and an Intel GPU", "status": "todo"}
+      ]
+    },
+    {
+      "id": "M5",
+      "group": "v1",
+      "name": "Content and mods",
+      "goal": "Current rosters and a mod folder, without touching the player's dump.",
+      "effort": [2, 2],
+      "status": "planned",
+      "done_when": "A fresh install loads the 2026-27 roster and a sample jersey mod without editing any game file.",
+      "items": [
+        {"id": "m5.rosters", "text": "2026-27 rosters as a roster file, built by a repeatable script from public data", "status": "todo", "w": 1.5},
+        {"id": "m5.loader", "text": "Roster loader: a reusable ROSTER save writer, picked from the menu", "status": "todo"},
+        {"id": "m5.mods", "text": "Mod folder: files in mods\\ override the game's through an overlay, with a load order", "status": "todo", "w": 1.5},
+        {"id": "m5.tools", "text": "Asset tools for modders: archives, textures to and from PNG, documented formats", "status": "todo"},
+        {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "todo"}
+      ]
+    },
+    {
+      "id": "M6",
+      "group": "v1",
+      "name": "Release 1.0",
+      "goal": "Someone who has never seen the project can install it and play.",
+      "effort": [1, 2],
+      "status": "planned",
+      "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match in under 10 minutes.",
+      "items": [
+        {"id": "m6.launcher", "text": "Launcher on Dock.Wpf: first-run disc check, unpack, start; settings and mods", "status": "todo", "w": 2},
+        {"id": "m6.recomplauncher", "text": "In-folder build that RecompLauncher can install and update", "status": "todo", "w": 0.5},
+        {"id": "m6.ci", "text": "Windows release builds from CI, symbols kept for crash reports", "status": "todo"},
+        {"id": "m6.crash", "text": "Crash handler: a minidump and log, and where to send them", "status": "todo"},
+        {"id": "m6.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
+        {"id": "m6.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "todo", "w": 0.5}
+      ]
+    },
+    {
+      "id": "M7",
+      "group": "after",
+      "name": "Linux and Steam Deck",
+      "goal": "Native Linux and the Deck. Runs alongside the post-1.0 work once test hardware arrives.",
+      "effort": [1, 2],
+      "effort_note": "Not given in ROADMAP.md: the rest of its 14–18 week total.",
+      "status": "waiting",
+      "waiting_on": "test hardware",
+      "done_when": "A match plays correctly on Vulkan fbo, on a Linux PC and on a Steam Deck.",
+      "items": [
+        {"id": "m7.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white (can be worked on in Windows)", "status": "todo", "from": "M1"},
+        {"id": "m7.linux", "text": "Native Linux build, and Linux release builds from CI", "status": "todo", "w": 1.5},
+        {"id": "m7.deck", "text": "Steam Deck preset: 800p, 40/45 Hz cap, controller prompts, suspend and resume", "status": "todo"},
+        {"id": "m7.dockui", "text": "Dock UI on Linux: backdrop blur on Vulkan, Inter fonts shipped", "status": "todo", "w": 0.5}
+      ]
+    },
+    {
+      "id": "M8",
+      "group": "after",
+      "name": "Current season",
+      "goal": "The data foundation, still on 30 teams: 2026/27 rosters, ratings, schedule and dates.",
+      "effort": [6, 6],
+      "status": "planned",
+      "done_when": "A fresh install with our roster mod shows 2026/27 rosters with sensible OVRs, the real schedule and dates, and a franchise plays three seasons without a hang.",
+      "items": [
+        {"id": "m8.tdb", "text": "Database tools: write TDB v6, with its CRCs, table growth and free lists", "status": "todo"},
+        {"id": "m8.rostersave", "text": "ROSTER save writer and loader, with a Rosters page in the menu", "status": "todo"},
+        {"id": "m8.year", "text": "Move \"now\" from 2015 to a configurable season, about 260 code sites", "status": "todo", "w": 2},
+        {"id": "m8.ovr", "text": "Reproduce the game's OVR formula and check it against the game", "status": "todo", "w": 1.5},
+        {"id": "m8.pipeline", "text": "Roster pipeline into Legacy's tables, ratings solved from stats", "status": "todo", "w": 2},
+        {"id": "m8.draft", "text": "Draft classes without 25-to-30-year-old juniors", "status": "todo", "w": 0.5},
+        {"id": "m8.schedule", "text": "Real schedule, award history and team tactics", "status": "todo", "w": 2}
+      ]
+    },
+    {
+      "id": "M9",
+      "group": "after",
+      "name": "32 clubs",
+      "goal": "Seattle, Vegas and Utah in a 32-club NHL, then the AHL.",
+      "effort": [6, 7],
+      "status": "planned",
+      "done_when": "Five simulated 32-club seasons in a row: every team plays 82, 32 picks a round, the new clubs sign free agents and show in the stat leaders, and no hang.",
+      "items": [
+        {"id": "m9.transform", "text": "Data transform: SEA, VGK and UTA, 8/8/8/8 divisions, team fields widened", "status": "todo", "w": 1.5},
+        {"id": "m9.code", "text": "About 110 one-instruction sites, 20 functions and 70 hooks behind one switch", "status": "todo", "w": 3},
+        {"id": "m9.simguard", "text": "Sim guard: an incomplete roster can't hang the faceoff loop", "status": "todo", "w": 0.5},
+        {"id": "m9.saves", "text": "Saves tagged with team count and season", "status": "todo", "w": 0.5},
+        {"id": "m9.ahl", "text": "The AHL on the same machinery", "status": "todo"}
+      ]
+    },
+    {
+      "id": "M10",
+      "group": "after",
+      "name": "Look of 2026",
+      "goal": "Current logos, portraits, uniforms and masks, shipped or built on the player's PC. Nothing EA-made in our release.",
+      "effort": [4, 4],
+      "status": "planned",
+      "done_when": "Every club shows its current logo in menus and at center ice, the new clubs have full uniforms, and the masks appear in Create a Player.",
+      "items": [
+        {"id": "m10.tools", "text": "Texture tools: RW4 .rx2 read and write, BIGF/APT/XPR2 for UI images", "status": "todo"},
+        {"id": "m10.logos", "text": "Logos rendered on the player's PC: UI sets, center ice, helmet decal, puck", "status": "todo", "w": 1.5},
+        {"id": "m10.portraits", "text": "Portraits from NHL headshots, fetched on the player's PC", "status": "todo"},
+        {"id": "m10.uniforms", "text": "Created uniforms on Legacy's own Edge jersey, new clubs first", "status": "todo", "w": 1.5},
+        {"id": "m10.arenas", "text": "Arena seat colours, and cloned arenas for the new clubs", "status": "todo", "w": 0.5},
+        {"id": "m10.masks", "text": "Original goalie masks in free slots, the editor catalog extended", "status": "todo"}
+      ]
+    },
+    {
+      "id": "M11",
+      "group": "after",
+      "name": "Importers",
+      "goal": "Faces, kits and equipment from the player's own NHL 24 or NHL 27, in one step that feels like we shipped it.",
+      "effort": [15, 20],
+      "effort_note": "The feature map's estimates added up; the Frostbite reader has none yet.",
+      "status": "planned",
+      "done_when": "Someone new, with only a Legacy image and an NHL 27 dump, goes from the launcher to a match with imported faces and kits in one sitting, with no terminal and no file moved by hand.",
+      "items": [
+        {"id": "m11.sources", "text": "Sources chosen, and both dumps checked complete: NHL 24 and NHL 27 on PS5", "status": "done", "date": "2026-12-14", "w": 0.5},
+        {"id": "m11.reader", "text": "Frostbite reader: TOC, superbundles, CAS, zstd, PS5 untiling, the AMPR repack", "status": "todo", "w": 3},
+        {"id": "m11.faces", "text": "Faces from NHL 24, then NHL 27 for newer players", "status": "todo", "w": 2.5},
+        {"id": "m11.kits", "text": "Kits: NHL 27 textures on NHL 24 meshes, moved onto Legacy's Edge mesh", "status": "todo", "w": 7},
+        {"id": "m11.equipment", "text": "Sticks, skates, masks and helmet decals", "status": "todo", "w": 2.5},
+        {"id": "m11.font", "text": "NHL 12 font and main menu", "status": "todo"},
+        {"id": "m11.roster", "text": "Roster importer from NHL 27's database, the NHL API as fallback", "status": "todo"},
+        {"id": "m11.onestep", "text": "One-step import: point at a folder, one button, resumable, updates like patches", "status": "todo", "w": 2},
+        {"id": "m11.fullres", "text": "Full-resolution textures swapped in on upload, at no cost in game memory", "status": "todo", "w": 3},
+        {"id": "m11.sounds", "text": "Real goal horns and chants for the new clubs", "status": "todo", "w": 1.5},
+        {"id": "m11.morefaces", "text": "More faces: AHL players, prospects and national teams", "status": "todo"}
+      ]
+    },
+    {
+      "id": "M12",
+      "group": "after",
+      "name": "Editor",
+      "goal": "Edit rosters and assets without tools: a roster editor first, an asset browser later.",
+      "effort": [4, 4],
+      "status": "planned",
+      "items": [
+        {"id": "m12.roster", "text": "Roster editor: player cards with live OVR, trades, lines, saved as a ROSTER file", "status": "todo", "w": 2},
+        {"id": "m12.assets", "text": "Asset browser: view, export and import jerseys, logos, portraits and music", "status": "todo", "w": 1.5},
+        {"id": "m12.form", "text": "Decide its form: a settings-menu page or a small separate app", "status": "todo", "w": 0.5}
+      ]
+    }
+  ],
+  "metrics": [
+    {"label": "Offline modes that reach a match", "value": 11, "of": 11, "date": "2026-12-15"},
+    {"label": "Movies matching ffmpeg frame by frame", "value": 49, "of": 49, "date": "2026-12-10"},
+    {"label": "Cold launches with clean menu fonts", "value": 50, "of": 50, "date": "2026-12-07"},
+    {"label": "Five-second periods at 110 fps or more, a tester at 120", "value": 601, "of": 601, "date": "2026-12-15"},
+    {"label": "Smoke tests passing", "value": 2, "of": 2, "date": "2026-12-15"}
+  ],
+  "tracks": [
+    {
+      "id": "hut",
+      "name": "Hockey Ultimate Team on a local server",
+      "kind": "Spike",
+      "goal": "Can HUT run with its progress kept on this PC instead of EA's servers?",
+      "status": "done",
+      "outcome": "Go",
+      "started": "2026-12-14",
+      "closed": "2026-12-14",
+      "doc": "docs/HUT-SPIKE.md",
+      "note": "Not yet placed in a milestone.",
+      "items": [
+        {"id": "hut.signin", "text": "Xbox LIVE sign-in with the player's real profile", "status": "done", "date": "2026-12-14", "ref": "917f4ee"},
+        {"id": "hut.blaze", "text": "EA's redirector and the Blaze login, against a local server", "status": "done", "date": "2026-12-14", "ref": "917f4ee"},
+        {"id": "hut.checks", "text": "OSDK setup, and the roster and tuner checks", "status": "done", "date": "2026-12-14"},
+        {"id": "hut.login", "text": "HUT's own login arrives, every HUT message's layout known", "status": "done", "date": "2026-12-14"},
+        {"id": "hut.replies", "text": "HUT's replies: login, config, squad load, card search", "status": "todo", "w": 2},
+        {"id": "hut.content", "text": "Card catalog, packs and rewards", "status": "todo", "w": 2}
+      ]
+    },
+    {
+      "id": "prerelease",
+      "name": "Checks before 1.0",
+      "kind": "From the remaster study",
+      "goal": "Bugs another port of the same game ran into, to rule out before release.",
+      "status": "planned",
+      "started": "2026-12-13",
+      "doc": "docs/POST-1.0-PLAN.md",
+      "items": [
+        {"id": "pre.texrace", "text": "Texture load race: a stale texture marked fresh (red pinstripes in 2 of 14 first matches)", "status": "todo"},
+        {"id": "pre.composite", "text": "Equipment composites with fast readback: check Create a Player and Custom Team kits", "status": "todo"},
+        {"id": "pre.hotplug", "text": "Input race on hot-plug: a plug and unplug test", "status": "todo"},
+        {"id": "pre.exit", "text": "Exit: no hidden cursor left behind, no process left playing music", "status": "todo"},
+        {"id": "pre.careers", "text": "Profile settings copied into new careers (could wait for 1.x)", "status": "todo", "w": 0.5}
+      ]
+    }
+  ],
+  "decisions": [
+    {"id": "d.importers", "question": "Importers for other EA games?", "status": "decided", "date": "2026-12-14", "answer": "Yes, for parity with the remaster, from NHL 24 and NHL 27 on PS5.", "open": "This repo or a separate one, and whether to ask the remaster's author for an MIT license."},
+    {"id": "d.past120", "question": "Past 120: a fixed 144 option, or an unlocked rate for VRR displays?", "status": "open", "date": "2026-12-15", "open": "Decide after the 144 and 240 probe in M4."},
+    {"id": "d.contracts", "question": "Contracts: cap, floor and minimum only, key contracts by hand, or the game's default?", "status": "open", "date": "2026-12-13"},
+    {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "open", "date": "2026-12-13"},
+    {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"}
+  ],
+  "risks": [
+    {"risk": "The tiled 2×MSAA scene can't be made right on the host render-target path", "plan": "Fall back to the exact path where needed and make it faster"},
+    {"risk": "An SDK release breaks the build", "plan": "Pin the SDK per release; update on purpose, with the smoke tests"},
+    {"risk": "A bug deep in the recompiler", "plan": "A small test case, reported to ReXGlue, with a local patch until it's fixed upstream"},
+    {"risk": "Steam Deck or Linux drivers lack a feature we use", "plan": "No optional Vulkan extensions on the host path; test on the Deck in M7"},
+    {"risk": "Game assets and EA trademarks", "plan": "Never ship game files; players bring their own dump; rosters built from public facts"}
+  ]
+}

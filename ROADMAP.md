@@ -4,6 +4,10 @@ The aim is the best way to play NHL Legacy on PC: it should run smoothly on ordi
 draw every frame correctly, and come with the settings PC players expect. Each milestone ends
 with a build someone else can use, and has a test that decides whether it's done.
 
+Where each milestone stands is on the [live roadmap](https://claude.ai/artifact/HViG4ZSAYKhyfonuhZ47FW),
+drawn from [docs/roadmap/roadmap.json](docs/roadmap/roadmap.json): update it with
+`scripts/roadmap.py` when an item closes ([docs/roadmap/README.md](docs/roadmap/README.md)).
+
 ## What "better" means
 
 The current port ([puckhead73/nhl-legacy-recomp](https://github.com/puckhead73/nhl-legacy-recomp),

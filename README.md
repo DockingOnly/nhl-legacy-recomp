@@ -87,6 +87,7 @@ the recompiler generates are ignored by Git.
 | `patches/rexglue-sdk-0.13` | SDK patches the game uses when present: the overlay backdrop blur (frosted glass), right fast readback, an audio dump for diagnostics. How to build the patched SDK is in its README |
 | `thirdparty/dock-ui` | Dock UI, our recomps' shared liquid-glass look (a submodule: `git submodule update --init`); the menu uses its core |
 | `ROADMAP.md` | Milestones to 1.0, with the PC features and how each is tested |
+| `docs/roadmap/`, `scripts/roadmap.py` | The live roadmap: `roadmap.json` (where every milestone and item stands), the page that draws it, and the script that checks and updates it |
 | `docs/LOG.md` | Development log: findings, fixes and what's open |
 | `docs/SPIKE.md` | The M0 spike: checklist, measurements, the go decision and its log |
 | `docs/TOOLS.md` | Tooling for Xbox 360 recomp work: what's installed and what's missing |
