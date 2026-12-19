@@ -1,0 +1,16 @@
+# F1 > Saves: the import rows, without a person (2026-12-19). Run on a copy of the saves folder;
+# --nhllegacy.save_import_pick stands in for the file picker, and with it the menu doesn't restart
+# the game: it leaves <save folder>\save-import-pending.txt, which the next start imports.
+#   autoplay.ps1 -StepsFile scripts\routes\save-import-menu.txt -Background -Visible -Width 1920 -Height 1080 -Extra @(
+#     '--app.user_root=<copy of the saves folder>',
+#     '--nhllegacy.save_import_pick=<a USB drive's Content folder, e.g. save-import-test.py's usb\Content>',
+#     '--nhllegacy.test_toasts=true',
+#     '--nhllegacy.menu_script=wait 50;open;wait 2.7;rb;rb;rb;rb;rb;rb;wait 2;a;wait 8;close')
+# Then a second run on the same folder, without the menu steps, imports at start:
+# save-import-menu-boot.txt.
+wait 55
+winshot saves-tab
+wait 4
+winshot checked
+wait 7
+winshot closed

@@ -1,0 +1,29 @@
+# The settings menu (F1), every tab in a window shot, for checking its rows after a change to the
+# menu (Dock UI's dock::rex13::InstallSettingsMenu since 2026-12-19). The menu is driven by its
+# own test steps, one tab every 3 s from 50 s, timed against these:
+#   autoplay.ps1 -StepsFile scripts\routes\menu-tabs.txt -Background -Visible -Width 1920 -Height 1080 -Extra @(
+#     '--nhllegacy.menu_script=wait 50;open;wait 2.7;rb;wait 2.75;rb;wait 2.75;rb;wait 2.75;rb;wait 2.75;rb;wait 2.75;rb;wait 2.75;rb;wait 2.75;rb;wait 2.75;rb;wait 2.75;close')
+# Tabs: Display, Graphics, Performance, Audio, Controls, Keys, Saves, Diagnostics, Achievements,
+# Exit. The window must be on screen (behind others is fine), not minimized.
+wait 52
+winshot tab01
+wait 3
+winshot tab02
+wait 3
+winshot tab03
+wait 3
+winshot tab04
+wait 3
+winshot tab05
+wait 3
+winshot tab06
+wait 3
+winshot tab07
+wait 3
+winshot tab08
+wait 3
+winshot tab09
+wait 3
+winshot tab10
+wait 4
+shot game

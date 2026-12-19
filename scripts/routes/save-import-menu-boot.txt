@@ -1,0 +1,15 @@
+# The start after F1 > Saves picked something (save-import-menu.txt): the game imports what
+# <save folder>\save-import-pending.txt names before the title runs, and a toast says how it went.
+# Same --app.user_root, with --nhllegacy.test_toasts=true, -Background -Visible.
+wait 8
+winshot boot-08
+wait 4
+winshot boot-12
+wait 4
+winshot boot-16
+wait 44
+press start
+wait 8
+press a
+wait 14
+shot menu

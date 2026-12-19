@@ -46,6 +46,8 @@ void InstallShaderFixes();  // nhllegacy_shaderfix.cpp, --nhllegacy.star_fill_fi
 void InstallPromptTextures();  // nhllegacy_prompts.cpp: the stick labels (SDK patch 0022)
 void InstallScreenshotKey(rex::ui::IUISystem& ui);  // nhllegacy_screenshot.cpp, F12
 void UninstallScreenshotKey();
+void RunPendingImport();  // nhllegacy_saveimport_menu.cpp: saves picked in F1 > Saves
+void StopSaveImport();
 }
 
 // Developer: NHLLEGACY_PIX_CAPTURER names PIX's WinPixGpuCapturer.dll, loaded here before anything
@@ -91,6 +93,8 @@ class NhllegacyApp : public dock::rex13::App {
     if (auto result = App::OnInit(); !result) {
       return result;
     }
+    // Before the title runs and reads its saves; after Dock UI's toasts exist, for the result.
+    nhllegacy::RunPendingImport();
     if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
       nhllegacy::ShowSplash(*ui);
       nhllegacy::InstallSettingsMenu(*ui, GetInput());
@@ -158,6 +162,7 @@ class NhllegacyApp : public dock::rex13::App {
     nhllegacy::UninstallScreenshotKey();
     nhllegacy::UninstallPerformanceOverlay();
     nhllegacy::UninstallSettingsMenu();
+    nhllegacy::StopSaveImport();
     App::OnShutdown();
     nhllegacy::RestoreRefreshRate();
   }
