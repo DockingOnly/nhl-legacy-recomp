@@ -3031,3 +3031,50 @@ Found on the way: `menu_script`'s `close` hid the overlay directly, which left t
 
 Not done: MSAA raised to 4x/8x (the roadmap's wish) isn't possible on this path, the game sets
 up its EDRAM render targets and their sample counts. SMAA wasn't added.
+
+## 2026-12-18: present stalls closed; game hitches found
+
+**The check.** Three stoppages runs at 2x with `frame_log` and a frame CSV, in the background but
+visible, while the PC was in use: 120 fps twice and 60 once (`captures/20261218-185018-stallcheck-120-a`,
+`-185729-stallcheck-120-b`, `-190438-stallcheck-60`). A gap between presents only counts as a
+presentation stall if game frames kept coming: for each gap over 100 ms, the gap minus the longest
+stretch inside it with no game swap is what presentation held back (`present_gaps.py`, in the
+session scratchpad; the CSV's `present` and `swap` events). Held back over 100 ms: none in any run.
+0023 drew the overlays again 32 times for a busy UI thread (up to 157 ms). The gaps over 100 ms
+that are left are the game's own: the boot and the front end's loads (0 and 55 s, every run), and
+two long game frames, below. The roadmap item is closed.
+
+**Game hitches.** Run a had one game frame of 750 ms at 318.7 s and then 8-15 fps for 5 s (329-335
+s); run b one of 2,560 ms at 389.2 s (and 434 ms just before). Live play both times (shots s119-s122
+and s183-s186: s185 and s186 show the same clock). The 60 fps run had none, and the 14 stoppages
+runs of 2026-12-15 to 17 had no game frame over 300 ms after the first minute. In run b's 5 s
+around it two guest threads were busy, F800007C 56% and F8000058 39% of a core (about 20% each in
+play), while the command processor's thread fell to 12%. In run a's slow stretch `ExecuteCommandLists`
+took 737 ms per 10 s (about 300 usually), which could be something else on the PC using the GPU,
+but no build was running then. Both runs
+pressed Y twice at faceoffs shortly before (the fight route), but the shots show plain play.
+`frame_log` now logs the three busiest threads' stacks when no swap comes for 300 ms after the
+game has been swapping (`game hitch` lines, at most 20 a session).
+
+**Input latency on the user's display.** `scripts/latency-matrix.ps1 -Tag <name>` runs
+`bench-match` fullscreen and in front at 60 and 120 fps, Low latency on and off, and summarises
+each run (input to screen and its parts as the median of the 5-second medians, late game frames,
+the display lines) into `captures/latency-<tag>-<time>.md`. The parsing was checked on
+`captures/20261215-173413-lat-120-final`: 26.3 ms and 0.08% late, as logged then. The user runs it
+once with G-Sync on and once off (steps in the roadmap).
+
+**The RTX 4070 check.** Step 4 of `scripts/package/README-TESTERS.txt` now spells it out for the
+next package: 1440p, 120, fullscreen, readback Fast, Low latency on; the F9 details; a period with a
+fight; the overlay in a crowd shot, the penalty-box split screen and live play; hitches at cuts
+counted; exit from F1 and Share Logs.
+
+**The 3x garbage, a suspect.** Reading the SDK's texture cache: a texture counts as resolution
+scaled when any one of its pages was last written by a resolve, and is then loaded whole from the
+scaled resolve buffer, whose 16 MB heaps are created with `CREATE_NOT_ZEROED` (the log's
+"Non-zeroed heap creation: yes"). A page in it that the CPU wrote (the watch clears that page's
+bit only) or that no resolve at scale covered reads leftover video memory. The game builds the
+equipment textures with resolves, which fits pads, gloves, pants and sleeves; why only 3x is
+open. A diagnostic, `gpu.xenos.scaled_resolve_log` (partly scaled texture loads and new scaled
+heaps), is built into the SDK tree and the game's build folder but isn't a patch file yet; the
+first full 3x game with it ended about 2 minutes in, before a match. Testing was then put on hold
+by the user, as was the Canary run of the loading-screen cancel (Canary still needs a profile).

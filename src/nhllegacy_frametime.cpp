@@ -84,6 +84,7 @@ std::atomic<bool> g_input_seen{false};  // a pad read since the last swap
 std::atomic<int64_t> g_last_present{0};
 std::atomic<DWORD> g_present_thread{0};
 std::atomic<u32> g_swap_count{0};
+std::atomic<int64_t> g_last_swap{0};
 
 int64_t Now() {
   LARGE_INTEGER t;
@@ -568,8 +569,68 @@ std::string SentMessagesText() {
   return text;
 }
 
+// --- Game hitches -------------------------------------------------------------------------------
+// One game frame of 0.75 and 2.6 s in live play on 2026-12-18 (stoppages route, 120 fps): the
+// game stopped swapping while two of its own threads stayed busy, so presents stopped too. When
+// no swap comes for kHitchMs after the game has been swapping, this finds the process's busiest
+// threads over 100 ms and logs their stacks (guest code shows as its recompiled sub_ names).
+
+constexpr double kHitchMs = 300.0;
+
+std::map<DWORD, uint64_t> ThreadCpuTimes() {
+  std::map<DWORD, uint64_t> out;
+  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  if (snap == INVALID_HANDLE_VALUE) return out;
+  const DWORD pid = GetCurrentProcessId(), self = GetCurrentThreadId();
+  THREADENTRY32 te = {sizeof(te)};
+  for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+    if (te.th32OwnerProcessID != pid || te.th32ThreadID == self) continue;
+    HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, te.th32ThreadID);
+    if (!h) continue;
+    FILETIME c, e, k, u;
+    if (GetThreadTimes(h, &c, &e, &k, &u)) {
+      out[te.th32ThreadID] = (static_cast<uint64_t>(k.dwHighDateTime) << 32 | k.dwLowDateTime) +
+                             (static_cast<uint64_t>(u.dwHighDateTime) << 32 | u.dwLowDateTime);
+    }
+    CloseHandle(h);
+  }
+  CloseHandle(snap);
+  return out;
+}
+
+void LogGameHitch(double ms_without_swap) {
+  const auto before = ThreadCpuTimes();
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  const auto after = ThreadCpuTimes();
+  std::vector<std::pair<uint64_t, DWORD>> busy;
+  for (const auto& [tid, cpu] : after) {
+    auto it = before.find(tid);
+    if (it != before.end() && cpu > it->second) busy.push_back({cpu - it->second, tid});
+  }
+  std::sort(busy.rbegin(), busy.rend());
+  REXLOG_INFO("nhllegacy: frames: game hitch: no swap for {:.0f} ms; the busiest threads over "
+              "100 ms follow",
+              ms_without_swap);
+  for (size_t i = 0; i < busy.size() && i < 3; ++i) {
+    const DWORD tid = busy[i].second;
+    std::string name;
+    if (HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid)) {
+      name = ThreadName(h);
+      CloseHandle(h);
+    }
+    DWORD64 pcs[64];
+    const size_t n = SampleStack(tid, pcs, 64);
+    std::string text;
+    for (size_t j = 0; j < n && j < 24; ++j) text += (j ? " < " : "") + SymbolText(pcs[j]);
+    REXLOG_INFO("nhllegacy: frames: game hitch; thread {} ({}) {:.0f}% of a core: {}", tid,
+                name.empty() ? "?" : name, busy[i].first / 1e4, text);
+  }
+}
+
 void StallWatch() {
   bool stalled = false;
+  int64_t hitch_logged_for = 0;  // the last swap a hitch was logged for
+  u32 hitches = 0;
   DWORD ui_thread = 0;
   std::string last_ui;
   int64_t stall_from = 0;
@@ -593,6 +654,16 @@ void StallWatch() {
     const DWORD tid = g_present_thread.load(std::memory_order_relaxed);
     if (!last || !tid) continue;
     const int64_t now = Now();
+    // A game hitch: swaps stopped after at least 600 (5 s at 120) since the watch began, at most
+    // 20 logged a session, one per hitch.
+    const int64_t last_swap = g_last_swap.load(std::memory_order_acquire);
+    if (last_swap && last_swap != hitch_logged_for && hitches < 20 &&
+        g_swap_count.load(std::memory_order_relaxed) > 600 && Ms(now - last_swap) >= kHitchMs) {
+      hitch_logged_for = last_swap;
+      ++hitches;
+      LogGameHitch(Ms(now - last_swap));
+      continue;
+    }
     if (stalled) {
       if (last > stall_from) {
         REXLOG_INFO("nhllegacy: frames: present stall over: {:.0f} ms with no present, {} game "
@@ -942,6 +1013,7 @@ void FrameTimeOnSwap() {
   if (!g_on) return;
   g_input_seen.store(false, std::memory_order_relaxed);
   g_swap_count.fetch_add(1, std::memory_order_relaxed);
+  g_last_swap.store(Now(), std::memory_order_release);
   Push({Now(), Ev::kSwap, g_vblanks.load(), 0, 0});
 }
 

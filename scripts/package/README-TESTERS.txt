@@ -38,9 +38,25 @@ Everyone with a PlayStation or Switch controller:
    back to "Press START".
 
 RTX 4070 at 1440p (165 Hz, G-Sync), still open from the last build:
-4. Stoppages at 120: crowd shots and bench shots at whistles, and the penalty-box close-up
-   after a fight. Crowd shots should be steadier in this build. Do they hold 120, and how often
-   do you see a hitch at a camera cut? F9 shows the frame rate and a graph.
+4. Stoppages at 120. Set up first, in F1:
+   - Display: Fullscreen, Frame rate 120.
+   - Graphics: Render resolution 1440p, Anti-aliasing and texture filtering as you play.
+   - Performance: Graphics readback Fast, Low latency on (both the defaults).
+   Restart when the menu offers it. Then:
+   a. Play Now, any teams. Press F9 three times, so the overlay shows the window with its
+      details (frame rate, graph, and the graphics card's time per frame, "GPU").
+   b. Play a period. Let every whistle play out: don't skip the replays or the cutscenes.
+   c. Start a fight: at a faceoff, press Y twice before the puck drops (it can take a few
+      tries). After the fight comes the penalty-box split screen.
+   d. Screenshot the overlay (or film the screen) in three places: a crowd shot or bench shot at
+      a whistle, the penalty-box split screen, and live play. We want the frame rate and GPU
+      time in each.
+   e. Write down roughly when (minutes into the match) you see a hitch at a camera cut, and how
+      many in the period. The first faceoff and the first whistle of a match hitch once each;
+      we know about those.
+   f. Close the game from F1 > Exit (not Alt+F4 or the task manager), then Share Logs.
+   It's working if the split screen holds 120 (a dip to 110-115 is fine) with GPU under 8 ms,
+   and cuts after the first whistle hitch rarely.
 5. Frame rate 144: with G-Sync at 165 Hz it should run at 144. Does it hold?
 
 Everyone with G-Sync or FreeSync, still open:

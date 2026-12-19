@@ -355,7 +355,10 @@ latency, the performance overlay, and VRR checked on real displays.
       4070). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
       penalty-box split screen went from 80% GPU busy to 70%, a frame's GPU time from a median of
       6.5-6.7 ms (worst 9.2) to 5.9 (worst 7.3), crowd shots from 5.5-5.9 ms to 4.1-4.4; every
-      5-second period at 116 frames a second or more. Left: a 4070 tester's check. What 0009 did:
+      5-second period at 116 frames a second or more. Left: a 4070 tester's check, written as
+      step 4 of the next package's TEST ME (`scripts/package/README-TESTERS.txt`, 2026-12-18:
+      1440p, 120, fullscreen, the F9 details in a crowd shot, the split screen and live play,
+      hitches at cuts counted, then Share Logs). What 0009 did:
       1. A depth or other sample-0 resolve of an MSAA target dumps only that sample (split-screen
          dumps from about 150 to 92 ms of GPU time a second).
       2. Why depth is copied into the shadow-map range: the game clears the 768x768 map as two
@@ -686,6 +689,19 @@ latency, the performance overlay, and VRR checked on real displays.
           composition. Fullscreen's independent flip should take most of that refresh off.
         - Pad read to swap (one game frame) is the game's own: it reads the pads at the start
           of a frame and swaps at the end.
+      - **The user's steps (written 2026-12-18), on their 144 Hz G-Sync display:**
+        `scripts/latency-matrix.ps1` runs `bench-match` fullscreen, in front, at 60 and 120
+        fps with Low latency on and off (4 runs, about 16 minutes; don't use the PC meanwhile),
+        and writes `captures/latency-<tag>-<time>.md`: input to screen and its four parts (the
+        medians of the 5-second medians), the share of late game frames, and what the log says
+        about VRR and fullscreen.
+        1. G-Sync on (NVIDIA Control Panel > Set up G-SYNC, "full screen mode"):
+           `.\scripts\latency-matrix.ps1 -Tag gsync-on`
+        2. G-Sync off: `.\scripts\latency-matrix.ps1 -Tag gsync-off`. With `refresh_rate`
+           auto the display runs at 120 Hz then (fixed refresh, vblank lock on).
+        3. Optional, 144: `-Rates 144 -Tag gsync-on-144` (and with G-Sync off).
+        That's the "done when": each mode's latency, and on lower than off in each with no
+        more late frames.
 - [x] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey. **Built
       2026-12-15** (`src/nhllegacy_perf.cpp`, SDK patch 0014): Dock UI's overlay on F9
       (`ui.bind.performance`), cycling counter -> window -> details -> off. A Display row in the
@@ -756,7 +772,7 @@ latency, the performance overlay, and VRR checked on real displays.
       once a second; 120 was smooth). The cutscene smoothing took a logic step one frame after
       the last for live play. Fixed in `nhllegacy_hooks.cpp`; the user watched two runs at 60
       with no chop, and 120 is unchanged. See LOG, 2026-12-15 (night).
-- [ ] Found 2026-12-15 (logged under the shader item, not filed until 2026-12-16): presents stop
+- [x] Found 2026-12-15 (logged under the shader item, not filed until 2026-12-16): presents stop
       for 0.3-2 s while the game keeps swapping, so the picture freezes and then jumps ahead.
       Most stoppages and equipment runs from 2026-12-15 had one or two (frame CSVs in `out/`):
       several in the first 15 s, the rest anywhere. The next present takes its usual 0.2 ms, so
@@ -800,7 +816,28 @@ latency, the performance overlay, and VRR checked on real displays.
       - **Done when:** three stoppages runs have no gap over 100 ms between presents.
       - **The user's own 22-minute match with 0023 (2026-12-17, 2160p, 144, FXAA):** no present
         stall at all.
-- [x] Found 2026-12-17 by the user (2160p, 144 fps, FXAA): the penalty-box split screen turned
+      - **Closed 2026-12-18** (LOG, "present stalls closed; game hitches found"). Three
+        stoppages runs at 2x with `frame_log` while the PC was in use (120, 120, 60;
+        `captures/20261218-185018-stallcheck-120-a`, `-185729-stallcheck-120-b`,
+        `-190438-stallcheck-60`): no presents held back while the game swapped, in any of them.
+        0023 covered a busy UI thread 32 times (up to 157 ms, "the picture kept going"). Gaps
+        over 100 ms were left only where the game itself didn't swap: the boot and the front
+        end's loads, in every run, and two long game frames in the 120 runs (750 ms and 2.6 s),
+        a new problem, filed below.
+- [ ] Found 2026-12-18 (the present stall check above): single game frames of 0.75 s (318 s)
+      and 2.6 s (389 s) in live play on the stoppages route at 120 fps, 2x, in two runs of two.
+      None in the 60 fps run, and none over 300 ms after the first minute in 14 stoppages runs on
+      2026-12-15 to 17. The game itself stopped swapping, so it isn't presentation; around the
+      2.6 s one two of the game's own threads were busy (F800007C 56% and F8000058 39% of a
+      core, against about 20% usually) while the command processor idled. The 0.75 s one came
+      with a slow stretch (8-15 fps for 5 s at 329-335 s) where `ExecuteCommandLists` took
+      twice its usual time, which could be another program on the GPU, but the PC had no
+      build running then.
+      - Now: `frame_log` logs the stacks of the process's three busiest threads when no swap
+        comes for 300 ms after the game has been swapping (`game hitch` lines in the log; at
+        most 20 a session).
+      - **Done when:** a hitch's stacks say where the game spends the time, and it's fixed or
+        shown to be outside the game.
       choppy. Measured (`captures/20261217-201424-split-3x-144`, gpu_time_log): the split screen
       takes about 14 ms of GPU time a frame at 3x (98% busy, 94 fps), stoppage close-ups 8-10 ms,
       live play about 5 ms, against 6.9 ms at 144. At 2x the split screen took 5.9 ms. **Decided
@@ -839,6 +876,19 @@ latency, the performance overlay, and VRR checked on real displays.
         brings it.
       - Next: what texture holds the garbage, the next time it shows (RenderDoc on a close-up late
         in a 3x game, or a log of the texture loads around it).
+      - **A suspect (2026-12-18, from the SDK source, not yet seen in a run):** the texture
+        cache loads a texture from the resolution-scaled resolve memory if *any* of its pages
+        was last written by a resolve (`TextureCache::IsRangeScaledResolved`), and the 16 MB
+        heaps behind that memory are made with `CREATE_NOT_ZEROED`. Pages of such a texture
+        that the CPU wrote, or that no resolve at scale ever covered, then read whatever that
+        video memory held: noise. The textures on the list (pads, gloves, pants, sleeves) are
+        the ones the game builds with resolves. Why only at 3x isn't explained yet.
+      - A diagnostic is built into the SDK tree but not in a patch yet:
+        `--gpu.xenos.scaled_resolve_log=true` logs every scaled texture load whose pages are
+        only partly scaled (address, size, format, pages scaled of total) and every new scaled
+        heap. Next: a full 3x game with it (the first try ended at boot), then compare 2x. If
+        partly scaled loads line up with the garbage, the fix is to load those textures
+        unscaled from guest memory (readback puts the resolve there) or fill the missing pages.
       - **Done when:** two full games at 3x show no garbage in any shot.
 - [x] Added 2026-12-17 (LOG, "the lined shadows in cutscenes were ours"): win back 0009's
       split-screen dump saving that patch 0020 gave up. 0009's `dump_sample0_only` skipped the
@@ -881,6 +931,10 @@ latency, the performance overlay, and VRR checked on real displays.
       cancels the same loading-screen requests that `load_poll_fix` turns into a failure, or the
       cancel is a recomp timing difference. The fix holds (8 of 8); this needs a Canary run of
       the same presses, with the screen.
+      - 2026-12-18: the user agreed to a Canary run that takes the screen, then testing was put
+        on hold before it started. Before it can run, Canary needs a profile created once in its
+        own UI (there is none, so it stops at its Sign In dialog), and the route's team picks
+        follow the day's featured match, so MTL at NYR has to be found again on the day.
 
 Everything in one in-game settings menu (gamepad and mouse friendly), plus a config file and
 command-line overrides for power users. SDK 0.13 gives us a head start: it already has a settings
