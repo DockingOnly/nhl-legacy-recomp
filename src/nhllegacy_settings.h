@@ -184,6 +184,17 @@ class Settings final : public rex::SettingOwner {
               "DualSense or DualShock, Switch letters on a Switch pad, Xbox on anything else or "
               "the keyboard), xbox, playstation or switch. The PlayStation and Switch art is built "
               "from the disc by setup into the boot-art folder");
+  REX_SETTING(bool, widescreen, true,
+              "On a screen wider or taller than 16:9 with gpu.xenos.present_letterbox off, widen "
+              "the game's cameras to the screen's shape (more at the sides on 21:9 and 32:9, more "
+              "above and below on 16:10) and keep the HUD and menus 16:9 in the centre, so "
+              "nothing is stretched");
+  REX_SETTING(std::string, hud_shaders, "",
+              "More vertex shaders (microcode hashes in hex, comma separated) to keep 16:9 in the "
+              "centre with widescreen, as the HUD's are (testing)");
+  REX_SETTING(bool, aspect_log, false,
+              "Log the game's camera views (projection matrices) every 3 s, for the widescreen "
+              "work (diagnostic)");
   REX_SETTING(bool, boot_art, true,
               "Show the PC splash at launch and the PC background on the language select "
               "(off: the game's own boot)");

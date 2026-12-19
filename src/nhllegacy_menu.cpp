@@ -212,14 +212,15 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
                   true});
   rows.push_back({s, "Display", "Which display the game opens on.", MonitorChoices(), false, true});
   {
-    // The display's own size first (the SDK's 0 x 0, its default), then the common 16:9 sizes
+    // The display's own size first (the SDK's 0 x 0, its default), then the common sizes
     // that fit on the largest display, and the size in the config file if it is none of these,
     // so the row always shows a real value and a change can always be put back.
     const auto [max_w, max_h] = LargestDisplay();
     std::vector<Choice> sizes = {
         {"The display's size", {{"ui.window_width", "0"}, {"ui.window_height", "0"}}}};
-    for (auto [w, h] : {std::pair{1280, 720}, {1600, 900}, {1920, 1080}, {2560, 1440},
-                        {3840, 2160}}) {
+    for (auto [w, h] : {std::pair{1280, 720}, {1600, 900}, {1920, 1080}, {1920, 1200},
+                        {2560, 1080}, {2560, 1440}, {2560, 1600}, {3440, 1440}, {3840, 1600},
+                        {3840, 2160}, {5120, 1440}}) {
       if (w == 1280 || (DWORD(w) <= max_w && DWORD(h) <= max_h)) {
         sizes.push_back({std::format("{} x {}", w, h),
                          {{"ui.window_width", std::to_string(w)},
@@ -233,11 +234,17 @@ std::vector<Row> BuildRows(rex::ui::IUISystem& ui) {
     rows.push_back({s, "Window size", "The window's size when Window mode is Window.", sizes,
                     false, true});
   }
+  // Keep 16:9 sets only the letterbox, which wins over widening, so a config file from before
+  // widening (letterbox on) still shows as Keep 16:9.
   rows.push_back({s, "Picture shape",
-                  "Keep 16:9 adds black bars on wider or taller displays, so nothing is "
-                  "stretched. Fill stretches the picture to the whole screen.",
-                  {{"Keep 16:9", {{"gpu.xenos.present_letterbox", "true"}}},
-                   {"Fill the screen", {{"gpu.xenos.present_letterbox", "false"}}}}});
+                  "For displays wider or taller than 16:9 (21:9, 32:9, 16:10). Widen shows "
+                  "more of the rink at the sides (or above and below on 16:10) and keeps the "
+                  "scoreboard and menus 16:9 in the centre; movies keep 16:9 with bars. Keep 16:9 "
+                  "adds black bars instead. Stretch fills the screen with the 16:9 picture. On a "
+                  "16:9 display all three look the same.",
+                  {{"Widen", {{"gpu.xenos.present_letterbox", "false"}, {"nhllegacy.widescreen", "true"}}},
+                   {"Keep 16:9", {{"gpu.xenos.present_letterbox", "true"}}},
+                   {"Stretch", {{"gpu.xenos.present_letterbox", "false"}, {"nhllegacy.widescreen", "false"}}}}});
   rows.push_back({s, "Refresh rate (fullscreen)",
                   "The game makes 60 or 30 frames a second. Automatic switches a 144 or 165 Hz "
                   "display to 120 Hz while the game runs, so every frame shows for the same "
