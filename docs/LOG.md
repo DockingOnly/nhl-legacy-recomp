@@ -3538,3 +3538,15 @@ splicing.
 ### Left for later
 - 8888 and untiled textures (the jersey name bars) and cube maps in `topng` / `frompng`.
 - A real RefPack packer: replaced RefPack members are stored, so they are bigger than the game's.
+
+### Merged into m4-pc
+`claude/m5-mods` fast-forwarded into `m4-pc` (`a762f80`) and pushed. The first smoke run after
+the rebuild failed every boot shot: the picture was one row taller (717 rows, not 716) and every
+edge moved a little. Not the merge: the reference (and the 12:27 run that passed) were at the
+shipped defaults (their logs say 1x), and this run read the build folder's `nhllegacy.toml` (3x,
+144 fps, FXAA). Narrowed down by runs of the 08:24 build and of `193c2e7` against today's SDK (both
+716 rows, at the defaults; the SDK reinstall at 15:07 compiled only the file overlay), and by
+`--nhllegacy.mods=false` failing the same. With the settings file aside, boot and match pass.
+`smoke.ps1` now moves the build folder's `nhllegacy.toml` aside for each launch and puts it back.
+
+The asset tool's default extract folder, `extracted-assets\`, is in `.gitignore` (game files).
