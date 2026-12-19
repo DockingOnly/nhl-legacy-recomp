@@ -150,6 +150,10 @@ class Settings final : public rex::SettingOwner {
               "'wait <s>', 'open', 'close', 'next' / 'prev' (tabs), 'down' / 'up' or 'unlock <id>' "
               "(its toast only; nothing is unlocked), run in order from the start (Dock UI)",
               rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(std::string, save_import_pick, "",
+              "Test the settings menu's save import without a person: the package or folder its "
+              "Import rows take instead of opening the file picker (nhllegacy_saveimport_menu.cpp)",
+              rex::kNoSave, rex::kDebugOnly);
   REX_SETTING(bool, test_toasts, false,
               "Show Dock UI's toasts in autoplay runs too (they're kept quiet there, so shots "
               "show the game alone)",

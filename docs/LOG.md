@@ -3374,3 +3374,50 @@ game autosaved Be a Pro as `BUILDYOURAI 20261219023721` and removed the imported
   XUID (and a real gamer profile's GPD) needs a save from the user's console.
 - **A menu action** (F1: pick a file or folder, import, offer a restart), after the Dock UI port,
   which is reworking the menu now.
+
+## 2026-12-19: F1 on Dock UI's menu, and F1 > Saves
+
+**The menu.** `src/nhllegacy_menu.cpp` (about 1,290 lines) kept a full copy of the settings menu
+while Dock UI's SDK 0.13 menu (`dock::rex13::InstallSettingsMenu`, made from it on 12-18) fell
+behind. The game now installs Dock UI's and keeps only its own rows (about 250 lines): Refresh
+rate, Frame rate, Menus and cutscenes, Movie smoothing, Rest the CPU, Low latency, Check volume,
+Button prompts, Frame timing in the log, and its own words for Window mode (the refresh rate put
+back on leaving fullscreen), Picture shape (Widen), Render resolution, Texture filtering, Graphics
+readback and Volume. Dock UI gained (branch `claude/rex13-menu-port`, off `claude/rex13-app`):
+- a game row with an SDK row's section and label replaces it; `SdkSetting::after` places a row
+  after another (Check volume after Volume, Button prompts after the stick dead zones);
+- `key_rows` (the Keys tab after Controls, its keys in Restore defaults), the Achievements row
+  (`AchievementsInstalled()`), controller connect / disconnect toasts, the restart-pending and
+  save-failed toasts, `unbind_sdk_settings` (F4 off, its hint gone);
+- the Sharpening and upscaling and Output device rows (left out on an SDK without patches 0025 and
+  0024) and the 16:10 and ultrawide window sizes;
+- Diagnostics always the last settings tab; the `notice` script step; `close` by the sheet's own
+  close (12-18's fix); `RestartGame()`.
+
+`scripts/routes/menu-tabs.txt` shoots every tab. Against m4-pc's menu
+(`captures/20261219-092754-menu-tabs-before`; the port's in the worktree's `captures/`): the same
+rows in the same order on every tab, values as each build's settings file has them, plus the new
+Saves tab. No warnings.
+
+**F1 > Saves.** Import a save (one package) and Import from a folder (a USB drive's `Content`, or
+another emulator's content folder). Importing while the game runs isn't safe: the game holds its
+profile in memory, and its next autosave would write the old one back. So the row opens the
+Windows picker (on its own thread, owned by the game's window), checks the choice with a dry run
+(every package read and verified), and on success writes `<save folder>\save-import-pending.txt`
+and restarts the game (`dock::rex13::RestartGame`). At the next start, before the title runs, the
+note is deleted and its source imported (`RunPendingImport`, `src/nhllegacy_saveimport_menu.cpp`),
+and a toast says how it went. Several console profiles, damaged packages or no saves end in a toast
+and change nothing. `--nhllegacy.save_import_pick=<path>` stands in for the picker in tests, and
+then the menu doesn't restart (the restarted game would run the same steps again).
+
+Test, on a copy of the saves with `save-import-test.py`'s USB folder: `save-import-menu.txt`
+(the dry run found 6 saves, the note written, the test toast), then `save-import-menu-boot.txt`:
+6 imported (PROFILE, HOCKEYCARD, DYNASTY, SEASON, TOURNAMENT with its subfolder, BUILDYOURAI),
+the renamed `season copy.con` under its save's name, 2 achievements merged, the 7 earlier
+PROFILE / BUILDYOURAI / HOCKEYCARD saves and their headers in `save-backups\<time>`, the note gone,
+main menu on the imported profile, and the game autosaved Be a Pro under its own name as on 12-18.
+The toast ("6 saves from your Xbox 360. Your earlier ones are in save-backups.") shows from about
+2 to 5 s, over the splash.
+
+**Post-merge mode pass** (m4-pc 4cc9cc7, defaults: 1x, 60): all 11 mode routes reach play with
+no warnings (`captures/mode-20261219-postmerge.md`).

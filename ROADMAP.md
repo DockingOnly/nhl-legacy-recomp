@@ -1024,7 +1024,11 @@ and pleasant to use, not to build them from nothing.
         the imported BUILDYOURAI autosaved over by the game.
   - [ ] A real console save (and a gamer profile) from the user: packages a console signed,
         and whether the game accepts saves made under another profile's XUID.
-  - [ ] A menu action (F1: pick a file or folder, import, restart) once the Dock UI port lands.
+  - [x] A menu action (2026-12-19, LOG "F1 on Dock UI's menu, and F1 > Saves"): F1 > Saves,
+        Import a save / Import from a folder. The picker's choice is checked (a dry run), noted in
+        `save-import-pending.txt` and the game restarts; the next start imports it before the
+        title runs, with a toast. Walked with `save-import-menu.txt` and
+        `save-import-menu-boot.txt` on a copy of the saves.
 
 **Dock UI, all of it** (added 2026-12-14)
 
@@ -1059,7 +1063,10 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - [x] Frosted: the panel lays the backdrop blur under itself while it draws, so it costs nothing
       hidden (the dialog is removed after its fade); toasts are the same cards as before.
 - [ ] A person with a pad: TEST ME 7-9 in `scripts/package/README-TESTERS.txt`.
-- [ ] The F1 menu on `dock::rex13::InstallSettingsMenu` (the game keeps its own copy for now).
+- [x] The F1 menu on `dock::rex13::InstallSettingsMenu` (2026-12-19): `nhllegacy_menu.cpp` keeps
+      only NHL Legacy's rows and words; Dock UI's menu (branch `claude/rex13-menu-port`) took
+      what the game's copy had grown. Every tab walked against the old menu
+      (`scripts/routes/menu-tabs.txt`): the same rows in the same order, plus Saves.
 - What the M6 launcher needs from this: read `<user_root>/achievements/454109EC.list.json`,
   `icons/<image id>.png` and the SDK's `454109EC.toml` unlocks (`Dock.Wpf`'s `AchievementStore`
   does, given that folder: `%APPDATA%\NHLLegacyRecomp\achievements`, or the portable folder),
