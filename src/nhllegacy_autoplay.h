@@ -20,4 +20,11 @@ void StartAutoplay();
 /** Stops the route. Call before guest memory is freed (OnStop, before TitleApp::OnStop). */
 void StopAutoplay();
 
+/** Whether a route runs (autoplay_dir is set). */
+bool AutoplayRunning();
+
+/** The game's first frame went to the GPU (its first VdSwap). Toasts wait for it. Any thread. */
+bool GuestHasSwapped();
+void NoteGuestSwap();
+
 }  // namespace nhllegacy

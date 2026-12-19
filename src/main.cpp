@@ -20,6 +20,8 @@
 #include <rex/ui/ui_system.h>
 #include <rex/logging/log_category.h>
 
+#include <dock/rex13/dock_app.h>
+
 #include "generated/default/nhllegacy_init.h"
 #include "nhllegacy_autoplay.h"
 #include "nhllegacy_settings.h"
@@ -40,6 +42,8 @@ void InstallPerformanceOverlay(rex::ui::IUISystem& ui);  // nhllegacy_perf.cpp, 
 void UninstallPerformanceOverlay();
 void InstallShaderFixes();  // nhllegacy_shaderfix.cpp, --nhllegacy.star_fill_fix
 void InstallPromptTextures();  // nhllegacy_prompts.cpp: the stick labels (SDK patch 0022)
+void InstallScreenshotKey(rex::ui::IUISystem& ui);  // nhllegacy_screenshot.cpp, F12
+void UninstallScreenshotKey();
 }
 
 // Developer: NHLLEGACY_PIX_CAPTURER names PIX's WinPixGpuCapturer.dll, loaded here before anything
@@ -50,15 +54,29 @@ static const bool g_pix_capturer = [] {
   return n > 0 && n < MAX_PATH && LoadLibraryW(path) != nullptr;
 }();
 
-class NhllegacyApp : public rex::app::TitleApp {
+// Dock UI (thirdparty/dock-ui) gives the game its PC side: the theme (the launcher's accent when it
+// saved one) and fonts, toasts, the achievements panel (F7) and unlock toasts. The settings menu
+// (F1) and the performance overlay (F9) are the game's own, on Dock UI's pieces.
+class NhllegacyApp : public dock::rex13::App {
  public:
-  NhllegacyApp() : TitleApp("nhllegacy", kPPCImageConfig) {}
+  NhllegacyApp()
+      : App("nhllegacy", kPPCImageConfig,
+            {.product = "NHL Legacy", .accent = ImVec4(1.0f, 0.34f, 0.36f, 1.0f)},
+            {// Not on the black window before the game's first frame.
+             .ready = [] { return nhllegacy::GuestHasSwapped(); },
+             // Kept out of autoplay runs, so their shots show the game alone.
+             .toasts_enabled =
+                 [] {
+                   return !nhllegacy::AutoplayRunning() ||
+                          nhllegacy::GetSettings().test_toasts.Get();
+                 },
+             .achievements_options = {.log_name = "nhllegacy"}}) {}
 
  protected:
   // Before the config file, environment and command line apply: registers --nhllegacy.* and sets
   // the defaults the game needs, so it runs with no flags.
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
-    if (auto result = TitleApp::OnConfigure(settings); !result) {
+    if (auto result = App::OnConfigure(settings); !result) {
       return result;
     }
     return nhllegacy::ConfigureSettings(settings);
@@ -66,13 +84,16 @@ class NhllegacyApp : public rex::app::TitleApp {
 
   rex::Result<void> OnInit() override {
     nhllegacy::LogStartup();
-    if (auto result = TitleApp::OnInit(); !result) {
+    // The settings are read now: the panel's test steps.
+    dock_options().achievements_options.script = nhllegacy::GetSettings().achievements_script.Get();
+    if (auto result = App::OnInit(); !result) {
       return result;
     }
     if (rex::ui::IUISystem* ui = FindUI(); ui && !ui->IsHeadless()) {
       nhllegacy::ShowSplash(*ui);
       nhllegacy::InstallSettingsMenu(*ui, GetInput());
       nhllegacy::InstallPerformanceOverlay(*ui);
+      nhllegacy::InstallScreenshotKey(*ui);
     }
     return rex::Ok();
   }
@@ -80,20 +101,20 @@ class NhllegacyApp : public rex::app::TitleApp {
   // A launch that found no game files says where to put them.
   void ReportError(std::string_view message) override {
     if (message.find("game_data_root") != std::string_view::npos) {
-      TitleApp::ReportError(std::format("{}\n\n{}", message, nhllegacy::GameFilesHelp()));
+      App::ReportError(std::format("{}\n\n{}", message, nhllegacy::GameFilesHelp()));
       return;
     }
-    TitleApp::ReportError(message);
+    App::ReportError(message);
   }
 
   // The "autoplay" input driver, selected with --hid.drivers=autoplay.
   void OnRegisterModules(std::vector<rex::IModule*>& modules) override {
-    TitleApp::OnRegisterModules(modules);
+    App::OnRegisterModules(modules);
     modules.push_back(&nhllegacy::GetAutoplayModule());
   }
 
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
-    if (auto result = TitleApp::OnTitleLaunch(title); !result) {
+    if (auto result = App::OnTitleLaunch(title); !result) {
       return result;
     }
     nhllegacy::InstallShaderFixes();
@@ -117,20 +138,23 @@ class NhllegacyApp : public rex::app::TitleApp {
     return rex::Ok();
   }
 
-  // The route reads guest memory, so it stops before TitleApp::OnStop frees it.
+  // The route reads guest memory, so it stops before App::OnStop (TitleApp's) frees it.
   void OnStop() override {
     StopAudioLog();
     nhllegacy::StopVblankLock();
     nhllegacy::SetMovieHeap(nullptr);
     nhllegacy::StopFrameTime();
     nhllegacy::StopAutoplay();
-    TitleApp::OnStop();
+    App::OnStop();
   }
 
+  // The game's overlays go first, then Dock UI's panel and toasts (App::OnShutdown), before the
+  // SDK's drawers.
   void OnShutdown() override {
+    nhllegacy::UninstallScreenshotKey();
     nhllegacy::UninstallPerformanceOverlay();
     nhllegacy::UninstallSettingsMenu();
-    TitleApp::OnShutdown();
+    App::OnShutdown();
     nhllegacy::RestoreRefreshRate();
   }
 

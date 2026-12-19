@@ -1,0 +1,86 @@
+diff --git a/include/rex/ui/ui_system.h b/include/rex/ui/ui_system.h
+--- a/include/rex/ui/ui_system.h
++++ b/include/rex/ui/ui_system.h
+@@ -143,6 +143,9 @@
+               kRequiresRestart);
+   REX_SETTING(f64, cursor_timeout, 0.0, "Seconds before an idle cursor hides, 0 never hides",
+               Range{0.0, 3600.0});
++  REX_SETTING(bool, achievement_toast, true,
++              "Show the achievement unlock toast, off for a program that shows its own",
++              kInitOnly);
+ };
+ 
+ /**
+@@ -232,7 +235,9 @@
+   virtual ui::Style& GetStyle() = 0;
+ 
+   /**
+-   * Adds overlays and registers their hotkey settings.
++   * Adds overlays and registers their hotkey settings. An overlay with a create function and the
++   * name of a standard overlay (debug, console, settings, achievements) replaces that overlay and
++   * keeps its hotkey setting.
+    *
+    * @return Ok, or an error when a name is already added.
+    */
+diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
+--- a/src/ui/ui_event.cpp
++++ b/src/ui/ui_event.cpp
+@@ -304,7 +304,7 @@
+ }
+ 
+ void UISystem::State::CreateToast() {
+-  if (!achievements || !imgui || !overlay_context) {
++  if (!achievements || !imgui || !overlay_context || !owner.GetSettings().achievement_toast.Get()) {
+     return;
+   }
+   std::lock_guard lock(toast_mutex);
+diff --git a/src/ui/overlay/overlay_registry.h b/src/ui/overlay/overlay_registry.h
+--- a/src/ui/overlay/overlay_registry.h
++++ b/src/ui/overlay/overlay_registry.h
+@@ -48,6 +48,7 @@
+     std::string name;
+     std::unique_ptr<IDialog> overlay;
+     bool bound = false;
++    bool standard = false;
+   };
+ 
+   Entry* Find(std::string_view name);
+diff --git a/src/ui/overlay/overlay_registry.cpp b/src/ui/overlay/overlay_registry.cpp
+--- a/src/ui/overlay/overlay_registry.cpp
++++ b/src/ui/overlay/overlay_registry.cpp
+@@ -64,8 +64,25 @@
+ 
+ Result<void> OverlayRegistry::Add(std::span<const OverlayConfig> table) {
+   for (const OverlayConfig& config : table) {
+-    if (Find(config.name)) {
+-      return Err<void>(ErrorCategory::kConfig, std::format("overlay '{}' exists", config.name));
++    if (Entry* existing = Find(config.name)) {
++      // A program's own overlay in place of a standard one, on the same hotkey setting.
++      if (!existing->standard || !config.create) {
++        return Err<void>(ErrorCategory::kConfig, std::format("overlay '{}' exists", config.name));
++      }
++      std::unique_ptr<IDialog> replacement = config.create(context_.base.ui);
++      if (!replacement) {
++        return Err<void>(ErrorCategory::kConfig,
++                         std::format("overlay '{}' was not created", config.name));
++      }
++      if (drawer_.Contains(*existing->overlay)) {
++        drawer_.RemoveDialog(*existing->overlay);
++      }
++      existing->overlay = std::move(replacement);
++      existing->standard = false;
++      if (on_change_) {
++        on_change_();
++      }
++      continue;
+     }
+     std::unique_ptr<IDialog> overlay;
+     if (config.create) {
+@@ -83,6 +100,7 @@
+     Entry entry;
+     entry.name = std::string(config.name);
+     entry.overlay = std::move(overlay);
++    entry.standard = !config.create;
+     if (config.default_key.key != VirtualKey::kNone) {
+       binds_.Register(entry.name, config.default_key,
+                       std::format("Toggle the {} overlay", entry.name),
