@@ -186,13 +186,17 @@ plan items below left open at the close, were carried to M4 on 2026-12-19.
       fullscreen at 60 Hz, present-to-screen went from a median 14 ms (up to 37, drifting) to a
       steady 2.1 ms; phase error under 1 ms. It stands down on VRR displays (frames on one
       refresh each in a 120 Hz mode) and on rates not near a multiple of 60 (2026-12-13).
-- [x] A scene too heavy for 60 keeps the game's 30 until it ends
-      (`--nhllegacy.force_60fps_fallback`, 2026-12-13; checked to trip at about 50 fps and stay
-      off at full speed): the penalty-box close-up ran at ~50 fps on a 4070 at 1440p.
+- Dropped: ~~a scene too heavy for 60 keeps the game's 30 until it ends
+      (`--nhllegacy.force_60fps_fallback`, 2026-12-13)~~. Built for the penalty-box close-up
+      (~50 fps on a 4070 at 1440p), then removed late on 2026-12-13 with the 120-to-60 fallback
+      below, once 120 held without them ("120 fps everywhere, no fallback" in
+      [docs/LOG.md](docs/LOG.md)). A config file that still sets either gets an unknown-setting
+      warning and nothing else.
 - [x] 120 fps (`--nhllegacy.frame_rate=120`, 2026-12-13): the game's vblank at 120, its clock
-      still real time; drops to 60 for 10/20/40/80 s when 12 of 120 live frames miss, switches
-      live without a restart, and locks to a 120 Hz fullscreen display one refresh per frame.
-      Movies stay at 60. Testers' logs held it (2026-12-15, below).
+      still real time; switches live without a restart, and locks to a 120 Hz fullscreen display
+      one refresh per frame. Movies stay at 60. Testers' logs held it (2026-12-15, below).
+      Dropped the same night: ~~drops to 60 for 10/20/40/80 s when 12 of 120 live frames miss~~
+      (`frame_rate_fallback`).
 - [x] The vblank lock stands down for good on a display whose rate keeps moving (tester log 004:
       G-Sync at 117.8-122 Hz, 203 lets-go in 35 min): 5 in a minute turn it off for that
       display. Not reproducible here.
