@@ -351,11 +351,12 @@ latency, the performance overlay, and VRR checked on real displays.
       144 held. Anti-aliasing stays FXAA / FXAA (strong) (the SDK's swap effect, in the menu
       since M4's start). The game's MSAA can't be raised: its sample counts are part of the EDRAM
       layout the game itself sets up. SMAA not added (FXAA covers post-process AA).
-- [ ] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
-      4070). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
+- [x] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
+      4070). Closed 2026-12-18 on the 4070 tester's report: smooth gameplay and cinematics
+      across the board (by word; no overlay shots or logs came with it). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
       penalty-box split screen went from 80% GPU busy to 70%, a frame's GPU time from a median of
       6.5-6.7 ms (worst 9.2) to 5.9 (worst 7.3), crowd shots from 5.5-5.9 ms to 4.1-4.4; every
-      5-second period at 116 frames a second or more. Left: a 4070 tester's check, written as
+      5-second period at 116 frames a second or more. The 4070 tester's check, written as
       step 4 of the next package's TEST ME (`scripts/package/README-TESTERS.txt`, 2026-12-18:
       1440p, 120, fullscreen, the F9 details in a crowd shot, the split screen and live play,
       hitches at cuts counted, then Share Logs). What 0009 did:

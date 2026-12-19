@@ -3077,3 +3077,10 @@ equipment textures with resolves, which fits pads, gloves, pants and sleeves; wh
 open. A diagnostic, `gpu.xenos.scaled_resolve_log` (partly scaled texture loads and new scaled
 heaps), is SDK patch 0026 (off by default; the game's build folder has it); the first full 3x game with it ended about 2 minutes in, before a match. Testing was then put on hold
 by the user, as was the Canary run of the loading-screen cancel (Canary still needs a profile).
+
+## 2026-12-18: heavy stoppage scenes on the RTX 4070, closed
+
+The RTX 4070 tester reported smooth gameplay and cinematics across the board, so the item carried
+from M3 (heavy stoppage cutscenes at 120 fps, first seen on that card) is closed. The report came
+by word: no F9 overlay screenshots or shared logs with it, so there are no GPU times from the 4070
+to set beside the 4080's (split screen 5.9 ms median, crowd shots 4.1-4.4 ms at 2x, patch 0009).
