@@ -345,7 +345,7 @@ latency, the performance overlay, and VRR checked on real displays.
             the fight HUD wasn't shot in Switch style (its icons are the same textures).
           - Shootouts weren't reached offline. The online lobby (`room.big`) has its own Xbox pad
             picture; online isn't reachable.
-- [ ] Ultrawide, HDR, save import.
+- [x] Ultrawide and save import (HDR dropped 2026-12-19, the user's call).
 - [x] Key rebinding in the menu and achievements (2026-12-18, "Dock UI, all of it" below): F1 >
       Keys, F7.
 - [x] Volume per channel and output device (2026-12-18, LOG "audio: the output device"). The
@@ -369,8 +369,8 @@ latency, the performance overlay, and VRR checked on real displays.
       Window size has 1920x1200, 2560x1080, 2560x1600, 3440x1440, 3840x1600 and 5120x1440.
       Checked with autoplay shots (`scripts/routes/widescreen.txt`) at 2560x1080, 3440x1440,
       5120x1440 and 1920x1200 (front end, live play, a goal replay, stoppages, pause) and at 120 fps.
-      At 1920x1080, widening on and off give the same picture. Left: Vulkan doesn't get the HUD
-      squeeze; any UI not drawn with APT's shaders would be widened (none seen).
+      At 1920x1080, widening on and off give the same picture. Left: any UI not drawn with APT's
+      shaders would be widened (none seen). Vulkan's HUD squeeze moved to M7 (2026-12-19).
 - [x] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
       4070). Closed 2026-12-18 on the 4070 tester's report: smooth gameplay and cinematics
       across the board (by word; no overlay shots or logs came with it). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
@@ -585,12 +585,7 @@ latency, the performance overlay, and VRR checked on real displays.
           extra refresh. The two runs from earlier the same day (`-131323-ab-before`,
           `-130600-ab-after`) had nothing over the line past first sight.
         - 60 fps, 158 cuts: 2 with a late frame, both first sight (180 and 185 s).
-- [ ] Added 2026-12-17 (optional, from the cut item above): first sight, once a match. The
-      match opening (lineups to the opening faceoff) and its first stoppage each have one or two
-      frames of 40-60 ms: render targets, texture creation and upload, new upload pages (LOG,
-      2026-12-17, "what the late frames at camera cuts are"). Making upload pages ahead costs
-      about 60 MB and leaves 40+ ms, so it would take preparing that scene's textures and render
-      targets during the loading screen. Doesn't hold up 1.0.
+- First sight, once a match: moved to M5 (2026-12-19).
 - [x] Carried from M3 (left open when it closed; added here 2026-12-15): shader stutter.
       Closed 2026-12-18 by the user: the shipped cache covers the routes (below); the cold
       driver cache on a fresh install was left unmeasured (a longer boot, not a stutter).
@@ -1007,7 +1002,7 @@ and pleasant to use, not to build them from nothing.
   EDRAM layout and sample counts); SMAA not added.
 - Anisotropic filtering up to 16×, and a sharpening option (FSR 1 / CAS) for upscaled output
   (both done).
-- HDR output (stretch goal).
+- HDR output: dropped (2026-12-19, the user's call).
 
 **Input**
 - XInput and SDL gamepads: Xbox, PlayStation (with PlayStation button prompts), Switch Pro.
@@ -1158,6 +1153,12 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
   roster save writer is a reusable library, every player row keeps a stable id (NHL API id, plus
   the EA id where known), and `mods\imported\` has its own load-order slot, tested with thousands
   of files.
+- **First sight, once a match** (moved from M4 on 2026-12-19, optional): the match opening
+  (lineups to the opening faceoff) and its first stoppage each have one or two frames of
+  40-60 ms: render targets, texture creation and upload, new upload pages (LOG, 2026-12-17,
+  "what the late frames at camera cuts are"). Making upload pages ahead costs about 60 MB and
+  leaves 40+ ms, so it would take preparing that scene's textures and render targets during the
+  loading screen. Doesn't hold up 1.0.
 - **Done when:** a fresh install can load the 2026-27 roster and a sample jersey mod without
   editing any game file.
 
@@ -1193,6 +1194,9 @@ Everything Windows-only ships first.
 - Native Linux (Vulkan) build, and release builds for Linux from CI.
 - Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts, suspend and resume), the
   Deck's 16:10 screen, and its controls as a gamepad.
+- **Vulkan parity for M4's Direct3D 12-only patches** (moved from M4 on 2026-12-19): the
+  ultrawide HUD squeeze (SDK patch 0027, so the front end, HUD and pause menu stay 16:9 in the
+  centre) and Sharpening and upscaling, FSR 1 / CAS (patch 0025).
 - **Dock UI on Linux:** the backdrop blur in the Vulkan presenter (SDK patch 0001 is D3D12
   only, so the glass draws unfrosted there), and the `dock-fonts` folder (Inter) shipped with
   the Linux build, since Segoe UI isn't there.
