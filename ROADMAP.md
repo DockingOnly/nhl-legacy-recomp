@@ -868,6 +868,10 @@ latency, the performance overlay, and VRR checked on real displays.
         output isn't refreshing (display off or asleep, a mode change). Now it backs off 1 ms a
         loop after 8 early returns in a row and logs `WaitForVBlank came back early N times`
         (at most once per 5 s), so the next hitch says whether the display stopped refreshing.
+      - 2026-12-19 afternoon, on that change: two more full 3x games at 144
+        (`captures/20261219-124215-vbfix-3x-144-1`, `-132523-vbfix-3x-144-2`): no hitch, and no
+        early `WaitForVBlank` returns logged. Kept open until the next hitch says what the display
+        did.
       - **Done when:** a hitch's stacks say where the game spends the time, and it's fixed or
         shown to be outside the game.
       choppy. Measured (`captures/20261217-201424-split-3x-144`, gpu_time_log): the split screen

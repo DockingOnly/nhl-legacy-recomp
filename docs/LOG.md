@@ -3478,3 +3478,9 @@ passed on the rerun.
 when `WaitForVBlank` comes back at once, which happens while the output isn't refreshing. It now
 sleeps 1 ms a loop after 8 early returns in a row and logs how many came back early (at most once
 per 5 s), so the next hitch says whether the display stopped refreshing.
+
+**Two more hitch games on the vblank change.** Full 3x games at 144
+(`captures/20261219-124215-vbfix-3x-144-1`, `-132523-vbfix-3x-144-2`): no game hitch, no early
+`WaitForVBlank` returns, the lock at 143.99 Hz with a mean phase error under 1 ms. No pink garbage
+(`pink-scan.py`, 0.00% in all 5,472 shots), and the 51-52 scaled resolve lines are all heaps made
+in the first 3 minutes, with no partly scaled loads.
