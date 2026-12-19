@@ -49,6 +49,10 @@ constexpr TitleDefault kTitleDefaults[] = {
      "the CPU changes: 0.5 ms of GPU copies a frame and 13% of a core on the GPU thread at 120 "
      "fps. CPU writes through all three physical views are watched, so the GPU copy stays "
      "current without it (docs/LOG.md 2026-12-14)"},
+    {"gpu.xenos.present_letterbox", "false",
+     "the picture fills the window: with nhllegacy.widescreen (on) a window wider or taller "
+     "than 16:9 gets a widened camera and a 16:9 HUD in the centre, not a stretch (Display > "
+     "Picture shape: Widen)"},
     {"ui.cursor_timeout", "3",
      "the game has no mouse control, so an idle cursor shouldn't sit over the rink; the "
      "controller hides it at once (nhllegacy_menu.cpp)"},

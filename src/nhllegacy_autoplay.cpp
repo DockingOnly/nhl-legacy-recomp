@@ -27,6 +27,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -65,6 +66,7 @@ REX_EXTERN(__imp__VdSwap);
 
 namespace nhllegacy {
 void ApplyPromptSetting();  // nhllegacy_prompts.cpp
+void WidescreenScale(float& sx, float& sy);  // nhllegacy_aspect.cpp
 
 namespace {
 
@@ -436,6 +438,37 @@ rex::Result<Image> GrabFrontbuffer() {
   return image;
 }
 
+// With --nhllegacy.widescreen on a window that isn't 16:9, the frame is squeezed to fit 16:9 and
+// the presenter stretches it to the window: shots get the same stretch (bilinear), so they show
+// what the screen shows, at 720 lines (or 1280 columns on a taller window).
+Image ToScreenShape(Image image) {
+  float sx, sy;
+  WidescreenScale(sx, sy);
+  if ((sx == 1.f && sy == 1.f) || !image.width || !image.height) return image;
+  Image out;
+  out.width = u32(std::lround(image.width / sx));
+  out.height = u32(std::lround(image.height / sy));
+  out.stable = image.stable;
+  out.rgb.resize(size_t(out.width) * out.height * 3);
+  for (u32 y = 0; y < out.height; ++y) {
+    const float fy = std::clamp((y + 0.5f) * image.height / out.height - 0.5f, 0.f, image.height - 1.f);
+    const u32 y0 = u32(fy), y1 = std::min(y0 + 1, image.height - 1);
+    const float ty = fy - y0;
+    for (u32 x = 0; x < out.width; ++x) {
+      const float fx = std::clamp((x + 0.5f) * image.width / out.width - 0.5f, 0.f, image.width - 1.f);
+      const u32 x0 = u32(fx), x1 = std::min(x0 + 1, image.width - 1);
+      const float tx = fx - x0;
+      for (u32 c = 0; c < 3; ++c) {
+        auto at = [&](u32 xx, u32 yy) { return float(image.rgb[(size_t(yy) * image.width + xx) * 3 + c]); };
+        const float top = at(x0, y0) + (at(x1, y0) - at(x0, y0)) * tx;
+        const float bottom = at(x0, y1) + (at(x1, y1) - at(x0, y1)) * tx;
+        out.rgb[(size_t(y) * out.width + x) * 3 + c] = u8(std::lround(top + (bottom - top) * ty));
+      }
+    }
+  }
+  return out;
+}
+
 bool WriteBmp(const fs::path& path, const Image& image) {
   const u32 row = (image.width * 3 + 3) & ~3u;
   const u32 data_size = row * image.height;
@@ -598,7 +631,8 @@ class Route {
     }
     if (!image->stable) Log(std::format("note: {} was still changing", name));
     const fs::path path = dir_ / (name + ".bmp");
-    if (!WriteBmp(path, *image)) return Bad(std::format("can't write {}", path.string()));
+    if (!WriteBmp(path, ToScreenShape(std::move(*image))))
+      return Bad(std::format("can't write {}", path.string()));
     return rex::Ok();
   }
 

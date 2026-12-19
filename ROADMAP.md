@@ -351,6 +351,17 @@ latency, the performance overlay, and VRR checked on real displays.
       144 held. Anti-aliasing stays FXAA / FXAA (strong) (the SDK's swap effect, in the menu
       since M4's start). The game's MSAA can't be raised: its sample counts are part of the EDRAM
       layout the game itself sets up. SMAA not added (FXAA covers post-process AA).
+- [x] Ultrawide (21:9, 32:9) and 16:10 (2026-12-18, LOG "ultrawide and 16:10"). Display >
+      Picture shape: Widen (new default), Keep 16:9, Stretch. Widen squeezes the game's 3D cameras
+      (the view list, `src/nhllegacy_aspect.cpp`) by the inverse of the presenter's stretch, so
+      the rink widens at the sides (Hor+), or above and below on 16:10 (Vert+), and nothing is
+      stretched. The front end, HUD and pause menu (APT's three vertex shaders) stay 16:9 in the
+      centre (SDK patch 0027, a per-draw squeeze, Direct3D 12 only), and movies keep 16:9 with bars.
+      Window size has 1920x1200, 2560x1080, 2560x1600, 3440x1440, 3840x1600 and 5120x1440.
+      Checked with autoplay shots (`scripts/routes/widescreen.txt`) at 2560x1080, 3440x1440,
+      5120x1440 and 1920x1200 (front end, live play, a goal replay, stoppages, pause) and at 120 fps.
+      At 1920x1080, widening on and off give the same picture. Left: Vulkan doesn't get the HUD
+      squeeze; any UI not drawn with APT's shaders would be widened (none seen).
 - [x] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
       4070). Closed 2026-12-18 on the 4070 tester's report: smooth gameplay and cinematics
       across the board (by word; no overlay shots or logs came with it). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
@@ -947,7 +958,7 @@ and pleasant to use, not to build them from nothing.
 - Any resolution, including 1440p, 4K and above, with a separate internal render scale
   (0.5×–4×) for performance or supersampling.
 - Ultrawide (21:9, 32:9) and 16:10: the camera widened properly, the HUD and menus kept at 16:9
-  in the centre, no stretching.
+  in the centre, no stretching (done 2026-12-18).
 - Windowed, borderless and exclusive fullscreen; monitor selection; remembers the window size.
 - Anti-aliasing: FXAA (done). Raising the game's own MSAA isn't possible (the game sets the
   EDRAM layout and sample counts); SMAA not added.

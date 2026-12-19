@@ -31,6 +31,8 @@ void StopFrameTime();
 void ApplyRefreshRate();  // nhllegacy_display.cpp, --nhllegacy.refresh_rate
 void RestoreRefreshRate();
 void StartVblankLock(void* window);  // nhllegacy_vblank.cpp, --nhllegacy.vblank_lock
+void SetAspectWindow(void* window);  // nhllegacy_aspect.cpp, --nhllegacy.widescreen
+void InstallHudSqueeze();
 void StopVblankLock();
 void SetMovieHeap(rex::kernel::ISystemHeap* heap);  // nhllegacy_vp6.cpp, 60 fps movies
 void InstallSettingsMenu(rex::ui::IUISystem& ui, rex::hid::IInputSystem& input);  // nhllegacy_menu.cpp
@@ -97,6 +99,7 @@ class NhllegacyApp : public rex::app::TitleApp {
       return result;
     }
     nhllegacy::InstallShaderFixes();
+    nhllegacy::InstallHudSqueeze();
     nhllegacy::InstallPromptTextures();
     nhllegacy::ApplyRefreshRate();
     nhllegacy::SetMovieHeap(&title.GetGuestHeap());
@@ -108,6 +111,7 @@ class NhllegacyApp : public rex::app::TitleApp {
           window = native->window;
         }
       }
+      nhllegacy::SetAspectWindow(window);
       nhllegacy::StartVblankLock(window);
     }
     nhllegacy::StartAutoplay();

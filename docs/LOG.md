@@ -3084,3 +3084,78 @@ The RTX 4070 tester reported smooth gameplay and cinematics across the board, so
 from M3 (heavy stoppage cutscenes at 120 fps, first seen on that card) is closed. The report came
 by word: no F9 overlay screenshots or shared logs with it, so there are no GPU times from the 4070
 to set beside the 4080's (split screen 5.9 ms median, crowd shots 4.1-4.4 ms at 2x, patch 0009).
+
+## 2026-12-18: ultrawide and 16:10 (widescreen)
+
+**What it does.** On a window or display wider than 16:9 (21:9, 32:9) the game's 3D now shows more
+at the sides, keeping its vertical view (Hor+). On one taller than 16:9 (16:10) it shows more
+above and below (Vert+). The scoreboard, menus and other UI stay 16:9 in the centre, and movies keep
+16:9 with bars. Display > Picture shape now has three choices: Widen (the new default), Keep 16:9
+(black bars, as before) and Stretch (the old Fill). On a 16:9 screen all three look the same.
+The settings: `nhllegacy.widescreen` (on), and `gpu.xenos.present_letterbox` is now off by default.
+A config file saved with the letterbox on still shows Keep 16:9, so nobody's choice changes.
+
+**How: a squeeze the presenter undoes.** The game still draws its 1280x720 frame, and the
+presenter still stretches it to the window. Before the stretch, the 3D cameras' projections are
+squeezed by the inverse of that stretch: clip-space x is multiplied by (16/9)/aspect on a wider
+screen, or y by aspect/(16/9) on a taller one. The stretch then gives a widened picture with
+nothing stretched. The game puts its cameras in a view list it hands to `sub_8267F778` (already
+hooked for the cutscene smoothing): 13 entries of 176 bytes from +144, each with a camera at +16
+and a projection at +80 (row-major for row vectors, so clip x is column 0) and fov, near and far
+at +144. `WidenViewList` (`src/nhllegacy_aspect.cpp`) scales column 0 (or 1) of every
+perspective entry (P[15] = 0, |P[11]| = 1) after the smoothing copies the list. Live play, replays,
+the pregame cinematics, stoppage close-ups and the faceoff, bench and arena shots all go through
+it. No culling pops or cut-off boards or crowd were seen at the edges at 32:9 (the game culls
+against the projection it's given).
+
+**The UI: SDK patch 0027.** The game's front end, HUD and pause menu are APT (EA's Flash player),
+which doesn't use the view list: view entry 8, the front end's "2D camera", turned out to be
+unused by it (squeezing it changed nothing). APT draws with its own vertex shaders, which take a
+world, view and projection matrix from c0-c11 and a depth from c12. Captures in RenderDoc
+(title, menu, play and pause) found the title's 1280x720 UI draws all on one vertex shader. A run
+with `gpu.xenos.dump_shaders` and the new `nhllegacy.aspect_log` (which logs each new shader pair
+and the view list) listed 265 shader pairs. Three vertex shaders have that exact constant set:
+`A007DD41D71B71C9` (the 48-byte vertex with a colour transform, the capture's shader),
+`47424EB9196C8D65` and `EFE585CA950F88F9` (text and solid shapes). Nothing else does: the 3D
+shaders read the view list's matrices from c36 up. RenderDoc's shader hashes aren't the DXBC
+checksums, so the match was made on the microcode.
+SDK patch 0027 (`draw-squeeze`) adds a per-draw title callback (`rex/gpu/draw_squeeze.h`). It
+receives each draw's vertex and pixel shader microcode hashes and can return a scale towards a
+point in guest pixels. The D3D12 command processor then scales the draw's NDC scale and offset
+around that point and moves the scissor to match. It's inert unless a title sets the filter, and
+only the D3D12 path has it. The game's filter squeezes the three APT shaders by the same factors
+towards (640, 360), which undoes the presenter's stretch for them: 16:9 in the centre with the
+widened 3D (or black, in the front end) around it. `nhllegacy.hud_shaders` takes more hashes for
+testing.
+
+**Shots.** `scripts/routes/widescreen.txt` drives the boot, the title, the main menu, the lineups,
+the pregame, live play, the pause menu and its Instant Replay row, and 24 shots of play with its
+stoppages. Autoplay's `shot` now stretches each shot to the window's shape, so the shots look like
+the screen. Windowed runs at 60 fps:
+- 2560x1080 (21:9, shots 1707x720), 3440x1440 (21.5:9, 1720x720), 5120x1440 (32:9, 2560x720, the
+  window kept its shape on the 3840-wide display), 1920x1200 (16:10, 1280x800). In each, the
+  language select, title, autosave notice, main menu, play menu and lineups were 16:9 centred with
+  bars. The intro movie was 16:9 with bars. Live play, the faceoff and stoppage cameras, the
+  goal-replay wipes and the pregame arena were widened, with round faceoff circles. The scoreboard,
+  the line-change lists, the offside warning and the goal banner were in their 16:9 places,
+  unstretched. The pause menu was 16:9 in the centre with the widened rink around it.
+- 1920x1080 with widening on and off: the boot frame was identical, and the title, autosave notice,
+  menus and lineups differed by about 0.3 of 255 on average or less, only in the moving arena lights.
+  On a 16:9 window the scale is exactly 1 and nothing is touched.
+- 3440x1440 at 120 fps: the same as at 60. A goal's replay (the white wipe, then the Replay tag)
+  was widened, and so were the stoppage scenes and the bench close-up.
+- Picture shape through `menu_script` at 2560x1080 with its own config file: the title was
+  widened (1707x720), Keep 16:9 made it letterboxed (1280x720) at once, and after a restart the
+  config file held `present_letterbox = true` and the title was still letterboxed.
+The cutscene smoothing at 120 runs first and the widening after it, both on the copy the game
+rewrites every drawn frame (shots minutes into play still had round circles). A projection that
+still holds what the widening wrote last time is now left alone, so a list the game doesn't
+rewrite can't be squeezed twice.
+
+**Left.** Vulkan (`gpu.backend`) gets the widened 3D but not the HUD squeeze: patch 0027 is in the
+D3D12 command processor only. Any UI not drawn with APT's three shaders would come out widened;
+none was seen, and `nhllegacy.hud_shaders` can add one without a rebuild. The game still renders
+1280x720 and the presenter stretches it, so at 32:9 the picture is softer across than up and down;
+a render target as wide as the window would need the SDK's EDRAM and resolve sizes to change. The
+pause menu's Instant Replay wasn't played through the route (its "down" only selects the row; the
+game had no replay to show then), but goal replays were seen in live play.

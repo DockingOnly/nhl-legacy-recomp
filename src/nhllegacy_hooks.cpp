@@ -36,6 +36,7 @@
 #include "nhllegacy_settings.h"
 
 namespace nhllegacy {
+void WidenViewList(uint8_t* base, uint32_t src_addr);  // nhllegacy_aspect.cpp
 void FrameTimeOnSwap();    // nhllegacy_frametime.cpp
 void FrameTimeOnSwapDone();
 void PerfOnSwap();         // nhllegacy_perf.cpp
@@ -1758,6 +1759,7 @@ REX_HOOK_RAW(sub_833676B8) {
 
 REX_HOOK_RAW(sub_8267F778) {
   SmoothViewList(base, ctx.r4.u32);
+  nhllegacy::WidenViewList(base, ctx.r4.u32);
   __imp__sub_8267F778(ctx, base);
 }
 
