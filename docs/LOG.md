@@ -3735,3 +3735,12 @@ bug (UTA) and the other languages on screen.
 Installed for the user: `game\mods\NHL 2026-27`, the same bytes as the tested files (`game\` is
 git-ignored). The game adds it to `mods\load-order.txt` at its next start. Playing the game's
 2015 rosters, a `#` before its line turns the names off.
+
+**The match check** (`scripts/routes/roster-utah-match.txt`, `captures/20261220-095425-roster-utah-match`,
+test saves and `--nhllegacy.mods_folder=out/roster-mods`): Play Now, Utah at Detroit. Select Teams
+shows Utah / MAMMOTH (14 Downs from the featured Los Angeles: `roster-utah-teams.txt` maps the
+list), Starting Lineups "Utah VS Detroit" and "Mammoth", and the score bug in live play
+**UTA 0 DET 0**. The match plays from the 2026-27 lineup with no errors in the log. The other
+languages are still unchecked on screen. Route note: with the roster save and the mod, the main
+menu drops the A at 82 s while it loads, so routes that press A once per menu land one menu short;
+the new routes press one more A (the repeated-A routes like `match.txt` aren't affected).

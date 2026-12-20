@@ -1,0 +1,99 @@
+# Play Now with Utah (the 2026-27 roster and the NHL 2026-27 names mod), from launch to live play,
+# to see the club's name and abbreviation in the match: Starting Lineups, the intro, the score bug.
+# Select Teams' away side starts on today's featured team (Los Angeles on 2026-12-20); Utah is 14
+# Downs from it in the list (roster-utah-teams.txt maps it). The main menu drops the first A while
+# it loads, so the A after the wait opens PLAY and the next PLAY NOW.
+#   scripts/roster/run-route.ps1 -StepsFile scripts\routes\roster-utah-match.txt -Keep
+#     -Extra '--nhllegacy.mods_folder=<repo>/out/roster-mods'
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 45
+press a
+wait 12
+press a
+wait 15
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+press down
+wait 1.5
+wait 2
+shot 00-select-teams
+press a
+wait 6
+shot 01-jerseys
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 02-advance
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+wait 10
+shot 03-lineups
+press start
+wait 6
+shot 04-after-start
+press a
+wait 4
+shot 05-skip-01
+press a
+wait 4
+shot 05-skip-02
+press a
+wait 4
+shot 05-skip-03
+press a
+wait 4
+shot 05-skip-04
+press a
+wait 4
+shot 05-skip-05
+press a
+wait 4
+shot 05-skip-06
+press a
+wait 4
+shot 05-skip-07
+press a
+wait 4
+shot 05-skip-08
+hold lup 2
+shots 06-play 6 3
+hold lright 2
+shots 07-play 6 3
