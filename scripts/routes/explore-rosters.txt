@@ -1,0 +1,50 @@
+# Maps CUSTOMIZE > Roster Management and Save/Load/Delete, looking for Save Roster (M5 rosters).
+# Run on a copy of the saves: scripts/roster/run-route.ps1 -StepsFile scripts\routes\explore-rosters.txt
+wait 65
+press start
+wait 8
+press a
+wait 14
+shot 00-main
+press down 2
+wait 3
+shot 01-customize
+press a
+wait 6
+shot 02-customize-menu
+press down 6
+wait 3
+shot 03-roster-management
+press a
+wait 6
+shot 04-roster-menu
+press down
+wait 2
+shot 05-roster-d1
+press down
+wait 2
+shot 06-roster-d2
+press down
+wait 2
+shot 07-roster-d3
+press down
+wait 2
+shot 08-roster-d4
+press b
+wait 6
+shot 09-back
+press down
+wait 3
+shot 10-save-load
+press a
+wait 6
+shot 11-save-load-menu
+press down
+wait 2
+shot 12-sld-d1
+press down
+wait 2
+shot 13-sld-d2
+press down
+wait 2
+shot 14-sld-d3

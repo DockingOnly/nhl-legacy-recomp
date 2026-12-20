@@ -3606,3 +3606,132 @@ config file's safe start, the licence) and pushed; the game's submodule moved to
 lost the SDK path from its CMake cache (rexglue_DIR NOTFOUND on a re-configure): configured again
 with `-DCMAKE_PREFIX_PATH=E:/Dev/rexglue-sdk-0.13-blur/out/install/win-amd64`, as setup does. Smoke
 on that build: boot and match pass (`captures/20261220-065058-smoke.md`). M6's `m6.dockui` done.
+
+## 2026-12-20: M5 rosters: 2026-27 as a ROSTER save, built on the player's PC
+
+`scripts/roster/` (README in `rosters/`). Rule 2 shapes it: a ROSTER save holds whole EA tables,
+so it never ships. What ships is `rosters/2026-27/facts.json` (the NHL API's facts) and the tools;
+`build.py` makes the save on the player's PC from their own disc's `nhlng.db`.
+
+**The save** (`rostersave.py`, a library the M11 importer can call). The game's own ROSTER save
+(made through CUSTOMIZE > Save/Load/Delete > Save > Rosters, on a copy of the saves) is the
+reference: name `RosterFile`, version 4, one section with the 39 tables of the `rosters` save
+group at fixed capacities (2,456,120 bytes in all), unused rows filled with `DB`, the file ending
+`DB DB DB DB`. Two details made the first rebuild 16 bytes short: the players index table
+(`caBZ`) has byte 29 of its header set and a 16-byte trailer after its rows, and the next table's
+CRC covers that trailer. The writer now rebuilds the game's save byte for byte; from the disc's
+database, only the AI growth fields differ (the game works them out at boot). Records' bits that
+no field covers are 0 on every used row on the disc, so rewritten rows zero them too.
+
+**Who is who.** 800 players from the NHL API (32 rosters and each player's page; the stats REST
+API answered 400). 272 match a row the game already has, by birth date, last name (accents
+folded) and goalie or not; they keep their face, name call and photo. The other 528 take the rows
+of 2015 players who are on no roster but the NHL and All-Star ones (oldest first), with a generic
+face of the same skin tone (the same for a player every build), no name call and no photo. Junior,
+European and AHL rosters lose 147 players to the NHL; 2015 players not in use take those places.
+National teams, the Winter Classic throwback rosters and EASHL are left as they are.
+
+**Teams.** The NHL and All-Star rosters are one block of 722 rows: 30 teams of 22 or 23 (the
+teams with the most players get 23), All-Star teams of 20 by conference. Each team dresses 12
+forwards, 6 defence and 2 goalies by our ratings; lines take the best player for each slot, with
+a small cost for playing off position; power play by production, penalty kill by defence,
+overtime and shootout too; the captain and alternates by NHL games among the best ten (the API
+doesn't say who wears a letter). Numbers stay unique on a team, as on the disc: the better player
+keeps his, the other gets a free one. Seattle and Vegas players (no team in the 30-team game until
+M9) and players a team has no room for are free agents: 280 in all, 118 of them current players.
+Utah's players fill Arizona's slot, under Arizona's name and logo for now (decision 3).
+`show.py` checks every team: bios agree with rosters, nobody on two teams, 12/6/2 dressed, every
+line and unit slot filled once, one captain and two alternates.
+
+**Ratings** (`ratings.py`, ours). Points per game in every league scaled to the NHL and weighted
+to recent seasons, NHL ice time and games, ranked within forwards and defence; size, penalty
+minutes, faceoffs and age tilt the attributes; a style from the same facts. The game ignores the
+stored overall and works out its own from the attributes, on a steeper scale: on the first build
+it came out as about 98 - 1.57 x (95 - attribute level), so Koivunen's 74 showed 65. Attributes
+are now set around the level that gives the overall we mean; on the next build every Edmonton
+and Pittsburgh skater (42) showed within 2 of ours. The game's style labels put grinder at 5 and
+power forward at 8 (I had them swapped). Goalies: save percentage outside the NHL less what
+today's NHL goalies did in that league above their NHL numbers (measured from the facts: AHL
+.009, KHL .015, Czech .020, others .020), and a cap for goalies with few NHL starts. Before it,
+Postava rated 87.5 from his Czech and AHL seasons and started for Detroit; now he's 77, behind
+Gibson. The game's goalie scale is steeper again: Silovs's 71 showed 54, Hellebuyck's 94 showed
+96. All 60 dressed goalies read in Team Rosters (`scripts/routes/roster-goalies.txt`) on two
+builds fit game overall = 1.755 x attribute level - 69.0 within about 1.5 (a curve fits no
+better; the misses are single players), so goalie attributes are set from that. On the final
+build (`captures/20261220-082140-roster-goalies`) 46 of 60 goalies read within 2 of our level,
+0.9 low on average; the furthest are 5 off (Ersson low, DiPietro high: save percentage moves
+their reflex ratings more than the level does).
+
+**Dates and money.** The game's calendar is 2015-16 until M8, so every date moves back 11 years
+(`--year-shift`): ages, contracts and the draft work; birth years show 11 years early. Contracts
+are a placeholder by level and age, each team's payroll scaled under $69M (the game's 2015 cap is
+$71.4M), until decision 2.
+
+**Stable ids** (for M11): `<saves>\rosters\<save>.ids.json` lists every NHL API id with its game
+row and, for the 272 matched players, the EA id.
+
+**Checked in game** (`scripts/roster/run-route.ps1` on a copy of the saves): the game loads the
+save at boot with no "damaged" message; Team Rosters shows the new teams and overalls
+(`captures/20261220-073346-roster-view`, `…-074947-roster-view`); a Play Now match, Kings at Red
+Wings, plays from the 2026-27 starting lineups to live play (`captures/20261220-074256-roster-match`).
+
+**The loader is the game's own.** CUSTOMIZE > Save/Load/Delete > Load > Rosters lists every
+ROSTER save by the name in its `.header`: ours as "NHL 2026-27", the game-made one as "ROSTER1".
+Loading asks "Are you sure you want to proceed? All unsaved changes will be lost." with Cancel
+selected (my first route pressed A and cancelled). With Proceed, loading ROSTER1 brings 2015's
+Anaheim back (Perry, Getzlaf, Kesler) and loading ours brings 2026-27's (Lacombe, Carlsson,
+Granlund) (`captures/20261220-081023-roster-load`). So M5's loader needs nothing of ours in the
+game; M8's Rosters page stays planned.
+
+## 2026-12-20: Decision 3: team names ship, logos are built on the player's PC
+
+The user's call on the plan's decision 3 (logos and team names are trademarks even when the data
+is public): a team name is text that identifies a club, so our tools write it; logos are artwork,
+so they're only ever built on the player's PC (M10's tool), never in our release. `build.py` now
+names Arizona's row 22 Utah / Utah Mammoth / UTA in the roster save's team table. Its art key
+(`artabbr` PHX) stays, so the Coyotes' logo, jerseys and arena stay until M10, and the
+announcer's name call for the club (by `audioid`) is still Arizona's. No ® after the name: the
+game's own names carry one, but we don't claim a registration we can't check. Seattle and Vegas
+get their names with M9. Recorded in POST-1.0-PLAN.md, ROADMAP.md and the live roadmap.
+
+In game (`scripts/routes/roster-utah.txt`, `captures/20261220-084955-roster-utah`): Team Rosters
+now sorts the club as Utah (between Toronto and Vancouver; the list is by name), but its label
+still reads "Arizona". The names on screen come from the language files, not the roster:
+`fe/loc/nhl_<lang>.db` in `cacheboot.big`, one table (`LanguageStrings`: string id, hash, text),
+with the text in type-14 long strings that `tdb.py` doesn't read yet. Showing "Utah" there means
+building an edited copy of the player's own language file into the mods folder on their PC.
+
+The 2026-27 roster is installed on the user's PC (`build.py` run from their Terminal, so the files
+land in the real `%APPDATA%`, not the app's private copy): `ROSTER 20261220135459`, the only roster
+save there, checks good.
+
+**Portraits** (the user's ask): the 528 new players have no photo. Added to M11 in POST-1.0-PLAN.md
+and the live roadmap (`m11.portraits`): import them from NHL 27, then NHL 24 for players NHL 27
+lacks, matched through the roster's stable ids, packed as `p<artid>.big` into `mods\imported\`,
+with an index `build.py` reads to set `artid` and `hasportrait`. M10's NHL.com headshot tool stays
+the fallback. NHL 27's portrait count is still to check when the Frostbite reader exists.
+
+## 2026-12-20: Utah's name in the language files (the names mod)
+
+The label fix the user asked for. `scripts/roster/loc.py` reads and rebuilds the language files:
+their two text fields are Huffman-compressed (types 13 and 14), the code ported from the NBA JAM
+mod tools' `tdb.py` (MIT, the user's). Two layout details that tool didn't have: an empty text is
+"no string" (offset 0xFFFFFFFF, 33 in English), and the file pads to a multiple of 8 before its
+CRC. With both, all eight language files rebuild byte for byte.
+
+`build.py` now also writes the mod `NHL 2026-27` into the mods folder (beside the game folder:
+`game\mods` in a checkout): the player's own eight language files with Arizona's strings swapped,
+by id (`TEAM_TEXTS`): city, team name, nickname, alternate nickname and abbreviation, for both of
+the club's id forms (`_22` and `_PHX`/`_ARZ`), so Utah / Utah Mammoth / Mammoth / UTA (Russian
+Юта). The logo names (Logo46, Logo64) stay Arizona's, since they name the art. The game's state
+and city names (`OSDK_STATE_ARIZ`, `Arizona`, `PHOENIX`) aren't the club's and stay. The mod is
+built on the player's PC from their copy, like the save, so nothing of EA's ships.
+
+In game, on the save copy with `--nhllegacy.mods_folder=out/roster-mods`
+(`captures/20261220-093109-roster-utah-label`): the log shows the mod's 8 files replacing
+`cacheboot.big`'s entries, and Team Rosters' label reads "Utah". Not checked yet: a match's score
+bug (UTA) and the other languages on screen.
+
+Installed for the user: `game\mods\NHL 2026-27`, the same bytes as the tested files (`game\` is
+git-ignored). The game adds it to `mods\load-order.txt` at its next start. Playing the game's
+2015 rosters, a `#` before its line turns the names off.

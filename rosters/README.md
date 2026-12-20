@@ -1,0 +1,74 @@
+# Rosters
+
+Current NHL rosters for NHL Legacy, built from public facts. M5 in [ROADMAP.md](../ROADMAP.md).
+
+- `2026-27/facts.json`: the 2026-27 rosters as the NHL's public API gives them. For every player
+  there's the NHL API id (the stable id later imports attach to), name, number, position, hand,
+  height, weight, birth date and place, draft, career NHL games, and regular-season totals per
+  club league since 2023-24. These are facts only: no ratings, no photos, nothing of EA's.
+- The roster itself is built on the player's PC, from their own copy of the game:
+  `scripts/roster/build.py` writes a ROSTER save, which the game loads at start.
+
+## Build and load it
+
+```powershell
+python scripts/roster/build.py
+```
+
+That writes `ROSTER <time>` into the saves folder (`%APPDATA%\NHLLegacyRecomp`), named newer than
+any roster saved before, so the game loads it at its next start. Close the game first.
+
+It also writes the mod `NHL 2026-27` into the mods folder (`game\mods` in a source checkout,
+`mods` beside `nhllegacy.exe` in a package): your own copy of the game's language files, with
+the clubs' new names. The roster save names a club on some screens (the team lists' order), the
+language files on the rest (Team Rosters' label, scores, menus). It's built from your copy too,
+so it never ships.
+
+The game's own menu switches rosters: CUSTOMIZE > Save/Load/Delete > Load > Rosters lists every
+roster save by name ("NHL 2026-27" for this one). Pick one, then press Up to **Proceed** (the
+question starts on Cancel). To go back to the game's own rosters for good, delete ours in
+Save/Load/Delete > Delete, and turn the names mod off: put `#` before `NHL 2026-27` in
+`mods\load-order.txt`.
+
+A roster of your own (a fantasy league, another season) is a facts file in the same format:
+`python scripts/roster/build.py --facts my-league.json --name "My League"`.
+
+`--saves DIR` and `--mods DIR` write into other folders (tests use copies in `out\roster-saves`
+and `out\roster-mods`, and start the game with `--nhllegacy.mods_folder`);
+`--dry-run` only reports. `scripts/roster/show.py <save> PIT` prints a team with its lines and checks
+every team.
+
+Beside the saves, `rosters\<save>.ids.json` lists every player's NHL API id with the game row he's
+in and, for players the game already had, his EA id. Later imports (faces, roster updates) find
+players by it.
+
+## Refresh the facts
+
+```powershell
+python scripts/roster/fetch_facts.py
+```
+
+Reads the 32 current rosters and each player's page (about 830 requests, a few minutes; answers are
+cached under `out\roster-cache\<date>`). Commit the new `facts.json`.
+
+## How the roster is made
+
+- **Ratings are ours** (`scripts/roster/ratings.py`): points per game scaled to NHL equivalents and
+  weighted to recent seasons, NHL ice time, size, penalty minutes, faceoffs and age. Goalies: save
+  percentage (other leagues' adjusted to the NHL) and share of starts. The game works out its own
+  overall from the attributes; ours are set so it lands within about 2 of our level (a few goalies
+  up to 5). M8 replaces the level with the game's own overall formula.
+- **Players already in the game** (272 of 800, matched by birth date and last name) keep their face,
+  name call and photo. New players get a generic face, no name call and no photo.
+- **Teams:** the 30 NHL teams get 22 or 23 players each, 20 dressed, with lines, power play,
+  penalty kill, overtime and shootout set from our ratings. Captains are a guess (most NHL games
+  among the team's best ten): the NHL's API doesn't say who wears a letter. The All-Star teams are
+  the best of each conference.
+- **Seattle and Vegas** have no team in the 30-team game until M9, so their players are free
+  agents, as are players a team has no room for. **Utah** takes Arizona's slot under its own name,
+  with the Coyotes' logo, jerseys, arena and name call until M10. Team names ship as text; logos
+  are only ever built on the player's PC (decision 3 in [POST-1.0-PLAN.md](../docs/POST-1.0-PLAN.md)).
+- **Dates:** the game's calendar is still 2015-16 (M8 moves it), so dates are moved back 11 years
+  (`--year-shift`): ages, contracts and the draft work, but birth years show 11 years early.
+- **Contracts** are a placeholder by rating and age, kept under the game's 2015 cap, until the
+  contracts decision.

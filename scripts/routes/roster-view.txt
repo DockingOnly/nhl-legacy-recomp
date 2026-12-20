@@ -1,0 +1,51 @@
+# CUSTOMIZE > Roster Management > Team Rosters, to see which roster the game loaded (M5 rosters).
+# Run on the save copy that holds the ROSTER save to check:
+#   scripts/roster/run-route.ps1 -StepsFile scripts\routes\roster-view.txt -Keep
+wait 65
+press start
+wait 8
+press a
+wait 14
+shot 00-main
+press down 2
+wait 3
+press a
+wait 6
+press down 6
+wait 3
+press a
+wait 6
+press a
+wait 10
+shot 01-leagues
+# A on NHL opens the first team (Anaheim); RB/LB change team, LT/RT the list (skaters, goalies...).
+press a
+wait 8
+shot 02-nhl-first
+# The lists hold 8 rows: down 15 then down 7 show rows 9-16 and 16-23.
+press rb 11
+wait 5
+shot 03-edmonton-1
+press down 15
+wait 3
+shot 03-edmonton-2
+press down 7
+wait 3
+shot 03-edmonton-3
+# LT/RT step through the lists: All Skaters, Forwards, Centers, Left Wingers, Right Wingers,
+# Defense, Goalies, Rookie Skaters, Rookie Goalies (and round again).
+press lt 3
+wait 4
+shot 03-edmonton-goalies
+press rb 11
+wait 5
+shot 04-pittsburgh-goalies
+press rt 3
+wait 4
+shot 04-pittsburgh-1
+press down 15
+wait 3
+shot 04-pittsburgh-2
+press down 7
+wait 3
+shot 04-pittsburgh-3

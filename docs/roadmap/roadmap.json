@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "d0f89b1",
+  "commit": "cf9499e",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -174,11 +174,11 @@
       "status": "active",
       "done_when": "A fresh install loads the 2026-27 roster and a sample jersey mod without editing any game file.",
       "items": [
-        {"id": "m5.rosters", "text": "2026-27 rosters as a roster file, built by a repeatable script from public data", "status": "todo", "w": 1.5},
-        {"id": "m5.loader", "text": "Roster loader: a reusable ROSTER save writer, picked from the menu", "status": "todo"},
+        {"id": "m5.rosters", "text": "2026-27 rosters as a roster file, built by a repeatable script from public data", "status": "done", "w": 1.5, "date": "2026-12-20", "ref": "2fa1b29"},
+        {"id": "m5.loader", "text": "Roster loader: a reusable ROSTER save writer, picked from the menu", "status": "done", "date": "2026-12-20", "ref": "2fa1b29"},
         {"id": "m5.mods", "text": "Mod folder: files in mods\\ override the game's through an overlay, with a load order", "status": "done", "w": 1.5, "date": "2026-12-19", "ref": "533dfea"},
         {"id": "m5.tools", "text": "Asset tools for modders: archives, textures to and from PNG, documented formats", "status": "done", "date": "2026-12-19", "ref": "533dfea"},
-        {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "todo"},
+        {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "doing"},
         {"id": "m5.firstsight", "text": "First sight, once a match: the opening's one or two 40-60 ms frames", "status": "todo", "from": "M4", "tag": "optional"}
       ],
       "started": "2026-12-19"
@@ -286,6 +286,7 @@
         {"id": "m11.sources", "text": "Sources chosen, and both dumps checked complete: NHL 24 and NHL 27 on PS5", "status": "done", "date": "2026-12-14", "w": 0.5},
         {"id": "m11.reader", "text": "Frostbite reader: TOC, superbundles, CAS, zstd, PS5 untiling, the AMPR repack", "status": "todo", "w": 3},
         {"id": "m11.faces", "text": "Faces from NHL 24, then NHL 27 for newer players", "status": "todo", "w": 2.5},
+        {"id": "m11.portraits", "text": "Portraits: NHL 27, then NHL 24 for players NHL 27 lacks; NHL.com headshots (M10) for the rest", "status": "todo"},
         {"id": "m11.kits", "text": "Kits: NHL 27 textures on NHL 24 meshes, moved onto Legacy's Edge mesh", "status": "todo", "w": 7},
         {"id": "m11.equipment", "text": "Sticks, skates, masks and helmet decals", "status": "todo", "w": 2.5},
         {"id": "m11.font", "text": "NHL 12 font and main menu", "status": "todo"},
@@ -359,7 +360,7 @@
     {"id": "d.importers", "question": "Importers for other EA games?", "status": "decided", "date": "2026-12-14", "answer": "Yes, for parity with the remaster, from NHL 24 and NHL 27 on PS5.", "open": "This repo or a separate one, and whether to ask the remaster's author for an MIT license."},
     {"id": "d.past120", "question": "Past 120: a fixed 144 option, or an unlocked rate for VRR displays?", "status": "decided", "date": "2026-12-15", "answer": "A fixed 144 option (Frame rate 144); 240, an unlocked rate and a VRR cap were dropped (the user)."},
     {"id": "d.contracts", "question": "Contracts: cap, floor and minimum only, key contracts by hand, or the game's default?", "status": "open", "date": "2026-12-13"},
-    {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "open", "date": "2026-12-13"},
+    {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "decided", "date": "2026-12-20", "answer": "Names ship (our tools write them: Utah now, Seattle and Vegas with M9); logos are only ever built on the player's PC (M10's tool), never shipped."},
     {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"}
   ],
   "risks": [

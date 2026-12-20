@@ -1193,9 +1193,29 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 
 ## M5: Content and mods (2 weeks)
 
-- **2026-27 rosters:** current teams and players, as a roster file the game loads, built by a
-  repeatable script (data from public sources, no EA assets redistributed).
-- **Roster loader:** pick a roster file from the menu; community rosters are a drop-in file.
+- [x] **2026-27 rosters:** current teams and players, as a roster file the game loads, built by a
+  repeatable script (data from public sources, no EA assets redistributed). Done 2026-12-20
+  ([rosters/README.md](rosters/README.md), `scripts/roster/`): `fetch_facts.py` reads the NHL's
+  public API into `rosters/2026-27/facts.json` (800 players, facts only); `build.py` writes a
+  ROSTER save on the player's PC from their own disc's database. Ratings are ours
+  (`ratings.py`: production scaled from every league, ice time, size, penalties, age; goalies by
+  save percentage and starts), and the overall the game works out lands within about 2 of ours
+  (a few goalies up to 5). The 272 players the game already had keep their face, name call and
+  photo; the 528 new ones take the rows of 2015 players no longer in use, with a generic face. 30
+  teams of 22-23 with lines, power play, penalty kill, overtime and shootout; captains are a guess
+  (most NHL games). Utah plays in Arizona's slot as Utah Mammoth (decision 3, decided
+  2026-12-20: team names ship, logos are only ever built on the player's PC), with the Coyotes'
+  logo, jerseys, arena and name call until M10; the name is in the save and in a mod of the
+  player's own language files (`NHL 2026-27`, all 8 languages), both built on their PC. Left for later: Seattle and Vegas players are
+  free agents until M9; dates are moved back 11 years until M8 moves the calendar (ages and
+  contracts work, birth years show 11 years early); contracts are a placeholder under the 2015
+  cap (decision 2). Checked in game: Team Rosters, a match.
+- [x] **Roster loader:** pick a roster file from the menu; community rosters are a drop-in file.
+  Done 2026-12-20: the game's own CUSTOMIZE > Save/Load/Delete > Load > Rosters is the loader. It
+  lists every ROSTER save by name (ours shows as "NHL 2026-27" beside the game's own), and loading
+  one switches the rosters (checked both ways, `scripts/routes/roster-load.txt`). At start the
+  game loads the newest, which `build.py` makes ours. A community roster is a facts file in the
+  same format (`build.py --facts FILE --name NAME`). M8's Rosters page is still planned.
 - [x] **Mod folder:** files in `mods\` override the game's files without touching the original dump
   (jerseys, arenas, faces, music). A simple load-order list. Done 2026-12-19
   (`src/nhllegacy_mods.cpp`, SDK patch 0029, [docs/MODDING.md](docs/MODDING.md)): whole files,
@@ -1209,7 +1229,9 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - **Ready for the post-1.0 importers** ([docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md)): the
   roster save writer is a reusable library, every player row keeps a stable id (NHL API id, plus
   the EA id where known), and `mods\imported\` has its own load-order slot, tested with thousands
-  of files.
+  of files. The roster half done 2026-12-20: `scripts/roster/rostersave.py` is the library, and
+  each build writes `<saves>\rosters\<save>.ids.json` (NHL API id, game row, EA id for the 272
+  players the game already had). Still to do: the `mods\imported\` slot and its test.
 - **First sight, once a match** (moved from M4 on 2026-12-19, optional): the match opening
   (lineups to the opening faceoff) and its first stoppage each have one or two frames of
   40-60 ms: render targets, texture creation and upload, new upload pages (LOG, 2026-12-17,

@@ -244,7 +244,7 @@ for NHL 27. Either version must work in the importers, since players will own ei
 | Uniforms | 2023/24 looks | **Current 2026/27 looks**, Utah |
 | Equipment | 2023/24 sticks, skates, gloves, helmets | Current; model numbers continuous since NHL 14 |
 | Masks, helmet decals, center ice | Older | Current (masks 2048², center ice 1024² BC7) |
-| Portraits | About 13,700 | |
+| Portraits | About 13,700 | Not counted yet: check when the reader lands |
 | Database | | Ratings, national teams, award history, the 2026/27 schedule (`nhl_game.db`) |
 
 Player supplies a complete dump, including the `.toc` index files: without them the remaster lost about 8,000
@@ -282,12 +282,22 @@ pieces, almost all of the equipment models. Dumps live outside the repo (beside 
 - The check scripts are in the session scratchpad, not the repo. The reader will have its own versions.
 
 Order of work: the Frostbite reader first. Then faces from NHL 24, the most direct match to Legacy: same base head,
-nothing to redraw. Then kits (NHL 24 meshes plus NHL 27 textures), then equipment, masks and decals. A roster
+nothing to redraw. Then portraits (added 2026-12-20: small, and every roster screen shows them). Then kits (NHL 24 meshes plus NHL 27 textures), then equipment, masks and decals. A roster
 importer reads NHL 27's database, with the public NHL API as the fallback for players who don't own it.
 
 - **Faces (NHL 24, then NHL 27 for newer players):** same base head, same 3,157 vertices and UVs. Keep Legacy's indices, UVs and bones, and
   replace only the positions, matched by UV. Hair strands get baked into the hair texture. Match players by EA id,
   name and birth date only when there is exactly one match.
+- **Portraits (NHL 27 first, then NHL 24; added 2026-12-20, the user's ask):** the M5 roster gives the 528 players
+  the game didn't have no photo (a silhouette). NHL 27 has this season's players, NHL 24 covers anyone NHL 27 lacks.
+  - Match each portrait to a roster player the same way as faces (EA id, else name and birth date, one match only),
+    through the roster's stable ids (`<saves>\rosters\<save>.ids.json`).
+  - Convert on the player's PC: untile and decode (the reader), crop and resize to Legacy's portrait size, DXT5,
+    packed as `p<artid>.big` (BIGF/APT/XPR2, the same packer as M10's headshot tool) into `mods\imported\`. New
+    players get fresh art ids, never a reused slot.
+  - The importer writes an index (NHL API id → art id); `build.py` reads it and sets `artid` and `hasportrait` on
+    those players, so rebuilding the roster keeps the portraits.
+  - M10's NHL.com headshot tool stays the fallback: players neither game has, and players who don't own either game.
 - **Kits (NHL 27 textures on NHL 24 meshes):** a transfer onto Legacy's Edge mesh by nearest surface point, plus per-club fixes for the
   collar, crest, sleeves and laces. Their biggest effort. Do it after M10's builder, which shares the drawing part.
 - **Sticks, skates, masks, helmet decals:** textures transferred onto Legacy's catalog slots.
@@ -415,7 +425,10 @@ These come from their engine notes and may affect our release now, not later:
 2. **Contracts.** The public sources that list contracts don't allow redistribution. Do we ship cap/floor/min only,
    hand-enter key contracts, or leave contracts to the game's rating-based default?
 3. **Logos and team names** are trademarks even when the data is public. Do we ship them in the mod, or always build
-   them on the player's PC (kind B)?
+   them on the player's PC (kind B)? **Decided 2026-12-20 (the user): names ship, logos are only ever built on the
+   player's PC.** A team name is text that identifies a club, so our tools write it (`build.py` names Utah now;
+   Seattle and Vegas come with M9), without the ® the game's own names carry. Logos are artwork: M10's tool renders
+   them on the player's PC (kind B), and no logo image is ever in our release.
 4. **Order.** The suggested order is M8 (current season), then M9 (32 clubs), then M10 (look), M11 (importers) and M12 (editor). Doing M9 before M8 makes the remaster's headline feature come first, but leaves no tested data
    foundation under it.
 
