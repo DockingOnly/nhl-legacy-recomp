@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "2fa1b29",
+  "commit": "cf9499e",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -286,6 +286,7 @@
         {"id": "m11.sources", "text": "Sources chosen, and both dumps checked complete: NHL 24 and NHL 27 on PS5", "status": "done", "date": "2026-12-14", "w": 0.5},
         {"id": "m11.reader", "text": "Frostbite reader: TOC, superbundles, CAS, zstd, PS5 untiling, the AMPR repack", "status": "todo", "w": 3},
         {"id": "m11.faces", "text": "Faces from NHL 24, then NHL 27 for newer players", "status": "todo", "w": 2.5},
+        {"id": "m11.portraits", "text": "Portraits: NHL 27, then NHL 24 for players NHL 27 lacks; NHL.com headshots (M10) for the rest", "status": "todo"},
         {"id": "m11.kits", "text": "Kits: NHL 27 textures on NHL 24 meshes, moved onto Legacy's Edge mesh", "status": "todo", "w": 7},
         {"id": "m11.equipment", "text": "Sticks, skates, masks and helmet decals", "status": "todo", "w": 2.5},
         {"id": "m11.font", "text": "NHL 12 font and main menu", "status": "todo"},

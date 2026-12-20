@@ -3693,3 +3693,20 @@ names Arizona's row 22 Utah / Utah Mammoth / UTA in the roster save's team table
 announcer's name call for the club (by `audioid`) is still Arizona's. No ® after the name: the
 game's own names carry one, but we don't claim a registration we can't check. Seattle and Vegas
 get their names with M9. Recorded in POST-1.0-PLAN.md, ROADMAP.md and the live roadmap.
+
+In game (`scripts/routes/roster-utah.txt`, `captures/20261220-084955-roster-utah`): Team Rosters
+now sorts the club as Utah (between Toronto and Vancouver; the list is by name), but its label
+still reads "Arizona". The names on screen come from the language files, not the roster:
+`fe/loc/nhl_<lang>.db` in `cacheboot.big`, one table (`LanguageStrings`: string id, hash, text),
+with the text in type-14 long strings that `tdb.py` doesn't read yet. Showing "Utah" there means
+building an edited copy of the player's own language file into the mods folder on their PC.
+
+The 2026-27 roster is installed on the user's PC (`build.py` run from their Terminal, so the files
+land in the real `%APPDATA%`, not the app's private copy): `ROSTER 20261220135459`, the only roster
+save there, checks good.
+
+**Portraits** (the user's ask): the 528 new players have no photo. Added to M11 in POST-1.0-PLAN.md
+and the live roadmap (`m11.portraits`): import them from NHL 27, then NHL 24 for players NHL 27
+lacks, matched through the roster's stable ids, packed as `p<artid>.big` into `mods\imported\`,
+with an index `build.py` reads to set `artid` and `hasportrait`. M10's NHL.com headshot tool stays
+the fallback. NHL 27's portrait count is still to check when the Frostbite reader exists.
