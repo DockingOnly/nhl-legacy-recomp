@@ -3991,3 +3991,66 @@ CPU-seconds (the latest build of each of 1,088 objects in `.ninja_log`, longest 
 minutes on this PC's 16 threads and 5-15 on a player's, plus the Build Tools download. Plan:
 `docs/1.0-PLAN.md` (was `docs/M6-PLAN.md`). By the plan 1.0 is 7-10 weeks away; the live
 roadmap's pace says 1-2, which won't hold for HUT, whose catalog has to be built.
+
+## 2026-12-20: Crash handler: a minidump beside the log (M6)
+
+A crash now leaves `nhllegacy_crash_<yyyyMMdd-HHmmss>.dmp` next to the log in use, and a box that
+says where both are and how to send them. In the game (`src/nhllegacy_crash.cpp`), not an SDK
+patch: no reinstall of the shared SDK.
+
+How it sits with the SDK's crash reporter (`crash_win.cpp`):
+- The SDK's reporter is an unhandled-exception filter (installed in `rex::Init`, again with the
+  title's options once the log is open). Ours is installed in `OnInit` over it, so it runs first
+  and calls the SDK's filter before writing the dump: the log keeps the SDK's exception,
+  registers, stack and backtrace, then gets "nhllegacy: crash dump <path> (1.0 MB, written in
+  69 ms)". The SDK's own box is turned off once ours is in (`GetCrashOptions`); a crash before
+  `OnInit` still shows the SDK's box.
+- Handled exceptions never get there: guest memory faults go to the SDK's vectored handler, and
+  the generated code's `__except` blocks catch the rest. C++ exceptions are passed through to the
+  CRT (terminate, then abort), so the abort path writes their dump, with the exception record.
+- A stack overflow is dumped before the SDK's report (the report needs stack that may not be
+  there). SIGABRT (abort, failed asserts, uncaught C++ exceptions) and the CRT's invalid-parameter
+  handler are covered too. The dump is written by a thread started at boot (MiniDumpWriteDump
+  shouldn't run on the crashing thread), which also shows the box; a second crashing thread waits.
+- Exit codes are the crash's own (0xC0000005, 0xC00000FD; 3 after abort), with no Windows error
+  window. The newest 5 dumps are kept.
+
+The box: "NHL Legacy has crashed", the folder, the log's and the dump's names, then "in the
+launcher, Report a problem packs them for you. In a test build, run Share Logs". None in autoplay
+runs, without a window, or with `--nhllegacy.crash_box=false`, which `autoplay.ps1` now passes;
+the dump is written either way. When a run crashes, `autoplay.ps1` copies the dump into the
+capture folder and names it in its error. Share Logs packs the newest dump if one of the packed
+sessions wrote it, copied as it is: the logs have the user name blanked, a dump can't be, so the
+testers' README says that its folder paths can show it.
+
+Dump contents (`MiniDumpWithThreadInfo | WithIndirectlyReferencedMemory | WithUnloadedModules |
+WithFullMemoryInfo | IgnoreInaccessibleMemory`, 0x21860): every thread's stack, registers and
+name, the memory the stacks point to, the module and memory-region lists, and a comment stream
+with the build and the log's name. Not guest memory, not the modules' globals, not handles or the
+environment. Measured on this PC, after boot, release build with PDB:
+
+| Test crash (`--nhllegacy.test_crash=`) | Size | Written in | Stack in cdb (`.ecxr; kn`) |
+| --- | --- | --- | --- |
+| `main` (posted to the UI thread) | 1.0 MB | 187 ms | TestCrashMain, rexuird ExecutePosts, App::RunFrame, wWinMain |
+| `worker` (a host thread) | 1.0 MB | 69 ms | TestCrashWorker, TestCrashThread |
+| `guest` (render thread, in VdSwap) | 1.0 MB | 66 ms | TestCrashGuest, `__imp__VdSwap`, `sub_827F1C88`... |
+| `guest:200` in a match (bench-match) | 1.1 MB | 121 ms | as above |
+| `stack` (stack overflow) | 2.1 MB | 166 ms | TestCrashStack, recursing |
+| `abort` | 1.0 MB | 69 ms | OnAbort, ucrtbase abort, TestCrashThread |
+| `throw` (uncaught `std::runtime_error`) | 1.0 MB | 68 ms | the C++ exception record, its message readable |
+
+78 threads with their names. Other flags measured: +HandleData 1.2 MB, 101 ms (handle names hold
+file paths, so it stays out); +DataSegs 40.1 MB, 251 ms; `--nhllegacy.crash_dump_flags` sets any
+(debug builds' settings). The box showed on top and closed with OK, also with the UI thread dead;
+with `crash_box=false` and `--app.log_root` elsewhere the dump went to that folder and the game
+ended by itself 11 s in.
+
+Open:
+- A player's dump needs the PDB of the player's own build: the launcher builds the game on their
+  PC, so the kit has to keep the PDB (or build deterministically) for a problem report to be read.
+- `__fastfail` (stack-buffer overrun, heap corruption) ends the process without any handler; only
+  Windows Error Reporting's LocalDumps could catch it, and that is a machine setting.
+- An uncaught C++ exception off the main thread shows in the log only as "SIGABRT": the CRT's
+  terminate handler is per thread, so the SDK's message for it runs on the main thread only. The
+  dump still has the exception and its message.
+- The invalid-parameter path is in but wasn't forced in a test.
