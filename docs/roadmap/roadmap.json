@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "afc44a0",
+  "commit": "81f41b6",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -323,7 +323,7 @@
         {"id": "m13.legacyspike", "text": "Spike, Legacy side: the commentary banks and codec, how a line is picked and timed, when banks load, a speech log", "status": "todo", "note": "Needs nothing from NHL 27, so it can come before M11."},
         {"id": "m13.spike27", "text": "Spike, NHL 27 side: where its commentary lives, its codec, how lines are named; go if a sample map covers 80% of a match's lines", "status": "todo", "w": 0.5},
         {"id": "m13.catalogs", "text": "Line catalogs for both games (id, speaker, event, length), transcribed on the developer's PC where only numbers exist", "status": "todo"},
-        {"id": "m13.map", "text": "The tag map: each Legacy line id given an NHL 27 line of the same meaning and role; no match stays silent", "status": "todo", "w": 2.5},
+        {"id": "m13.map", "text": "The tag map: each Legacy line id given an NHL 27 line of the same meaning and role; no match stays silent (decided)", "status": "todo", "w": 2.5},
         {"id": "m13.namecalls", "text": "Name calls, numbers and teams from NHL 27, by EA id through the roster's stable ids", "status": "todo"},
         {"id": "m13.bank", "text": "Bank builder: NHL 27's lines decoded, level-matched and written as Legacy's banks under Legacy's ids, into mods\\imported\\", "status": "todo"},
         {"id": "m13.toggle", "text": "Commentary setting in F1 > Audio, switched through the mod overlay, greyed until imported", "status": "todo", "w": 0.5},
@@ -383,7 +383,7 @@
     {"id": "d.contracts", "question": "Contracts: cap, floor and minimum only, key contracts by hand, or the game's default?", "status": "open", "date": "2026-12-13"},
     {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "decided", "date": "2026-12-20", "answer": "Names ship (our tools write them: Utah now, Seattle and Vegas with M9); logos are only ever built on the player's PC (M10's tool), never shipped."},
     {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"},
-    {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "open", "date": "2026-12-20"}
+    {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "decided", "date": "2026-12-20", "answer": "Silence (the user, 2026-12-20): each call has one crew. A Legacy line with no NHL 27 match plays nothing in NHL 27 mode; the Legacy booth is never mixed in."}
   ],
   "risks": [
     {"risk": "The tiled 2×MSAA scene can't be made right on the host render-target path", "plan": "Fall back to the exact path where needed and make it faster"},

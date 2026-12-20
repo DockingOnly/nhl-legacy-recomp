@@ -3768,5 +3768,6 @@ game's dump isn't on this machine.
   writes it: the fallback is a host-side swap in the SDK's XMA decoder), how lines are picked and
   timed, when banks load (a restart or the next match), what a missing line does, and how many of
   a match's lines NHL 27 has a match for (go at 80%).
-- **Open decision 5:** a line with no NHL 27 match is silent (one crew per call, recommended) or
-  falls back to the Legacy booth.
+- **Decision 5, decided the same day (the user):** a line with no NHL 27 match is silent, so each
+  call has one crew; the Legacy booth is never mixed in. Step 1's spike still has to show that a
+  silent line doesn't stall the commentary.

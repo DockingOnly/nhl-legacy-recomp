@@ -407,7 +407,7 @@ meaning. The transcripts stay on that PC.
   colour for colour. Matched by event and text by a script, then checked by ear.
 - Exchanges (a play-by-play line, then the colour reply) map as a pair.
 - A Legacy line with no match stays silent. We never fall back to the Legacy booth's line, which would put both
-  crews in one call (decision 5). Ferraro's bench lines go silent if NHL 27 has no bench reporter.
+  crews in one call (decision 5, decided 2026-12-20). Ferraro's bench lines go silent if NHL 27 has no bench reporter.
 
 **5. Name calls, numbers, teams (about 1 week).** NHL 27 has name calls for current players, and Utah, Seattle and
 Vegas. Players are matched by EA id through the roster's stable ids (`<saves>\rosters\<save>.ids.json`), so with
@@ -516,8 +516,9 @@ These come from their engine notes and may affect our release now, not later:
 4. **Order.** The suggested order is M8 (current season), then M9 (32 clubs), then M10 (look), M11 (importers) and M12 (editor), with M13 (commentary) any time after M11's reader (its Legacy-side spike before). Doing M9 before M8 makes the remaster's headline feature come first, but leaves no tested data
    foundation under it.
 
-5. **Commentary lines NHL 27 has no match for (M13).** Silence, so each call has one crew (recommended), or the
-   Legacy booth's line, so nothing goes unsaid but both crews are heard in one match? Open (2026-12-20).
+5. **Commentary lines NHL 27 has no match for (M13).** Silence, so each call has one crew, or the Legacy booth's
+   line, so nothing goes unsaid but both crews are heard in one match? **Decided 2026-12-20 (the user): silence.**
+   In NHL 27 mode a Legacy line with no match plays nothing; the Legacy booth is never mixed in.
 
 ## Facts appendix
 
