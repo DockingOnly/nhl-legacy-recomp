@@ -3988,6 +3988,68 @@ The roadmap's road to 1.0 is now three steps, the last of them with id `1.0`:
 
 The done-when now leaves out the one-time build: compiling the generated code here took 2,316
 CPU-seconds (the latest build of each of 1,088 objects in `.ninja_log`, longest 30 s), about 2.5
-minutes on this PC's 16 threads and 5-15 on a player's, plus the Build Tools download. Plan:
+minutes on this PC's 16 threads and 5-15 on a player's, plus the Build Tools download. (Those were
+RelWithDebInfo builds. The launcher's Release build took 90 s here the same day: next entry.) Plan:
 `docs/1.0-PLAN.md` (was `docs/M6-PLAN.md`). By the plan 1.0 is 7-10 weeks away; the live
 roadmap's pace says 1-2, which won't hold for HUT, whose catalog has to be built.
+
+## 2026-12-20: The build kit, built the way the launcher builds it
+
+M6's first step, a dry run of the release before the launcher exists.
+- **`scripts/make-release.ps1`** (after NBA Jam's `make_release.ps1`):
+  - **What it writes:** `out\release` with `buildkit\kit.json`, `buildkit\source` (109 tracked
+    files) and `buildkit\sdk`, plus a README and the licences. The source is CMake, the manifest
+    and function lists, `src`, `thirdparty` without Dock UI's `wpf` and `tools`, `assets\boot`,
+    and the two tools the build compiles. The SDK is the installed one's Release files.
+  - **Size:** 48 MB. The launcher is added once `launcher\` exists.
+  - **The guard** refuses game files, a prebuilt game, generated code and shader caches. It
+    allows `.xpr` only in our own `assets\boot`.
+- **`scripts/kit-build.ps1`** follows Dock UI's launcher core (`BuildPipeline.cs`) step by step:
+  - copy the kit's source to a work folder, point the manifest's `game_root` and `file_path` at
+    the game folder;
+  - configure with Ninja, Release, and the Build Tools' own Clang, CMake and Ninja against the
+    kit's SDK;
+  - `nhllegacy_codegen`, then configure again, then build with the launcher's job count;
+  - copy the exe and DLLs.
+
+  Run inside `E:\Dev\devenv.cmd`.
+
+**Times, two runs on this PC** (16 threads, 16 jobs, from an empty work folder):
+
+| Stage | Run 1 | Run 2 |
+|---|---|---|
+| Prepare | 2.6 s | 1.9 s |
+| Recompile | 18.7 s | 18.6 s |
+| Compile | 70.6 s | 69.5 s |
+| Install | 0.2 s | 0.2 s |
+| **Total** | **92 s** | **90 s** |
+
+The generated code is 730 files (384 MB), and the work folder 687 MB. The 2,316 CPU-seconds
+measured that morning were RelWithDebInfo; a Release build without debug info is much quicker.
+A player's PC with a third of these threads would take a few minutes.
+
+**The kit-built game passes the smoke match**
+(`captures/20261220-142604-kit-build-smoke`, `shot-check.py check match`: lineups 4% of cells
+out, live play 1%, limit 10%).
+- **Setup:** `autoplay.ps1 -GameExe` on `out\kit-test\install\nhllegacy.exe`, a copy of the saves,
+  the shipped defaults (no settings file).
+- **SDK:** its DLLs are the kit's Release ones, which have the patches. Both configs were
+  installed at the same time on 12-19.
+- **Errors:** its log has the same 7 "no mount covers `cache:`" errors as every run.
+
+**Found:**
+- **The shader cache can't ship any more.** The kit-built game started with none and made 268
+  pipelines: 25 at boot, 243 after Starting Lineups, 40 of them in live play. The testers'
+  package ships this PC's cache to avoid that. Its `.xsh` files are the game's shader microcode,
+  so they're out under the user's call. The pipeline descriptions (`.xpso`, `.xrtp`) are hashes
+  and states. Plan: ship those, and get the shaders from the player's disc at first start (new
+  item `m6.shaders`).
+- **The game already runs from a disc image** (an `.iso` next to the exe or in `game\`), so the
+  launcher needs only `default.xex` out of the disc for the recompile.
+- **`Dock.Launcher` is on dock-ui's local `launcher-core` branch** (`d5e3b24`): one commit, 17
+  behind dock-ui's `main`, not on GitHub, and not in our submodule. It reaches dock-ui's `main`
+  with the user's OK.
+- **The launcher core installs only the exe and DLLs.** NHL's profile adds `dock-fonts` and
+  `nhllegacy-import.exe` (`AfterInstall`); `kit-build.ps1` copies them already.
+- **Still to check on a clean account:** the Visual C++ runtime (the testers' package carries it
+  app-local).
