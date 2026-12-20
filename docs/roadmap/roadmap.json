@@ -54,7 +54,7 @@
         {"id": "m1.flash", "text": "No flashing player models in a controller session", "status": "done", "date": "2026-12-05"},
         {"id": "m1.canary", "text": "Net, numbers, pads and helmets match Xenia Canary, and beat it on equipment colours", "status": "done", "date": "2026-12-05", "ref": "5b241c7"},
         {"id": "m1.saves", "text": "Saves in a per-user folder", "status": "done", "date": "2026-12-05", "ref": "0c3c855"},
-        {"id": "m1.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white", "status": "moved", "to": "M7", "date": "2026-12-10"}
+        {"id": "m1.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white", "status": "moved", "to": "M14", "date": "2026-12-10"}
       ]
     },
     {
@@ -207,24 +207,6 @@
       ]
     },
     {
-      "id": "M7",
-      "group": "after",
-      "name": "Linux and Steam Deck",
-      "goal": "Native Linux and the Deck. Runs alongside the post-1.0 work once test hardware arrives.",
-      "effort": [1, 2],
-      "effort_note": "Not given in ROADMAP.md: the rest of its 14–18 week total.",
-      "status": "waiting",
-      "waiting_on": "test hardware",
-      "done_when": "A match plays correctly on Vulkan fbo, on a Linux PC and on a Steam Deck.",
-      "items": [
-        {"id": "m7.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white (can be worked on in Windows)", "status": "todo", "from": "M1"},
-        {"id": "m7.linux", "text": "Native Linux build, and Linux release builds from CI", "status": "todo", "w": 1.5},
-        {"id": "m7.deck", "text": "Steam Deck preset: 800p, 40/45 Hz cap, controller prompts, suspend and resume", "status": "todo"},
-        {"id": "m7.dockui", "text": "Dock UI on Linux: backdrop blur on Vulkan, Inter fonts shipped", "status": "todo", "w": 0.5},
-        {"id": "m7.parity", "text": "Vulkan parity for M4's D3D12-only patches: ultrawide HUD squeeze, FSR 1 / CAS", "status": "todo", "w": 0.5, "from": "M4"}
-      ]
-    },
-    {
       "id": "M8",
       "group": "after",
       "name": "Current season",
@@ -332,6 +314,25 @@
         {"id": "m13.gamemenu", "text": "The same choice in the game's own Settings, next to its commentary level (an APT edit)", "status": "todo"},
         {"id": "m13.import", "text": "A Commentary piece in the one-step importer, and a logged match per setting: no mixed crews, levels within 1 dB", "status": "todo", "w": 0.5}
       ]
+    },
+    {
+      "id": "M14",
+      "group": "after",
+      "name": "Linux and Steam Deck",
+      "goal": "Native Linux and the Deck. On hold until further notice (was M7, waiting on test hardware).",
+      "effort": [1, 2],
+      "effort_note": "Not given in ROADMAP.md: the rest of its 14–18 week total.",
+      "status": "waiting",
+      "waiting_on": "the user: on hold until further notice (since 2026-12-20)",
+      "done_when": "A match plays correctly on Vulkan fbo, on a Linux PC and on a Steam Deck.",
+      "items": [
+        {"id": "m14.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white (can be worked on in Windows)", "status": "todo", "from": "M1"},
+        {"id": "m14.linux", "text": "Native Linux build, and Linux release builds from CI", "status": "todo", "w": 1.5},
+        {"id": "m14.deck", "text": "Steam Deck preset: 800p, 40/45 Hz cap, controller prompts, suspend and resume", "status": "todo"},
+        {"id": "m14.dockui", "text": "Dock UI on Linux: backdrop blur on Vulkan, Inter fonts shipped", "status": "todo", "w": 0.5},
+        {"id": "m14.parity", "text": "Vulkan parity for M4's D3D12-only patches: ultrawide HUD squeeze, FSR 1 / CAS", "status": "todo", "w": 0.5, "from": "M4"}
+      ],
+      "on_hold": true
     }
   ],
   "metrics": [

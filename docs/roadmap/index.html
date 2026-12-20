@@ -591,10 +591,11 @@ function render(data) {
   if (D.project.accent) document.documentElement.style.setProperty('--accent', D.project.accent);
   G = D.groups.map(g => {
     const ms = D.milestones.filter(m => m.group === g.id);
-    const tot = ms.reduce((s, m) => s + mid(m), 0), done = ms.reduce((s, m) => s + mid(m) * prog(m), 0);
+    const cs = ms.filter(m => !m.on_hold);  /* on hold: listed, not in the figures */
+    const tot = cs.reduce((s, m) => s + mid(m), 0), done = cs.reduce((s, m) => s + mid(m) * prog(m), 0);
     return {...g, ms, p: tot ? done / tot : 0,
-      lo: ms.reduce((s, m) => s + m.effort[0] * (1 - prog(m)), 0),
-      hi: ms.reduce((s, m) => s + m.effort[m.effort.length - 1] * (1 - prog(m)), 0)};
+      lo: cs.reduce((s, m) => s + m.effort[0] * (1 - prog(m)), 0),
+      hi: cs.reduce((s, m) => s + m.effort[m.effort.length - 1] * (1 - prog(m)), 0)};
   }).filter(g => g.ms.length);
   asOf = D.updated ? pd(D.updated) : today;
   P = pace();

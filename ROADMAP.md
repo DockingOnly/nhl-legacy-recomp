@@ -16,7 +16,7 @@ players are missing, and that's the bar we set:
 
 | Problem in the existing port | Our answer | Milestone |
 |---|---|---|
-| The scene only draws correctly on the slow, exact render path (FSI); fast paths show a black rink | The fast host render-target path (D3D12 `rtv`) is the default and is correct; the exact path stays as a fallback (Vulkan `fbo`: M7) | M1 |
+| The scene only draws correctly on the slow, exact render path (FSI); fast paths show a black rink | The fast host render-target path (D3D12 `rtv`) is the default and is correct; the exact path stays as a fallback (Vulkan `fbo`: M14, on hold) | M1 |
 | Jagged frame pacing: about 30 game frames shown as about 90 presented frames | One present per game frame, steady timing, VRR support, measured with PresentMon | M3 |
 | Intro and arena videos are corrupt (a VP6 decoder bug, worked around with ffmpeg) | Find the bug in the recompiled code and fix it there, upstream if it's in the SDK | M2 |
 | Menu fonts sometimes turn to garbage | Find the race and fix it; check every launch in automated runs | M2 |
@@ -54,7 +54,7 @@ A full game of hockey on the fast path, from launch to the final whistle.
   beats it on equipment colours (Canary has readback off by default).
 - [x] Saves in a per-user folder (`%APPDATA%\NHLLegacyRecomp`; 2026-12-05).
 - Carried to M2: on Vulkan `fbo` the match runs, but the ice is flat white with no light
-  reflections or player shadows. M1's done-when is `rtv` only. (Moved to M7 on 2026-12-10.)
+  reflections or player shadows. M1's done-when is `rtv` only. (Moved to M7 on 2026-12-10, now M14.)
 
 - Missed functions and recompiler warnings resolved (function list in the manifest, as needed).
 - The 720p 2×MSAA scene the game draws as two 640-wide halves renders correctly on `rtv`
@@ -240,7 +240,7 @@ latency, the performance overlay, and VRR checked on real displays.
 **Closed 2026-12-20** (the user): every item below is done, dropped or moved. What was still open
 went to its milestone: Dock UI's branch onto its `main`, a Switch Pro check and the VRR probe
 check to M6; controller button remapping to After 1.0. The Vulkan parity of the D3D12-only patches
-is in M7, first sight in M5, the console save in M6.
+is in M7 (now M14, on hold), first sight in M5, the console save in M6.
 
 **Status** (started 2026-12-12):
 - [x] One settings menu, F1 or Back+Start held 1 s (`src/nhllegacy_menu.cpp`): Display (window
@@ -387,7 +387,7 @@ is in M7, first sight in M5, the console save in M6.
       Checked with autoplay shots (`scripts/routes/widescreen.txt`) at 2560x1080, 3440x1440,
       5120x1440 and 1920x1200 (front end, live play, a goal replay, stoppages, pause) and at 120 fps.
       At 1920x1080, widening on and off give the same picture. Left: any UI not drawn with APT's
-      shaders would be widened (none seen). Vulkan's HUD squeeze moved to M7 (2026-12-19).
+      shaders would be widened (none seen). Vulkan's HUD squeeze moved to M7 (2026-12-19), now M14.
 - [x] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
       4070). Closed 2026-12-18 on the 4070 tester's report: smooth gameplay and cinematics
       across the board (by word; no overlay shots or logs came with it). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
@@ -1286,25 +1286,6 @@ First sight at a match's opening, optional, went to After 1.0.
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays
   a match in under 10 minutes.
 
-## M7: Linux and Steam Deck (last: needs test hardware)
-
-Moved here from M2 and M4 on 2026-12-10: there's no Linux machine or Steam Deck to test on yet.
-Everything Windows-only ships first.
-
-- **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
-  `rtv`). It comes and goes (fine in live play, white after a stoppage in one run), and
-  background runs show it, so it can be worked on in Windows without the screen.
-- Native Linux (Vulkan) build, and release builds for Linux from CI.
-- Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts, suspend and resume), the
-  Deck's 16:10 screen, and its controls as a gamepad.
-- **Vulkan parity for M4's Direct3D 12-only patches** (moved from M4 on 2026-12-19): the
-  ultrawide HUD squeeze (SDK patch 0027, so the front end, HUD and pause menu stay 16:9 in the
-  centre) and Sharpening and upscaling, FSR 1 / CAS (patch 0025).
-- **Dock UI on Linux:** the backdrop blur in the Vulkan presenter (SDK patch 0001 is D3D12
-  only, so the glass draws unfrosted there), and the `dock-fonts` folder (Inter) shipped with
-  the Linux build, since Segoe UI isn't there.
-- **Done when:** a match plays correctly on Vulkan `fbo`, and on a Linux PC and a Steam Deck.
-
 ## After 1.0
 
 The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL clubs, current look, an editor
@@ -1358,6 +1339,26 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
 - Online play between PC players, if a practical route exists. HUT's local server above is the
   base: the same sign-in and Blaze login, pointed at a shared server instead.
 
+## M14: Linux and Steam Deck (on hold until further notice)
+
+**On hold since 2026-12-20 (the user):** this was M7, and it waited on test hardware. It's now
+M14 and stays on hold until the user picks it up again; nothing in 1.0 or M8-M13 waits on it.
+It holds what moved here from M1, M2 and M4 (2026-12-10 and 2026-12-19).
+
+- **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
+  `rtv`). It comes and goes (fine in live play, white after a stoppage in one run), and
+  background runs show it, so it can be worked on in Windows without the screen.
+- Native Linux (Vulkan) build, and release builds for Linux from CI.
+- Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts, suspend and resume), the
+  Deck's 16:10 screen, and its controls as a gamepad.
+- **Vulkan parity for M4's Direct3D 12-only patches** (moved from M4 on 2026-12-19): the
+  ultrawide HUD squeeze (SDK patch 0027, so the front end, HUD and pause menu stay 16:9 in the
+  centre) and Sharpening and upscaling, FSR 1 / CAS (patch 0025).
+- **Dock UI on Linux:** the backdrop blur in the Vulkan presenter (SDK patch 0001 is D3D12
+  only, so the glass draws unfrosted there), and the `dock-fonts` folder (Inter) shipped with
+  the Linux build, since Segoe UI isn't there.
+- **Done when:** a match plays correctly on Vulkan `fbo`, and on a Linux PC and a Steam Deck.
+
 ## Risks
 
 | Risk | What we do |
@@ -1365,10 +1366,10 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
 | The tiled 2×MSAA scene can't be made right on the host render-target path | Fall back to the exact path where needed (per draw or per scene) and spend the effort on making it faster; decide at the end of M0/M1, not later |
 | SDK 0.13's breaking changes, or a later SDK release, break the build | Pin the SDK version per release; update on purpose, with the smoke tests |
 | VP6 bug is deep in the recompiler | Build a small test case, report it to ReXGlue, carry a local patch until it's fixed upstream |
-| Steam Deck/Linux GPU drivers lack a feature we rely on | Keep the Vulkan host path free of optional extensions; test on the Deck in M7 |
+| Steam Deck/Linux GPU drivers lack a feature we rely on | Keep the Vulkan host path free of optional extensions; test on the Deck in M14 (on hold) |
 | Legal: game assets and EA trademarks | Never ship game files; players supply their own dump; rosters as data built from public facts |
 
 ## Rough timeline
 
 About 14–18 weeks of part-time work from the spike to 1.0 (spike done 2026-12-05). M3 (smooth) can start alongside M2
-once M1 is in. M7 (Linux and Steam Deck) waits for test hardware.
+once M1 is in. Linux and the Steam Deck (M14, once M7) are on hold until further notice.
