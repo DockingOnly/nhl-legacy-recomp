@@ -4053,3 +4053,41 @@ out, live play 1%, limit 10%).
   `nhllegacy-import.exe` (`AfterInstall`); `kit-build.ps1` copies them already.
 - **Still to check on a clean account:** the Visual C++ runtime (the testers' package carries it
   app-local).
+
+## 2026-12-20: The disc image read in C#
+
+M6's disc item, in Dock UI's launcher core (dock-ui `0d0e073`, local branch `launcher-disc-image`
+off `launcher-core`, in the worktree `E:\Dev\dock-ui-disc`).
+
+- **`XdvdfsImage`:** finds the game partition at any of the four places (a trimmed image at 0, full
+  XGD3, XGD2 and XGD1 dumps), walks every folder's binary tree, reads one file or unpacks them all.
+  A damaged image fails with a message, never a hang: every folder and entry is visited once, every
+  offset and size is checked against the file, and a name like `..` or one with a slash is refused.
+- **Into the launcher:** `GameSource` takes a disc image, or finds one in a picked folder
+  (`GameProfile.OnDisc`: discs before packages, and the messages ask for a disc image). The build
+  pipeline unpacks it after checking the drive's free space.
+- **`$SystemUpdate` left out:** every Xbox 360 disc carries the console's system update (151 files,
+  158 MB on ours). extract-xiso skips it by default, which is why `game\extracted` has no such
+  folder; the game never reads it, so unpacking skips it too.
+- **Tests:** 19 new (45 in all, all pass), on small disc images the tests write: the four partition
+  places, a folder of 300 names (a tree nine deep, a table over several sectors), unpacking,
+  cancelling, another game's disc, a disc without `default.xex`, a file that isn't a disc, and eight
+  kinds of damage (entry loop, folder loop, a file or folder past the end, a short table, `..`, a
+  slash, an empty name).
+- **On the user's disc** (`NHL Legacy Edition (USA, Europe)`, 8,738,846,720 bytes):
+
+  | Check | Result |
+  | --- | --- |
+  | Partition | `0x2080000` (XGD3) |
+  | `GameSource.Resolve` | 19 ms, `DiscImage`, `default.xex` the known version |
+  | Finding it in its folder (5 disc images there) | 6 ms |
+  | Files | 20 game files + 151 in `$SystemUpdate`, 3 folders |
+  | Against `game\extracted` (extract-xiso) | same 20 paths and sizes, same SHA-256s |
+  | Unpacking 6.3 GB | 2.8 s (to C:, the image on E:) |
+
+- **Not done: running from the image without a copy.** The plan was to take only `default.xex` out
+  for the recompile and let the game run from the `.iso`. But `mods\` and `boot-art\` sit beside
+  `title.game_root`, so pointing the game at the image where the player keeps it would put them
+  beside that `.iso`. That goes with the launcher's folder layout (a hard link next to the exe on
+  the same drive, or the game's mods and boot art beside the exe), so it moved to the launcher item.
+  Until then the launcher's `game\` is an unpacked copy, as for a package.

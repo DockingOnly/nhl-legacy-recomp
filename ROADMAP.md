@@ -1270,14 +1270,24 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   against the supported release's hash; the Build Tools are installed if missing; the game is
   built from the kit, then Play. Leave room for the later step "Own NHL 24 or NHL 27? Point at
   its folder", which the post-1.0 one-step importer fills in.
-- **The disc image in C#:** `Dock.Launcher` reads packages and unpacked folders; NHL Legacy comes
-  on a disc, so an XDVDFS reader goes into the library, and no extract-xiso. The game already runs
-  from a disc image (an `.iso` next to the exe or in `game\`), so the launcher needs only
-  `default.xex` out of it for the recompile, not a 7 GB copy.
+- [x] **The disc image in C#** (2026-12-20, dock-ui `0d0e073` on its local branch
+  `launcher-disc-image`, off `launcher-core`): `XdvdfsImage` in `Dock.Launcher` reads a full dump
+  (XGD1/2/3) or a trimmed image, so no extract-xiso. `GameSource` takes a disc image or a folder
+  holding one (`GameProfile.OnDisc` asks for the disc first), and the build pipeline unpacks it,
+  leaving out the console's `$SystemUpdate` as extract-xiso does. 19 new tests on small disc
+  images of their own, damaged ones included. On the user's disc: the partition at `0x2080000`,
+  `default.xex` the known version, the same 20 game files as `game\extracted` with the same
+  SHA-256s, unpacked in 2.8 s (6.3 GB).
+  - **Still a full unpack, moved to the launcher item:** the plan was to take only `default.xex`
+    out and run the game from the image. Pointing the game at the image where the player keeps it
+    would put `mods\` and `boot-art\` beside that `.iso` (both sit beside `title.game_root`), so
+    the no-copy layout (a hard link next to the exe, or mods beside the exe) is decided with the
+    launcher's folder layout. Until then the launcher's `game\` is an unpacked copy, 6.3 GB.
 - **Dock UI's launcher core onto its `main`:** `Dock.Launcher` is on dock-ui's local branch
   `launcher-core` (`d5e3b24`, 2026-12-20: one commit, 17 behind dock-ui's `main`, not on GitHub),
-  so the game's submodule doesn't have it yet. Merging it is the user's call (dock-ui's `main` is
-  shared by the other games).
+  so the game's submodule doesn't have it yet; the disc reader is one commit on top of it, on
+  `launcher-disc-image`. Merging them is the user's call (dock-ui's `main` is shared by the other
+  games).
 - [ ] **Build kit and release script:** `scripts/make-release.ps1` assembles the launcher, the kit
   (this repo's sources, the patched SDK 0.13, Dock UI), the README and the licences, and refuses
   game files, recompiled code and translated shaders (as NBA Jam's `make_release.ps1` does).
