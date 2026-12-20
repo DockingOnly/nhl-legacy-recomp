@@ -3657,8 +3657,10 @@ Postava rated 87.5 from his Czech and AHL seasons and started for Detroit; now h
 Gibson. The game's goalie scale is steeper again: Silovs's 71 showed 54, Hellebuyck's 94 showed
 96. All 60 dressed goalies read in Team Rosters (`scripts/routes/roster-goalies.txt`) on two
 builds fit game overall = 1.755 x attribute level - 69.0 within about 1.5 (a curve fits no
-better; the misses are single players, the weakest backups reading up to 5 low), so goalie
-attributes are set from that.
+better; the misses are single players), so goalie attributes are set from that. On the final
+build (`captures/20261220-082140-roster-goalies`) 46 of 60 goalies read within 2 of our level,
+0.9 low on average; the furthest are 5 off (Ersson low, DiPietro high: save percentage moves
+their reflex ratings more than the level does).
 
 **Dates and money.** The game's calendar is 2015-16 until M8, so every date moves back 11 years
 (`--year-shift`): ages, contracts and the draft work; birth years show 11 years early. Contracts

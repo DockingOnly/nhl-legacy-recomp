@@ -1199,10 +1199,11 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
   public API into `rosters/2026-27/facts.json` (800 players, facts only); `build.py` writes a
   ROSTER save on the player's PC from their own disc's database. Ratings are ours
   (`ratings.py`: production scaled from every league, ice time, size, penalties, age; goalies by
-  save percentage and starts), and the overall the game works out lands within 2 of ours. The
-  272 players the game already had keep their face, name call and photo; the 528 new ones take
-  the rows of 2015 players no longer in use, with a generic face. 30 teams of 22-23 with lines,
-  power play, penalty kill, overtime and shootout; captains are a guess (most NHL games). Left
+  save percentage and starts), and the overall the game works out lands within about 2 of ours
+  (a few goalies up to 5). The 272 players the game already had keep their face, name call and
+  photo; the 528 new ones take the rows of 2015 players no longer in use, with a generic face. 30
+  teams of 22-23 with lines, power play, penalty kill, overtime and shootout; captains are a guess
+  (most NHL games). Left
   for later: Seattle and Vegas players are free agents until M9; Utah plays in Arizona's slot
   under Arizona's name and logo (decision 3); dates are moved back 11 years until M8 moves the
   calendar (ages and contracts work, birth years show 11 years early); contracts are a

@@ -48,8 +48,8 @@ cached under `out\roster-cache\<date>`). Commit the new `facts.json`.
 - **Ratings are ours** (`scripts/roster/ratings.py`): points per game scaled to NHL equivalents and
   weighted to recent seasons, NHL ice time, size, penalty minutes, faceoffs and age. Goalies: save
   percentage (other leagues' adjusted to the NHL) and share of starts. The game works out its own
-  overall from the attributes; ours are set so it lands within about 2 of our level. M8 replaces
-  the level with the game's own overall formula.
+  overall from the attributes; ours are set so it lands within about 2 of our level (a few goalies
+  up to 5). M8 replaces the level with the game's own overall formula.
 - **Players already in the game** (272 of 800, matched by birth date and last name) keep their face,
   name call and photo. New players get a generic face, no name call and no photo.
 - **Teams:** the 30 NHL teams get 22 or 23 players each, 20 dressed, with lines, power play,
