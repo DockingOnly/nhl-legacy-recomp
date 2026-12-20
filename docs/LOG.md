@@ -3550,3 +3550,27 @@ shipped defaults (their logs say 1x), and this run read the build folder's `nhll
 `smoke.ps1` now moves the build folder's `nhllegacy.toml` aside for each launch and puts it back.
 
 The asset tool's default extract folder, `extracted-assets\`, is in `.gitignore` (game files).
+
+## 2026-12-19: The achievements panel froze the game on close (SDK patch 0030), and L3+R3
+
+**The freeze.** The user, with a DualSense and an Xbox pad plugged in: Circle didn't close the F7
+panel, then Windows said the game wasn't responding (no crash report: nothing crashed). It
+happened again on the next try, and with the window left frozen `cdbX64 -pv` took every thread's
+stack (`captures/20261219-2210-achievements-freeze`). The UI thread was in
+`UISystem::DrawOverlays` -> `SyncOverlayBlock` -> `InputSystem::ReleaseUIBlock`, waiting for the
+input lock; a game thread held that lock in `XamInputGetState` -> `GetState` -> the SDL driver's
+`GetDeviceState` -> `Pump`, which waits for the UI thread (`RunOnUIThread(SDL_PumpEvents)`).
+Circle had closed the panel (the log says "panel closed"); the picture froze during its fade. It
+needs a controller read through SDL, so no scripted run (autoplay's driver, or keyboard) met it;
+the settings menu releases its block the same way.
+
+SDK patch 0030 (`rexhid`): `ReleaseUIBlock` only tries the lock. When it's taken, the release is
+counted and the next reader holding the lock (`GetState`, `TakePadPresses`, `GetKeystroke`)
+finishes it: the buttons held then stay consumed until let go, then the block drops. Until then
+the game still reads a neutral pad, so the press that closed the panel never reaches it. The SDK's
+input tests pass (its three SDL tests fail here only because two real pads are connected; they
+expect just their virtual one). Checked by the user: Circle closes the panel, no freeze.
+
+**L3+R3** (the user's choice of chord): both sticks pressed in and held for a second open the
+achievements panel and close it again, on any controller (dock-ui `577d180`,
+`AchievementsOptions::pad_chord`).

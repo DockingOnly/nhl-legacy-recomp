@@ -1,0 +1,136 @@
+diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
+index af4990e..6fe60e5 100644
+--- a/src/hid/input_system.cpp
++++ b/src/hid/input_system.cpp
+@@ -81,6 +81,9 @@ struct InputSystem::State {
+   std::array<rex::hid::PadState, detail::kMaxUsers> last_state{};
+   std::array<u64, detail::kMaxUsers> last_signature{};
+   std::atomic<i32> ui_blocks{0};
++  // Releases ReleaseUIBlock couldn't finish because the lock was held: whoever holds it next
++  // finishes them (SettleReleasesLocked). Until then they still count in ui_blocks.
++  std::atomic<i32> releases_pending{0};
+ 
+   std::atomic<bool> focused{true};
+   std::atomic<bool> captured{true};
+@@ -118,6 +121,7 @@ struct InputSystem::State {
+   bool ChooseDeviceLocked(u32 user, detail::DeviceKey& out) const;
+   Result<rex::hid::PadState> ReadRawLocked(u32 user);
+   Result<InputSystem::PadReading> ReadUserLocked(u32 user);
++  bool SettleReleasesLocked();
+   void UpdateConnectionsLocked(std::vector<ConnectionEvent>& events);
+   void Fire(const std::vector<ConnectionEvent>& events) const;
+ };
+@@ -266,6 +270,22 @@ Result<rex::hid::PadState> InputSystem::State::ReadRawLocked(u32 user) {
+   return merged;
+ }
+ 
++// Finishes the releases ReleaseUIBlock left: the buttons held now stay consumed until let go,
++// as ReleaseUIBlock does when it gets the lock, then the blocks go. True when any did.
++bool InputSystem::State::SettleReleasesLocked() {
++  const i32 pending = releases_pending.exchange(0);
++  if (pending == 0) {
++    return false;
++  }
++  for (u32 user = 0; user < detail::kMaxUsers; ++user) {
++    if (auto raw = ReadRawLocked(user)) {
++      consumed[user] |= raw->buttons;
++    }
++  }
++  ui_blocks.fetch_sub(pending);
++  return true;
++}
++
+ Result<InputSystem::PadReading> InputSystem::State::ReadUserLocked(u32 user) {
+   auto raw = ReadRawLocked(user);
+   if (!raw) {
+@@ -400,14 +420,19 @@ Result<InputSystem::PadReading> InputSystem::GetState(u32 user) {
+   State& state = *state_;
+   std::vector<ConnectionEvent> events;
+   Result<PadReading> result = std::unexpected(NotFound("input is not started"));
++  bool settled = false;
+   {
+     std::lock_guard lock(state.mutex);
+     if (state.started) {
+       state.RefreshDevicesLocked(events);
++      settled = state.SettleReleasesLocked();
+       result = state.ReadUserLocked(user);
+     }
+   }
+   state.Fire(events);
++  if (settled) {
++    state.NotifyPointerListener();
++  }
+   return result;
+ }
+ 
+@@ -415,10 +440,12 @@ Result<u16> InputSystem::TakePadPresses(u32 user) {
+   State& state = *state_;
+   std::vector<ConnectionEvent> events;
+   Result<u16> result = std::unexpected(NotFound("input is not started"));
++  bool settled = false;
+   {
+     std::lock_guard lock(state.mutex);
+     if (state.started) {
+       state.RefreshDevicesLocked(events);
++      settled = state.SettleReleasesLocked();
+       auto raw = state.ReadRawLocked(user);
+       if (raw) {
+         u16 taken = std::exchange(state.presses[user], u16{0});
+@@ -435,6 +462,9 @@ Result<u16> InputSystem::TakePadPresses(u32 user) {
+     }
+   }
+   state.Fire(events);
++  if (settled) {
++    state.NotifyPointerListener();
++  }
+   return result;
+ }
+ 
+@@ -511,10 +541,12 @@ Result<rex::hid::PadKeystroke> InputSystem::GetKeystroke(u32 user, KeystrokeSour
+   State& state = *state_;
+   std::vector<ConnectionEvent> events;
+   Result<rex::hid::PadKeystroke> result = std::unexpected(NotFound("no keystroke is waiting"));
++  bool settled = false;
+   {
+     std::lock_guard lock(state.mutex);
+     if (state.started) {
+       state.RefreshDevicesLocked(events);
++      settled = state.SettleReleasesLocked();
+       const u32 first = user == kAnyUser ? 0 : user;
+       const u32 last = user == kAnyUser ? detail::kMaxUsers : user + 1;
+       for (u32 candidate = first; candidate < last && candidate < detail::kMaxUsers && !result;
+@@ -539,6 +571,9 @@ Result<rex::hid::PadKeystroke> InputSystem::GetKeystroke(u32 user, KeystrokeSour
+     }
+   }
+   state.Fire(events);
++  if (settled) {
++    state.NotifyPointerListener();
++  }
+   return result;
+ }
+ 
+@@ -598,13 +633,23 @@ void InputSystem::AcquireUIBlock() {
+   state_->NotifyPointerListener();
+ }
+ 
++// Never waits for the lock. The UI thread calls this as an overlay closes, and a title thread can
++// hold the lock in GetState while the SDL driver waits for the UI thread to pump its events
++// (RunOnUIThread): waiting here deadlocked them. So when the lock is taken, the release is left
++// for whoever holds it next (SettleReleasesLocked), and the block lasts until then: the title is
++// the one reading, so its next read finishes it.
+ void InputSystem::ReleaseUIBlock() {
+   State& state = *state_;
+   std::vector<ConnectionEvent> events;
+   {
+-    std::lock_guard lock(state.mutex);
++    std::unique_lock lock(state.mutex, std::try_to_lock);
++    if (!lock.owns_lock()) {
++      state.releases_pending.fetch_add(1);
++      return;
++    }
+     if (state.started) {
+       state.RefreshDevicesLocked(events);
++      state.SettleReleasesLocked();
+       for (u32 user = 0; user < detail::kMaxUsers; ++user) {
+         if (auto raw = state.ReadRawLocked(user)) {
+           state.consumed[user] |= raw->buttons;

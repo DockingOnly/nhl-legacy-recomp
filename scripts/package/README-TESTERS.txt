@@ -69,7 +69,7 @@ Everyone, the new PC screens (with a controller where it says so):
    (frosted, the game blurred behind it), with the ones your save has at the top. With the
    controller: LB / RB switch All, Unlocked and Locked; the stick or the D-pad scrolls; B
    closes it. The game should ignore the controller while the list is open (nothing moves
-   behind it). F1 > Achievements > Open should open the same list, with controller hints if you
+   behind it). Holding both sticks pressed in (L3 and R3) for a second opens and closes it too. F1 > Achievements > Open should open the same list, with controller hints if you
    opened it with the controller. Earn one in a match if you can: a gold toast with its icon
    should come up at the top.
 8. Keys: F1 > Keys. The first rows are the menus' keys (Settings menu F1, Achievements F7,
