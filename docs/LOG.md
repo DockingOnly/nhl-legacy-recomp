@@ -3907,4 +3907,60 @@ threads). The other 408 ms were three small reads of `cache.big` per nested arch
   (`captures/20261220-131502-fresh-jersey-lazy`).
 
 Not measured: a cold file cache (it was 3.9 s); the opens now run beside the boot instead of on
-the loader thread.
+the loader thread. One change in behaviour: a mod file that can't be read when the archive is
+planned used to be left out; now it's kept, and the game's read of it fails with the log's
+"couldn't read" line.
+
+## 2026-12-20: Asset tool: every texture in the game (8888, linear, cube maps)
+
+Optional follow-up to M5, for M10's arena work and M11's kits (`scripts/nhl-assets.py`, commit
+`e82eda2`). A survey read every `.rx2` in the game's EB archives: 16,260 files, 29,171 textures.
+`topng` and `frompng` now take all of them, each one's layout adding up to its block's size:
+- **8888** (1,161; 8in32, A R G B like the menu pictures): the jersey name bars
+  (`rendering/jersey/name_*_cm.rx2`, 256², white with the letter areas in yellow) and some
+  effects. All but one are linear, not tiled: rows of 256 bytes, mips too (the SDK's
+  `GetGuestTextureLayout`). Through `topng` and `frompng` their base bytes come back unchanged,
+  all 1,161.
+- **Cube maps** (72): the arena reflections on helmets (`cacherender.big`,
+  `rendering/enviro/helmet_<team>.rx2`, 256² DXT5: helmet_10 is Detroit's arena, the Red Wings
+  logo at centre ice on -Y) and the trophy's. Six faces a level, each laid out like a 2D surface,
+  `bytes` apart; the next level after all six. The PNG is the faces side by side, +X -X +Y -Y +Z
+  -Z. DXT re-encoding moves them about 1 level a channel, as any DXT texture.
+
+RefPack packing was left out: the mods folder already serves stored RefPack the game reads, so
+packing would only save memory.
+
+## 2026-12-20: The clubs' own captains and alternates; M7 is now M14, on hold; the M6 plan
+
+- **Letters** (`rosters/2026-27/letters.json`, `build.py`, commit `a1e9d83`): the NHL's API has no
+  captaincy, so the C and A's come from Wikipedia's list of current captains and alternates
+  (edited 2026-12-01). All 103 names matched a player of the same club in today's `facts.json`
+  ("Alexander Ovechkin" is "Alex" there), a check that the list was read right. The game's own
+  data has one C and two A's on every one of its 30 clubs, so the build keeps that shape:
+  Columbus, Detroit and Vancouver have no captain and give the C to their alternate with the most
+  NHL games (Werenski, DeBrincat, Boeser), clubs rotating more than two alternates keep the two
+  with the most, and Columbus's two missing A's (the page lists Werenski and "rotating") go to the
+  most NHL games among its best ten. Dry run: "letters: 30 clubs' own".
+- **M14** (the user, 2026-12-20): Linux, the Steam Deck and the Vulkan work move from M7 to M14,
+  on hold until further notice. `roadmap.json` gets `"on_hold": true`: the milestone stays listed
+  but is left out of its group's figures (`roadmap.py`, the page); After 1.0 is 41-51 weeks by the
+  plan without it.
+- **M6 plan** (`docs/M6-PLAN.md`): three open decisions in `roadmap.json` (where 1.0 is published,
+  how releases are built since GitHub's runners can't run the code generator without
+  `default.xex`, and how the launcher builds the logo art without Python or ffmpeg), the work in
+  order, about 3 weeks.
+
+## 2026-12-20: Utah's name in every language the game has
+
+The names mod writes all eight language files (`build.py` TEAM_TEXTS); only English had been seen.
+The boot language select is a carousel, Right from English: Svenska, Suomi, Deutsch, Français,
+Русский, Čeština (`nhl_lng_lg.db` is the game's upper-case copy, not a menu language). Czech and
+Finnish have no Xbox console language, so `--kernel.user_language` can't pick them; the routes
+press Right at 14 s, then A. Each run then follows `roster-utah-match.txt` to Starting Lineups on
+the test saves with `out/roster-mods` (`captures/20261220-1323*-utah-rus` to `-1343*-utah-cze`).
+
+In all six, Select Teams shows "Utah" over MAMMOTH against Detroit / RED WINGS, and Starting
+Lineups "Utah vs Detroit" (or "Utah - Detroit") with Mammoth on the team bar and Utah's 2026-27
+lineup. The menus are in each language; the game writes club cities in Latin in Russian too
+("Utah" beside "Detroit"), so the "Аризона" swap is for other text. Each run's log has the same 89
+warnings and errors as the others, none from the mods.
