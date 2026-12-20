@@ -25,6 +25,17 @@
 // name is added at the end, so a new mod is on as soon as it's dropped in; a mod is turned off by
 // putting '#' before its line. The file is written when it's missing.
 //
+// Two folders have fixed slots after every listed mod (POST-1.0-PLAN.md, "Ready for the
+// importers"): mods\imported (what the importers write from the player's other EA games; "Remove
+// imported content" deletes it and nothing else), then mods\my (the player's own edits, last, so
+// they win over everything). They aren't added to load-order.txt; a "# imported" line there turns
+// one off, and naming one puts it at that line instead.
+//
+// Scale (the importers write thousands of files): a mod's file is opened only while it's read, so
+// no number of replaced files runs out of the C runtime's open streams (512 by default); a BIGF's
+// entries are looked up by name in a map; and the log lists the first kListedPerArchive
+// replacements of each archive, then counts the rest.
+//
 // How: SDK patch 0029 (rex/filesystem/file_overlay.h) asks this file about every game file the
 // title opens for reading. For an archive with replaced entries, the title gets the original cut
 // at each replaced entry: the new file in its place, and every entry after it moved by how much
@@ -51,6 +62,7 @@
 //   bytes, then the files, each 64-byte aligned.
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstring>
 #include <filesystem>
@@ -147,7 +159,17 @@ fs::path ModsFolder() {
   return root.parent_path() / "mods";
 }
 
-// The mods in load order (first loses), from load-order.txt, adding any folder it doesn't name.
+// The folders with fixed slots, in their order after the listed mods.
+constexpr std::string_view kSlotFolders[] = {"imported", "my"};
+
+bool IsSlotFolder(std::string_view name) {
+  const std::string lower = Lower(name);
+  return std::find(std::begin(kSlotFolders), std::end(kSlotFolders), lower) !=
+         std::end(kSlotFolders);
+}
+
+// The mods in load order (first loses), from load-order.txt, adding any folder it doesn't name,
+// then the slot folders it doesn't name.
 std::vector<std::string> LoadOrder(const fs::path& folder) {
   std::error_code ec;
   std::vector<std::string> folders;
@@ -193,14 +215,17 @@ std::vector<std::string> LoadOrder(const fs::path& folder) {
   }
   std::vector<std::string> added;
   for (const std::string& f : folders) {
-    if (!named.contains(Lower(f))) added.push_back(f);
+    if (!named.contains(Lower(f)) && !IsSlotFolder(f)) added.push_back(f);
   }
   if (!exists || !added.empty()) {
     std::ofstream out(list, std::ios::app);
     if (!exists) {
       out << "# The mods in this folder, in the order they load: lower in the list wins where two\n"
              "# replace the same file. Put # before a mod to turn it off. A new mod folder is added\n"
-             "# at the end the next time the game starts.\n";
+             "# at the end the next time the game starts.\n"
+             "# Two folders load after all of these without being listed: imported (content the\n"
+             "# importers bring from your other EA games), then my (your own edits). A line\n"
+             "# \"# imported\" turns it off; naming it here puts it at that line instead.\n";
     }
     for (const std::string& f : added) {
       out << f << "\n";
@@ -214,8 +239,31 @@ std::vector<std::string> LoadOrder(const fs::path& folder) {
       }());
     }
   }
+  for (const std::string_view slot : kSlotFolders) {
+    const auto found = std::find_if(folders.begin(), folders.end(),
+                                    [&](const std::string& f) { return Lower(f) == slot; });
+    if (found != folders.end() && !named.contains(std::string(slot))) order.push_back(*found);
+  }
   return order;
 }
+
+// How many replacements of one archive the log lists by name; the rest are counted.
+constexpr size_t kListedPerArchive = 40;
+
+struct ListBudget {
+  size_t listed = 0, unlisted = 0;
+  bool Take() {
+    if (listed < kListedPerArchive) {
+      ++listed;
+      return true;
+    }
+    ++unlisted;
+    return false;
+  }
+};
+
+// Files a later mod took over from an earlier one: listed up to kListedPerArchive, then counted.
+ListBudget g_overrides;
 
 // Every file of one mod, by its path in the mod (parts).
 void ScanMod(const fs::path& folder, const std::string& mod, size_t& files) {
@@ -236,7 +284,7 @@ void ScanMod(const fs::path& folder, const std::string& mod, size_t& files) {
     std::string whole;
     for (size_t k = 0; k < parts.size(); ++k) whole += (k ? "\\" : "") + Key(parts[k]);
     std::optional<ModFile>& slot = g_targets[whole].whole;
-    if (slot && slot->mod != mod) {
+    if (slot && slot->mod != mod && g_overrides.Take()) {
       REXLOG_INFO("nhllegacy: mods: {} replaces {}'s {}", mod, slot->mod, whole);
     }
     slot = file;
@@ -277,17 +325,31 @@ class Source {
   virtual bool Read(std::span<u8> buffer, u64 offset) = 0;
 };
 
+// A mod's file, opened only for each read: an archive can have thousands replaced, more than the C
+// runtime's open streams (512 by default), and the game reads each a few times at most.
 class FileSource final : public Source {
  public:
   explicit FileSource(const ModFile& file) : path_(file.path), size_(file.size) {}
   u64 Size() const override { return size_; }
   bool Read(std::span<u8> buffer, u64 offset) override {
-    std::lock_guard lock(mutex_);
-    if (!in_.is_open()) in_.open(path_, std::ios::binary);
-    in_.clear();
-    in_.seekg(static_cast<std::streamoff>(offset));
-    in_.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size()));
-    if (in_.gcount() == static_cast<std::streamsize>(buffer.size())) return true;
+    static const bool log_reads = GetSettings().read_log.Get();
+    const auto start = log_reads ? std::chrono::steady_clock::now()
+                                 : std::chrono::steady_clock::time_point{};
+    std::ifstream in(path_, std::ios::binary);
+    if (in) {
+      in.seekg(static_cast<std::streamoff>(offset));
+      in.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size()));
+      if (in.gcount() == static_cast<std::streamsize>(buffer.size())) {
+        if (log_reads) {  // --nhllegacy.read_log: every read of a mod's file, to see when they come
+          REXLOG_INFO("nhllegacy: mods: read {} at {}, {} bytes, {:.2f} ms", Utf8(path_), offset,
+                      buffer.size(),
+                      std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
+                                                                start)
+                          .count());
+        }
+        return true;
+      }
+    }
     REXLOG_ERROR("nhllegacy: mods: couldn't read {} (changed while the game runs?)", Utf8(path_));
     return false;
   }
@@ -295,8 +357,6 @@ class FileSource final : public Source {
  private:
   fs::path path_;
   u64 size_;
-  std::mutex mutex_;
-  std::ifstream in_;
 };
 
 class MemorySource final : public Source {
@@ -410,7 +470,7 @@ bool IsRefPack(std::span<const u8> data) {
 // A BIGF archive with some of its files replaced (by Key()'d name), or nothing when it can't be.
 std::optional<std::vector<u8>> RebuildBigf(std::vector<u8> bigf, const std::string& where,
                                            const std::map<std::string, ModFile>& files,
-                                           std::set<std::string>& used) {
+                                           std::set<std::string>& used, ListBudget& budget) {
   if (bigf.size() < 16 || std::memcmp(bigf.data(), "BIGF", 4) != 0) return std::nullopt;
   const u32 count = Be32(bigf.data() + 8);
   struct Entry {
@@ -432,18 +492,22 @@ std::optional<std::vector<u8>> RebuildBigf(std::vector<u8> bigf, const std::stri
     entries.push_back(std::move(e));
   }
   // The new files, by entry.
+  std::map<std::string, size_t> by_name;  // Key()'d name -> entry (the first, as a lookup finds)
+  for (size_t k = 0; k < entries.size(); ++k) by_name.emplace(Key(entries[k].name), k);
   std::map<size_t, std::vector<u8>> replaced;
   for (const auto& [name, file] : files) {
-    const auto entry = std::find_if(entries.begin(), entries.end(),
-                                    [&](const Entry& e) { return Key(e.name) == name; });
-    if (entry == entries.end()) continue;
+    const auto found = by_name.find(name);
+    if (found == by_name.end()) continue;
+    const auto entry = entries.begin() + static_cast<std::ptrdiff_t>(found->second);
     std::vector<u8> data;
     FileSource source(file);
     if (!ReadSource(source, data)) continue;
     const std::span<const u8> old(bigf.data() + entry->offset, entry->size);
     if (IsRefPack(old) && !IsRefPack(data)) data = RefPackStored(data);
-    REXLOG_INFO("nhllegacy: mods: {} {}\\{} ({} bytes{})", file.mod, where, entry->name,
-                data.size(), IsRefPack(old) ? ", packed as stored RefPack" : "");
+    if (budget.Take()) {
+      REXLOG_INFO("nhllegacy: mods: {} {}\\{} ({} bytes{})", file.mod, where, entry->name,
+                  data.size(), IsRefPack(old) ? ", packed as stored RefPack" : "");
+    }
     replaced[static_cast<size_t>(entry - entries.begin())] = std::move(data);
     used.insert(name);
   }
@@ -541,6 +605,7 @@ std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& 
   std::map<u32, std::pair<std::shared_ptr<Source>, std::string>> replaced;  // entry -> source, mod
   std::map<u32, std::map<std::string, ModFile>> nested;
   std::set<std::string> used;
+  ListBudget budget;
   for (const auto& [path, file] : target.inside) {
     if (auto found = index.find(path); found != index.end()) {
       replaced[found->second] = {std::make_shared<FileSource>(file), file.mod};
@@ -564,7 +629,7 @@ std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& 
     if (offset + bytes.size() > size || !ReadAll(base, bytes, offset)) continue;
     const std::string where = std::format("{}\\{}", key, names[entry]);
     std::set<std::string> inner_used;
-    auto rebuilt = RebuildBigf(std::move(bytes), where, files, inner_used);
+    auto rebuilt = RebuildBigf(std::move(bytes), where, files, inner_used, budget);
     if (!rebuilt) {
       REXLOG_WARN("nhllegacy: mods: {} isn't a BIGF archive; the files for it are left out",
                   where);
@@ -626,7 +691,7 @@ std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& 
     }
     delta += grown;
     cursor = offset + AlignUp(old_size, alignment);
-    if (!r->second.second.empty()) {
+    if (!r->second.second.empty() && budget.Take()) {
       REXLOG_INFO("nhllegacy: mods: {} {}\\{} ({} bytes)", r->second.second, key, names[k],
                   new_size);
     }
@@ -653,8 +718,10 @@ std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& 
   const u64 head_size = head.size();
   segments.insert(segments.begin(), SpliceOverlay::Segment{
                                         0, head_size, std::make_shared<MemorySource>(std::move(head))});
-  REXLOG_INFO("nhllegacy: mods: {}: {} entries replaced, {} bytes more", key, replaced.size(),
-              static_cast<i64>(new_size) - static_cast<i64>(size));
+  REXLOG_INFO("nhllegacy: mods: {}: {} entries replaced, {} bytes more{}", key, replaced.size(),
+              static_cast<i64>(new_size) - static_cast<i64>(size),
+              budget.unlisted ? std::format(" ({} more files not listed above)", budget.unlisted)
+                              : std::string());
   return std::make_shared<SpliceOverlay>(std::move(segments), new_size);
 }
 
@@ -704,6 +771,10 @@ void InstallMods() {
   for (const std::string& mod : order) names += (names.empty() ? "" : ", ") + mod;
   REXLOG_INFO("nhllegacy: mods: {} in {}, in load order: {} ({} files)", order.size(),
               Utf8(g_folder), names.empty() ? "none" : names, files);
+  if (g_overrides.unlisted) {
+    REXLOG_INFO("nhllegacy: mods: {} more files replace an earlier mod's (not listed)",
+                g_overrides.unlisted);
+  }
   if (files) rex::filesystem::SetFileOverlayResolver(&Resolve);
 #else
   REXLOG_WARN("nhllegacy: mods: this build's SDK has no file overlays (patch 0029); mods are off");

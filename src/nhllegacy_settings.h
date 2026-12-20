@@ -73,7 +73,8 @@ class Settings final : public rex::SettingOwner {
               "a second. Off: those movies play at the game's 30");
   REX_SETTING(bool, read_log, false,
               "Log the game's file reads every 5 s by thread: count, bytes, largest read and "
-              "the time the read throttle held them (diagnostic)");
+              "the time the read throttle held them, and every read of a mod's file "
+              "(diagnostic)");
   REX_SETTING(bool, heap_log, false,
               "Track the game's VideoNL and GlobalPP heaps: log their live totals every few "
               "seconds and, at each new 16 MB high and when an allocation fails, the live "

@@ -37,6 +37,19 @@ file, the one lower in the list wins (the log names both). A mod the list doesn'
 the end, so a new mod works as soon as you drop it in. To turn a mod off, put `#` before its line.
 The game writes the file when it's missing.
 
+Two folders have fixed places after every listed mod, and aren't added to the list:
+
+| Folder | What goes in it | Order |
+|---|---|---|
+| `mods\imported` | What the importers bring from your other EA games (faces, kits, portraits). "Remove imported content" deletes this folder and nothing else. | After the listed mods |
+| `mods\my` | Your own edits. | Last: it wins over everything |
+
+A line `# imported` (or `# my`) in `load-order.txt` turns one off; naming it on a line puts it
+there instead, like any other mod.
+
+A mod can hold thousands of files: each is opened only while the game reads it, and the log lists
+the first 40 replaced in each archive, then counts the rest.
+
 ## The asset tool
 
 `scripts/nhl-assets.py` needs Python 3 with Pillow and NumPy (`pip install pillow numpy`).
