@@ -4,14 +4,20 @@ game and our facts file (rosters/2026-27/facts.json). Nothing of EA's leaves the
 the game's own database with our facts and ratings written into it (POST-1.0-PLAN.md, rule 2).
 
     python scripts/roster/build.py                     # into the per-user saves (the game reads it)
-    python scripts/roster/build.py --saves out/roster-saves   # into a copy (for tests)
+    python scripts/roster/build.py --saves out/roster-saves --mods out/roster-mods   # copies (tests)
     python scripts/roster/build.py --dry-run           # report only, write nothing
 
-Options: --game (the extracted game, default game/extracted), --facts, --name (the save's name in
-the game's lists), --year-shift (see below), --report FILE.
+Options: --game (the extracted game, default game/extracted), --mods (the mods folder, default
+beside the game folder, where the game looks), --facts, --name (the save's name in the game's
+lists, and the mod's), --year-shift (see below), --report FILE.
 
 Beside the save it writes <saves>/rosters/<save>.ids.json: each NHL API id with its game row and,
 where the game already had the player, his EA id. Later imports (faces, updates) use it.
+
+In the mods folder it writes the mod <name> (mods/NHL 2026-27): the game's own language files
+with the renamed clubs' names (TEAM_TEXTS). The roster save names a club for some screens, the
+language files for the rest (Team Rosters' label, scores). Playing the game's 2015 rosters, turn
+the mod off with a # before its line in mods/load-order.txt.
 
 What it does:
 - Players already in the game's database (same birth date and last name) keep their row, face,
@@ -52,6 +58,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from ratings import Player, rate_facts  # noqa: E402
 from rostersave import write_roster_save, roster_database  # noqa: E402
+from loc import LanguageFile  # noqa: E402
 from tdb import Database  # noqa: E402
 
 TITLE_FOLDER = "454109EC"
@@ -72,6 +79,20 @@ DRAFT_TEAM_ROW = dict(NHL_TO_ROW, ATL=1, PHX=22, ARI=22, LA=13, NJ=17, SJ=25, TB
 # club keeps its old logo and jerseys until M10's logo tool builds new ones on the player's PC.
 # No (R) mark: the game's own names carry one, but we don't claim a registration we can't check.
 TEAM_NAMES = {22: {"shortname": "Utah", "fullname": "Utah Mammoth", "abbrname": "UTA"}}
+# The same clubs in the language files: the string ids that name them, and the text swaps, in
+# order, for every language (Russian spells the city; lng_lg is the game's upper-case one). Logo
+# names (Logo46 "Arizona Coyotes", Logo64 "Arizona Vintage") stay: they name the art, still
+# Arizona's until M10.
+TEAM_TEXTS = [
+    (["NHLCityName_22", "NHLCityName_PHX", "CITYLINE1_22", "TEAMLINE1_PHX",
+      "NHLTeamName_22", "NHLTeamName_PHX", "NICKLINE2_22", "NICKLINE2_PHX",
+      "TEAMLINE2_PHX", "TEAMLINE2_ARZ", "TXT_NICKNAME_PHX", "TXT_NICKNAME_ALT_PHX",
+      "NHLTeamName_Abbr3_22", "NHLTeamName_Abbr3_PHX", "X_XLA_TEAM_PHX"],
+     [("Arizona Coyotes®", "Utah Mammoth"), ("PHOENIX COYOTES®", "UTAH MAMMOTH"),
+      ("Arizona", "Utah"), ("Аризона", "Юта"), ("PHOENIX", "UTAH"),
+      ("Coyotes®", "Mammoth"), ("COYOTES®", "MAMMOTH"), ("'Yotes", "Mammoth"),
+      ("Yotes", "Mammoth"), ("Coyotes", "Mammoth"), ("ARZ", "UTA"), ("PHX", "UTA")]),
+]
 EAST = {"BOS", "BUF", "DET", "FLA", "MTL", "OTT", "TBL", "TOR", "CAR", "CBJ", "NJD", "NYI", "NYR",
         "PHI", "PIT", "WSH"}
 NHL_ROWS = range(30)
@@ -98,6 +119,23 @@ UNKNOWN_PLACE = 127
 
 
 # --- the game's files ------------------------------------------------------------------------------
+
+def eb_names(path: Path) -> list[str]:
+    """The full names of the files in an EB archive."""
+    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        count = int.from_bytes(m[4:8], "big")
+        names_at, name_len, folder_len = int.from_bytes(m[12:16], "big"), m[20], m[21]
+        folders_at = (names_at + count * name_len + 15) & ~15
+        folders = [bytes(m[folders_at + i * folder_len:folders_at + (i + 1) * folder_len])
+                   .split(b"\0")[0].decode("latin1") for i in range(int.from_bytes(m[22:24], "big"))]
+        names = []
+        for k in range(count):
+            at = names_at + k * name_len
+            folder = folders[int.from_bytes(m[at:at + 2], "big")]
+            name = bytes(m[at + 2:at + name_len]).split(b"\0")[0].decode("latin1")
+            names.append(f"{folder}/{name}" if folder else name)
+        return names
+
 
 def eb_file(path: Path, wanted: str) -> bytes:
     """One file out of an EB archive (the game folder's .big), by its full name."""
@@ -655,6 +693,38 @@ def build(db: Database, facts: dict, year_shift: int) -> tuple[Database, list[st
     return db, report, ids
 
 
+def team_texts(game: Path) -> dict[str, bytes]:
+    """The game's language files with TEAM_TEXTS applied: {name in cacheboot.big: new file}."""
+    big = game / "cacheboot.big"
+    out = {}
+    for name in eb_names(big):
+        if not (name.lower().startswith("fe/loc/") and name.lower().endswith(".db")):
+            continue
+        lf = LanguageFile(eb_file(big, name))
+        for ids, swaps in TEAM_TEXTS:
+            for sid in ids:
+                text = lf.get(sid)
+                if text is None:
+                    continue
+                for old, new in swaps:
+                    text = text.replace(old, new)
+                lf.set(sid, text)
+        out[name] = lf.to_bytes()
+    if not out:
+        raise SystemExit(f"no language files (fe/loc/*.db) in {big}")
+    return out
+
+
+def write_mod(mods: Path, name: str, files: dict[str, bytes]) -> Path:
+    """A mod folder of cacheboot.big entries; the game adds it to load-order.txt when it starts."""
+    mod = mods / name
+    for entry, data in files.items():
+        path = mod / "cacheboot.big" / Path(entry)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return mod
+
+
 def default_content_dir(saves: Path) -> Path:
     profiles = sorted(p for p in saves.iterdir() if p.is_dir() and (p / TITLE_FOLDER).is_dir())
     if not profiles:
@@ -667,6 +737,7 @@ def main() -> int:
     ap.add_argument("--game", type=Path, default=REPO / "game" / "extracted")
     ap.add_argument("--facts", type=Path, default=REPO / "rosters" / "2026-27" / "facts.json")
     ap.add_argument("--saves", type=Path, default=Path(os.environ.get("APPDATA", "")) / "NHLLegacyRecomp")
+    ap.add_argument("--mods", type=Path, help="the mods folder (default: mods beside the game folder)")
     ap.add_argument("--name", default="NHL 2026-27")
     ap.add_argument("--year-shift", type=int, default=11)
     ap.add_argument("--dry-run", action="store_true")
@@ -677,6 +748,8 @@ def main() -> int:
     db = load_game_db(args.game)
     db, report, ids = build(db, facts, args.year_shift)
     roster_database(db)  # checks every table still fits the save
+    texts = team_texts(args.game)
+    report.append(f"team names: {len(texts)} language files")
     for line in report:
         print(line)
     if args.report:
@@ -691,8 +764,10 @@ def main() -> int:
                        "facts_fetched": facts.get("fetched")})[:-1]
     rows = ",\n  ".join(json.dumps(i) for i in ids)  # one player a line
     id_file.write_text(f'{head}, "players": [\n  {rows}\n]}}\n', encoding="utf-8")
+    mod = write_mod(args.mods or args.game.resolve().parent / "mods", args.name, texts)
     print(f"wrote {folder}")
     print(f"wrote {id_file}")
+    print(f"wrote {mod} ({len(texts)} language files)")
     return 0
 
 

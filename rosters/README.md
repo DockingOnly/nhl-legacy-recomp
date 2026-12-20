@@ -18,15 +18,23 @@ python scripts/roster/build.py
 That writes `ROSTER <time>` into the saves folder (`%APPDATA%\NHLLegacyRecomp`), named newer than
 any roster saved before, so the game loads it at its next start. Close the game first.
 
+It also writes the mod `NHL 2026-27` into the mods folder (`game\mods` in a source checkout,
+`mods` beside `nhllegacy.exe` in a package): your own copy of the game's language files, with
+the clubs' new names. The roster save names a club on some screens (the team lists' order), the
+language files on the rest (Team Rosters' label, scores, menus). It's built from your copy too,
+so it never ships.
+
 The game's own menu switches rosters: CUSTOMIZE > Save/Load/Delete > Load > Rosters lists every
 roster save by name ("NHL 2026-27" for this one). Pick one, then press Up to **Proceed** (the
 question starts on Cancel). To go back to the game's own rosters for good, delete ours in
-Save/Load/Delete > Delete.
+Save/Load/Delete > Delete, and turn the names mod off: put `#` before `NHL 2026-27` in
+`mods\load-order.txt`.
 
 A roster of your own (a fantasy league, another season) is a facts file in the same format:
 `python scripts/roster/build.py --facts my-league.json --name "My League"`.
 
-`--saves DIR` writes into another saves folder (tests use a copy in `out\roster-saves`);
+`--saves DIR` and `--mods DIR` write into other folders (tests use copies in `out\roster-saves`
+and `out\roster-mods`, and start the game with `--nhllegacy.mods_folder`);
 `--dry-run` only reports. `scripts/roster/show.py <save> PIT` prints a team with its lines and checks
 every team.
 

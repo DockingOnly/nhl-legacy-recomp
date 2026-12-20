@@ -1205,7 +1205,8 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
   teams of 22-23 with lines, power play, penalty kill, overtime and shootout; captains are a guess
   (most NHL games). Utah plays in Arizona's slot as Utah Mammoth (decision 3, decided
   2026-12-20: team names ship, logos are only ever built on the player's PC), with the Coyotes'
-  logo, jerseys, arena and name call until M10. Left for later: Seattle and Vegas players are
+  logo, jerseys, arena and name call until M10; the name is in the save and in a mod of the
+  player's own language files (`NHL 2026-27`, all 8 languages), both built on their PC. Left for later: Seattle and Vegas players are
   free agents until M9; dates are moved back 11 years until M8 moves the calendar (ages and
   contracts work, birth years show 11 years early); contracts are a placeholder under the 2015
   cap (decision 2). Checked in game: Team Rosters, a match.

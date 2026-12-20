@@ -3710,3 +3710,28 @@ and the live roadmap (`m11.portraits`): import them from NHL 27, then NHL 24 for
 lacks, matched through the roster's stable ids, packed as `p<artid>.big` into `mods\imported\`,
 with an index `build.py` reads to set `artid` and `hasportrait`. M10's NHL.com headshot tool stays
 the fallback. NHL 27's portrait count is still to check when the Frostbite reader exists.
+
+## 2026-12-20: Utah's name in the language files (the names mod)
+
+The label fix the user asked for. `scripts/roster/loc.py` reads and rebuilds the language files:
+their two text fields are Huffman-compressed (types 13 and 14), the code ported from the NBA JAM
+mod tools' `tdb.py` (MIT, the user's). Two layout details that tool didn't have: an empty text is
+"no string" (offset 0xFFFFFFFF, 33 in English), and the file pads to a multiple of 8 before its
+CRC. With both, all eight language files rebuild byte for byte.
+
+`build.py` now also writes the mod `NHL 2026-27` into the mods folder (beside the game folder:
+`game\mods` in a checkout): the player's own eight language files with Arizona's strings swapped,
+by id (`TEAM_TEXTS`): city, team name, nickname, alternate nickname and abbreviation, for both of
+the club's id forms (`_22` and `_PHX`/`_ARZ`), so Utah / Utah Mammoth / Mammoth / UTA (Russian
+Юта). The logo names (Logo46, Logo64) stay Arizona's, since they name the art. The game's state
+and city names (`OSDK_STATE_ARIZ`, `Arizona`, `PHOENIX`) aren't the club's and stay. The mod is
+built on the player's PC from their copy, like the save, so nothing of EA's ships.
+
+In game, on the save copy with `--nhllegacy.mods_folder=out/roster-mods`
+(`captures/20261220-093109-roster-utah-label`): the log shows the mod's 8 files replacing
+`cacheboot.big`'s entries, and Team Rosters' label reads "Utah". Not checked yet: a match's score
+bug (UTA) and the other languages on screen.
+
+Installed for the user: `game\mods\NHL 2026-27`, the same bytes as the tested files (`game\` is
+git-ignored). The game adds it to `mods\load-order.txt` at its next start. Playing the game's
+2015 rosters, a `#` before its line turns the names off.
