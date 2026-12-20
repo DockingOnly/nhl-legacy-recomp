@@ -235,7 +235,12 @@ latency, the performance overlay, and VRR checked on real displays.
   under 1% of frames take more than 1.5× the median, the presented frame rate equals the game's
   frame rate, and PresentMon agrees with the in-game counter.
 
-## M4: PC features (3–4 weeks)
+## M4: PC features (3–4 weeks), done 2026-12-20
+
+**Closed 2026-12-20** (the user): every item below is done, dropped or moved. What was still open
+went to its milestone: Dock UI's branch onto its `main`, a Switch Pro check and the VRR probe
+check to M6; controller button remapping to After 1.0. The Vulkan parity of the D3D12-only patches
+is in M7, first sight in M5, the console save in M6.
 
 **Status** (started 2026-12-12):
 - [x] One settings menu, F1 or Back+Start held 1 s (`src/nhllegacy_menu.cpp`): Display (window
@@ -292,7 +297,7 @@ latency, the performance overlay, and VRR checked on real displays.
       - **Done when:** a tester with a DualSense sees the pad's own prompts on every screen on the
         list, and they change within a frame or two of picking up the other pad. With an Xbox
         pad, the smoke shots are unchanged. Switch Pro prompts are built the same way but nobody
-        here has one: they ship marked untested and don't hold up 1.0.
+        here has one: they ship marked untested and don't hold up 1.0 (the check is in M6).
       - **Built 2026-12-16** (branch `claude/m4-pad-prompts-c98d35`). The list and its results are
         in [docs/BUTTON-PROMPTS.md](docs/BUTTON-PROMPTS.md).
         - Nearly every prompt is one of 41 button textures in `boot.big`.
@@ -1106,8 +1111,8 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - [x] Key rows in F1 > Keys: the menus' keys (F1, F7, F9, F12) and every keyboard-as-controller
       button; Enter / A listens, Esc / B cancels, Delete unbinds, a taken key moves. The F4 hint
       is gone and the SDK's settings overlay is unbound by default (`ui.bind.settings`).
-      Controller buttons can't be remapped: SDK 0.13 has no setting for it (left for an SDK
-      patch if wanted).
+      Controller buttons can't be remapped: SDK 0.13 has no setting for it (an SDK patch, After
+      1.0).
 - [x] Overlays as Dock cards: the performance overlay already was (`dock::DebugWindow`); the
       splash fades on Dock UI's curves.
 - [x] Launcher accent: `dock::SetTheme` reads `dock-theme.ini` (`LauncherAccent`) by default.
@@ -1232,6 +1237,17 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - Crash handler: writes a minidump and log, and tells the player where to send them.
 - Docs: install guide, FAQ, known issues, build-from-source guide, contributing guide.
 - Issue templates that ask for the log, GPU, driver and render path.
+- **Dock UI on its `main`** (from M4, 2026-12-20): the game's `thirdparty/dock-ui` points at
+  dock-ui's `claude/rex13-menu-port` (`577d180`, the L3+R3 chord, not pushed yet). Merge that
+  branch into dock-ui's `main`, push it, and point the submodule at `main`, so a CI build from a
+  clean clone finds every commit.
+- **A Switch Pro pad** (from M4): the menu reading it and the Switch prompts (built and walked
+  with Switch forced, `docs/BUTTON-PROMPTS.md`), checked by a tester who has one. Without one
+  they ship marked untested; doesn't hold up 1.0.
+- **The VRR probe on testers' displays** (from M4): on the user's G-Sync display it missed VRR on
+  1 launch in 5 (90% of frames on the fixed refreshes over 12.6 s) and ran the display at 120 Hz
+  for that session (ROADMAP M4 latency, LOG 2026-12-20). Check the probe's line in G-Sync and
+  FreeSync testers' logs; if a miss shows up again, look at why before 1.0.
 - **Save import on a real console save** (moved from M4 on 2026-12-19): a save and a gamer
   profile packaged by an Xbox 360, not built here. Checks the console's signature and whether
   the game accepts saves made under another profile's XUID. From the user or a tester; until
@@ -1267,6 +1283,8 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
   2026-12-13).
 - HD texture packs (higher-resolution ice, boards, crowds, jerseys).
 - Widescreen-native replays and camera options (free camera for screenshots).
+- Controller button remapping (from M4): F1 > Keys rebinds the keyboard, but SDK 0.13 has no
+  setting for pad buttons, so it needs an SDK patch.
 - **Hockey Ultimate Team, offline, saved locally.** HUT's state (cards, coins, squads, packs)
   lived on EA's Blaze server, so playing it needs a local server that answers it, with the
   progress kept in a file in the user folder. The spike (2026-12-14, Go;

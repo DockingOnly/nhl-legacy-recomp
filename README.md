@@ -4,10 +4,13 @@ A native PC port of **NHL Legacy** (Xbox 360, EA Sports), built by statically re
 game's PowerPC code to C++ with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). No
 emulator runs while you play.
 
-> **Status: M1 (Playable) in progress.** The game boots, and a match plays on the fast D3D12
-> render path with correct equipment colours and no live-play crashes in testing so far. Full
-> games, a remaining render bug (flashing players) and frame pacing are next. The plan to 1.0 is
-> in [ROADMAP.md](ROADMAP.md), and progress is in [docs/LOG.md](docs/LOG.md).
+> **Status: M5 (Content and mods) in progress.** M1-M4 are done: full games play correctly on
+> D3D12 at 60, 120 or 144 fps with even pacing, up to 3x render resolution, with a PC settings
+> menu (F1), achievements (F7), button prompts that follow the pad, ultrawide, save import from
+> the Xbox 360 and a mods folder. Rosters, then the 1.0 release (launcher, CI, docs) are next.
+> The plan to 1.0 is in [ROADMAP.md](ROADMAP.md), where things stand is on the
+> [live roadmap](https://claude.ai/artifact/HViG4ZSAYKhyfonuhZ47FW), and progress is in
+> [docs/LOG.md](docs/LOG.md).
 
 **No game files are included, now or ever.** You need your own disc of NHL Legacy and must dump
 it yourself. This project isn't affiliated with or endorsed by Electronic Arts, the NHL, the NHLPA

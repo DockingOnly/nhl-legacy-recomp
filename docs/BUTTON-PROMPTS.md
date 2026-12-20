@@ -91,6 +91,12 @@ live on the title and Select Teams: both followed). 2026-12-18, later (branch `c
 languages in the game (checked in the preview sheet only). Not reachable offline: shootouts, and
 the online lobby, whose `room.big` has its own Xbox pad picture.
 
+By hand, 2026-12-19 (the user, a DualSense and an Xbox pad, Button prompts on Automatic): the
+prompts followed whichever pad was pressed on the title, the front end, loading, pause and the
+Game Manual, right after leaving a screen too, with no crash (15 switches). One switch found a
+texture the game had unloaded and skipped it ("14 textures rewritten, 1 unloaded"), the path
+behind the 12-16 crash. Switch Pro: no pad here; the check is in M6.
+
 ## Checking it again
 
 ```powershell

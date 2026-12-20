@@ -3589,3 +3589,13 @@ late frames. G-Sync was turned off for the run through the NVIDIA Control Panel 
 on after (windowed and full screen mode, as before). The first G-Sync launch's VRR probe missed
 VRR (90% of frames on fixed refreshes) and ran at 120 Hz; its rerun found VRR. ROADMAP has the
 table.
+
+## 2026-12-20: M4 closed
+
+All 35 M4 items done, dropped or moved (the user closed it). Open ends went to their milestones:
+to M6, Dock UI's `claude/rex13-menu-port` onto dock-ui's `main` (the submodule's commit
+`577d180` isn't pushed, so a clean clone can't build yet), a Switch Pro check of the menu and the
+Switch prompts, and the VRR probe on testers' displays; to After 1.0, controller button
+remapping (an SDK patch). The past-120 decision is recorded as decided (Frame rate 144; 240 and an
+unlocked rate dropped on 2026-12-15). README's status, `docs/BUTTON-PROMPTS.md` and the live
+roadmap updated. `m4-pc` merged into `main` (fast-forward; every worktree branch was already in it).
