@@ -9,8 +9,8 @@
     "surface": "rink",
     "started": "2026-12-04"
   },
-  "updated": "2026-12-19",
-  "commit": "533dfea",
+  "updated": "2026-12-20",
+  "commit": "f68bade",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -151,17 +151,17 @@
         {"id": "m4.hdr", "text": "HDR output", "status": "dropped", "w": 0.5, "tag": "stretch", "date": "2026-12-19", "ref": "30f2022"},
         {"id": "m4.gpus", "text": "Checked on an NVIDIA, an AMD and an Intel GPU", "status": "done", "date": "2026-12-19", "ref": "ROADMAP.md", "note": "NVIDIA only: no AMD or Intel testers, so those GPUs are fixed after 1.0 as players report"},
         {"id": "m4.shaders", "text": "Shader stutter: async compilation, a persistent pipeline cache, and an optional pre-warm on first launch", "status": "done", "w": 1.5, "from": "M3", "note": "The test package has shipped the shader cache from the mode routes since Dec 13", "date": "2026-12-17", "ref": "c621dab"},
-        {"id": "m4.latency", "text": "Lower input latency: present as soon as a frame is ready, with no extra queued frames", "status": "doing", "from": "M3", "note": "Built and measured windowed; VRR and fullscreen passes wait for the user's G-Sync display"},
+        {"id": "m4.latency", "text": "Lower input latency: present as soon as a frame is ready, with no extra queued frames", "status": "done", "from": "M3", "note": "Fullscreen on the user's 144 Hz display: 27.0 ms at 120 fps with G-Sync (34.7 off), 25.5 at a fixed 120 Hz", "date": "2026-12-20", "ref": "f68bade"},
         {"id": "m4.overlay", "text": "F9 performance overlay with GPU time", "status": "done", "from": "M3", "date": "2026-12-16", "ref": "231b5fa"},
         {"id": "m4.vrr", "text": "VRR checked on real displays (G-Sync and FreeSync testers)", "status": "done", "from": "M3", "date": "2026-12-16", "ref": "ef0dc28"},
         {"id": "m4.menuport", "text": "F1 menu on Dock UI's shared settings menu", "status": "done", "w": 0.5, "date": "2026-12-19", "ref": "ad04b93"},
         {"id": "m4.3xbugs", "text": "3x bugs: pink garbage on goalie pads, end-score digits", "status": "done", "date": "2026-12-19", "ref": "962c732", "note": "Closed by soak: no garbage or bad digits in 7 full 3x games"},
         {"id": "m4.persist", "text": "Every setting survives a restart", "status": "done", "w": 0.5, "date": "2026-12-19", "ref": "962c732", "note": "22 settings across five tabs"},
-        {"id": "m4.prompts", "text": "The game's own button prompts follow the pad (PlayStation, Switch)", "status": "doing", "w": 1.5, "note": "Built 2026-12-16; done when a DualSense walk of every screen checks out"},
+        {"id": "m4.prompts", "text": "The game's own button prompts follow the pad (PlayStation, Switch)", "status": "done", "w": 1.5, "note": "Checked 2026-12-19 with a DualSense and an Xbox pad: the prompts follow each pad on every screen", "date": "2026-12-20", "ref": "f68bade"},
         {"id": "m4.hitch", "text": "Rare game hitches in live play: stacks logged, fixed or shown outside the game", "status": "done", "note": "Closed by its done-when: the one hitch with stacks was outside the game; one whose stacks show the game busy reopens it", "date": "2026-12-19", "ref": "ROADMAP.md"},
         {"id": "m4.canary", "text": "Load-screen cancel: check on Canary whether the console does the same", "status": "dropped", "w": 0.5, "date": "2026-12-19", "ref": "ROADMAP.md", "note": "Moved to After 1.0 in ROADMAP.md: the fix holds 8 of 8; this only asks whether a console does the same"},
         {"id": "m4.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "moved", "w": 0.5, "to": "M6", "date": "2026-12-19"},
-        {"id": "m4.testme", "text": "A person with a pad: TEST ME 7-9 in the tester README", "status": "todo", "w": 0.5}
+        {"id": "m4.testme", "text": "A person with a pad: TEST ME 7-9 in the tester README", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "f68bade", "note": "Achievements (F7, L3+R3), Keys and the toasts checked by the user; the panel's close freeze fixed by SDK patch 0030"}
       ]
     },
     {

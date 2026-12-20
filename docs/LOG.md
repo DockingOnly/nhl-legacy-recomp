@@ -3574,3 +3574,18 @@ expect just their virtual one). Checked by the user: Circle closes the panel, no
 **L3+R3** (the user's choice of chord): both sticks pressed in and held for a second open the
 achievements panel and close it again, on any controller (dock-ui `577d180`,
 `AchievementsOptions::pad_chord`).
+
+## 2026-12-20: M4's last hands-on items: pad switching, TEST ME 7-9, latency on the user's display
+
+The user, with a DualSense and an Xbox pad: the game's prompts followed whichever pad was pressed
+on every screen, including right after leaving one, with no crash; one switch found a texture the
+game had unloaded and skipped it (the path behind the 12-16 crash, first time it ran). The Keys
+tab, the pad toasts and F12 work. The achievements panel needed SDK patch 0030 (entry above).
+
+Latency with `scripts/latency-matrix.ps1` (fullscreen, 2x, overlay off), input to screen in ms:
+G-Sync on 43.6 / 59.6 at 60 fps (Low latency on / off) and 27.0 / 34.7 at 120; G-Sync off
+(display switched to 120 Hz) 38.6 / 50.7 and 25.5 / 33.9. On is lower in every mode with fewer
+late frames. G-Sync was turned off for the run through the NVIDIA Control Panel and turned back
+on after (windowed and full screen mode, as before). The first G-Sync launch's VRR probe missed
+VRR (90% of frames on fixed refreshes) and ran at 120 Hz; its rerun found VRR. ROADMAP has the
+table.

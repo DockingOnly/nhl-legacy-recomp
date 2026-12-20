@@ -269,7 +269,7 @@ latency, the performance overlay, and VRR checked on real displays.
 - [x] The menu reads every pad SDL has (DualSense, DualShock, Switch Pro, Xbox), not only XInput
       ones, and names buttons the pad's way: PlayStation shapes and L1/R1, Switch letters. The
       game's own prompts follow it too (next item).
-- [ ] The game's own button prompts match the pad (added 2026-12-15, needed for 1.0): the front
+- [x] The game's own button prompts match the pad (added 2026-12-15, needed for 1.0): the front
       end, the pause menu and the in-game prompts show PlayStation shapes on a DualSense or
       DualShock and Switch letters on a Switch Pro, not only the F1 menu.
       - **Find every prompt.** Walk the screens with `menu_script`: the title's press-start, the
@@ -322,8 +322,12 @@ latency, the performance overlay, and VRR checked on real displays.
           wasn't exercised. A shot taken at the moment of a switch mixes styles for that frame (each
           texture reloads on the next one); 3 s later the fight HUD was all PlayStation.
         - Left:
-          - A real switch between the DualSense and the Xbox pad mid-menu: the user's session had
-            only the DualSense, so nothing switched.
+          - ~~A real switch between the DualSense and the Xbox pad mid-menu~~ Done 2026-12-19 by
+            the user with both pads plugged in, Button prompts on Automatic: the prompts followed
+            each pad on every screen (title, front end, loading, pause, the Game Manual), switching
+            right after leaving a screen too, with no crash. 15 switches in the log
+            (`nhllegacy_1272`); at 22:20:38 one found "14 textures rewritten, 1 unloaded", the
+            first time the freed-texture path behind the 12-16 crash ran, and it held.
           - ~~Three pictures still show Xbox~~ Done 2026-12-17: the title reads "PRESS OPTIONS"
             / "PRESS +", Select Teams / Jerseys show a DualShock / a dark Pro-style pad, and the
             practice rink's stick labels read L / R for PlayStation (Switch keeps LS / RS).
@@ -665,7 +669,7 @@ latency, the performance overlay, and VRR checked on real displays.
         would rebuild too.
       - **Done when:** the stoppages route on an empty cache is no worse at cuts than the second
         run, and a first match after a fresh install shows no frame over 1.5x the median.
-- [ ] Carried from M3 (added 2026-12-15): lower input latency. Present as soon as a frame is
+- [x] Carried from M3 (added 2026-12-15): lower input latency. Present as soon as a frame is
       ready, with no extra frames queued. Measure first: the frame latency logged at start
       (`src/nhllegacy_frametime.cpp`) and Dock UI's measured input latency (first input read
       after a frame starts to that frame's swap, below). Compare vsync, VRR and 120 fps, then
@@ -726,6 +730,25 @@ latency, the performance overlay, and VRR checked on real displays.
         3. Optional, 144: `-Rates 144 -Tag gsync-on-144` (and with G-Sync off).
         That's the "done when": each mode's latency, and on lower than off in each with no
         more late frames.
+      - **Done 2026-12-19/20** on the user's display (RTX 4080, 3840x2160, 144 Hz, fullscreen
+        borderless with tearing allowed, 2x, overlay off). Input to screen, median ms (late game
+        frames):
+
+        | | 60 on | 60 off | 120 on | 120 off |
+        |---|---|---|---|---|
+        | G-Sync on (VRR, 144 Hz) | 43.6 (0.07%) | 59.6 (0.28%) | 27.0 (0.06%) | 34.7 (2.17%) |
+        | G-Sync off (fixed 120 Hz) | 38.6 (0.06%) | 50.7 (0.26%) | 25.5 (0.05%) | 33.9 (2.2%) |
+
+        Low latency on is 8-16 ms lower in every mode with fewer late frames. With G-Sync off
+        the VRR probe found 100% of frames on fixed refreshes and switched the display to 120 Hz
+        in all four runs (the "Display at 120 Hz" toast); the desktop went back to 144 Hz after.
+        Present to screen is shorter on the fixed 120 Hz (5.8 ms at 60 fps against 11.6 with
+        VRR at 144). Summaries: `captures/latency-gsync-on-20261219-222339.md` (its 60-on run
+        missed VRR and ran at 120 Hz: rerun in `latency-gsync-on-rerun-20261219-225738.md`) and
+        `latency-gsync-off-20261220-060957.md`.
+        - The probe missed VRR once in 5 G-Sync launches (the first, 90% of 710 frames on fixed
+          refreshes over 12.6 s, so it chose 120 Hz). Cause not proven; it reads as G-Sync not
+          engaging on that launch. Worth a look if a tester reports 120 Hz on a VRR display.
 - [x] Carried from M3 (added 2026-12-15): a performance overlay behind a hotkey. **Built
       2026-12-15** (`src/nhllegacy_perf.cpp`, SDK patch 0014): Dock UI's overlay on F9
       (`ui.bind.performance`), cycling counter -> window -> details -> off. A Display row in the
@@ -1090,7 +1113,11 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - [x] Launcher accent: `dock::SetTheme` reads `dock-theme.ini` (`LauncherAccent`) by default.
 - [x] Frosted: the panel lays the backdrop blur under itself while it draws, so it costs nothing
       hidden (the dialog is removed after its fade); toasts are the same cards as before.
-- [ ] A person with a pad: TEST ME 7-9 in `scripts/package/README-TESTERS.txt`.
+- [x] A person with a pad: TEST ME 7-9 in `scripts/package/README-TESTERS.txt`. Done 2026-12-19
+      by the user with a DualSense and an Xbox pad: F7 and L3+R3 open and close achievements
+      (Circle froze it on close at first: SDK patch 0030, LOG 2026-12-19), the Keys tab rebinds
+      and restores defaults, the disconnect/connect toasts name each pad, F12 saves a
+      screenshot, and the 120 Hz toast shows with G-Sync off.
 - [x] The F1 menu on `dock::rex13::InstallSettingsMenu` (2026-12-19): `nhllegacy_menu.cpp` keeps
       only NHL Legacy's rows and words; Dock UI's menu (branch `claude/rex13-menu-port`) took
       what the game's copy had grown. Every tab walked against the old menu
