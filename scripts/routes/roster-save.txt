@@ -1,0 +1,36 @@
+# CUSTOMIZE > Save/Load/Delete > Save > Rosters: the game writes a ROSTER save (M5 rosters: the
+# reference our writer is checked against). Run on a copy of the saves:
+#   scripts/roster/run-route.ps1 -StepsFile scripts\routes\roster-save.txt
+wait 65
+press start
+wait 8
+press a
+wait 14
+press down 2
+wait 3
+press a
+wait 6
+press down 7
+wait 3
+press a
+wait 6
+press a
+wait 6
+shot 00-save
+press a
+wait 6
+shot 01-rosters
+press a
+wait 6
+shot 02-slot
+press start
+wait 8
+shot 03-named
+press a
+wait 8
+shot 04-after
+wait 10
+shot 05-later
+press a
+wait 6
+shot 06-a
