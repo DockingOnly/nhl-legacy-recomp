@@ -1270,13 +1270,39 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   against the supported release's hash; the Build Tools are installed if missing; the game is
   built from the kit, then Play. Leave room for the later step "Own NHL 24 or NHL 27? Point at
   its folder", which the post-1.0 one-step importer fills in.
-- **The disc image in C#:** `Dock.Launcher` reads packages and unpacked folders; NHL Legacy comes
-  on a disc, so an XDVDFS reader goes into the library, and no extract-xiso.
-- **Build kit and release script:** `scripts/make-release.ps1` assembles the launcher, the kit
+- [x] **The disc image in C#** (2026-12-20, dock-ui `0d0e073`, on its `main` in `208035d`):
+  `XdvdfsImage` in `Dock.Launcher` reads a full dump
+  (XGD1/2/3) or a trimmed image, so no extract-xiso. `GameSource` takes a disc image or a folder
+  holding one (`GameProfile.OnDisc` asks for the disc first), and the build pipeline unpacks it,
+  leaving out the console's `$SystemUpdate` as extract-xiso does. 19 new tests on small disc
+  images of their own, damaged ones included. On the user's disc: the partition at `0x2080000`,
+  `default.xex` the known version, the same 20 game files as `game\extracted` with the same
+  SHA-256s, unpacked in 2.8 s (6.3 GB).
+  - **Still a full unpack, moved to the launcher item:** the plan was to take only `default.xex`
+    out and run the game from the image. Pointing the game at the image where the player keeps it
+    would put `mods\` and `boot-art\` beside that `.iso` (both sit beside `title.game_root`), so
+    the no-copy layout (a hard link next to the exe, or mods beside the exe) is decided with the
+    launcher's folder layout. Until then the launcher's `game\` is an unpacked copy, 6.3 GB.
+- [x] **Dock UI's launcher core onto its `main`** (2026-12-20): the core (`d5e3b24`) and the disc
+  reader (`0d0e073`) merged in dock-ui `208035d` and pushed; its CI builds the core and runs its 45
+  tests. The game's submodule is on `208035d` (no C++ change from `13fe0aa`), and Dock UI's sync
+  hook moved the nbajam and 3on3NHL checkouts there too.
+- [ ] **Build kit and release script:** `scripts/make-release.ps1` assembles the launcher, the kit
   (this repo's sources, the patched SDK 0.13, Dock UI), the README and the licences, and refuses
   game files, recompiled code and translated shaders (as NBA Jam's `make_release.ps1` does).
-  The shipped shader cache goes: it's built on the player's PC. Symbols stay on this PC, made by
-  the same build as the testers' packages.
+  - Dry run 2026-12-20 (LOG, "The build kit, built the way the launcher builds it"): the kit is
+    48 MB (109 source files and the SDK's Release files). `scripts/kit-build.ps1` follows the
+    launcher core's steps on it: 90 s from kit to game on this PC (prepare 2 s, recompile 19 s,
+    compile 70 s with 16 jobs), a 687 MB work folder. Left: the launcher itself.
+  - The launcher core installs the exe and DLLs; NHL's profile (`AfterInstall`) adds Dock UI's
+    fonts and `nhllegacy-import.exe`. Check the Visual C++ runtime on a clean account (the
+    testers' package carries it app-local).
+- **The shader cache, built on the player's PC:** the testers' package ships this PC's cache, and
+  without it a first match translates shaders as it plays and skips draws that aren't ready
+  (whole skaters, LOG 2026-12-12). Its `.xsh` files hold the game's shader microcode, so they
+  can't ship. The pipeline descriptions (`.xpso`, `.xrtp`) are hashes and render states: ship
+  those, and get the shaders from the player's disc at first start (find where the microcode sits
+  in the game's files), or warm them some other way before the first match.
 - **The new logo's art inside the game** (decided 2026-12-20): `nhllegacy.exe` builds `boot-art`
   on first start when it's missing, in C++, with no Python or ffmpeg. The art is the logo where it
   sits on the game's own art (the intro, the loading screens, the game manual, HUT): it holds the
@@ -1350,9 +1376,9 @@ After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
 - **The test:** a dry run on a second Windows account on this PC, timed from the release page, then
   a tester who hasn't seen the project.
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays
-  a match, in under 10 minutes of their own time besides the one-time build. That build is 5-15
-  minutes on a player's PC (about 2,300 CPU-seconds of compiling on this one), plus the Build
-  Tools download the first time.
+  a match, in under 10 minutes of their own time besides the one-time build. That build took
+  90 s on this PC's 16 threads (2026-12-20, `scripts/kit-build.ps1`), so a few minutes on a
+  player's, plus the Build Tools download the first time.
 
 ## After 1.0
 
