@@ -3745,6 +3745,33 @@ languages are still unchecked on screen. Route note: with the roster save and th
 menu drops the A at 82 s while it loads, so routes that press A once per menu land one menu short;
 the new routes press one more A (the repeated-A routes like `match.txt` aren't affected).
 
+## 2026-12-20: Commentary choice scoped (M13)
+
+The user's ask: a setting in the audio settings that picks the commentary, NHL 27's new booth or
+Legacy's NBC voices, expecting the audio tags to need renaming into one set both can use. Scoped
+as M13 (after 1.0, after M11's Frostbite reader), planned in
+[POST-1.0-PLAN.md](POST-1.0-PLAN.md) and on the live roadmap. Nothing built or measured yet: the
+game's dump isn't on this machine.
+
+- **The booths.** Legacy is NHL 15's Xbox 360 and PS3 edition, whose booth is Emrick, Olczyk and
+  Ferraro: NBC's voices without NBC's music and graphics, which were in the PS4 and Xbox One
+  versions only (Game Informer, 2014). NHL 27's is John Buccigross and Darren Pang (EA's NHL 27
+  features page).
+- **Feasible, as data.** NHL 27's commentary logic is in a PS5 executable we can't run, so the
+  option is NHL 27's voices driven by Legacy's commentary code. The tags go one way: NHL 27's lines
+  take Legacy's line ids and are rebuilt into Legacy's bank format, and the game's code is
+  unchanged. Kind C: the banks are built on the player's PC from their own NHL 27; we ship the
+  code and the id map, never audio or the lines' words.
+- **What the game already shows:** commentary and rink speech are separate levels in its own
+  Settings, and the mixer has a speech voice (`ch_speech_v`), so the booth is a set of its own.
+- **Unknowns the spikes answer:** the speech banks' format and codec (if XMA only, nothing open
+  writes it: the fallback is a host-side swap in the SDK's XMA decoder), how lines are picked and
+  timed, when banks load (a restart or the next match), what a missing line does, and how many of
+  a match's lines NHL 27 has a match for (go at 80%).
+- **Decision 5, decided the same day (the user):** a line with no NHL 27 match is silent, so each
+  call has one crew; the Legacy booth is never mixed in. Step 1's spike still has to show that a
+  silent line doesn't stall the commentary.
+
 ## 2026-12-20: M5 `mods\imported\`: the importers' slot, tested with 8,983 files
 
 The last part of "Ready for the post-1.0 importers" (POST-1.0-PLAN.md: a fixed slot for imported

@@ -45,6 +45,15 @@ The page and `roadmap.py` use the same rules:
   `effort` range. The rink's zones are sized the same way.
 - "Left to 1.0" is each milestone's effort range times the part not yet done, added up.
 - "Next" is the first `planned` milestone after the last `active` one.
+- The forecast scales the plan by the pace so far. Work done is every milestone's effort times
+  its progress, in every group (low, middle and high ends of the ranges). Time runs from
+  `project.started` to `updated`, both days counted, so the figures change only when the file
+  does. The pace is the middle of work done per calendar week, shown as "N× the plan's pace".
+- A group's forecast is its weeks left times days/7 over work done. The short end puts the low
+  weeks left over the high work done, the long end the other way round. Each group starts when
+  the one before it ends, which gives the "done around" dates. Side tracks take time without
+  counting as work, so the pace errs slow.
+- Nothing is forecast until a milestone has closed.
 
 ## The format (`dock-roadmap/1`)
 

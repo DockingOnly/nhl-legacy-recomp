@@ -15,10 +15,14 @@ command here, a commit, and a republish of roadmap.json. The format is in docs/r
 Progress is worked out the same way here and on the page: an item counts its weight `w`
 (default 1) when done and half when doing; moved and dropped items don't count; a closed
 milestone is 100%. A group's progress weighs each milestone by the midpoint of its effort.
+
+The forecast scales the plan by the pace so far: the estimated weeks of work done (every
+milestone's effort times its progress) against the days from project.started to `updated`.
 """
 import argparse
 import datetime as dt
 import json
+import math
 import re
 import subprocess
 import sys
@@ -107,6 +111,56 @@ def group_stats(data, gid):
     left_lo = sum(m["effort"][0] * (1 - progress(m)) for m in ms)
     left_hi = sum(m["effort"][-1] * (1 - progress(m)) for m in ms)
     return ms, (done / total if total else 0), left_lo, left_hi
+
+
+def rnd(x):
+    return int(math.floor(x + 0.5))  # as JavaScript's Math.round, so the page agrees
+
+
+def as_of(data):
+    return dt.date.fromisoformat(data.get("updated") or dt.date.today().isoformat())
+
+
+def pace(data):
+    """Estimated weeks of work done against calendar time, or None before a milestone closes.
+
+    Work done counts every milestone in every group (effort times progress); time runs from
+    project.started to `updated`, both days counted. Side tracks take time without counting
+    as work, so the pace errs slow.
+    """
+    ms = data["milestones"]
+    if not any(m["status"] == "done" for m in ms):
+        return None
+    start = data["project"].get("started") or min(
+        (m["started"] for m in ms if m.get("started")), default=None)
+    if not start:
+        return None
+    days = (as_of(data) - dt.date.fromisoformat(start)).days + 1
+    elo = sum(m["effort"][0] * progress(m) for m in ms)
+    ehi = sum(m["effort"][-1] * progress(m) for m in ms)
+    emid = sum(mid(m) * progress(m) for m in ms)
+    if days < 1 or elo <= 0:
+        return None
+    return {"start": start, "days": days, "wks": days / 7, "elo": elo, "ehi": ehi,
+            "emid": emid, "x": emid / (days / 7)}
+
+
+def forecast(p, left_lo, left_hi):
+    """Plan weeks left -> calendar weeks at the pace so far. The short end divides the low
+    estimate of what's left by the high estimate of what's done, the long end the other way."""
+    return left_lo * p["wks"] / p["ehi"], left_hi * p["wks"] / p["elo"]
+
+
+def duration(lo, hi):
+    if hi <= 0:
+        return "none"
+    if rnd(hi * 7) < 14:
+        a = max(1, rnd(lo * 7))
+        b = max(a, rnd(hi * 7))
+        return f"{a if a == b else f'{a}-{b}'} day{'' if b == 1 else 's'}"
+    a = max(1, rnd(lo))
+    b = max(a, rnd(hi))
+    return f"{a if a == b else f'{a}-{b}'} weeks"
 
 
 def find(data, ident):
@@ -204,9 +258,21 @@ def check(data):
 def summary(data):
     p = data["project"]
     print(f"{p['name']}: updated {data.get('updated')} at {data.get('commit')}")
+    pc = pace(data)
+    if pc:
+        print(f"\nPace: {pc['elo']:.0f}-{pc['ehi']:.0f} estimated weeks of work done in {pc['days']} days"
+              f" ({pc['start']} to {as_of(data)}), {pc['x']:.1f}x the plan's pace")
+    cl = ch = 0.0
     for g in data["groups"]:
         ms, pct, lo, hi = group_stats(data, g["id"])
-        print(f"\n{g['name']}: {pct:.0%} by effort, about {lo:.0f}-{hi:.0f} weeks left")
+        line = f"\n{g['name']}: {pct:.0%} by effort, about {lo:.0f}-{hi:.0f} weeks left by the plan"
+        if pc and ms:
+            flo, fhi = forecast(pc, lo, hi)
+            cl, ch = cl + flo, ch + fhi
+            d0 = as_of(data) + dt.timedelta(days=rnd(cl * 7))
+            d1 = as_of(data) + dt.timedelta(days=rnd(ch * 7))
+            line += f"; {duration(flo, fhi)} at the pace so far, done about {d0} to {d1}"
+        print(line)
         for m in ms:
             items = counted(m.get("items", []))
             n_done = sum(1 for i in items if i["status"] == "done")

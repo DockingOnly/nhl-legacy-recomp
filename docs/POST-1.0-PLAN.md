@@ -119,6 +119,7 @@ about a week of heavy days.
 | Custom goalie masks | A (+C) | Original designs (procedural) in free mask slots 292+, editor catalog extended by a hook. | 1–2 wk |
 | NHL 12 font and main menu | C | Three TTFs replaced (keep the `name` table); NHL 12 menu background plus two APT bytecode edits. | 1 wk |
 | Editor app | — | A roster editor first; an asset browser later. Our own design. | 3–4 wk |
+| Commentary choice (added 2026-12-20) | C | Legacy's booth or NHL 27's, in the audio settings: NHL 27's lines given Legacy's line ids and rebuilt into Legacy's banks on the player's PC (M13). | 6–10 wk |
 
 ## Milestones
 
@@ -324,7 +325,7 @@ hand. Every piece of M11 plugs into this flow as it lands; it isn't a separate j
   is missing it says exactly what, instead of importing half.
 - **One summary, one button.** Before it runs, one screen shows:
   - the game and version found;
-  - what will be imported: faces (with a count), kits, equipment, masks, sounds, the roster;
+  - what will be imported: faces (with a count), kits, equipment, masks, sounds, commentary, the roster;
   - the disk space needed and roughly how long it will take.
 - **While it runs:**
   - The dump is only read, never changed.
@@ -360,6 +361,89 @@ hand. Every piece of M11 plugs into this flow as it lands; it isn't a separate j
 - Form: decide when we get there. Options are a page in our settings menu (Dock UI) for quick edits, or a separate
   app. Their Electron app is 360 MB; a small native or web-based one is enough.
 - Writing is blocked while the game runs from the same folder.
+
+### M13: Commentary choice (about 6–10 weeks, after M11's Frostbite reader)
+
+Added 2026-12-20 (the user's ask): a setting that picks the booth, Legacy's own or NHL 27's.
+
+- **The two booths.** Legacy is NHL 15's Xbox 360 and PS3 edition, so its booth is NHL 15's: Mike "Doc" Emrick
+  (play-by-play), Eddie Olczyk (colour) and Ray Ferraro (bench). They are NBC's voices; NBC's music and graphics were
+  only in the PS4 and Xbox One versions. NHL 27's booth is John Buccigross and Darren Pang. Whether NHL 27 has a bench
+  reporter isn't checked.
+- **What we can build.** NHL 27's commentary logic is in a PS5 executable we can't run. So the NHL 27 option is NHL
+  27's voices driven by Legacy's own commentary code: Legacy decides what is said and when, and NHL 27's crew says it.
+  The game's line ids and code stay as they are; the work is data. Each NHL 27 line is given the id of the Legacy line
+  with the same meaning, and the lines are rebuilt into Legacy's own bank format. Legacy's ids are the common key,
+  never NHL 27's, so the game reads either set the same way.
+- **Ground rules: kind C.** NHL 27's audio and the rebuilt banks only exist on the player's PC
+  (`mods\imported\`). We ship the code and the tag map: pairs of line ids, with speaker and event, which we work
+  out. No audio and no line text in it: the lines' words are EA's script.
+
+**1. Spike, Legacy side (about 1 week; needs nothing from NHL 27, so it can start any time).**
+- Find the commentary banks on the disc and their format. The game already keeps the booth apart: its mixer has a
+  speech voice (`ch_speech_v`), and its own Settings set commentary and rink speech (the arena announcer) separately.
+- The codecs its speech player reads. Music is EALayer3, decoded by EA's player in the game's own code; if speech
+  is XMA only, nothing open writes XMA (see the risks).
+- How a line is picked: the event to line-id table, the variants per event, how name calls (`audioid`), numbers
+  and team names are put into a sentence, and how the game knows a line's length (it times the next line by it).
+- When the banks load, at boot or per match. That decides whether a change needs a restart.
+- What the game does when a line is missing or empty: skip it, try another variant, or wait on it.
+- A speech log (`--nhllegacy.speech_log`): every line a match plays, by id. It measures coverage from here on.
+
+**2. Spike, NHL 27 side (about half a week, after the reader).**
+- Where its commentary lives (Frostbite sound assets or a speech bank of its own), its codec, and how its lines are
+  named or grouped. Event or speaker data next to the lines makes the map much cheaper. vgmstream decodes most of
+  EA's codecs (EALayer3, EA-XAS, EA Opus): the reference for our decoder, as ffmpeg was for VP6.
+- **Go if** Legacy's player reads a codec we can write (or the host swap in the risks works), and a sample map of
+  the core events covers 80% of the lines a logged match plays: goal, shot, save, hit, penalty, faceoff, the start
+  and end of each period, name calls.
+
+**3. Catalogs (about 1 week).** Both games' lines as a table: id, speaker, event, length, variants. Where a game
+has only numbers, the lines are transcribed on the developer's PC with a local speech-to-text model to group them by
+meaning. The transcripts stay on that PC.
+
+**4. The tag map (about 2–3 weeks, the bulk).**
+- For each Legacy line id, an NHL 27 line with the same meaning and the same role: play-by-play for play-by-play,
+  colour for colour. Matched by event and text by a script, then checked by ear.
+- Exchanges (a play-by-play line, then the colour reply) map as a pair.
+- A Legacy line with no match stays silent. We never fall back to the Legacy booth's line, which would put both
+  crews in one call (decision 5, decided 2026-12-20). Ferraro's bench lines go silent if NHL 27 has no bench reporter.
+
+**5. Name calls, numbers, teams (about 1 week).** NHL 27 has name calls for current players, and Utah, Seattle and
+Vegas. Players are matched by EA id through the roster's stable ids (`<saves>\rosters\<save>.ids.json`), so with
+NHL 27 commentary on, many of the 528 players M5 added without a name call get one. The Legacy booth keeps its own
+2015 name calls.
+
+**6. The bank builder (about 1 week).** Decode NHL 27's lines, resample them to Legacy's rate, match their level
+to Legacy's commentary (so the game's commentary volume means the same in both), encode them in a codec Legacy reads,
+and write Legacy's banks, with Legacy's ids and the new lengths, into `mods\imported\commentary-nhl27\`. It shares
+the decoder and encoder with M11's goal horns and chants (`.abk`).
+
+**7. The setting (about 1.5 weeks).**
+- `--nhllegacy.commentary`: `legacy` (the default) or `nhl27`.
+- F1 > Audio > Commentary: "Legacy (Emrick, Olczyk)" or "NHL 27 (Buccigross, Pang)", greyed with "Import NHL 27
+  first" until the banks exist.
+- The mod overlay turns the commentary folder on or off by the setting. It builds each archive's layout once, when
+  the game first opens it, so a change applies at the next start (the restart prompt), unless the spike finds the
+  banks are opened per match.
+- The same choice in the game's own Settings, next to its commentary level: an APT edit, like Exit Game on the main
+  menu, writing the same setting.
+
+**8. In the one-step importer, and the check (about half a week).** Commentary is one piece of the import, with its
+own count, coverage figure and done marker, re-run alone when the map improves. The check: a logged match with each
+setting. In NHL 27 mode no line comes from the Legacy booth, a silent line never stalls the commentary, and the
+levels are within 1 dB of Legacy's.
+
+**Done when:** with NHL 27 imported, a player picks NHL 27 commentary in the audio settings, plays a match and hears
+only Buccigross and Pang, name calls for current players included. Picking Legacy brings back the original booth
+unchanged.
+
+**Risks:**
+- **Legacy's speech is XMA only.** Nothing open writes XMA. Then the builder writes the banks with the new lengths
+  and placeholder XMA packets that name the line, and the SDK's XMA decoder (ours to patch, as in 0004 and 0011)
+  puts out that line's audio from the imported files instead. About 2–3 more weeks.
+- **Too little matches.** NHL 27's lines were written for NHL 27's game. The spike's sample map answers this
+  before the big work starts.
 
 ## Where we beat the remaster (added 2026-12-14)
 
@@ -429,8 +513,12 @@ These come from their engine notes and may affect our release now, not later:
    player's PC.** A team name is text that identifies a club, so our tools write it (`build.py` names Utah now;
    Seattle and Vegas come with M9), without the ® the game's own names carry. Logos are artwork: M10's tool renders
    them on the player's PC (kind B), and no logo image is ever in our release.
-4. **Order.** The suggested order is M8 (current season), then M9 (32 clubs), then M10 (look), M11 (importers) and M12 (editor). Doing M9 before M8 makes the remaster's headline feature come first, but leaves no tested data
+4. **Order.** The suggested order is M8 (current season), then M9 (32 clubs), then M10 (look), M11 (importers) and M12 (editor), with M13 (commentary) any time after M11's reader (its Legacy-side spike before). Doing M9 before M8 makes the remaster's headline feature come first, but leaves no tested data
    foundation under it.
+
+5. **Commentary lines NHL 27 has no match for (M13).** Silence, so each call has one crew, or the Legacy booth's
+   line, so nothing goes unsaid but both crews are heard in one match? **Decided 2026-12-20 (the user): silence.**
+   In NHL 27 mode a Legacy line with no match plays nothing; the Legacy booth is never mixed in.
 
 ## Facts appendix
 

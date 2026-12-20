@@ -1310,6 +1310,11 @@ Everything Windows-only ships first.
 The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL clubs, current look, an editor
 (M8–M12 in [docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md), from a study of nhl-legacy-remaster). Also:
 
+- **Commentary choice (M13, added 2026-12-20):** pick the booth in the audio settings, Legacy's own
+  (Emrick, Olczyk and Ferraro) or NHL 27's (Buccigross and Pang). NHL 27's lines are given Legacy's
+  own line ids and rebuilt into Legacy's banks on the player's PC, from their own NHL 27, so the
+  game's commentary code runs unchanged. After M11's Frostbite reader; the Legacy-side spike can
+  come first. Plan, risks and the go test: M13 in [docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md).
 - Above 120, or interpolated in-between frames for live play (120 itself runs natively since
   2026-12-13).
 - HD texture packs (higher-resolution ice, boards, crowds, jerseys).
