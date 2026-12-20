@@ -3682,3 +3682,14 @@ selected (my first route pressed A and cancelled). With Proceed, loading ROSTER1
 Anaheim back (Perry, Getzlaf, Kesler) and loading ours brings 2026-27's (Lacombe, Carlsson,
 Granlund) (`captures/20261220-081023-roster-load`). So M5's loader needs nothing of ours in the
 game; M8's Rosters page stays planned.
+
+## 2026-12-20: Decision 3: team names ship, logos are built on the player's PC
+
+The user's call on the plan's decision 3 (logos and team names are trademarks even when the data
+is public): a team name is text that identifies a club, so our tools write it; logos are artwork,
+so they're only ever built on the player's PC (M10's tool), never in our release. `build.py` now
+names Arizona's row 22 Utah / Utah Mammoth / UTA in the roster save's team table. Its art key
+(`artabbr` PHX) stays, so the Coyotes' logo, jerseys and arena stay until M10, and the
+announcer's name call for the club (by `audioid`) is still Arizona's. No ® after the name: the
+game's own names carry one, but we don't claim a registration we can't check. Seattle and Vegas
+get their names with M9. Recorded in POST-1.0-PLAN.md, ROADMAP.md and the live roadmap.

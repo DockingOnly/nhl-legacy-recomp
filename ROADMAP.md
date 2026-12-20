@@ -1203,11 +1203,12 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
   (a few goalies up to 5). The 272 players the game already had keep their face, name call and
   photo; the 528 new ones take the rows of 2015 players no longer in use, with a generic face. 30
   teams of 22-23 with lines, power play, penalty kill, overtime and shootout; captains are a guess
-  (most NHL games). Left
-  for later: Seattle and Vegas players are free agents until M9; Utah plays in Arizona's slot
-  under Arizona's name and logo (decision 3); dates are moved back 11 years until M8 moves the
-  calendar (ages and contracts work, birth years show 11 years early); contracts are a
-  placeholder under the 2015 cap (decision 2). Checked in game: Team Rosters, a match.
+  (most NHL games). Utah plays in Arizona's slot as Utah Mammoth (decision 3, decided
+  2026-12-20: team names ship, logos are only ever built on the player's PC), with the Coyotes'
+  logo, jerseys, arena and name call until M10. Left for later: Seattle and Vegas players are
+  free agents until M9; dates are moved back 11 years until M8 moves the calendar (ages and
+  contracts work, birth years show 11 years early); contracts are a placeholder under the 2015
+  cap (decision 2). Checked in game: Team Rosters, a match.
 - [x] **Roster loader:** pick a roster file from the menu; community rosters are a drop-in file.
   Done 2026-12-20: the game's own CUSTOMIZE > Save/Load/Delete > Load > Rosters is the loader. It
   lists every ROSTER save by name (ours shows as "NHL 2026-27" beside the game's own), and loading

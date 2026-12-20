@@ -24,8 +24,9 @@ What it does:
   NHL's API doesn't say who wears the letters). The All-Star teams are the best 20 of each
   conference.
 - Seattle and Vegas have no team in the 30-team game (M9 adds them): their players are free
-  agents, as are the players a team has no room for. Utah's players fill Arizona's slot; team
-  names and logos stay the game's until that decision is made (plan, decision 3).
+  agents, as are the players a team has no room for. Utah takes Arizona's slot under its own
+  name (decision 3, 2026-12-20: team names ship, logos are only ever built on the player's PC),
+  with Arizona's logo, jerseys, arena and name call until M10.
 - A player who moved from a junior, European or AHL roster to the NHL leaves a gap there; a
   2015 player no longer in use fills it, so no team is short.
 - The game's calendar is still 2015-16 (M8 moves it), so every date (birth, draft, debut,
@@ -67,6 +68,10 @@ NHL_TO_ROW = {"ANA": 0, "WPG": 1, "BOS": 2, "BUF": 3, "CGY": 4, "CAR": 5, "CHI":
               "UTA": 22, "PIT": 23, "STL": 24, "SJS": 25, "TBL": 26, "TOR": 27, "VAN": 28,
               "WSH": 29}
 DRAFT_TEAM_ROW = dict(NHL_TO_ROW, ATL=1, PHX=22, ARI=22, LA=13, NJ=17, SJ=25, TB=26)
+# Team names that changed since 2015, as text (decision 3). The art key (artabbr) stays, so the
+# club keeps its old logo and jerseys until M10's logo tool builds new ones on the player's PC.
+# No (R) mark: the game's own names carry one, but we don't claim a registration we can't check.
+TEAM_NAMES = {22: {"shortname": "Utah", "fullname": "Utah Mammoth", "abbrname": "UTA"}}
 EAST = {"BOS", "BUF", "DET", "FLA", "MTL", "OTT", "TBL", "TOR", "CAR", "CBJ", "NJD", "NYI", "NYR",
         "PHI", "PIT", "WSH"}
 NHL_ROWS = range(30)
@@ -585,6 +590,9 @@ def build(db: Database, facts: dict, year_shift: int) -> tuple[Database, list[st
     for p in players:
         bd.write_player(p, gid_of[p.facts["nhl_id"]], p.new_row, team_of.get(p.facts["nhl_id"]))
     bd.write_block(team_rows)
+    for row, names in TEAM_NAMES.items():
+        for field, name in names.items():
+            bd.teams.set(row, field, name)
     bd.fit_payrolls()
 
     # Gaps on other rosters: players who moved to the NHL (or are free agents now) leave a

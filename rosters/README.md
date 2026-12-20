@@ -57,8 +57,9 @@ cached under `out\roster-cache\<date>`). Commit the new `facts.json`.
   among the team's best ten): the NHL's API doesn't say who wears a letter. The All-Star teams are
   the best of each conference.
 - **Seattle and Vegas** have no team in the 30-team game until M9, so their players are free
-  agents, as are players a team has no room for. **Utah's** players fill Arizona's slot; team names
-  and logos stay the game's (an open decision in [POST-1.0-PLAN.md](../docs/POST-1.0-PLAN.md)).
+  agents, as are players a team has no room for. **Utah** takes Arizona's slot under its own name,
+  with the Coyotes' logo, jerseys, arena and name call until M10. Team names ship as text; logos
+  are only ever built on the player's PC (decision 3 in [POST-1.0-PLAN.md](../docs/POST-1.0-PLAN.md)).
 - **Dates:** the game's calendar is still 2015-16 (M8 moves it), so dates are moved back 11 years
   (`--year-shift`): ages, contracts and the draft work, but birth years show 11 years early.
 - **Contracts** are a placeholder by rating and age, kept under the game's 2015 cap, until the

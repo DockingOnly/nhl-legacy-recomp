@@ -415,7 +415,10 @@ These come from their engine notes and may affect our release now, not later:
 2. **Contracts.** The public sources that list contracts don't allow redistribution. Do we ship cap/floor/min only,
    hand-enter key contracts, or leave contracts to the game's rating-based default?
 3. **Logos and team names** are trademarks even when the data is public. Do we ship them in the mod, or always build
-   them on the player's PC (kind B)?
+   them on the player's PC (kind B)? **Decided 2026-12-20 (the user): names ship, logos are only ever built on the
+   player's PC.** A team name is text that identifies a club, so our tools write it (`build.py` names Utah now;
+   Seattle and Vegas come with M9), without the ® the game's own names carry. Logos are artwork: M10's tool renders
+   them on the player's PC (kind B), and no logo image is ever in our release.
 4. **Order.** The suggested order is M8 (current season), then M9 (32 clubs), then M10 (look), M11 (importers) and M12 (editor). Doing M9 before M8 makes the remaster's headline feature come first, but leaves no tested data
    foundation under it.
 

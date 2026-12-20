@@ -1,0 +1,48 @@
+# Team Rosters > NHL: find Utah (Arizona's row, renamed by build.py) in the team list, one shot a
+# team. The list is by name: RB from Anaheim goes to Boston; LB goes round through the All-Star
+# teams, Winnipeg, Washington, Vancouver, then Utah.
+#   scripts/roster/run-route.ps1 -StepsFile scripts\routes\roster-utah.txt -Keep
+wait 65
+press start
+wait 8
+press a
+wait 14
+press down 2
+wait 3
+press a
+wait 6
+press down 6
+wait 3
+press a
+wait 6
+press a
+wait 10
+press a
+wait 8
+shot 00-first
+press rb
+wait 4
+shot 01-rb1
+press lb
+wait 4
+press lb
+wait 4
+shot 02-lb1
+press lb
+wait 4
+shot 03-lb2
+press lb
+wait 4
+shot 04-lb3
+press lb
+wait 4
+shot 05-lb4
+press lb
+wait 4
+shot 06-lb5
+press lb
+wait 4
+shot 07-lb6
+press lb
+wait 4
+shot 08-lb7
