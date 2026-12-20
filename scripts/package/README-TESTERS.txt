@@ -256,10 +256,13 @@ Worth checking for us
 
 Reporting a problem
 -------------------
-1. Close the game (or let it crash).
-2. Double-click "Share Logs.cmd". It packs the latest logs and a short system summary
-   (Windows version, CPU, memory, graphics card and driver, controllers) into a zip in the
-   "shared-logs" folder and opens that folder. Your Windows user name and PC name are blanked
-   out; saves and game files are never included.
+1. Close the game (or let it crash). After a crash the game says so in a box, and leaves a crash
+   dump (nhllegacy_crash_<date>.dmp) next to its log in "logs".
+2. Double-click "Share Logs.cmd". It packs the latest logs, the crash dump if there is one, and a
+   short system summary (Windows version, CPU, memory, graphics card and driver, controllers)
+   into a zip in the "shared-logs" folder and opens that folder. Your Windows user name and PC
+   name are blanked out of the logs and the summary; the crash dump is a snapshot of the game at
+   the crash and can hold folder paths with your user name. Saves and game files are never
+   included.
 3. Send the zip with a few lines: what you did, what you expected, and what happened.
    A screenshot or a phone video helps a lot.
