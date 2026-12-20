@@ -3800,3 +3800,48 @@ one-step import finds it matters.
 Not tested: true 2048² textures. The game has none (its biggest are 1024²), `nhl-assets.py frompng`
 keeps a texture's size, and the game's memory is sized for the originals; M11's full-resolution
 textures go in at upload instead ("at no cost in game memory").
+
+## 2026-12-20: M5 closed: a fresh install, the 2026-27 roster and a sample jersey mod
+
+M5's done-when: "a fresh install can load the 2026-27 roster and a sample jersey mod without
+editing any game file".
+
+**The sample** (`scripts/sample-jersey.py`, `docs/MODDING.md` "A jersey"): one colour of all a
+club's jerseys turned into another, keeping the shading, built from the player's own files (it
+holds EA's art, so it's never shared). Default Utah, the Coyotes' red to blue (hue 0 to 205).
+Where the jerseys are:
+- `nocacherender.big`, `rendering/jersey/texlib_<set>_<team>_<n>.rx2`, one a jersey; texture 3 is
+  its colours (1024² DXT1), texture 0 the letters and numbers. Teams are the 2014-15 clubs in
+  alphabetical order from 0, Winnipeg at 1 (Atlanta's place), Arizona/Utah 22, Toronto 27.
+  Utah's 2014-15 home and away are `texlib_1_22_3` and `_4`; `texlib_0_22_0`/`_1` and
+  `texlib_1_22_0`/`_1` are older Coyotes sets, `texlib_0_22_3`/`_4` Winnipeg Jets throwbacks.
+- Select Jerseys doesn't draw them: it shows a picture of each, an XPR2 in `cache.big`'s
+  `fe/ion/artassets/jerseys/jersey_<set>_<team>_<n>.big`.
+- Socks and pants are their own textures (`cacherender.big` `rendering/sock`, `rendering/pant`),
+  which the sample leaves alone: Utah's socks keep their red stripes.
+
+The first version guessed `texlib_0` was skaters and `texlib_1` goalies, and recoloured `_0` and
+`_1` (home, away) only. The match came up red. `--nhllegacy.read_log` (each read of a mod's file)
+showed none of them read, and a temporary log of every read of `nocacherender.big` named what the
+match does read: one texlib per club, `texlib_1_22_4` for Utah (away) and `texlib_1_1_3` for
+Winnipeg, plus `jersey_*` model parts and the name bar. So the sample now does every jersey of the
+club; the overlay was right all along.
+
+**The fresh install** (`out/fresh-install`, not in git), three routes:
+- `fresh-install-boot.txt` on an empty `--app.user_root` and an empty mods folder: the game makes
+  PROFILE, BUILDYOURAI and HOCKEYCARD on its first start (build.py needs the profile folder).
+- `scripts/roster/build.py --saves ... --mods ...`, then `scripts/sample-jersey.py --mods ...`:
+  the ROSTER save, the names mod and 16 jersey files (8 jerseys, 8 pictures).
+- `fresh-install-jersey.txt` on a copy of that: a fresh profile asks first (the autosave notice,
+  player type, gameplay, controls, favourite team, the tutorial). Utah is picked as favourite
+  (the carousel sorts it as Utah, 4 left of Anaheim), so Play Now's Select Teams starts on it.
+
+`captures/20261220-115554-fresh-jersey2`: the favourite team reads "Utah Mammoth"; Select Teams
+Utah MAMMOTH at Winnipeg; Select Jerseys' Away, 2014-15 Home and 2014-15 Away pictures all blue;
+Starting Lineups "Utah VS Winnipeg" with Keller, Trocheck, Guenther, Sergachev, Weegar, Vejmelka;
+live play with UTA on the score bug and Utah in white with blue numbers and trim. The log: mods
+"NHL 2026-27, Sample jersey", `nocacherender.big: 8 entries replaced`, `cache.big: 8`, the 8
+pictures read at start and `texlib_1_22_4` at match load; warnings and errors the same as a run
+without mods (8 texture-fetch warnings, 7 "no mount covers").
+
+M5 is closed. First sight at a match's opening (optional) moved to After 1.0.

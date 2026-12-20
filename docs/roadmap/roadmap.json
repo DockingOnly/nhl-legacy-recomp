@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "cf9499e",
+  "commit": "32fd587",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -171,7 +171,7 @@
       "name": "Content and mods",
       "goal": "Current rosters and a mod folder, without touching the player's dump.",
       "effort": [2, 2],
-      "status": "active",
+      "status": "done",
       "done_when": "A fresh install loads the 2026-27 roster and a sample jersey mod without editing any game file.",
       "items": [
         {"id": "m5.rosters", "text": "2026-27 rosters as a roster file, built by a repeatable script from public data", "status": "done", "w": 1.5, "date": "2026-12-20", "ref": "2fa1b29"},
@@ -179,9 +179,11 @@
         {"id": "m5.mods", "text": "Mod folder: files in mods\\ override the game's through an overlay, with a load order", "status": "done", "w": 1.5, "date": "2026-12-19", "ref": "533dfea"},
         {"id": "m5.tools", "text": "Asset tools for modders: archives, textures to and from PNG, documented formats", "status": "done", "date": "2026-12-19", "ref": "533dfea"},
         {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "done", "date": "2026-12-20"},
-        {"id": "m5.firstsight", "text": "First sight, once a match: the opening's one or two 40-60 ms frames", "status": "todo", "from": "M4", "tag": "optional"}
+        {"id": "m5.jersey", "text": "A sample jersey mod built on the player's PC, checked on a fresh install with the 2026-27 roster", "status": "done", "w": 0.5, "date": "2026-12-20"},
+        {"id": "m5.firstsight", "text": "First sight, once a match: the opening's one or two 40-60 ms frames", "status": "dropped", "from": "M4", "tag": "optional", "date": "2026-12-20", "note": "Moved to After 1.0 in ROADMAP.md: doesn't hold up 1.0"}
       ],
-      "started": "2026-12-19"
+      "started": "2026-12-19",
+      "closed": "2026-12-20"
     },
     {
       "id": "M6",
