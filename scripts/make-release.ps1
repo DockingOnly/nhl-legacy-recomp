@@ -7,7 +7,7 @@ A release holds no game files, no compiled game, no recompiled code and no trans
 The launcher builds nhllegacy.exe on the player's PC from their own disc, the way the NBA Jam and
 3on3 ports do (Dock UI's launcher core, Dock.Launcher's BuildPipeline). What ships:
 
-  NHL Legacy Launcher.exe   the launcher (self-contained .NET 8), once launcher\ exists (M6)
+  NHL Legacy Launcher.exe   the launcher (self-contained .NET 8, launcher\)
   buildkit\kit.json         the kit's version and commit; the launcher offers a rebuild when it changes
   buildkit\source\          this repo's sources: CMakeLists.txt, the manifest and function lists,
                             src\, thirdparty\ (Dock UI without its launcher library and tools),
@@ -31,6 +31,9 @@ param(
     [string]$Version,
     [string]$OutDir = (Join-Path $PSScriptRoot '..\out\release'),
     [switch]$Zip,
+    # The GitHub repository the launcher checks for updates and sends bug reports to ("owner/name").
+    # Defaults to the origin remote's.
+    [string]$Repo,
     # Take uncommitted changes (for testing a kit; never for a published release).
     [switch]$AllowDirty
 )
@@ -72,17 +75,22 @@ if (-not $Version) {
     } else { '0.0.0' }
 }
 
+if (-not $Repo) {
+    $origin = git -C $repo remote get-url origin 2>$null
+    if ($origin -match 'github\.com[:/]([^/]+/[^/]+?)(\.git)?$') { $Repo = $Matches[1] }
+}
+
 if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $OutDir = (Resolve-Path $OutDir).Path
 
 # --- the launcher ----------------------------------------------------------------------
 if ($hasLauncher) {
-    Write-Host 'Publishing the launcher (unsigned)...'
+    Write-Host "Publishing the launcher (unsigned; updates from $(if ($Repo) { $Repo } else { 'nowhere' }))..."
     dotnet publish $launcherDir -c Release -r win-x64 --self-contained `
         -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
         -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none `
-        -p:Version=$Version -o $OutDir --nologo -v q
+        -p:Version=$Version "-p:Repo=$Repo" -o $OutDir --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
 } else {
     Write-Warning 'No launcher\ yet (M6): the release holds the build kit only.'

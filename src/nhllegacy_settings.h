@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include <rex/result.h>
@@ -255,5 +256,14 @@ void LogStartup();
 
 /** What to tell a player whose game files weren't found, for the launch error. */
 std::string GameFilesHelp();
+
+/**
+ * The folder the player's own folders beside the game sit in (mods\, boot-art\): beside the
+ * game folder title.game_root names (game\mods in a source checkout), or the exe's folder when
+ * the game runs from a disc image. The launcher points the game at the player's .iso wherever
+ * it is (title.game_root in nhllegacy.toml), and their mods belong next to the game, not the disc.
+ * Empty before the game root is known.
+ */
+std::filesystem::path BesideGameFolder();
 
 }  // namespace nhllegacy

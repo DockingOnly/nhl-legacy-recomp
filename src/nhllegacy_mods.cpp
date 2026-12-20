@@ -3,9 +3,10 @@
 // The mods folder (M5): files in mods\ take the place of the game's own, without touching the
 // player's copy of the game.
 //
-// Where: mods beside the game folder or disc image (title.game_root), as boot-art is: game\mods in
-// a source checkout, mods beside nhllegacy.exe in a package. --nhllegacy.mods_folder names
-// another; --nhllegacy.mods=false turns them all off.
+// Where: mods beside the game folder (title.game_root), as boot-art is: game\mods in a source
+// checkout. When the game runs from a disc image, mods beside nhllegacy.exe, wherever the disc
+// image is (BesideGameFolder). --nhllegacy.mods_folder names another; --nhllegacy.mods=false
+// turns them all off.
 //
 // A mod is a folder in mods\. Its files mirror the game's folder:
 // - A file at a game file's path replaces that file whole (mods\MyMod\options.viv).
@@ -149,17 +150,12 @@ u64 AlignUp(u64 value, u64 alignment) {
   return (value + alignment - 1) / alignment * alignment;
 }
 
-// The mods folder: --nhllegacy.mods_folder, else mods beside the game folder or disc image.
+// The mods folder: --nhllegacy.mods_folder, else mods beside the game (BesideGameFolder).
 fs::path ModsFolder() {
   const std::string& named = GetSettings().mods_folder.Get();
   if (!named.empty()) return fs::path(std::u8string(named.begin(), named.end()));
-  auto found = rex::GetSettingsRegistry().Find("title.game_root");
-  if (!found) return {};
-  const std::string text = (*found)->GetText();  // UTF-8
-  if (text.empty()) return {};
-  fs::path root = fs::path(std::u8string(text.begin(), text.end())).lexically_normal();
-  if (!root.has_filename()) root = root.parent_path();  // "game/extracted/"
-  return root.parent_path() / "mods";
+  const fs::path beside = BesideGameFolder();
+  return beside.empty() ? fs::path() : beside / "mods";
 }
 
 // The folders with fixed slots, in their order after the listed mods.

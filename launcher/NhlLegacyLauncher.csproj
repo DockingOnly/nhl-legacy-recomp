@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>NHL Legacy Launcher</AssemblyName>
+    <RootNamespace>NhlLegacyLauncher</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>launcher.ico</ApplicationIcon>
+    <Version>0.6.0</Version>
+    <Product>NHL Legacy</Product>
+    <Description>Builds and starts NHL Legacy, the PC version of NHL Legacy Edition, from your own copy of the game</Description>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- The GitHub repository releases come from ("owner/name"), stamped in by
+         scripts/make-release.ps1 (-p:Repo=...). Empty: no update check, no "new issue" link. -->
+    <Repo Condition="'$(Repo)' == ''"></Repo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Dock UI (the thirdparty/dock-ui submodule): the glass, toasts and achievements page, and
+         the launcher core that reads the disc and builds the game. -->
+    <ProjectReference Include="..\thirdparty\dock-ui\wpf\Dock.Wpf\Dock.Wpf.csproj" />
+    <ProjectReference Include="..\thirdparty\dock-ui\wpf\Dock.Launcher\Dock.Launcher.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="launcher.ico" />
+    <Resource Include="banner.png" />
+    <None Remove="make-art.py" />
+    <AssemblyMetadata Include="Repo" Value="$(Repo)" />
+  </ItemGroup>
+
+</Project>
