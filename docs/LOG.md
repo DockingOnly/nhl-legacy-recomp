@@ -3606,3 +3606,77 @@ config file's safe start, the licence) and pushed; the game's submodule moved to
 lost the SDK path from its CMake cache (rexglue_DIR NOTFOUND on a re-configure): configured again
 with `-DCMAKE_PREFIX_PATH=E:/Dev/rexglue-sdk-0.13-blur/out/install/win-amd64`, as setup does. Smoke
 on that build: boot and match pass (`captures/20261220-065058-smoke.md`). M6's `m6.dockui` done.
+
+## 2026-12-20: M5 rosters: 2026-27 as a ROSTER save, built on the player's PC
+
+`scripts/roster/` (README in `rosters/`). Rule 2 shapes it: a ROSTER save holds whole EA tables,
+so it never ships. What ships is `rosters/2026-27/facts.json` (the NHL API's facts) and the tools;
+`build.py` makes the save on the player's PC from their own disc's `nhlng.db`.
+
+**The save** (`rostersave.py`, a library the M11 importer can call). The game's own ROSTER save
+(made through CUSTOMIZE > Save/Load/Delete > Save > Rosters, on a copy of the saves) is the
+reference: name `RosterFile`, version 4, one section with the 39 tables of the `rosters` save
+group at fixed capacities (2,456,120 bytes in all), unused rows filled with `DB`, the file ending
+`DB DB DB DB`. Two details made the first rebuild 16 bytes short: the players index table
+(`caBZ`) has byte 29 of its header set and a 16-byte trailer after its rows, and the next table's
+CRC covers that trailer. The writer now rebuilds the game's save byte for byte; from the disc's
+database, only the AI growth fields differ (the game works them out at boot). Records' bits that
+no field covers are 0 on every used row on the disc, so rewritten rows zero them too.
+
+**Who is who.** 800 players from the NHL API (32 rosters and each player's page; the stats REST
+API answered 400). 272 match a row the game already has, by birth date, last name (accents
+folded) and goalie or not; they keep their face, name call and photo. The other 528 take the rows
+of 2015 players who are on no roster but the NHL and All-Star ones (oldest first), with a generic
+face of the same skin tone (the same for a player every build), no name call and no photo. Junior,
+European and AHL rosters lose 147 players to the NHL; 2015 players not in use take those places.
+National teams, the Winter Classic throwback rosters and EASHL are left as they are.
+
+**Teams.** The NHL and All-Star rosters are one block of 722 rows: 30 teams of 22 or 23 (the
+teams with the most players get 23), All-Star teams of 20 by conference. Each team dresses 12
+forwards, 6 defence and 2 goalies by our ratings; lines take the best player for each slot, with
+a small cost for playing off position; power play by production, penalty kill by defence,
+overtime and shootout too; the captain and alternates by NHL games among the best ten (the API
+doesn't say who wears a letter). Numbers stay unique on a team, as on the disc: the better player
+keeps his, the other gets a free one. Seattle and Vegas players (no team in the 30-team game until
+M9) and players a team has no room for are free agents: 280 in all, 118 of them current players.
+Utah's players fill Arizona's slot, under Arizona's name and logo for now (decision 3).
+`show.py` checks every team: bios agree with rosters, nobody on two teams, 12/6/2 dressed, every
+line and unit slot filled once, one captain and two alternates.
+
+**Ratings** (`ratings.py`, ours). Points per game in every league scaled to the NHL and weighted
+to recent seasons, NHL ice time and games, ranked within forwards and defence; size, penalty
+minutes, faceoffs and age tilt the attributes; a style from the same facts. The game ignores the
+stored overall and works out its own from the attributes, on a steeper scale: on the first build
+it came out as about 98 - 1.57 x (95 - attribute level), so Koivunen's 74 showed 65. Attributes
+are now set around the level that gives the overall we mean; on the next build every Edmonton
+and Pittsburgh skater (42) showed within 2 of ours. The game's style labels put grinder at 5 and
+power forward at 8 (I had them swapped). Goalies: save percentage outside the NHL less what
+today's NHL goalies did in that league above their NHL numbers (measured from the facts: AHL
+.009, KHL .015, Czech .020, others .020), and a cap for goalies with few NHL starts. Before it,
+Postava rated 87.5 from his Czech and AHL seasons and started for Detroit; now he's 77, behind
+Gibson. The game's goalie scale is steeper again: Silovs's 71 showed 54, Hellebuyck's 94 showed
+96. All 60 dressed goalies read in Team Rosters (`scripts/routes/roster-goalies.txt`) on two
+builds fit game overall = 1.755 x attribute level - 69.0 within about 1.5 (a curve fits no
+better; the misses are single players, the weakest backups reading up to 5 low), so goalie
+attributes are set from that.
+
+**Dates and money.** The game's calendar is 2015-16 until M8, so every date moves back 11 years
+(`--year-shift`): ages, contracts and the draft work; birth years show 11 years early. Contracts
+are a placeholder by level and age, each team's payroll scaled under $69M (the game's 2015 cap is
+$71.4M), until decision 2.
+
+**Stable ids** (for M11): `<saves>\rosters\<save>.ids.json` lists every NHL API id with its game
+row and, for the 272 matched players, the EA id.
+
+**Checked in game** (`scripts/roster/run-route.ps1` on a copy of the saves): the game loads the
+save at boot with no "damaged" message; Team Rosters shows the new teams and overalls
+(`captures/20261220-073346-roster-view`, `…-074947-roster-view`); a Play Now match, Kings at Red
+Wings, plays from the 2026-27 starting lineups to live play (`captures/20261220-074256-roster-match`).
+
+**The loader is the game's own.** CUSTOMIZE > Save/Load/Delete > Load > Rosters lists every
+ROSTER save by the name in its `.header`: ours as "NHL 2026-27", the game-made one as "ROSTER1".
+Loading asks "Are you sure you want to proceed? All unsaved changes will be lost." with Cancel
+selected (my first route pressed A and cancelled). With Proceed, loading ROSTER1 brings 2015's
+Anaheim back (Perry, Getzlaf, Kesler) and loading ours brings 2026-27's (Lacombe, Carlsson,
+Granlund) (`captures/20261220-081023-roster-load`). So M5's loader needs nothing of ours in the
+game; M8's Rosters page stays planned.

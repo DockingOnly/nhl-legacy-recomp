@@ -102,7 +102,9 @@ class Table:
             d[at:at + size] = raw + bytes(size - len(raw))
             return
         value = int(value)
-        if f.low is not None and not f.low <= value <= f.high:
+        # Unsigned fields with a negative meta range are stored biased (growthmod: 16 means 0), so
+        # the meta's range only checks fields stored as they read.
+        if f.low is not None and f.low >= 0 and not f.low <= value <= f.high:
             raise ValueError(f"{self.name}.{name}: {value} is outside {f.low}..{f.high}")
         if not 0 <= value < (1 << f.bits):
             if f.type == 2 and -(1 << (f.bits - 1)) <= value < 0:
@@ -113,6 +115,13 @@ class Table:
         record = int.from_bytes(d[start:start + self.record_size], "big")
         record = (record & ~(((1 << f.bits) - 1) << shift)) | (value << shift)
         d[start:start + self.record_size] = record.to_bytes(self.record_size, "big")
+
+    def set_count(self, count: int):
+        """Rows in use (up to the capacity); rows past it are ignored by readers."""
+        if not 0 <= count <= self.capacity:
+            raise ValueError(f"{self.name}: {count} rows, capacity {self.capacity}")
+        self.count = count
+        struct.pack_into(">H", self.db.data, self.offset + 22, count)
 
     def row(self, row: int) -> dict:
         return {f.name: self.get(row, f.name) for f in self.fields.values()}
