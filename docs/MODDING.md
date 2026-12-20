@@ -97,9 +97,11 @@ python scripts/sample-jersey.py --team 27 --from-hue 220 --hue 120   # Toronto: 
 
 ### What it can and can't do yet
 
-- **Textures:** DXT1, DXT3, DXT5 and DXN (normal maps), 2D, the kinds nearly all the game's `.rx2`
-  textures and menu pictures are. Not yet: the 8888 textures (some effects and the name bars on
-  the back of jerseys) and cube maps. `topng` lists the ones it leaves out.
+- **Textures:** every `.rx2` texture in the game and every menu picture: DXT1, DXT3, DXT5, DXN
+  (normal maps) and 8888 (the name bars on the back of jerseys, `rendering/jersey/name_*_cm.rx2`,
+  and some effects). A cube map, such as the arena reflections on helmets
+  (`cacherender.big`, `rendering/enviro/helmet_<team>.rx2`), is a PNG of its six faces side by
+  side: +X, -X, +Y (the roof), -Y (the ice), +Z, -Z.
 - **A PNG must be the original's size.** The game sets aside room for each texture by its size.
 - **Your files are a little bigger than the game's.** The tool packs `.rx2` files with its own
   LZX packer, which is simpler than EA's: a 1024x1024 logo comes out at about 130 KB where the
