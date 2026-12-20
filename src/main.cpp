@@ -19,11 +19,13 @@
 #include <rex/kernel/title_runtime.h>
 #include <rex/ui/ui_system.h>
 #include <rex/logging/log_category.h>
+#include <rex/platform/process.h>
 
 #include <dock/rex13/dock_app.h>
 
 #include "generated/default/nhllegacy_init.h"
 #include "nhllegacy_autoplay.h"
+#include "nhllegacy_crash.h"
 #include "nhllegacy_settings.h"
 
 namespace nhllegacy {
@@ -89,6 +91,19 @@ class NhllegacyApp : public dock::rex13::App {
 
   rex::Result<void> OnInit() override {
     nhllegacy::LogStartup();
+    // From here a crash leaves a dump beside the log, then a box that says where both are. The
+    // log is open (it names the folder) and the settings are read. The game's box replaces the
+    // SDK's, which only says the log has the details.
+    {
+      rex::ui::IUISystem* ui = FindUI();
+      const bool box = nhllegacy::GetSettings().crash_box.Get() &&
+                       !nhllegacy::AutoplayRunning() && ui && !ui->IsHeadless();
+      if (nhllegacy::InstallCrashHandler(log_root.Get(), GetName(), box)) {
+        rex::platform::CrashReporterOptions sdk = GetCrashOptions();
+        sdk.show_dialog = false;
+        (void)rex::platform::InstallCrashReporter(sdk);
+      }
+    }
     // The settings are read now: the panel's test steps.
     dock_options().achievements_options.script = nhllegacy::GetSettings().achievements_script.Get();
     if (auto result = App::OnInit(); !result) {
@@ -105,6 +120,15 @@ class NhllegacyApp : public dock::rex13::App {
       nhllegacy::InstallScreenshotKey(*ui);
     }
     return rex::Ok();
+  }
+
+  // The SDK's crash reporter, until OnInit hands the box to the game's crash handler
+  // (nhllegacy_crash.cpp): its box never shows in autoplay runs or with crash_box off.
+  rex::platform::CrashReporterOptions GetCrashOptions() override {
+    rex::platform::CrashReporterOptions options = App::GetCrashOptions();
+    options.show_dialog = options.show_dialog && nhllegacy::GetSettings().crash_box.Get() &&
+                          !nhllegacy::AutoplayRunning();
+    return options;
   }
 
   // A launch that found no game files says where to put them.
@@ -146,6 +170,7 @@ class NhllegacyApp : public dock::rex13::App {
     if (nhllegacy::GetSettings().audio_log.Get()) StartAudioLog();
     nhllegacy::StartSampler();
     nhllegacy::StartFrameTime();
+    nhllegacy::StartTestCrash(FindUI());
     return rex::Ok();
   }
 

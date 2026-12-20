@@ -1,7 +1,10 @@
-# NHL Legacy Recomp: packs the newest logs, the settings file and a system summary (Windows,
-# CPU, memory, graphics card and driver, controllers) into one zip in the "shared-logs" folder,
-# for a bug report. Your Windows user name and PC name are replaced with <user> and <pc>.
-# Saves and game files are never included.
+# NHL Legacy Recomp: packs the newest logs, the newest crash dump, the settings file and a system
+# summary (Windows, CPU, memory, graphics card and driver, controllers) into one zip in the
+# "shared-logs" folder, for a bug report. Your Windows user name and PC name are replaced with
+# <user> and <pc> in the logs and the summary. The crash dump (nhllegacy_crash_<date>.dmp, which
+# the game writes in "logs" when it crashes) goes in as it is: a snapshot of the game's threads
+# at the crash, whose folder paths can show your Windows user name. Saves and game files are
+# never included.
 param([int]$Logs = 5, [switch]$NoOpen)
 
 $ErrorActionPreference = 'Stop'
@@ -29,6 +32,15 @@ if (Test-Path $logDir) {
     $picked = @(Get-ChildItem $logDir -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -First $Logs)
 }
 foreach ($log in $picked) { Copy-Hidden $log.FullName (Join-Path $work $log.Name) }
+
+# The newest crash dump, if one of these sessions wrote it (not older than the oldest log).
+$dump = $null
+if ($picked) {
+    $since = ($picked | Measure-Object -Property CreationTime -Minimum).Minimum
+    $dump = Get-ChildItem $logDir -Filter *.dmp | Where-Object { $_.LastWriteTime -ge $since } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
+if ($dump) { Copy-Item $dump.FullName (Join-Path $work $dump.Name) }
 
 foreach ($name in 'nhllegacy.toml', 'build-id.txt') {
     $path = Join-Path $root $name
@@ -75,7 +87,8 @@ Compress-Archive -Path (Join-Path $work '*') -DestinationPath $zip -Force
 Remove-Item -Recurse -Force $work
 
 Write-Host ''
-Write-Host "Packed $($picked.Count) log(s) and a system summary into:"
+$what = if ($dump) { "$($picked.Count) log(s), the crash dump from $($dump.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))" } else { "$($picked.Count) log(s)" }
+Write-Host "Packed $what and a system summary into:"
 Write-Host "  $zip"
 Write-Host ''
 Write-Host 'Send this zip with your report: what you did, what you expected and what happened.'

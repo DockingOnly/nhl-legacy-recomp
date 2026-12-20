@@ -159,6 +159,23 @@ class Settings final : public rex::SettingOwner {
               "Show Dock UI's toasts in autoplay runs too (they're kept quiet there, so shots "
               "show the game alone)",
               rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(bool, crash_box, true,
+              "After a crash, show a box that says where the log and the crash dump are and how "
+              "to send them (never in autoplay runs or without a window; the dump is written "
+              "either way, nhllegacy_crash.cpp)");
+  REX_SETTING(std::string, test_crash, "",
+              "Test: crash on purpose, to check the crash dump and box: main (the main thread), "
+              "worker (a host thread), guest (the game's render thread, in VdSwap), stack (a "
+              "stack overflow on a host thread), abort (std::abort) or throw (an uncaught C++ "
+              "exception), 10 s after the game's first "
+              "frame or <kind>:<seconds> after it (empty: off)",
+              rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(u32, crash_dump_flags, 0,
+              "The crash dump's MINIDUMP_TYPE flags (0: the default, 0x21860, every thread's "
+              "stack and registers, the memory the stacks point to, the module and memory region "
+              "lists, about 1 MB; 0x21861 adds the modules' globals, +40 MB; 2 is the whole "
+              "process, gigabytes)",
+              rex::kNoSave, rex::kDebugOnly);
   REX_SETTING(u32, ui_busy_test_ms, 0,
               "Test: 3 s into the boot splash, keep the UI thread busy this many ms (as a message "
               "another program is slow to answer does); with SDK patch 0023 the picture keeps "
