@@ -26,9 +26,12 @@ What it does:
   roster (2015's veterans and unsigned players), with a generic face, no name call and no photo.
 - The 30 NHL teams and the two All-Star teams are rebuilt in the same 722 rows: 22 or 23 players a
   team, 20 dressed (12 forwards, 6 defence, 2 goalies), lines, power play, penalty kill, overtime
-  and shootout by our ratings, a captain and two alternates by NHL experience (a heuristic: the
-  NHL's API doesn't say who wears the letters). The All-Star teams are the best 20 of each
-  conference.
+  and shootout by our ratings. The letters are the clubs' own (rosters/2026-27/letters.json, as
+  public as the rosters; the NHL's API doesn't have them), one C and two A's a club as the game's
+  data always has: a club without a captain gives the C to its alternate with the most NHL games,
+  one that rotates more than two alternates keeps the two with the most, and a lettered player
+  the club has no room for is replaced by the most NHL games among its best ten (as are all the
+  letters without the file). The All-Star teams are the best 20 of each conference.
 - Seattle and Vegas have no team in the 30-team game (M9 adds them): their players are free
   agents, as are the players a team has no room for. Utah takes Arizona's slot under its own
   name (decision 3, 2026-12-20: team names ship, logos are only ever built on the player's PC),
@@ -196,8 +199,12 @@ def pick_number(wanted, taken: set, key: str) -> int:
 
 
 class Builder:
-    def __init__(self, db: Database, facts: dict, year_shift: int, report: list[str]):
+    def __init__(self, db: Database, facts: dict, year_shift: int, report: list[str],
+                 letters: dict | None = None):
         self.db, self.facts, self.shift, self.report = db, facts, year_shift, report
+        self.letters = (letters or {}).get("teams", {})  # club -> {"captain", "alternates"}
+        self.letters_filled = 0  # lettered players a club had no room for
+        self.letters_used: set[str] = set()
         self.season = facts["season"]
         self.bio = db["exhibitionplayerbiotable"]
         self.sk = db["exhibitionskaterai"]
@@ -416,6 +423,34 @@ class Builder:
 
     # --- rosters -------------------------------------------------------------------------------
 
+    def club_letters(self, ps: list[Player]) -> dict[int, int]:
+        """One C (1) and two A's (2), by id(player): the club's own (letters.json), filled by the
+        most NHL games among its best ten where the club has no list or no room for a player."""
+        gp = lambda p: p.facts.get("nhl_career_gp") or 0
+        clubs = {p.facts.get("team") for p in ps}
+        club = clubs.pop() if len(clubs) == 1 else None  # not the All-Stars
+        real = self.letters.get(club)
+        if real:
+            self.letters_used.add(club)
+        here = {p.facts["nhl_id"]: p for p in ps}
+        c, alts = None, []
+        if real:
+            c = here.get(real["captain"][0]) if real.get("captain") else None
+            alts = sorted((here[i] for i, _ in real["alternates"] if i in here), key=gp, reverse=True)
+            if c is None and alts:
+                c = alts.pop(0)  # the game gives every club a captain
+            wanted = (1 if real.get("captain") else 0) + len(real["alternates"])
+            self.letters_filled += max(0, min(wanted, 3) - (c is not None) - min(len(alts), 2))
+        for q in sorted(sorted(ps, key=lambda p: -p.level)[:10], key=lambda p: -gp(p)):
+            if c is None:
+                c = q
+            elif len(alts) < 2 and q is not c and q not in alts:
+                alts.append(q)
+        out = {id(c): 1} if c else {}
+        for q in alts[:2]:
+            out[id(q)] = 2
+        return out
+
     def roster_rows(self, team_row: int, ps: list[Player], gid_of: dict[int, int]) -> list[dict]:
         """The rows of one team: 20 dressed with their lines, the rest spares."""
         F = sorted((p for p in ps if p.group == "F"), key=lambda p: -p.level)
@@ -502,12 +537,7 @@ class Builder:
             flags[id(q)].add(f"s{i}")
         for i, q in enumerate(fw_off[:2], 1):
             flags[id(q)].add(f"x{i}")
-        # Letters: the most NHL games among the team's best ten (a heuristic).
-        leaders = sorted(sorted(ps, key=lambda p: -p.level)[:10],
-                         key=lambda p: -(p.facts.get("nhl_career_gp") or 0))
-        captain = {id(leaders[0]): 1} if leaders else {}
-        for q in leaders[1:3]:
-            captain[id(q)] = 2
+        captain = self.club_letters(ps)
 
         numbers, taken = {}, set()
         for p in sorted(ps, key=lambda p: -p.level):  # the better player keeps his number
@@ -574,9 +604,10 @@ def choose(ps: list[Player], size: int) -> tuple[list[Player], list[Player]]:
     return keep, rest
 
 
-def build(db: Database, facts: dict, year_shift: int) -> tuple[Database, list[str], list[dict]]:
+def build(db: Database, facts: dict, year_shift: int,
+          letters: dict | None = None) -> tuple[Database, list[str], list[dict]]:
     report: list[str] = []
-    bd = Builder(db, facts, year_shift, report)
+    bd = Builder(db, facts, year_shift, report, letters)
     players = rate_facts(facts)
     for p in players:
         p.new_row = False
@@ -623,6 +654,9 @@ def build(db: Database, facts: dict, year_shift: int) -> tuple[Database, list[st
         stars = ([p for p in conf if p.group == "F"][:12] + [p for p in conf if p.group == "D"][:6]
                  + [p for p in conf if p.group == "G"][:2])
         team_rows[t] = bd.roster_rows(t, stars, gid_of)
+    report.append(f"letters: {len(bd.letters_used)} clubs' own" + (
+        f", {bd.letters_filled} lettered players without a place filled by NHL games"
+        if bd.letters_filled else "") if bd.letters else "letters: by NHL games (no letters file)")
 
     # Bio and ratings for everyone.
     for p in players:
@@ -736,6 +770,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--game", type=Path, default=REPO / "game" / "extracted")
     ap.add_argument("--facts", type=Path, default=REPO / "rosters" / "2026-27" / "facts.json")
+    ap.add_argument("--letters", type=Path,
+                    help="the clubs' captains and alternates (default: letters.json beside --facts)")
     ap.add_argument("--saves", type=Path, default=Path(os.environ.get("APPDATA", "")) / "NHLLegacyRecomp")
     ap.add_argument("--mods", type=Path, help="the mods folder (default: mods beside the game folder)")
     ap.add_argument("--name", default="NHL 2026-27")
@@ -745,8 +781,10 @@ def main() -> int:
     args = ap.parse_args()
 
     facts = json.loads(args.facts.read_text(encoding="utf-8"))
+    letters_file = args.letters or args.facts.with_name("letters.json")
+    letters = json.loads(letters_file.read_text(encoding="utf-8")) if letters_file.exists() else None
     db = load_game_db(args.game)
-    db, report, ids = build(db, facts, args.year_shift)
+    db, report, ids = build(db, facts, args.year_shift, letters)
     roster_database(db)  # checks every table still fits the save
     texts = team_texts(args.game)
     report.append(f"team names: {len(texts)} language files")

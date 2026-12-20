@@ -1205,8 +1205,9 @@ First sight at a match's opening, optional, went to After 1.0.
   save percentage and starts), and the overall the game works out lands within about 2 of ours
   (a few goalies up to 5). The 272 players the game already had keep their face, name call and
   photo; the 528 new ones take the rows of 2015 players no longer in use, with a generic face. 30
-  teams of 22-23 with lines, power play, penalty kill, overtime and shootout; captains are a guess
-  (most NHL games). Utah plays in Arizona's slot as Utah Mammoth (decision 3, decided
+  teams of 22-23 with lines, power play, penalty kill, overtime and shootout; the clubs' own
+  captains and alternates (`rosters/2026-27/letters.json`, since 2026-12-20: one C and two A's a
+  club as the game's data has, the most NHL games filling a missing captain). Utah plays in Arizona's slot as Utah Mammoth (decision 3, decided
   2026-12-20: team names ship, logos are only ever built on the player's PC), with the Coyotes'
   logo, jerseys, arena and name call until M10; the name is in the save and in a mod of the
   player's own language files (`NHL 2026-27`, all 8 languages), both built on their PC. Left for later: Seattle and Vegas players are
