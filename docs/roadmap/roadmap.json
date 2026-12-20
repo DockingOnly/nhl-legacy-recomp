@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "cf9499e",
+  "commit": "afc44a0",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -293,7 +293,7 @@
         {"id": "m11.roster", "text": "Roster importer from NHL 27's database, the NHL API as fallback", "status": "todo"},
         {"id": "m11.onestep", "text": "One-step import: point at a folder, one button, resumable, updates like patches", "status": "todo", "w": 2},
         {"id": "m11.fullres", "text": "Full-resolution textures swapped in on upload, at no cost in game memory", "status": "todo", "w": 3},
-        {"id": "m11.sounds", "text": "Real goal horns and chants for the new clubs", "status": "todo", "w": 1.5},
+        {"id": "m11.sounds", "text": "Real goal horns and chants for the new clubs", "status": "todo", "w": 1.5, "note": "Shares the NHL 27 audio decoder and the Legacy encoder with M13's commentary."},
         {"id": "m11.morefaces", "text": "More faces: AHL players, prospects and national teams", "status": "todo"}
       ]
     },
@@ -308,6 +308,27 @@
         {"id": "m12.roster", "text": "Roster editor: player cards with live OVR, trades, lines, saved as a ROSTER file", "status": "todo", "w": 2},
         {"id": "m12.assets", "text": "Asset browser: view, export and import jerseys, logos, portraits and music", "status": "todo", "w": 1.5},
         {"id": "m12.form", "text": "Decide its form: a settings-menu page or a small separate app", "status": "todo", "w": 0.5}
+      ]
+    },
+    {
+      "id": "M13",
+      "group": "after",
+      "name": "Commentary choice",
+      "goal": "Pick the booth in the audio settings: Legacy's own (Emrick, Olczyk, Ferraro) or NHL 27's (Buccigross, Pang), built from the player's own NHL 27.",
+      "effort": [6, 10],
+      "effort_note": "After M11's Frostbite reader, which it needs and doesn't count. 2-3 weeks more if Legacy's commentary is XMA only.",
+      "status": "planned",
+      "done_when": "With NHL 27 imported, a player picks NHL 27 commentary in the audio settings, plays a match and hears only Buccigross and Pang, name calls for current players included; picking Legacy brings back the original booth unchanged.",
+      "items": [
+        {"id": "m13.legacyspike", "text": "Spike, Legacy side: the commentary banks and codec, how a line is picked and timed, when banks load, a speech log", "status": "todo", "note": "Needs nothing from NHL 27, so it can come before M11."},
+        {"id": "m13.spike27", "text": "Spike, NHL 27 side: where its commentary lives, its codec, how lines are named; go if a sample map covers 80% of a match's lines", "status": "todo", "w": 0.5},
+        {"id": "m13.catalogs", "text": "Line catalogs for both games (id, speaker, event, length), transcribed on the developer's PC where only numbers exist", "status": "todo"},
+        {"id": "m13.map", "text": "The tag map: each Legacy line id given an NHL 27 line of the same meaning and role; no match stays silent", "status": "todo", "w": 2.5},
+        {"id": "m13.namecalls", "text": "Name calls, numbers and teams from NHL 27, by EA id through the roster's stable ids", "status": "todo"},
+        {"id": "m13.bank", "text": "Bank builder: NHL 27's lines decoded, level-matched and written as Legacy's banks under Legacy's ids, into mods\\imported\\", "status": "todo"},
+        {"id": "m13.toggle", "text": "Commentary setting in F1 > Audio, switched through the mod overlay, greyed until imported", "status": "todo", "w": 0.5},
+        {"id": "m13.gamemenu", "text": "The same choice in the game's own Settings, next to its commentary level (an APT edit)", "status": "todo"},
+        {"id": "m13.import", "text": "A Commentary piece in the one-step importer, and a logged match per setting: no mixed crews, levels within 1 dB", "status": "todo", "w": 0.5}
       ]
     }
   ],
@@ -361,13 +382,16 @@
     {"id": "d.past120", "question": "Past 120: a fixed 144 option, or an unlocked rate for VRR displays?", "status": "decided", "date": "2026-12-15", "answer": "A fixed 144 option (Frame rate 144); 240, an unlocked rate and a VRR cap were dropped (the user)."},
     {"id": "d.contracts", "question": "Contracts: cap, floor and minimum only, key contracts by hand, or the game's default?", "status": "open", "date": "2026-12-13"},
     {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "decided", "date": "2026-12-20", "answer": "Names ship (our tools write them: Utah now, Seattle and Vegas with M9); logos are only ever built on the player's PC (M10's tool), never shipped."},
-    {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"}
+    {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"},
+    {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "open", "date": "2026-12-20"}
   ],
   "risks": [
     {"risk": "The tiled 2×MSAA scene can't be made right on the host render-target path", "plan": "Fall back to the exact path where needed and make it faster"},
     {"risk": "An SDK release breaks the build", "plan": "Pin the SDK per release; update on purpose, with the smoke tests"},
     {"risk": "A bug deep in the recompiler", "plan": "A small test case, reported to ReXGlue, with a local patch until it's fixed upstream"},
     {"risk": "Steam Deck or Linux drivers lack a feature we use", "plan": "No optional Vulkan extensions on the host path; test on the Deck in M7"},
-    {"risk": "Game assets and EA trademarks", "plan": "Never ship game files; players bring their own dump; rosters built from public facts"}
+    {"risk": "Game assets and EA trademarks", "plan": "Never ship game files; players bring their own dump; rosters built from public facts"},
+    {"risk": "Legacy's commentary is XMA only, and nothing open writes XMA", "plan": "Banks with the new lengths and placeholder packets; the SDK's XMA decoder puts out the imported line instead (about 2-3 weeks more)"},
+    {"risk": "Too few NHL 27 lines match Legacy's", "plan": "M13's spike maps the core events on a sample first: go only at 80% of a match's lines"}
   ]
 }
