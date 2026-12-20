@@ -168,7 +168,9 @@ std::vector<fs::path> IsosIn(const fs::path& folder) {
   return isos;
 }
 
-// With no --game_data_root (or game_data_root in nhllegacy.toml, which override this), look
+// With no --game_data_root (or title.game_root in nhllegacy.toml, where the launcher names the
+// player's disc image; both override this; a top-level game_data_root there is an old name the
+// SDK drops), look
 // next to the exe: a "game" folder holding the extracted disc (default.xex), or one disc image
 // (.iso) in the exe's folder or in "game".
 rex::Result<void> SetGameRootDefault(rex::SettingsRegistry& registry) {
@@ -233,7 +235,13 @@ void LogStartup() {
   } else {
     REXLOG_INFO("nhllegacy: {}", g_user_root_note);
   }
-  REXLOG_INFO("nhllegacy: game files: {}", g_game_root_note);
+  // A command line or nhllegacy.toml title.game_root (the launcher names the disc image there) wins.
+  if (auto game_root = rex::GetSettingsRegistry().Find("title.game_root");
+      game_root && (*game_root)->GetLayer() > rex::SettingLayer::kTitle) {
+    REXLOG_INFO("nhllegacy: game files: {} (title.game_root is set)", (*game_root)->GetText());
+  } else {
+    REXLOG_INFO("nhllegacy: game files: {}", g_game_root_note);
+  }
   // What a tester's report needs to read the frame timing: the display and pacing settings.
   auto text = [](std::string_view name) {
     auto found = rex::GetSettingsRegistry().Find(name);
@@ -282,10 +290,23 @@ void LogStartup() {
               changed.empty() ? "none" : changed);
 }
 
+std::filesystem::path BesideGameFolder() {
+  auto found = rex::GetSettingsRegistry().Find("title.game_root");
+  if (!found) return {};
+  const std::string text = (*found)->GetText();  // UTF-8
+  if (text.empty()) return {};
+  fs::path root = fs::path(std::u8string(text.begin(), text.end())).lexically_normal();
+  if (!root.has_filename()) root = root.parent_path();  // "game/extracted/"
+  std::error_code ec;
+  if (fs::is_regular_file(root, ec)) return rex::platform::GetExecutableFolder();  // a disc image
+  return root.parent_path();
+}
+
 std::string GameFilesHelp() {
   return "NHL Legacy needs your own copy of the game. Put your disc image (.iso) next to "
          "nhllegacy.exe, or your extracted disc (the folder with default.xex) in a folder named "
-         "\"game\" next to it. Or set game_data_root in nhllegacy.toml.";
+         "\"game\" next to it. Or name it at the top of nhllegacy.toml: "
+         "title.game_root = \"D:/Games/NHL Legacy.iso\" (forward slashes).";
 }
 
 }  // namespace nhllegacy

@@ -7,7 +7,19 @@ This release holds no game files and no game code. The launcher reads your disc 
 Microsoft's free C++ Build Tools if they're missing, and builds the game from the build kit in
 buildkit\. That takes 5-15 minutes, once. After that, the game starts in seconds.
 
-This file is a placeholder until the launcher and the install guide are done (ROADMAP, M6 and
-1.0).
+Getting started
+1. Unzip this folder somewhere you can write to (Documents, or another drive; not Program Files).
+2. Open "NHL Legacy Launcher.exe".
+3. Drop your disc image (.iso) on it, or browse for it. The game plays from the image where it
+   is: nothing is copied. If you move or delete the image later, the launcher asks for it again.
+4. Build game. Then Play.
+
+Where things go
+- Mods: mods\ next to the launcher.
+- Saves, achievements and rosters: %APPDATA%\NHLLegacyRecomp.
+- Settings: nhllegacy.toml next to the launcher.
+- Logs and crash reports: logs\. "Report a problem" in the launcher packs them in one zip.
+
+The full install guide comes with 1.0 (ROADMAP).
 
 Licences: licenses\.

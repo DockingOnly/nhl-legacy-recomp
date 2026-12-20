@@ -1264,12 +1264,26 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
 - [x] **Dock UI on its `main`** (from M4): done 2026-12-20. `claude/rex13-menu-port` merged into
   dock-ui's `main` (`13fe0aa`, with main's pad-watcher, config-file and licence commits) and
   pushed; the game's submodule points at it. The smoke tests pass on it.
-- **Launcher** on Dock UI's `Dock.Wpf` (window) and `Dock.Launcher` (the work: the player's copy,
+- [x] **Launcher** on Dock UI's `Dock.Wpf` (window) and `Dock.Launcher` (the work: the player's copy,
   the Build Tools, the build pipeline, updates, problem reports, RecompLauncher's `--prepare` and
   `--play`). First run: pick the disc image or an extracted folder; `default.xex` is checked
   against the supported release's hash; the Build Tools are installed if missing; the game is
   built from the kit, then Play. Leave room for the later step "Own NHL 24 or NHL 27? Point at
   its folder", which the post-1.0 one-step importer fills in.
+  - Done 2026-12-20 (`launcher\`, LOG "The launcher, playing from the disc image"): nbajam's
+    window on Dock UI's shared core, with NHL's words, accent, banner and icon (`make-art.py`,
+    from the repository's own art). The title bar reads "NHL Ultimate Legacy" (the user).
+  - **The game plays from the `.iso` where the player keeps it** (the user, 2026-12-20): nothing
+    is unpacked. The build takes `default.xex` out of the image, and the install writes
+    `title.game_root` at the top of `nhllegacy.toml`. `mods\` and `boot-art\` sit beside the exe
+    when the game root is a disc image (`BesideGameFolder`); a folder root keeps them beside it,
+    so a source checkout still uses `game\mods`. A moved or deleted image is caught before Play,
+    and picking the same disc again needs no rebuild. In Dock UI: `DiscImageSetting` and
+    `InstallExtra` in the profile, and `GameConfig.Set` now adds a key above the first `[table]`
+    (at the end it read as the last table's, so the game never saw it). On dock-ui's `main` as
+    `b5dd58f`, and the submodule points there.
+  - Not exercised here: installing the Build Tools (this PC has them). The done-when's run on a
+    clean account covers it.
 - [x] **The disc image in C#** (2026-12-20, dock-ui `0d0e073`, on its `main` in `208035d`):
   `XdvdfsImage` in `Dock.Launcher` reads a full dump
   (XGD1/2/3) or a trimmed image, so no extract-xiso. `GameSource` takes a disc image or a folder
@@ -1278,25 +1292,25 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   images of their own, damaged ones included. On the user's disc: the partition at `0x2080000`,
   `default.xex` the known version, the same 20 game files as `game\extracted` with the same
   SHA-256s, unpacked in 2.8 s (6.3 GB).
-  - **Still a full unpack, moved to the launcher item:** the plan was to take only `default.xex`
-    out and run the game from the image. Pointing the game at the image where the player keeps it
-    would put `mods\` and `boot-art\` beside that `.iso` (both sit beside `title.game_root`), so
-    the no-copy layout (a hard link next to the exe, or mods beside the exe) is decided with the
-    launcher's folder layout. Until then the launcher's `game\` is an unpacked copy, 6.3 GB.
+  - **No unpack after all** (the launcher item): the game plays from the image where the player
+    keeps it, with `mods\` and `boot-art\` beside the exe.
 - [x] **Dock UI's launcher core onto its `main`** (2026-12-20): the core (`d5e3b24`) and the disc
   reader (`0d0e073`) merged in dock-ui `208035d` and pushed; its CI builds the core and runs its 45
   tests. The game's submodule is on `208035d` (no C++ change from `13fe0aa`), and Dock UI's sync
   hook moved the nbajam and 3on3NHL checkouts there too.
-- [ ] **Build kit and release script:** `scripts/make-release.ps1` assembles the launcher, the kit
+- [x] **Build kit and release script:** `scripts/make-release.ps1` assembles the launcher, the kit
   (this repo's sources, the patched SDK 0.13, Dock UI), the README and the licences, and refuses
   game files, recompiled code and translated shaders (as NBA Jam's `make_release.ps1` does).
   - Dry run 2026-12-20 (LOG, "The build kit, built the way the launcher builds it"): the kit is
     48 MB (109 source files and the SDK's Release files). `scripts/kit-build.ps1` follows the
     launcher core's steps on it: 90 s from kit to game on this PC (prepare 2 s, recompile 19 s,
-    compile 70 s with 16 jobs), a 687 MB work folder. Left: the launcher itself.
-  - The launcher core installs the exe and DLLs; NHL's profile (`AfterInstall`) adds Dock UI's
+    compile 70 s with 16 jobs), a 687 MB work folder.
+  - With the launcher, 2026-12-20: the release is 117 MB (the launcher stamped with this
+    repository for updates and bug reports). Its launcher builds the game from the disc image in
+    95 s here, and the folder is 235 MB afterwards, the disc image apart.
+  - The launcher core installs the exe and DLLs; NHL's profile (`InstallExtra`) adds Dock UI's
     fonts and `nhllegacy-import.exe`. Check the Visual C++ runtime on a clean account (the
-    testers' package carries it app-local).
+    testers' package carries it app-local): part of the done-when's run.
 - **The shader cache, built on the player's PC:** the testers' package ships this PC's cache, and
   without it a first match translates shaders as it plays and skips draws that aren't ready
   (whole skaters, LOG 2026-12-12). Its `.xsh` files hold the game's shader microcode, so they

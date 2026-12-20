@@ -4154,3 +4154,54 @@ Open:
   terminate handler is per thread, so the SDK's message for it runs on the main thread only. The
   dump still has the exception and its message.
 - The invalid-parameter path is in but wasn't forced in a test.
+
+## 2026-12-20: The launcher, playing from the disc image (M6)
+
+`launcher\` is the NHL Legacy launcher: nbajam's window (`E:\Dev\nbajam-recomp\launcher`) on
+Dock UI's shared core (`Dock.Launcher`) instead of nbajam's own copies of it. Taken out: the
+player name, nbajam's mods and the video reset (the mods page and the settings cards are M6's
+pages item). NHL's own: the words, the accent (`#FF575C`, the game's overlays), the banner and
+icon (`launcher\make-art.py`, from `assets\boot`'s clouds and logo only), and "NHL Ultimate
+Legacy" in the title bar (the user). Achievements read `%APPDATA%\NHLLegacyRecomp\achievements`
+(3/49 shown from the real list), or `user\` beside the exe in a portable copy.
+
+The game plays from the player's `.iso` where it is (the user's call). How:
+- **The build** takes `default.xex` out of the image into the build tree and recompiles from
+  there; the Unpack stage shows "Plays from your disc image, nothing to unpack". Nothing goes in
+  `game\`.
+- **The install** writes `title.game_root = "<the image>"` at the top of `nhllegacy.toml`, with
+  forward slashes. It was `game_data_root` first, and the game didn't start: the SDK reads the
+  file as TOML with tables, and a top-level `game_data_root` is an old flag name its alias list
+  drops ("--game_data_root was not provided"). `title.game_root` (or `[paths] game_data_root`)
+  is the setting. The game's help text for a missing copy said `game_data_root` too; fixed.
+- **Dock UI's `GameConfig.Set` appended a new key at the end of the file**, where TOML reads it as
+  the last table's (`[gpu]` in the test file), and in a file with both line endings it split
+  nothing and appended too. It now puts a new key above the first `[table]`, as the game's own
+  writer (`dock::WriteTomlLine`) does, and keeps each line's ending.
+- **`mods\` and `boot-art\`** sit beside the exe when `title.game_root` is a file (a disc image),
+  else beside the game folder as before, so a source checkout still uses `game\mods`
+  (`BesideGameFolder` in `nhllegacy_settings.cpp`, used by both). The startup log now names the
+  game files in use when the settings file or command line set them ("(title.game_root is set)").
+- **A moved image:** the ready screen and Play say where it was and to put it back or pick it
+  again; `--play` exits with 4101 and says the same. Picking the same disc again needs no
+  rebuild (same kit, same `default.xex`): the launcher only points the game at it.
+- In Dock UI (`6b2b06f`, merged into its `main` and pushed as `b5dd58f`): `GameProfile.DiscImageSetting`
+  and `InstallExtra` (NHL's `dock-fonts` and `nhllegacy-import.exe`), `GameSource.Installed()`,
+  `UseDiscImage`, `TakeXex`; 49 tests (4 new).
+
+End to end on this PC, from `make-release.ps1 -AllowDirty` (`out\release`, 117 MB):
+- `NHL Legacy Launcher.exe --prepare --game=<the .iso>`, with a `nhllegacy.toml` that already had
+  a `[gpu]` table and mixed line endings: built in 95 s; `title.game_root` landed above `[gpu]`;
+  no `game\` folder and no build tree left; the folder is 235 MB besides the image. A second
+  `--prepare` says "Already built".
+- The smoke match on that `nhllegacy.exe` (autoplay `-AutoGameRoot`, a copy of the saves), with
+  `mods\` (the 2026-27 roster) and `boot-art\` copied beside the exe: the log names the image
+  "(title.game_root is set)", the mod in `out\release\mods` and the boot art from
+  `out\release\boot-art`; lineups, live play with the 2026-27 roster, the same 7 "no mount
+  covers cache:/update:" lines as every dev match today and nothing else.
+- The window from the release folder: the ready screen ("Plays from NHL Legacy Edition
+  (USA, Europe) (...).iso"), and the disc image passed to it shows as a verified 5.9 GB disc
+  image, played where it is.
+
+Not exercised: the Build Tools install (this PC has them; the done-when's clean account covers
+it), and the window's own Build click (the same `BuildPipeline` the command line ran).
