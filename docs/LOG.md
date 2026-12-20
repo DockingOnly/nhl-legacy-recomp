@@ -3945,7 +3945,7 @@ packing would only save memory.
   on hold until further notice. `roadmap.json` gets `"on_hold": true`: the milestone stays listed
   but is left out of its group's figures (`roadmap.py`, the page); After 1.0 is 41-51 weeks by the
   plan without it.
-- **M6 plan** (`docs/M6-PLAN.md`): three open decisions in `roadmap.json` (where 1.0 is published,
+- **M6 plan** (`docs/M6-PLAN.md`, now `docs/1.0-PLAN.md`): three open decisions in `roadmap.json` (where 1.0 is published,
   how releases are built since GitHub's runners can't run the code generator without
   `default.xex`, and how the launcher builds the logo art without Python or ffmpeg), the work in
   order, about 3 weeks.
@@ -3964,3 +3964,30 @@ Lineups "Utah vs Detroit" (or "Utah - Detroit") with Mammoth on the team bar and
 lineup. The menus are in each language; the game writes club cities in Latin in Russian too
 ("Utah" beside "Detroit"), so the "Аризона" swap is for other text. Each run's log has the same 89
 warnings and errors as the others, none from the mods.
+
+## 2026-12-20: 1.0 re-planned: the launcher first, HUT in 1.0, public at 1.0
+
+The user's calls on the M6 plan's open decisions:
+- **Releases are built by the launcher on the player's PC**, as the NBA Jam and 3on3 ports do
+  (Dock UI's `Dock.Launcher`: the Build Tools, the build pipeline, updates, problem reports). A
+  release is the launcher and a build kit, with no game files or recompiled code, which also
+  settles what the release holds. "The full Dock UI" goes first.
+- **The logo art is built in C++ inside the game.**
+- **HUT is in 1.0.** The repo goes public when 1.0 is ready, after the launcher and HUT.
+
+The roadmap's road to 1.0 is now three steps, the last of them with id `1.0`:
+- **M6, launcher and build kit** (2.5-3.5 weeks): Dock UI on its `main` (done), the launcher, an
+  XDVDFS reader in `Dock.Launcher` (NHL Legacy is a disc, the NBA Jam and 3on3 ports read
+  packages), the kit and release script, the art in the game, the launcher's pages, the crash
+  handler, RecompLauncher.
+- **M7, Hockey Ultimate Team** (4-6 weeks): the spike's done items, then the replies, the catalog
+  from the rosters, progress in a file, versions from the running game, the server inside the
+  game. M7 was Linux and the Steam Deck until this morning; they're M14.
+- **1.0, release** (1-1.5 weeks): docs, issue templates, the testers' checks, the repo public,
+  the done-when test.
+
+The done-when now leaves out the one-time build: compiling the generated code here took 2,316
+CPU-seconds (the latest build of each of 1,088 objects in `.ninja_log`, longest 30 s), about 2.5
+minutes on this PC's 16 threads and 5-15 on a player's, plus the Build Tools download. Plan:
+`docs/1.0-PLAN.md` (was `docs/M6-PLAN.md`). By the plan 1.0 is 7-10 weeks away; the live
+roadmap's pace says 1-2, which won't hold for HUT, whose catalog has to be built.

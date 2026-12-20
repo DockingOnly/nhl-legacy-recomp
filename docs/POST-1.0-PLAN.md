@@ -1,7 +1,7 @@
 # After 1.0: a modern league
 
 Written 2026-12-13, after studying [megarohas/nhl-legacy-remaster](https://github.com/megarohas/nhl-legacy-remaster)
-(v0.19.1, last push 2026-11-30). This plan picks up once [ROADMAP.md](../ROADMAP.md) M6 (Release 1.0) ships. Linux
+(v0.19.1, last push 2026-11-30). This plan picks up once [ROADMAP.md](../ROADMAP.md)'s 1.0 ships (M6 the launcher, M7 HUT, then the release). Linux
 and the Steam Deck (M14, once M7) are on hold until further notice (2026-12-20).
 
 The goal is the feature set the remaster shows, built our way. That means a 32-club NHL and AHL, current rosters and

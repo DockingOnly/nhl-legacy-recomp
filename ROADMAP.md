@@ -1254,33 +1254,82 @@ First sight at a match's opening, optional, went to After 1.0.
   favourite team, its 2026-27 lineup at Starting Lineups, UTA on the score bug, the blue jerseys
   in Select Jerseys and on the ice. The game's own files are read-only throughout.
 
-## M6: Release 1.0 (about 3 weeks)
+## M6: Launcher and build kit (about 3 weeks)
 
-**Plan:** [docs/M6-PLAN.md](docs/M6-PLAN.md) (2026-12-20): the order, and four calls for the user:
-where 1.0 is published (the repo is private), what the release holds, how releases are built
-(GitHub's runners can't: the code generator needs `default.xex`), and how the launcher builds
-the logo art without Python or ffmpeg. Was 1-2 weeks, before the art builder and the release
-question.
+The full Dock UI, first (the user, 2026-12-20): a launcher that takes the player's disc and builds
+the game on their PC, the way the NBA Jam and 3on3 ports do. A release then holds the launcher and
+a build kit (our sources and the patched SDK), and no game files or recompiled code. Plan and order:
+[docs/1.0-PLAN.md](docs/1.0-PLAN.md).
 
-- **Launcher** (comes with Dock UI, all of it, in M4): first-run setup asks for the disc image
-  or extracted folder, checks it's the supported release (hash of `default.xex`), unpacks it,
-  builds the new logo's art from it, then starts the game. The art is the logo where it sits on
-  the game's own art (the intro, the loading screens, the game manual, HUT): it holds the game's
-  pixels, so no release or package carries it. The launcher builds it into `boot-art` beside the
-  game files, where the game reads it at boot, as `setup.ps1` does for a source build
-  (`scripts/make-boot-art.py --game-art-only`). On a player's PC that can't need Python or
-  ffmpeg; since the disc is checked by hash, every PC gets the same result. Settings and mods
-  are reachable from the launcher too. Built on Dock UI's launcher library (`Dock.Wpf`: glass
-  cards, achievements page, toasts, the game's accent). Leave room for an optional later step, "Own NHL 24 or
-  NHL 27? Point at its folder", which the post-1.0 one-step importer fills in.
-- **RecompLauncher:** an in-folder build that RecompLauncher can install and update.
-- Release builds for Windows from CI (GitHub Actions), with symbols kept for crash reports.
-- Crash handler: writes a minidump and log, and tells the player where to send them.
-- Docs: install guide, FAQ, known issues, build-from-source guide, contributing guide.
-- Issue templates that ask for the log, GPU, driver and render path.
 - [x] **Dock UI on its `main`** (from M4): done 2026-12-20. `claude/rex13-menu-port` merged into
   dock-ui's `main` (`13fe0aa`, with main's pad-watcher, config-file and licence commits) and
   pushed; the game's submodule points at it. The smoke tests pass on it.
+- **Launcher** on Dock UI's `Dock.Wpf` (window) and `Dock.Launcher` (the work: the player's copy,
+  the Build Tools, the build pipeline, updates, problem reports, RecompLauncher's `--prepare` and
+  `--play`). First run: pick the disc image or an extracted folder; `default.xex` is checked
+  against the supported release's hash; the Build Tools are installed if missing; the game is
+  built from the kit, then Play. Leave room for the later step "Own NHL 24 or NHL 27? Point at
+  its folder", which the post-1.0 one-step importer fills in.
+- **The disc image in C#:** `Dock.Launcher` reads packages and unpacked folders; NHL Legacy comes
+  on a disc, so an XDVDFS reader goes into the library, and no extract-xiso.
+- **Build kit and release script:** `scripts/make-release.ps1` assembles the launcher, the kit
+  (this repo's sources, the patched SDK 0.13, Dock UI), the README and the licences, and refuses
+  game files, recompiled code and translated shaders (as NBA Jam's `make_release.ps1` does).
+  The shipped shader cache goes: it's built on the player's PC. Symbols stay on this PC, made by
+  the same build as the testers' packages.
+- **The new logo's art inside the game** (decided 2026-12-20): `nhllegacy.exe` builds `boot-art`
+  on first start when it's missing, in C++, with no Python or ffmpeg. The art is the logo where it
+  sits on the game's own art (the intro, the loading screens, the game manual, HUT): it holds the
+  game's pixels, so no release carries it. Since the disc is checked by hash, the fitted
+  placements are the same on every PC and ship as numbers. What runs on the PC: DXT decode and
+  encode (`stb_dxt`), the warp, inpainting (a port of Telea's method) and the intro's model.
+- **Launcher pages:** settings on cards (`nhllegacy.toml`), mods on or off and their load order,
+  the achievements page (`Dock.Wpf`'s `AchievementStore`), a problem report, updates from GitHub
+  releases.
+- **Crash handler:** a minidump beside the log on a crash (the SDK logs the exception but writes
+  no dump), a message that says where the files are; the launcher's problem report packs the
+  newest dump.
+- **RecompLauncher:** `recomplauncher.json` (the disc as the input, its hash) with the launcher's
+  `--prepare` and `--play`.
+- **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
+  installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a
+  problem report are reachable from it; and the release holds no game files or recompiled code.
+
+## M7: Hockey Ultimate Team (4-6 weeks)
+
+Moved into 1.0 by the user on 2026-12-20, after the launcher. (M7 was Linux and the Steam Deck
+until that day; they're M14 now.) HUT's state (cards, coins, squads, packs) lived on EA's Blaze
+server, so playing it needs a local server that answers it, with the progress kept in a file in
+the user folder. The spike (2026-12-14, Go; [docs/HUT-SPIKE.md](docs/HUT-SPIKE.md)) built on the
+NBA Jam port's Blaze work.
+
+- [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
+      `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
+      `server/nhl_server.py`.
+- [x] The OSDK setup the menus need (settings groups, a main-menu message, the roster and
+      tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
+- [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
+      command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
+- [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
+      0x2C4) and the card search (0x322), then packs, the store, match rewards and
+      tournaments. The auction house off or simulated; friends and head-to-head empty.
+- [ ] Progress saved in a local file, which is the point of it.
+- [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
+      isn't on the disc, build it from the rosters.
+- [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
+      values, so edited or downloaded rosters don't bring back the update prompt.
+- [ ] Started from the game for the player (no separate server to run), with the spike's
+      diagnostic hooks removed.
+- **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards and coins
+  still there after a restart, with no separate server to run.
+
+## 1.0: Release (about 1 week)
+
+After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
+
+- **Docs:** install guide (the launcher's steps), FAQ, known issues, build-from-source and
+  contributing guides.
+- **Issue templates** that ask for the problem report, the GPU, driver and render path.
 - **A Switch Pro pad** (from M4): the menu reading it and the Switch prompts (built and walked
   with Switch forced, `docs/BUTTON-PROMPTS.md`), checked by a tester who has one. Without one
   they ship marked untested; doesn't hold up 1.0.
@@ -1292,8 +1341,15 @@ question.
   profile packaged by an Xbox 360, not built here. Checks the console's signature and whether
   the game accepts saves made under another profile's XUID. From the user or a tester; until
   then the importer is tested on packages built from this PC's saves (50 checks).
+- **Public:** the licence settled (MIT today; PolyForm Strict is ready on
+  `claude/polyform-strict-license`), the repo made public, 1.0 published from the release
+  script's draft. The checks in the "Checks before 1.0" track run before it.
+- **The test:** a dry run on a second Windows account on this PC, timed from the release page, then
+  a tester who hasn't seen the project.
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays
-  a match in under 10 minutes.
+  a match, in under 10 minutes of their own time besides the one-time build. That build is 5-15
+  minutes on a player's PC (about 2,300 CPU-seconds of compiling on this one), plus the Build
+  Tools download the first time.
 
 ## After 1.0
 
@@ -1311,29 +1367,6 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
 - Widescreen-native replays and camera options (free camera for screenshots).
 - Controller button remapping (from M4): F1 > Keys rebinds the keyboard, but SDK 0.13 has no
   setting for pad buttons, so it needs an SDK patch.
-- **Hockey Ultimate Team, offline, saved locally.** HUT's state (cards, coins, squads, packs)
-  lived on EA's Blaze server, so playing it needs a local server that answers it, with the
-  progress kept in a file in the user folder. The spike (2026-12-14, Go;
-  [docs/HUT-SPIKE.md](docs/HUT-SPIKE.md)) built on the NBA Jam port's Blaze work:
-  - [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
-        `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
-        `server/nhl_server.py`.
-  - [x] The OSDK setup the menus need (settings groups, a main-menu message, the roster and
-        tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
-  - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
-        command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
-  - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
-        0x2C4) and the card search (0x322), then packs, the store, match rewards and
-        tournaments. The auction house off or simulated; friends and head-to-head empty.
-  - [ ] Progress saved in a local file, which is the point of it.
-  - [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
-        isn't on the disc, build it from the rosters.
-  - [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
-        values, so edited or downloaded rosters don't bring back the update prompt.
-  - [ ] Started from the game for the player (no separate server to run), with the spike's
-        diagnostic hooks removed.
-  - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards
-    and coins still there after a restart.
 - **The loading-screen cancel on a console** (moved from M4 on 2026-12-19): whether the console
   cancels the same loading-screen requests that `load_poll_fix` turns into a failure (LOG, "A
   crash: A on the loading screen"), or it's a recomp timing difference. The fix holds (8 of 8).
@@ -1345,7 +1378,7 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
   targets, texture creation and upload, new upload pages (LOG, 2026-12-17, "what the late frames
   at camera cuts are"). Making upload pages ahead costs about 60 MB and leaves 40+ ms, so it would
   take preparing that scene's textures and render targets during the loading screen.
-- Online play between PC players, if a practical route exists. HUT's local server above is the
+- Online play between PC players, if a practical route exists. HUT's local server (M7) is the
   base: the same sign-in and Blaze login, pointed at a shared server instead.
 
 ## M14: Linux and Steam Deck (on hold until further notice)
@@ -1376,9 +1409,11 @@ It holds what moved here from M1, M2 and M4 (2026-12-10 and 2026-12-19).
 | SDK 0.13's breaking changes, or a later SDK release, break the build | Pin the SDK version per release; update on purpose, with the smoke tests |
 | VP6 bug is deep in the recompiler | Build a small test case, report it to ReXGlue, carry a local patch until it's fixed upstream |
 | Steam Deck/Linux GPU drivers lack a feature we rely on | Keep the Vulkan host path free of optional extensions; test on the Deck in M14 (on hold) |
-| Legal: game assets and EA trademarks | Never ship game files; players supply their own dump; rosters as data built from public facts |
+| Legal: game assets and EA trademarks | Never ship game files or code recompiled from them: players supply their own dump and the launcher builds the game on their PC; rosters as data built from public facts |
+| HUT's content (the card catalog, packs, rewards) was EA's server's, not on the disc | Build it from the rosters as data; keep the server's answers small and checked against the game's message layouts (M7) |
 
 ## Rough timeline
 
-About 14–18 weeks of part-time work from the spike to 1.0 (spike done 2026-12-05). M3 (smooth) can start alongside M2
-once M1 is in. Linux and the Steam Deck (M14, once M7) are on hold until further notice.
+About 19–26 weeks of part-time work from the spike to 1.0 by the plan (spike done 2026-12-05), with HUT
+(M7) in 1.0 since 2026-12-20; the work so far has gone several times faster than the plan, and
+the live roadmap's forecast scales by that. M3 (smooth) could start alongside M2 once M1 was in. Linux and the Steam Deck (M14, once M7) are on hold until further notice.
