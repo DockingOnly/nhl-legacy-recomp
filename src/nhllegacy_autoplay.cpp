@@ -20,6 +20,7 @@
 
 #include "generated/default/nhllegacy_pch.h"
 #include "nhllegacy_autoplay.h"
+#include "nhllegacy_crash.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -884,8 +885,10 @@ bool AutoplayRunning() { return AutoplayOn(); }
 }  // namespace nhllegacy
 
 // VdSwap(r3 = ring buffer, r4 = frontbuffer fetch constant, ...). Keeps the fetch constant for
-// screenshots, then runs the SDK's VdSwap.
+// screenshots, then runs the SDK's VdSwap. --nhllegacy.test_crash=guest crashes here, on the
+// game's render thread.
 REX_HOOK_RAW(__imp__VdSwap) {
+  nhllegacy::TestCrashOnGuestSwap();
   nhllegacy::NoteGuestSwap();
   if (nhllegacy::AutoplayOn()) nhllegacy::RecordSwap(ctx.r4.u32, base);
   nhllegacy::OriginalVdSwap()(ctx, base);

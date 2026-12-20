@@ -148,6 +148,8 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
 $gameArgs = @(if (-not $AutoGameRoot) { "--game_data_root=$(Join-Path $Root 'game\extracted')" })
 $gameArgs += @("--ui.fullscreen=false", "--ui.window_width=$Width", "--ui.window_height=$Height")
+# A crash writes its dump (logs\ next to the exe) and shows no box: nothing would close it.
+$gameArgs += '--nhllegacy.crash_box=false'
 if ($TitleMemoryMb -ge 0) { $gameArgs += "--runtime.title_memory_mb=$TitleMemoryMb" }
 if ($RtPath) { $gameArgs += "--gpu.d3d12.render_target_path=$RtPath" }
 if ($Background) {
@@ -243,6 +245,27 @@ function Shot([string]$name) {
 # A crashed game keeps its window open, so read the log for a crash report before each step.
 # Only the part written since the last check is read.
 $script:logPos = 0
+# The SDK's crash report comes first, then the game writes its dump and logs where: wait for that
+# line (or the exit) before the game is stopped, and copy the dump into the run's folder.
+function Wait-CrashDump {
+    $path = Join-Path $dir 'nhllegacy.log'
+    $end = (Get-Date).AddSeconds(150)
+    while ((Get-Date) -lt $end) {
+        $fs = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+        try { $text = [System.IO.StreamReader]::new($fs).ReadToEnd() } finally { $fs.Dispose() }
+        $m = [regex]::Match($text, 'nhllegacy: crash dump (.+?\.dmp)([^\r\n]*)')
+        if ($m.Success) {
+            if ($m.Groups[2].Value -match '^ failed') { return "; dump$($m.Groups[2].Value)" }
+            $dump = $m.Groups[1].Value
+            if (Test-Path $dump) { Copy-Item $dump $dir }
+            Log "crash dump: $dump$($m.Groups[2].Value)"
+            return "; dump $(Split-Path -Leaf $dump)"
+        }
+        $p.Refresh(); if ($p.HasExited) { return '; no dump' }
+        Start-Sleep -Milliseconds 250
+    }
+    return '; no dump line in 150 s'
+}
 function Assert-NotCrashed {
     $path = Join-Path $dir 'nhllegacy.log'
     $fs = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
@@ -253,7 +276,10 @@ function Assert-NotCrashed {
         $script:logPos = $fs.Length
     } finally { $fs.Dispose() }
     $m = [regex]::Match($text, '[^\n]*(crash report|Call to invalid)[^\n]*')
-    if ($m.Success) { throw "Game crashed: $($m.Value.Trim())" }
+    if ($m.Success) {
+        $dump = if ($m.Value -match 'crash report') { Wait-CrashDump } else { '' }
+        throw "Game crashed: $($m.Value.Trim())$dump"
+    }
 }
 
 # -Background: the game runs the steps and writes steps.log. Show its lines, minimize the window

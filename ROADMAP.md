@@ -1312,9 +1312,12 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
 - **Launcher pages:** settings on cards (`nhllegacy.toml`), mods on or off and their load order,
   the achievements page (`Dock.Wpf`'s `AchievementStore`), a problem report, updates from GitHub
   releases.
-- **Crash handler:** a minidump beside the log on a crash (the SDK logs the exception but writes
-  no dump), a message that says where the files are; the launcher's problem report packs the
-  newest dump.
+- [x] **Crash handler:** done 2026-12-20 (`3f593b6`). A crash leaves `nhllegacy_crash_<date>.dmp`
+  next to the log in use (`logs\` beside the exe, as the launcher expects), about 1 MB, written
+  in 66-187 ms, after the SDK's report and backtrace in the log; then one box says where both
+  files are and to send them with the launcher's "Report a problem", or Share Logs. No box in
+  autoplay runs, without a window or with `crash_box=false`; the dump is written either way.
+  Share Logs packs the newest dump. Open: a player's dump needs their own build's PDB (LOG.md).
 - **RecompLauncher:** `recomplauncher.json` (the disc as the input, its hash) with the launcher's
   `--prepare` and `--play`.
 - **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,

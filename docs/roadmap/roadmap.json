@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "1fc3b48",
+  "commit": "4dd348e",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -202,7 +202,7 @@
         {"id": "m6.shaders", "text": "The shader cache built on the player's PC: the pipeline list ships, the shaders come from their disc", "status": "todo", "w": 1, "note": "The testers' cache can't ship: its .xsh files are the game's shader microcode. Without a cache a first match skips draws whose shaders aren't ready."},
         {"id": "m6.art", "text": "The new logo's art built inside the game on first start (C++), no Python or ffmpeg", "status": "todo", "w": 1.5},
         {"id": "m6.pages", "text": "Launcher pages: settings on cards, mods and their load order, achievements, problem report, updates", "status": "todo", "w": 1},
-        {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "todo", "w": 0.5},
+        {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "3f593b6"},
         {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5}
       ],
       "started": "2026-12-20"
