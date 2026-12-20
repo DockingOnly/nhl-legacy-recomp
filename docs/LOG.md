@@ -4185,7 +4185,7 @@ The game plays from the player's `.iso` where it is (the user's call). How:
 - **A moved image:** the ready screen and Play say where it was and to put it back or pick it
   again; `--play` exits with 4101 and says the same. Picking the same disc again needs no
   rebuild (same kit, same `default.xex`): the launcher only points the game at it.
-- In Dock UI (`launcher-disc-run`, `6b2b06f`, not on its `main` yet): `GameProfile.DiscImageSetting`
+- In Dock UI (`6b2b06f`, merged into its `main` and pushed as `b5dd58f`): `GameProfile.DiscImageSetting`
   and `InstallExtra` (NHL's `dock-fonts` and `nhllegacy-import.exe`), `GameSource.Installed()`,
   `UseDiscImage`, `TakeXex`; 49 tests (4 new).
 

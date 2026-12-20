@@ -1280,7 +1280,8 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
     so a source checkout still uses `game\mods`. A moved or deleted image is caught before Play,
     and picking the same disc again needs no rebuild. In Dock UI: `DiscImageSetting` and
     `InstallExtra` in the profile, and `GameConfig.Set` now adds a key above the first `[table]`
-    (at the end it read as the last table's, so the game never saw it).
+    (at the end it read as the last table's, so the game never saw it). On dock-ui's `main` as
+    `b5dd58f`, and the submodule points there.
   - Not exercised here: installing the Build Tools (this PC has them). The done-when's run on a
     clean account covers it.
 - [x] **The disc image in C#** (2026-12-20, dock-ui `0d0e073`, on its `main` in `208035d`):
