@@ -1239,7 +1239,9 @@ First sight at a match's opening, optional, went to After 1.0.
   of the C runtime's 512 streams. Tested with 8,983 files (faces, kits, 3,025 portraits, 1,908
   logo files, the 6 MB stadium files; 1.1 GB): no read errors, none read during live play, and
   live play the same as without them over three runs against two (no frame over 33 ms in any).
-  Boot is 1.3 s longer (3.9 s on a cold file cache) while 3,343 nested archives are rebuilt.
+  Boot was 1.3 s longer (3.9 s on a cold file cache) while 3,343 nested archives were rebuilt;
+  since 2026-12-20 a nested archive is laid out from its table and served as the game reads it
+  (82 ms at that scale, the same bytes, none held in memory).
   True 2048² textures need M11's full-resolution path: the game has none, and its memory holds
   the original sizes.
 - First sight, once a match (from M4, optional): moved to After 1.0 on 2026-12-20.

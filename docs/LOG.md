@@ -3872,3 +3872,39 @@ pictures read at start and `texlib_1_22_4` at match load; warnings and errors th
 without mods (8 texture-fetch warnings, 7 "no mount covers").
 
 M5 is closed. First sight at a match's opening (optional) moved to After 1.0.
+
+## 2026-12-20: Mods: nested archives served as the game reads them (importer-scale boot 1.3 s to 82 ms)
+
+Follow-up to the importer-scale test above, for M11's imports (`src/nhllegacy_mods.cpp`).
+
+**Before:** when the game first opened `cache.big`, every nested BIGF archive with a replaced file
+was rebuilt in memory: the archive and each mod file read whole. With the scale set (rebuilt as
+`out/mods-scale`: the same 3,343 portrait and logo pictures in `cache.big` and 4,050 files in
+`cacherender.big`, 1.1 GB) that took 1,337 ms on the loader thread and held 140 MB more.
+
+**Where the time went** (timed with a temporary log): not the 1.1 GB. A packed (RefPack) original
+is replaced by a packed file, so each mod file's first 5 bytes are read to see whether it already
+is: 3,343 file opens, 1,199 ms (about 0.27 ms an open on this PC, likely Defender; 0.18 s on 8
+threads). The other 408 ms were three small reads of `cache.big` per nested archive.
+
+**Now:**
+- A nested archive is planned from its table alone: a `SpliceOverlay` of its patched table, runs
+  of the original, the mod files and padding, the way EB archives already were. Nothing is read
+  until the game reads it, and nothing is held.
+- Stored RefPack (`RefPackStoredSource`) is made as it's read, for any offset and length.
+- The mod files' first bytes are read on up to 8 worker threads from `InstallMods`, for files under
+  a `.big` folder inside an archive; the archive waits for them only if it's opened first.
+- Each nested archive's start (table and, in small ones, its files' first bytes) in one read.
+- The log gives each archive's build time ("built in N ms").
+
+**Checks:**
+- `cache.big` builds in 82-83 ms (was 1,337); `cacherender.big` 13 ms as before.
+- Every byte the same: a temporary log hashed the whole overlay (FNV-1a) with the old code and the
+  new. `cache.big` (452,764,384 bytes) `7420050006cf26ec` both, also read in 55,000 pieces of
+  1-16,384 bytes; `cacherender.big` `6f36981a7ac9c9f4` both.
+- The sample jersey on a fresh install (`fresh-install-jersey.txt`, its Select Jerseys pictures
+  are nested files): blue on Select Jerseys and in live play, no read errors
+  (`captures/20261220-131502-fresh-jersey-lazy`).
+
+Not measured: a cold file cache (it was 3.9 s); the opens now run beside the boot instead of on
+the loader thread.
