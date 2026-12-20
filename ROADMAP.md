@@ -1254,7 +1254,13 @@ First sight at a match's opening, optional, went to After 1.0.
   favourite team, its 2026-27 lineup at Starting Lineups, UTA on the score bug, the blue jerseys
   in Select Jerseys and on the ice. The game's own files are read-only throughout.
 
-## M6: Release 1.0 (1–2 weeks)
+## M6: Release 1.0 (about 3 weeks)
+
+**Plan:** [docs/M6-PLAN.md](docs/M6-PLAN.md) (2026-12-20): the order, and four calls for the user:
+where 1.0 is published (the repo is private), what the release holds, how releases are built
+(GitHub's runners can't: the code generator needs `default.xex`), and how the launcher builds
+the logo art without Python or ffmpeg. Was 1-2 weeks, before the art builder and the release
+question.
 
 - **Launcher** (comes with Dock UI, all of it, in M4): first-run setup asks for the disc image
   or extracted folder, checks it's the supported release (hash of `default.xex`), unpacks it,

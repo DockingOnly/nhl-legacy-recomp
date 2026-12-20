@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "9d58bb9",
+  "commit": "a1e9d83",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -190,13 +190,13 @@
       "group": "v1",
       "name": "Release 1.0",
       "goal": "Someone who has never seen the project can install it and play.",
-      "effort": [1, 2],
+      "effort": [2, 3],
       "status": "planned",
       "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match in under 10 minutes.",
       "items": [
-        {"id": "m6.launcher", "text": "Launcher on Dock.Wpf: first-run disc check, unpack, start; settings and mods", "status": "todo", "w": 2},
+        {"id": "m6.launcher", "text": "Launcher on Dock.Wpf: first-run disc check, unpack, start; settings and mods", "status": "todo", "w": 2, "note": "The logo art without Python or ffmpeg: in C++ inside the game, or a frozen Python builder (decision d.art)."},
         {"id": "m6.recomplauncher", "text": "In-folder build that RecompLauncher can install and update", "status": "todo", "w": 0.5},
-        {"id": "m6.ci", "text": "Windows release builds from CI, symbols kept for crash reports", "status": "todo"},
+        {"id": "m6.ci", "text": "Windows release builds from CI, symbols kept for crash reports", "status": "todo", "note": "GitHub's hosted runners can't build it (the code generator needs default.xex): a release script on the user's PC, or a self-hosted runner (decision d.builds)."},
         {"id": "m6.crash", "text": "Crash handler: a minidump and log, and where to send them", "status": "todo"},
         {"id": "m6.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
         {"id": "m6.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "todo", "w": 0.5},
@@ -204,7 +204,8 @@
         {"id": "m6.dockui", "text": "Dock UI's menu-port branch merged into its main and pushed; the game's submodule on main", "status": "done", "w": 0.25, "from": "M4", "date": "2026-12-20", "ref": "d0f89b1"},
         {"id": "m6.switchpro", "text": "A Switch Pro pad: the menu and the Switch prompts checked by a tester (ships marked untested without one)", "status": "todo", "w": 0.25, "from": "M4"},
         {"id": "m6.vrrprobe", "text": "The VRR probe on testers' G-Sync and FreeSync displays (it missed once in 5 launches here)", "status": "todo", "w": 0.25, "from": "M4"}
-      ]
+      ],
+      "effort_note": "About 3 weeks part-time (docs/M6-PLAN.md, 2026-12-20); was 1-2 before the art builder and the release question."
     },
     {
       "id": "M8",
@@ -386,7 +387,10 @@
     {"id": "d.contracts", "question": "Contracts: cap, floor and minimum only, key contracts by hand, or the game's default?", "status": "open", "date": "2026-12-13"},
     {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "decided", "date": "2026-12-20", "answer": "Names ship (our tools write them: Utah now, Seattle and Vegas with M9); logos are only ever built on the player's PC (M10's tool), never shipped."},
     {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"},
-    {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "decided", "date": "2026-12-20", "answer": "Silence (the user, 2026-12-20): each call has one crew. A Legacy line with no NHL 27 match plays nothing in NHL 27 mode; the Legacy booth is never mixed in."}
+    {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "decided", "date": "2026-12-20", "answer": "Silence (the user, 2026-12-20): each call has one crew. A Legacy line with no NHL 27 match plays nothing in NHL 27 mode; the Legacy booth is never mixed in."},
+    {"id": "d.publish", "question": "Where is 1.0 published: this repo made public (with the PolyForm Strict licence ready on a branch), or a separate public repo for releases, guides and issues?", "status": "open", "date": "2026-12-20", "open": "The repo is private, and M6's done-when needs a public release page. The exe holds code recompiled from the game, as other ReXGlue ports ship; the disc and art come from the player."},
+    {"id": "d.builds", "question": "Release builds: a script on the user's PC (recommended for 1.0), or a self-hosted GitHub runner started by a tag?", "status": "open", "date": "2026-12-20", "open": "GitHub's hosted runners can't build a release: the code generator needs default.xex."},
+    {"id": "d.art", "question": "The launcher's logo art: built in C++ inside the game (recommended, about a week), or the Python builder frozen into an exe with OpenCV and ffmpeg (about 100 MB, two or three days)?", "status": "open", "date": "2026-12-20", "open": "The disc is checked by hash, so the fitted placements ship as numbers; what's left is DXT, a warp, inpainting and the intro's model."}
   ],
   "risks": [
     {"risk": "The tiled 2×MSAA scene can't be made right on the host render-target path", "plan": "Fall back to the exact path where needed and make it faster"},
