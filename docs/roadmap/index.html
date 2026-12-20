@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NHL Legacy roadmap</title>
-<meta name="claude:search" content="A live project roadmap for a game recompilation, drawn as a hockey rink: each milestone is a zone sized by its estimated effort, and a puck shows how far the work has come toward the 1.0 release. Below it are test results, every milestone with its checklist, recent work, side tracks, open decisions and risks. Also called a progress tracker, milestone board or project status page.">
+<meta name="claude:search" content="A live project roadmap for a game recompilation, drawn as a hockey rink: each milestone is a zone sized by its estimated effort, and a puck shows how far the work has come toward the 1.0 release, with a forecast that scales the estimates by the pace so far. Below it are test results, every milestone with its checklist, recent work, side tracks, open decisions and risks. Also called a progress tracker, milestone board or project status page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
@@ -75,6 +75,25 @@ figcaption{font-size:14px;color:var(--mute);margin-top:14px}
 .seg:hover em{text-decoration:underline}
 .seg em{font-style:normal}
 @container (max-width:110px){.seg em{display:none}}
+
+/* forecast */
+.fc{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+.fcg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:24px 56px;align-items:start}
+.px{font-size:15px;color:var(--mute);line-height:1.35}
+.px b{display:block;font:700 clamp(40px,4.4vw,54px)/1 var(--cond);color:var(--acc);margin-bottom:4px}
+.pbs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center;margin:16px 0 8px;font-size:14px}
+.pbs span{color:var(--mute)}
+.pbs div{height:10px}
+.pbs i{display:block;height:100%;border-radius:5px;background:var(--blue);opacity:.86}
+.pbs i.a{background:var(--accent);opacity:1}
+.pbs em{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fr{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:6px 20px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
+.fr:first-child{border-top:0;padding-top:0}
+.fr>b{font-weight:600}
+.fr p{font:700 clamp(22px,2.4vw,28px)/1.05 var(--cond)}
+.fr p.m{color:var(--mute)}
+.fr small{display:block;font:400 13px/1.3 var(--sans);margin-top:3px}
+.fcn{margin-top:8px}
 
 /* checks */
 .night{background:var(--night);color:var(--nink)}
@@ -159,6 +178,9 @@ ul.il svg{width:18px;height:18px;margin-top:2px}
 .err{color:var(--acc)}
 
 @media(max-width:760px){
+ .fcg{grid-template-columns:minmax(0,1fr)}
+ .fr{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .fr>b{grid-column:1/-1}
  .score{grid-template-columns:repeat(2,minmax(0,1fr))}
  .score div:nth-child(3){border-left:0;padding-left:0}
  .ms>summary{grid-template-columns:44px minmax(0,1fr) 16px}
@@ -186,6 +208,13 @@ ul.il svg{width:18px;height:18px;margin-top:2px}
    <figcaption>Each zone is a milestone, sized by its estimated effort. Blue is work done; the puck marks how far it has come, weighted by effort.</figcaption>
   </figure>
   <div id="after"></div>
+  <section class="fc" id="fc" hidden aria-labelledby="fch">
+   <div class="sh"><h3 id="fch">Forecast</h3><span>The plan's estimates, scaled by how fast the work has actually gone</span></div>
+   <div class="fcg">
+    <div id="pace"></div>
+    <div><div id="fct"></div><p class="small fcn">If the pace so far holds. Each group starts when the one before it ends.</p></div>
+   </div>
+  </section>
  </div>
 </header>
 
@@ -217,6 +246,7 @@ ul.il svg{width:18px;height:18px;margin-top:2px}
 <footer class="band foot soft">
  <div class="wrap">
   <p><b>How the numbers work.</b> An item counts its weight (1 unless the data sets another) when done, and half while in progress; moved and dropped items don't count. A closed milestone counts in full. A milestone's share of the rink and of the overall figure is the middle of its effort estimate, in part-time weeks.</p>
+  <p><b>How the forecast works.</b> The pace so far is the estimated weeks of work done (each milestone's estimate times its progress, in every group) against the days from the project's start to the last update. The forecast divides the plan's weeks left by that pace: its short end takes the low estimate of what's left over the high estimate of what's done, and its long end the other way round. Side tracks take time without counting as work, so the pace errs slow. It changes only when <code>roadmap.json</code> does.</p>
   <p id="src"></p>
  </div>
 </footer>
@@ -243,6 +273,13 @@ const pct = x => Math.round(x * 100);
 const wk = (lo, hi) => { lo = Math.round(lo); hi = Math.round(hi); return lo === hi ? String(lo) : lo + '–' + hi; };
 const effortLabel = m => m.effort_label || (m.effort.length > 1 && m.effort[0] !== m.effort[1]
   ? `${m.effort[0]}–${m.effort[1]} weeks` : `${m.effort[0]} week${m.effort[0] === 1 ? '' : 's'}`);
+const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const dur = (lo, hi) => {
+  if (hi <= 0) return 'none';
+  const R = Math.round;
+  if (R(hi * 7) < 14) { const a = Math.max(1, R(lo * 7)), b = Math.max(a, R(hi * 7)); return `${a === b ? a : a + '–' + b} day${b === 1 ? '' : 's'}`; }
+  const a = Math.max(1, R(lo)), b = Math.max(a, R(hi)); return `${a === b ? a : a + '–' + b} weeks`;
+};
 const anchor = id => String(id).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
 const isSha = s => /^[0-9a-f]{7,40}$/.test(s || '');
 const ICON = {
@@ -254,7 +291,27 @@ const ICON = {
 };
 const STATUS_WORD = {done: 'Done', doing: 'In progress', todo: 'To do', moved: 'Moved', dropped: 'Dropped'};
 
-let D, G, hero, nextM, repo;
+let D, G, hero, nextM, repo, asOf, P;
+
+/* the pace so far: estimated weeks of work done against calendar time (null before a milestone closes) */
+function pace() {
+  const ms = D.milestones;
+  if (!ms.some(m => m.status === 'done')) return null;
+  const start = D.project.started || ms.map(m => m.started).filter(Boolean).sort()[0];
+  if (!start) return null;
+  const days = Math.round((asOf - pd(start)) / 864e5) + 1;
+  const sum = f => ms.reduce((s, m) => s + f(m) * prog(m), 0);
+  const elo = sum(m => m.effort[0]), ehi = sum(m => m.effort[m.effort.length - 1]), emid = sum(mid);
+  return days >= 1 && elo > 0 ? {start, days, wks: days / 7, elo, ehi, emid, x: emid / (days / 7)} : null;
+}
+const fcast = (lo, hi) => [lo * P.wks / P.ehi, hi * P.wks / P.elo];
+const mLeft = m => fcast(m.effort[0] * (1 - prog(m)), m.effort[m.effort.length - 1] * (1 - prog(m)));
+function range(a, b) {
+  const md = d => MON[d.getMonth()] + '\u00a0' + d.getDate(), yr = d => d.getFullYear() !== asOf.getFullYear() ? ', ' + d.getFullYear() : '';
+  if (+a === +b) return md(a) + yr(b);
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return `${md(a)}\u2060–\u2060${b.getDate()}${yr(b)}`;
+  return `${md(a)}${a.getFullYear() !== b.getFullYear() ? yr(a) : ''} to ${md(b)}${yr(b)}`;
+}
 
 function fit(vals, W, min) {
   const small = new Set();
@@ -325,7 +382,8 @@ function renderTop() {
   const openDec = (D.decisions || []).filter(d => d.status === 'open').length;
   const score = [
     [`${closed.length} of ${hero.ms.length}`, 'milestones closed'],
-    [`${wk(hero.lo, hero.hi)} wk`, `left to ${hero.target}, by the plan's estimates`],
+    P ? [dur(hero.flo, hero.fhi), `left to ${hero.target} at the pace so far; ${wk(hero.lo, hero.hi)} weeks by the plan`]
+      : [`${wk(hero.lo, hero.hi)} wk`, `left to ${hero.target}, by the plan's estimates`],
     [String(recent), 'items closed in the last 7 days'],
     [String(openDec), openDec === 1 ? 'decision still open' : 'decisions still open']
   ];
@@ -413,9 +471,24 @@ function drawRink() {
 /* ---------- other groups as strips ---------- */
 function renderStrips() {
   $('after').innerHTML = G.slice(1).map(g => `<div class="strip">
-    <div class="sh"><h3>${esc(g.name)}</h3><span>${pct(g.p)}% done · about ${esc(wk(g.lo, g.hi))} weeks of work by the plan's estimates</span></div>
+    <div class="sh"><h3>${esc(g.name)}</h3><span>${pct(g.p)}% done · ${P ? `about ${esc(dur(g.flo, g.fhi))} at the pace so far (${esc(wk(g.lo, g.hi))} weeks by the plan)` : `about ${esc(wk(g.lo, g.hi))} weeks of work by the plan's estimates`}</span></div>
     <div class="segs">${g.ms.map(m => { const st = stOf(m), p = prog(m);
       return `<a href="#${anchor(m.id)}" class="seg s-${st}" style="flex-grow:${mid(m)}" title="${esc(`${m.id} ${m.name}: ${pct(p)}%, ${effortLabel(m)}${m.status === 'waiting' ? ', waiting on ' + (m.waiting_on || 'something') : ''}`)}">${p > 0 ? `<i style="width:${pct(p)}%"></i>` : ''}<span><b>${esc(m.id)}</b><em>${esc(m.name)}</em></span></a>`; }).join('')}</div></div>`).join('');
+}
+
+/* ---------- forecast ---------- */
+function renderForecast() {
+  $('fc').hidden = !P;
+  if (!P) return;
+  const took = P.days === 1 ? '1 day' : P.days + ' days', w = Math.min(100, P.wks / P.emid * 100);
+  $('pace').innerHTML = `<p class="px"><b>${P.x.toFixed(1)}×</b>the plan's pace, so far</p>
+    <div class="pbs"><span>Estimated</span><div><i style="width:100%"></i></div><em>${esc(wk(P.elo, P.ehi))} weeks</em>
+      <span>Took</span><div><i class="a" style="width:${w}%"></i></div><em>${esc(took)}</em></div>
+    <p class="small">Milestone work done from ${esc(fd(P.start))} to ${esc(fd(D.updated || '', asOf.getFullYear() !== pd(P.start).getFullYear()))}, work in progress included</p>`;
+  $('fct').innerHTML = G.map(g => `<div class="fr"><b>${esc(g.name)}</b>
+    <p>${esc(dur(g.flo, g.fhi))}<small>at the pace so far</small></p>
+    <p>${g.fhi > 0 ? esc(range(g.d0, g.d1)) : 'Done'}<small>done around</small></p>
+    <p class="m">${esc(wk(g.lo, g.hi))} weeks<small>by the plan</small></p></div>`).join('');
 }
 
 /* ---------- checks ---------- */
@@ -433,10 +506,11 @@ function renderChecks() {
 /* ---------- milestones ---------- */
 function msRow(m) {
   const st = stOf(m), p = prog(m), c = counted(m.items), dn = c.filter(i => i.status === 'done').length;
-  const when = m.status === 'done' ? `Closed ${fd(m.closed)}${m.started ? ', ' + span(m.started, m.closed) : ''}`
-    : m.status === 'active' ? `Started ${fd(m.started)} · ${effortLabel(m)}`
-    : m.status === 'waiting' ? `Waiting on ${m.waiting_on || 'something'} · ${effortLabel(m)}`
-    : `${st === 'next' ? 'Next' : 'Planned'} · ${effortLabel(m)}`;
+  const plan = P ? `${effortLabel(m)} by the plan, about ${dur(...mLeft(m))}${m.status === 'active' ? ' left' : ''} at the pace so far` : effortLabel(m);
+  const when = m.status === 'done' ? `Closed ${fd(m.closed)}${m.started ? ', ' + span(m.started, m.closed) : ''} · planned ${effortLabel(m)}`
+    : m.status === 'active' ? `Started ${fd(m.started)} · ${plan}`
+    : m.status === 'waiting' ? `Waiting on ${m.waiting_on || 'something'} · ${plan}`
+    : `${st === 'next' ? 'Next' : 'Planned'} · ${plan}`;
   const label = m.status === 'done' ? 'Done' + (m.outcome ? ': ' + m.outcome : '')
     : m.status === 'active' ? `Under way · ${pct(p)}%` : st === 'next' ? 'Next' : m.status === 'waiting' ? 'Waiting' : 'Planned';
   const open = m.status === 'active';
@@ -522,11 +596,19 @@ function render(data) {
       lo: ms.reduce((s, m) => s + m.effort[0] * (1 - prog(m)), 0),
       hi: ms.reduce((s, m) => s + m.effort[m.effort.length - 1] * (1 - prog(m)), 0)};
   }).filter(g => g.ms.length);
+  asOf = D.updated ? pd(D.updated) : today;
+  P = pace();
+  let cl = 0, ch = 0;
+  if (P) for (const g of G) {
+    [g.flo, g.fhi] = fcast(g.lo, g.hi);
+    cl += g.flo; ch += g.fhi;
+    g.d0 = plus(asOf, Math.round(cl * 7)); g.d1 = plus(asOf, Math.round(ch * 7));
+  }
   hero = G[0];
   const hi = hero.ms;
   const lastActive = hi.map(m => m.status).lastIndexOf('active');
   nextM = hi.slice(lastActive + 1).find(m => m.status === 'planned') || hi.find(m => m.status === 'planned') || null;
-  renderTop(); renderStrips(); renderChecks(); renderGroups(); renderLatest(); renderTracks(); renderDecisions(); renderSource();
+  renderTop(); renderStrips(); renderForecast(); renderChecks(); renderGroups(); renderLatest(); renderTracks(); renderDecisions(); renderSource();
   lastW = 0; drawRink();
   go();
 }
