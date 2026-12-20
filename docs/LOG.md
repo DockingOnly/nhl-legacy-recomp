@@ -3599,3 +3599,10 @@ Switch prompts, and the VRR probe on testers' displays; to After 1.0, controller
 remapping (an SDK patch). The past-120 decision is recorded as decided (Frame rate 144; 240 and an
 unlocked rate dropped on 2026-12-15). README's status, `docs/BUTTON-PROMPTS.md` and the live
 roadmap updated. `m4-pc` merged into `main` (fast-forward; every worktree branch was already in it).
+
+Later the same day: dock-ui's `claude/rex13-menu-port` merged into its `main` (`13fe0aa`, a merge
+commit over main's six newer commits: the SDK 0.13 pad watcher through SDL on the UI thread, the
+config file's safe start, the licence) and pushed; the game's submodule moved to it. The build had
+lost the SDK path from its CMake cache (rexglue_DIR NOTFOUND on a re-configure): configured again
+with `-DCMAKE_PREFIX_PATH=E:/Dev/rexglue-sdk-0.13-blur/out/install/win-amd64`, as setup does. Smoke
+on that build: boot and match pass (`captures/20261220-065058-smoke.md`). M6's `m6.dockui` done.

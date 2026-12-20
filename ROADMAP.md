@@ -1237,10 +1237,9 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
 - Crash handler: writes a minidump and log, and tells the player where to send them.
 - Docs: install guide, FAQ, known issues, build-from-source guide, contributing guide.
 - Issue templates that ask for the log, GPU, driver and render path.
-- **Dock UI on its `main`** (from M4, 2026-12-20): the game's `thirdparty/dock-ui` points at
-  dock-ui's `claude/rex13-menu-port` (`577d180`, the L3+R3 chord, not pushed yet). Merge that
-  branch into dock-ui's `main`, push it, and point the submodule at `main`, so a CI build from a
-  clean clone finds every commit.
+- [x] **Dock UI on its `main`** (from M4): done 2026-12-20. `claude/rex13-menu-port` merged into
+  dock-ui's `main` (`13fe0aa`, with main's pad-watcher, config-file and licence commits) and
+  pushed; the game's submodule points at it. The smoke tests pass on it.
 - **A Switch Pro pad** (from M4): the menu reading it and the Switch prompts (built and walked
   with Switch forced, `docs/BUTTON-PROMPTS.md`), checked by a tester who has one. Without one
   they ship marked untested; doesn't hold up 1.0.
