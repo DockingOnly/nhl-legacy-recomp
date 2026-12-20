@@ -1226,12 +1226,19 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
   archives (the mods folder does the repacking, at run time), `.rx2` and menu pictures to PNG and
   back with new mips, `.rx2` unpack and pack (its own LZX packer), the formats in its docstring.
   Not yet: 8888 textures (jersey name bars) and cube maps; RefPack members are stored, not packed.
-- **Ready for the post-1.0 importers** ([docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md)): the
+- [x] **Ready for the post-1.0 importers** ([docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md)): the
   roster save writer is a reusable library, every player row keeps a stable id (NHL API id, plus
   the EA id where known), and `mods\imported\` has its own load-order slot, tested with thousands
-  of files. The roster half done 2026-12-20: `scripts/roster/rostersave.py` is the library, and
-  each build writes `<saves>\rosters\<save>.ids.json` (NHL API id, game row, EA id for the 272
-  players the game already had). Still to do: the `mods\imported\` slot and its test.
+  of files. Done 2026-12-20: `scripts/roster/rostersave.py` is the library, and each build writes
+  `<saves>\rosters\<save>.ids.json` (NHL API id, game row, EA id for the 272 players the game
+  already had). `mods\imported` and `mods\my` load after every listed mod, in that order
+  (`docs/MODDING.md`); a mod's file is opened only while it's read, so no count of files runs out
+  of the C runtime's 512 streams. Tested with 8,983 files (faces, kits, 3,025 portraits, 1,908
+  logo files, the 6 MB stadium files; 1.1 GB): no read errors, none read during live play, and
+  live play the same as without them over three runs against two (no frame over 33 ms in any).
+  Boot is 1.3 s longer (3.9 s on a cold file cache) while 3,343 nested archives are rebuilt.
+  True 2048² textures need M11's full-resolution path: the game has none, and its memory holds
+  the original sizes.
 - **First sight, once a match** (moved from M4 on 2026-12-19, optional): the match opening
   (lineups to the opening faceoff) and its first stoppage each have one or two frames of
   40-60 ms: render targets, texture creation and upload, new upload pages (LOG, 2026-12-17,

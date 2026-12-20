@@ -178,7 +178,7 @@
         {"id": "m5.loader", "text": "Roster loader: a reusable ROSTER save writer, picked from the menu", "status": "done", "date": "2026-12-20", "ref": "2fa1b29"},
         {"id": "m5.mods", "text": "Mod folder: files in mods\\ override the game's through an overlay, with a load order", "status": "done", "w": 1.5, "date": "2026-12-19", "ref": "533dfea"},
         {"id": "m5.tools", "text": "Asset tools for modders: archives, textures to and from PNG, documented formats", "status": "done", "date": "2026-12-19", "ref": "533dfea"},
-        {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "doing"},
+        {"id": "m5.importready", "text": "Ready for importers: stable player ids, a mods\\imported\\ slot tested with thousands of files", "status": "done", "date": "2026-12-20"},
         {"id": "m5.firstsight", "text": "First sight, once a match: the opening's one or two 40-60 ms frames", "status": "todo", "from": "M4", "tag": "optional"}
       ],
       "started": "2026-12-19"

@@ -3744,3 +3744,59 @@ list), Starting Lineups "Utah VS Detroit" and "Mammoth", and the score bug in li
 languages are still unchecked on screen. Route note: with the roster save and the mod, the main
 menu drops the A at 82 s while it loads, so routes that press A once per menu land one menu short;
 the new routes press one more A (the repeated-A routes like `match.txt` aren't affected).
+
+## 2026-12-20: M5 `mods\imported\`: the importers' slot, tested with 8,983 files
+
+The last part of "Ready for the post-1.0 importers" (POST-1.0-PLAN.md: a fixed slot for imported
+content, below `mods\my`, above other mods, tested at importer scale with no hitch in a match).
+
+**The slots** (`src/nhllegacy_mods.cpp`, `docs/MODDING.md`): `mods\imported` and `mods\my` load
+after every mod `load-order.txt` lists, in that order, so the player's own edits win over imported
+content, which wins over other mods. They aren't added to the list; a `# imported` line turns one
+off, and naming one puts it at that line like any mod. A new `load-order.txt` says so in its header.
+
+**Three things that wouldn't have held at that scale**, fixed before testing:
+- Each replaced file kept an `ifstream` open after its first read. MSVC's streams are C runtime
+  `FILE`s, 512 open by default, so an import past that would have failed to read the rest. Now a
+  mod's file is opened for each read and closed.
+- A nested BIGF looked up each new file by a linear scan with a lower-cased copy of every entry's
+  name (files x entries). Now a map, built once.
+- The log listed every replaced file. Now the first 40 an archive, then "(N more files not listed
+  above)"; the same for files one mod takes from another.
+
+`--nhllegacy.read_log` now also logs every read of a mod's file (path, offset, bytes, time).
+
+**The test** (`out/mods-scale`, not in git): `imported` holds 8,983 of the game's own files,
+unchanged, extracted with `nhl-assets.py`: `cacherender.big`'s `rendering/player` (1,589: faces and
+bodies), `pant` (968), `sock` (954), `stadium` (67, 5-6 MB each, the size of a 2048² DXT5 with
+mips) and `icesurface` (472, with the 1024² lightmaps); `cache.big`'s portrait textures for
+`playerheadssmall/p0_4000` (3,025, each the XPR2 member of a `p<artid>.big`) and
+`teamlogoswide` (1,908); 1.1 GB. A load-order check rides along: `NHL 2026-27` (listed),
+`imported` and `my` each hold `nhl_eng_us.db`; the log says "imported replaces NHL 2026-27's" and
+"my replaces imported's", and the order is `NHL 2026-27, imported, my (8993 files)`.
+
+`bench-match.txt` on the test saves, frame CSV and log, `out/mods-base` (only the names mod) twice
+and `out/mods-scale` three times (`captures/20261220-1039*` to `-1121*`):
+
+| Run | p99 | late | live play >16 ms | >33 ms | max |
+|---|---|---|---|---|---|
+| base | 7.88 | 10 | 2 | 0 | 19.8 |
+| base 2 | 8.04 | 16 | 7 | 0 | 25.0 |
+| scale | 8.15 | 30 | 13 | 0 | 26.2 |
+| scale 2 (read log) | 7.95 | 8 | 7 | 0 | 27.2 |
+| scale 3 (mod reads logged) | 8.07 | 16 | 7 | 0 | 30.7 |
+
+All at 137.6-137.9 fps against the 144 cap. The scale runs are within the two base runs' spread.
+The mod reads say why: 4,489 reads, 4,308 at boot (rebuilding the nested archives), 181 at match
+load (faces and kits), none in live play; the longest 14.9 ms, 2 over 5 ms. The match start's
+77-89 ms frames are the known first-sight frames, in the base runs too.
+
+Boot: `cache.big`'s 3,343 rebuilt nested archives take 1.3 s on the game's loader thread with the
+files in Windows' cache, 3.9 s cold; the boot movie keeps drawing, the menu comes that much later.
+They're held in memory (`cache.big` 140 MB bigger: the portraits' RefPack members go in stored).
+Building each nested archive when the game first reads it would move that out of boot, if M11's
+one-step import finds it matters.
+
+Not tested: true 2048² textures. The game has none (its biggest are 1024²), `nhl-assets.py frompng`
+keeps a texture's size, and the game's memory is sized for the originals; M11's full-resolution
+textures go in at upload instead ("at no cost in game memory").
