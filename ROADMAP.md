@@ -1191,7 +1191,10 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
   the same after a restart, in the file and in the menu. There are no AMD or Intel testers (2026-12-15): bugs on those GPUs are fixed after
   1.0, as players report them.
 
-## M5: Content and mods (2 weeks)
+## M5: Content and mods (2 weeks), done 2026-12-20
+
+**Closed 2026-12-20:** its done-when met on a fresh install (below), every item done or moved.
+First sight at a match's opening, optional, went to After 1.0.
 
 - [x] **2026-27 rosters:** current teams and players, as a roster file the game loads, built by a
   repeatable script (data from public sources, no EA assets redistributed). Done 2026-12-20
@@ -1239,14 +1242,14 @@ patch 0028 lets a program replace the SDK's achievements list and unlock toast.
   Boot is 1.3 s longer (3.9 s on a cold file cache) while 3,343 nested archives are rebuilt.
   True 2048² textures need M11's full-resolution path: the game has none, and its memory holds
   the original sizes.
-- **First sight, once a match** (moved from M4 on 2026-12-19, optional): the match opening
-  (lineups to the opening faceoff) and its first stoppage each have one or two frames of
-  40-60 ms: render targets, texture creation and upload, new upload pages (LOG, 2026-12-17,
-  "what the late frames at camera cuts are"). Making upload pages ahead costs about 60 MB and
-  leaves 40+ ms, so it would take preparing that scene's textures and render targets during the
-  loading screen. Doesn't hold up 1.0.
+- First sight, once a match (from M4, optional): moved to After 1.0 on 2026-12-20.
 - **Done when:** a fresh install can load the 2026-27 roster and a sample jersey mod without
-  editing any game file.
+  editing any game file. **Met 2026-12-20** (LOG, "M5 closed: a fresh install"): an empty saves
+  folder and mods folder, the game started once (it makes its profile saves), then
+  `scripts/roster/build.py` (the roster and the names mod) and `scripts/sample-jersey.py` (Utah's
+  red to blue, `docs/MODDING.md`). Through the first-run screens to Play Now: Utah Mammoth as the
+  favourite team, its 2026-27 lineup at Starting Lineups, UTA on the score bug, the blue jerseys
+  in Select Jerseys and on the ice. The game's own files are read-only throughout.
 
 ## M6: Release 1.0 (1–2 weeks)
 
@@ -1342,6 +1345,11 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
   Needs a Canary run of the same presses, with the screen: a Canary profile created once in its
   own UI first, and the route's MTL at NYR found again on the day (the team picks follow the
   day's featured match).
+- **First sight, once a match** (from M4, then M5 on 2026-12-20): the match opening (lineups to
+  the opening faceoff) and its first stoppage each have one or two frames of 40-60 ms: render
+  targets, texture creation and upload, new upload pages (LOG, 2026-12-17, "what the late frames
+  at camera cuts are"). Making upload pages ahead costs about 60 MB and leaves 40+ ms, so it would
+  take preparing that scene's textures and render targets during the loading screen.
 - Online play between PC players, if a practical route exists. HUT's local server above is the
   base: the same sign-in and Blaze login, pointed at a shared server instead.
 

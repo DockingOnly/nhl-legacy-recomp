@@ -66,6 +66,25 @@ Toronto's arena. Team 27 is Toronto; `topng` on the others shows whose each is. 
 work for menu pictures: Toronto's logo behind its starting lineup is
 `cache.big/fe/ion/artassets/teamlogoswide/w27.big/42`.
 
+### A jersey
+
+Each of a club's jerseys is a file in `nocacherender.big`,
+`rendering/jersey/texlib_<set>_<team>_<n>.rx2`; texture 3 of it is the jersey's colours
+(1024x1024), with the crest and stripes painted on, and texture 0 the letters and numbers. Teams
+are the game's 2014-15 clubs in alphabetical order from 0 (Anaheim), with Winnipeg at 1 (Atlanta's
+place): Utah is 22 (Arizona's), Toronto 27. Utah's 2014-15 home and away are `texlib_1_22_3` and
+`texlib_1_22_4`; its other six are older Coyotes sets and Winnipeg Jets throwbacks. Select
+Jerseys shows a picture of each instead, in `cache.big`:
+`fe/ion/artassets/jerseys/jersey_<set>_<team>_<n>.big`.
+
+`scripts/sample-jersey.py` makes a whole jersey mod in one go: it turns one colour of all a club's
+jerseys and their pictures into another, keeping the shading, and writes `mods\Sample jersey`.
+
+```
+python scripts/sample-jersey.py                       # Utah: the Coyotes' red to blue
+python scripts/sample-jersey.py --team 27 --from-hue 220 --hue 120   # Toronto: blue to green
+```
+
 | Command | What it does |
 |---|---|
 | `list ARCHIVE [PATTERN]` | The files of a game archive, with sizes and kinds. Files of an archive inside it are listed under it. |

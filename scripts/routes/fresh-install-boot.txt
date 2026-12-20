@@ -1,0 +1,18 @@
+# A first start on an empty saves folder (a fresh install): boot, Press Start, the main menu, then
+# quit. The game makes its profile saves on the way, which build.py needs before it can install a
+# roster. Shots show any first-start prompt.
+#   scripts/autoplay.ps1 -StepsFile scripts\routes\fresh-install-boot.txt -Label fresh-boot -Background
+#     -Extra '--app.user_root=<repo>/out/fresh-install/saves','--nhllegacy.mods_folder=<repo>/out/fresh-install/mods'
+wait 65
+shot 00-boot
+press start
+wait 8
+shot 01-after-start
+press a
+wait 8
+shot 02-after-a
+wait 30
+shot 03-menu
+press a
+wait 10
+shot 04-menu-a

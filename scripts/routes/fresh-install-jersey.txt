@@ -1,0 +1,103 @@
+# M5's done-when on a fresh install: an empty saves folder started once (fresh-install-boot.txt),
+# then build.py (the 2026-27 roster and the names mod) and sample-jersey.py (Utah's red to blue).
+# Answers the first-run screens (player type, gameplay, controls: A on each), picks Utah as the
+# favourite team (4 left of Anaheim: the carousel sorts it by its new name), says No to the
+# tutorial, then Play Now: Select Teams starts on the favourite team, so Utah is away. Shows the
+# jerseys (Change Jerseys: down and up), goes back to the away jersey, and plays
+# into live play.
+#   copy out\fresh-install\saves-clean to run-saves, then
+#   scripts/autoplay.ps1 -StepsFile scripts\routes\fresh-install-jersey.txt -Label fresh-jersey -Background
+#     -Extra '--app.user_root=<repo>/out/fresh-install/run-saves','--nhllegacy.mods_folder=<repo>/out/fresh-install/mods'
+wait 65
+press start
+wait 8
+press a
+wait 8
+press a
+wait 8
+press a
+wait 8
+press a
+wait 8
+press left
+wait 1.5
+press left
+wait 1.5
+press left
+wait 1.5
+press left
+wait 2
+shot 00-favourite
+press a
+wait 8
+shot 01-tutorial
+press a
+wait 8
+shot 02-menu
+press a
+wait 8
+press a
+wait 10
+shot 03-select-teams
+press a
+wait 6
+shot 04-jersey-away
+press down
+wait 4
+shot 05-jersey-next
+press down
+wait 4
+shot 06-jersey-next2
+press up
+wait 3
+press up
+wait 4
+shot 07-jersey-back
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+shot 10-advance
+press a
+wait 4
+press a
+wait 4
+press a
+wait 4
+wait 10
+shot 11-lineups
+press start
+wait 6
+shot 12-after-start
+press a
+wait 4
+shot 13-skip-01
+press a
+wait 4
+shot 13-skip-02
+press a
+wait 4
+shot 13-skip-03
+press a
+wait 4
+shot 13-skip-04
+press a
+wait 4
+shot 13-skip-05
+press a
+wait 4
+shot 13-skip-06
+press a
+wait 4
+shot 13-skip-07
+press a
+wait 4
+shot 13-skip-08
+hold lup 2
+shots 14-play 6 3
+hold lright 2
+shots 15-play 6 3
