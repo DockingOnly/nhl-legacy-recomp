@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "9d58bb9",
+  "commit": "b294ac1",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -54,7 +54,7 @@
         {"id": "m1.flash", "text": "No flashing player models in a controller session", "status": "done", "date": "2026-12-05"},
         {"id": "m1.canary", "text": "Net, numbers, pads and helmets match Xenia Canary, and beat it on equipment colours", "status": "done", "date": "2026-12-05", "ref": "5b241c7"},
         {"id": "m1.saves", "text": "Saves in a per-user folder", "status": "done", "date": "2026-12-05", "ref": "0c3c855"},
-        {"id": "m1.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white", "status": "moved", "to": "M7", "date": "2026-12-10"}
+        {"id": "m1.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white", "status": "moved", "to": "M14", "date": "2026-12-10"}
       ]
     },
     {
@@ -188,40 +188,61 @@
     {
       "id": "M6",
       "group": "v1",
-      "name": "Release 1.0",
-      "goal": "Someone who has never seen the project can install it and play.",
-      "effort": [1, 2],
+      "name": "Launcher and build kit",
+      "goal": "The full Dock UI: a launcher that takes the player's disc and builds the game on their PC, so no game files or recompiled code ship.",
+      "effort": [2.5, 3.5],
       "status": "planned",
-      "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match in under 10 minutes.",
+      "done_when": "On a Windows account with no developer tools, the launcher takes the disc image, installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a problem report are reachable from it, and the release holds no game files or recompiled code.",
+      "effort_note": "Plan in docs/1.0-PLAN.md (2026-12-20). Dock UI's launcher core (Dock.Launcher, from the NBA Jam and 3on3 ports) already has the Build Tools install, the build pipeline, updates and problem reports.",
       "items": [
-        {"id": "m6.launcher", "text": "Launcher on Dock.Wpf: first-run disc check, unpack, start; settings and mods", "status": "todo", "w": 2},
-        {"id": "m6.recomplauncher", "text": "In-folder build that RecompLauncher can install and update", "status": "todo", "w": 0.5},
-        {"id": "m6.ci", "text": "Windows release builds from CI, symbols kept for crash reports", "status": "todo"},
-        {"id": "m6.crash", "text": "Crash handler: a minidump and log, and where to send them", "status": "todo"},
-        {"id": "m6.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
-        {"id": "m6.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "todo", "w": 0.5},
-        {"id": "m6.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5, "from": "M4"},
         {"id": "m6.dockui", "text": "Dock UI's menu-port branch merged into its main and pushed; the game's submodule on main", "status": "done", "w": 0.25, "from": "M4", "date": "2026-12-20", "ref": "d0f89b1"},
-        {"id": "m6.switchpro", "text": "A Switch Pro pad: the menu and the Switch prompts checked by a tester (ships marked untested without one)", "status": "todo", "w": 0.25, "from": "M4"},
-        {"id": "m6.vrrprobe", "text": "The VRR probe on testers' G-Sync and FreeSync displays (it missed once in 5 launches here)", "status": "todo", "w": 0.25, "from": "M4"}
+        {"id": "m6.launcher", "text": "Launcher on Dock.Wpf and Dock.Launcher: the player's disc, the hash check, the Build Tools, the build, Play", "status": "todo", "w": 2},
+        {"id": "m6.disc", "text": "The disc image read in C# (XDVDFS) in Dock.Launcher, so no extract-xiso", "status": "todo", "w": 0.5},
+        {"id": "m6.kit", "text": "Build kit and release script: the launcher, our sources and the patched SDK; refuses game files, recompiled code and translated shaders", "status": "todo", "w": 1},
+        {"id": "m6.art", "text": "The new logo's art built inside the game on first start (C++), no Python or ffmpeg", "status": "todo", "w": 1.5},
+        {"id": "m6.pages", "text": "Launcher pages: settings on cards, mods and their load order, achievements, problem report, updates", "status": "todo", "w": 1},
+        {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "todo", "w": 0.5},
+        {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5}
       ]
     },
     {
       "id": "M7",
-      "group": "after",
-      "name": "Linux and Steam Deck",
-      "goal": "Native Linux and the Deck. Runs alongside the post-1.0 work once test hardware arrives.",
-      "effort": [1, 2],
-      "effort_note": "Not given in ROADMAP.md: the rest of its 14–18 week total.",
-      "status": "waiting",
-      "waiting_on": "test hardware",
-      "done_when": "A match plays correctly on Vulkan fbo, on a Linux PC and on a Steam Deck.",
+      "group": "v1",
+      "name": "Hockey Ultimate Team",
+      "goal": "HUT played offline, its cards, coins and squads kept on this PC instead of EA's servers.",
+      "effort": [4, 6],
+      "status": "planned",
+      "doc": "docs/HUT-SPIKE.md",
+      "done_when": "A player opens HUT, plays a match, gets the reward, and finds their cards and coins still there after a restart, with no separate server to run.",
+      "effort_note": "Moved into 1.0 by the user on 2026-12-20, from After 1.0 and the HUT spike (Go, 2026-12-14). M7 was Linux and the Steam Deck until that day (now M14).",
       "items": [
-        {"id": "m7.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white (can be worked on in Windows)", "status": "todo", "from": "M1"},
-        {"id": "m7.linux", "text": "Native Linux build, and Linux release builds from CI", "status": "todo", "w": 1.5},
-        {"id": "m7.deck", "text": "Steam Deck preset: 800p, 40/45 Hz cap, controller prompts, suspend and resume", "status": "todo"},
-        {"id": "m7.dockui", "text": "Dock UI on Linux: backdrop blur on Vulkan, Inter fonts shipped", "status": "todo", "w": 0.5},
-        {"id": "m7.parity", "text": "Vulkan parity for M4's D3D12-only patches: ultrawide HUD squeeze, FSR 1 / CAS", "status": "todo", "w": 0.5, "from": "M4"}
+        {"id": "m7.signin", "text": "Xbox LIVE sign-in with the player's own profile, EA's redirector and the Blaze login on a local server", "status": "done", "w": 0.5, "date": "2026-12-14", "ref": "917f4ee"},
+        {"id": "m7.checks", "text": "The OSDK setup the menus need, and the roster and tuner checks", "status": "done", "w": 0.5, "date": "2026-12-14"},
+        {"id": "m7.layouts", "text": "Every Blaze message layout and most HUT command numbers; HUT's main menu opens", "status": "done", "w": 0.5, "date": "2026-12-14"},
+        {"id": "m7.replies", "text": "HUT's replies: login, config, squads, card search, packs, the store, match rewards, tournaments; the auction house off or simulated", "status": "todo", "w": 2},
+        {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2},
+        {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "todo", "w": 0.5},
+        {"id": "m7.versions", "text": "Roster and tuner versions read from the running game, not the disc's", "status": "todo", "w": 0.5},
+        {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5}
+      ]
+    },
+    {
+      "id": "1.0",
+      "group": "v1",
+      "name": "Release",
+      "goal": "Someone who has never seen the project can install it and play.",
+      "effort": [1, 1.5],
+      "status": "planned",
+      "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match, in under 10 minutes of their own time besides the one-time build.",
+      "effort_note": "After M6 and M7: the repo goes public here (the user, 2026-12-20). The one-time build is 5-15 minutes on a player's PC (about 2,300 CPU-seconds of compiling here), plus the Build Tools download the first time.",
+      "items": [
+        {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
+        {"id": "rel.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "todo", "w": 0.5},
+        {"id": "rel.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5, "from": "M4"},
+        {"id": "rel.switchpro", "text": "A Switch Pro pad: the menu and the Switch prompts checked by a tester (ships marked untested without one)", "status": "todo", "w": 0.25, "from": "M4"},
+        {"id": "rel.vrrprobe", "text": "The VRR probe on testers' G-Sync and FreeSync displays (it missed once in 5 launches here)", "status": "todo", "w": 0.25, "from": "M4"},
+        {"id": "rel.public", "text": "The repo made public: the licence settled, 1.0 published from the release script's draft", "status": "todo", "w": 0.5},
+        {"id": "rel.test", "text": "The done-when test: a dry run on a second Windows account, then a tester who hasn't seen the project", "status": "todo", "w": 1}
       ]
     },
     {
@@ -332,6 +353,25 @@
         {"id": "m13.gamemenu", "text": "The same choice in the game's own Settings, next to its commentary level (an APT edit)", "status": "todo"},
         {"id": "m13.import", "text": "A Commentary piece in the one-step importer, and a logged match per setting: no mixed crews, levels within 1 dB", "status": "todo", "w": 0.5}
       ]
+    },
+    {
+      "id": "M14",
+      "group": "after",
+      "name": "Linux and Steam Deck",
+      "goal": "Native Linux and the Deck. On hold until further notice (was M7, waiting on test hardware).",
+      "effort": [1, 2],
+      "effort_note": "Not given in ROADMAP.md: the rest of its 14–18 week total.",
+      "status": "waiting",
+      "waiting_on": "the user: on hold until further notice (since 2026-12-20)",
+      "done_when": "A match plays correctly on Vulkan fbo, on a Linux PC and on a Steam Deck.",
+      "items": [
+        {"id": "m14.vulkan-ice", "text": "Vulkan fbo: the ice draws flat white (can be worked on in Windows)", "status": "todo", "from": "M1"},
+        {"id": "m14.linux", "text": "Native Linux build, and Linux release builds from CI", "status": "todo", "w": 1.5},
+        {"id": "m14.deck", "text": "Steam Deck preset: 800p, 40/45 Hz cap, controller prompts, suspend and resume", "status": "todo"},
+        {"id": "m14.dockui", "text": "Dock UI on Linux: backdrop blur on Vulkan, Inter fonts shipped", "status": "todo", "w": 0.5},
+        {"id": "m14.parity", "text": "Vulkan parity for M4's D3D12-only patches: ultrawide HUD squeeze, FSR 1 / CAS", "status": "todo", "w": 0.5, "from": "M4"}
+      ],
+      "on_hold": true
     }
   ],
   "metrics": [
@@ -352,14 +392,14 @@
       "started": "2026-12-14",
       "closed": "2026-12-14",
       "doc": "docs/HUT-SPIKE.md",
-      "note": "Not yet placed in a milestone.",
+      "note": "Placed in 1.0 as M7 (the user, 2026-12-20).",
       "items": [
         {"id": "hut.signin", "text": "Xbox LIVE sign-in with the player's real profile", "status": "done", "date": "2026-12-14", "ref": "917f4ee"},
         {"id": "hut.blaze", "text": "EA's redirector and the Blaze login, against a local server", "status": "done", "date": "2026-12-14", "ref": "917f4ee"},
         {"id": "hut.checks", "text": "OSDK setup, and the roster and tuner checks", "status": "done", "date": "2026-12-14"},
         {"id": "hut.login", "text": "HUT's own login arrives, every HUT message's layout known", "status": "done", "date": "2026-12-14"},
-        {"id": "hut.replies", "text": "HUT's replies: login, config, squad load, card search", "status": "todo", "w": 2},
-        {"id": "hut.content", "text": "Card catalog, packs and rewards", "status": "todo", "w": 2}
+        {"id": "hut.replies", "text": "HUT's replies: login, config, squad load, card search", "status": "moved", "w": 2, "to": "M7"},
+        {"id": "hut.content", "text": "Card catalog, packs and rewards", "status": "moved", "w": 2, "to": "M7"}
       ]
     },
     {
@@ -385,7 +425,11 @@
     {"id": "d.contracts", "question": "Contracts: cap, floor and minimum only, key contracts by hand, or the game's default?", "status": "open", "date": "2026-12-13"},
     {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "decided", "date": "2026-12-20", "answer": "Names ship (our tools write them: Utah now, Seattle and Vegas with M9); logos are only ever built on the player's PC (M10's tool), never shipped."},
     {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"},
-    {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "decided", "date": "2026-12-20", "answer": "Silence (the user, 2026-12-20): each call has one crew. A Legacy line with no NHL 27 match plays nothing in NHL 27 mode; the Legacy booth is never mixed in."}
+    {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "decided", "date": "2026-12-20", "answer": "Silence (the user, 2026-12-20): each call has one crew. A Legacy line with no NHL 27 match plays nothing in NHL 27 mode; the Legacy booth is never mixed in."},
+    {"id": "d.publish", "question": "Where is 1.0 published: this repo made public (with the PolyForm Strict licence ready on a branch), or a separate public repo for releases, guides and issues?", "status": "decided", "date": "2026-12-20", "answer": "This repo, made public when 1.0 is ready: after the launcher and build kit (M6) and HUT (M7). It stays private until then; the licence is settled then too."},
+    {"id": "d.builds", "question": "Release builds: a script on the user's PC (recommended for 1.0), or a self-hosted GitHub runner started by a tag?", "status": "decided", "date": "2026-12-20", "answer": "The launcher builds the game on the player's PC from a build kit (Dock.Launcher's build pipeline, as the NBA Jam and 3on3 ports do). A release holds the launcher and the kit, made by a release script on this PC: no game files, no recompiled code, no translated shaders."},
+    {"id": "d.art", "question": "The launcher's logo art: built in C++ inside the game (recommended, about a week), or the Python builder frozen into an exe with OpenCV and ffmpeg (about 100 MB, two or three days)?", "status": "decided", "date": "2026-12-20", "answer": "Built in C++ inside the game, on first start."},
+    {"id": "d.hut", "question": "Hockey Ultimate Team: in 1.0, or after it?", "status": "decided", "date": "2026-12-20", "answer": "In 1.0, as M7, after the launcher (M6); the repo goes public after both."}
   ],
   "risks": [
     {"risk": "The tiled 2×MSAA scene can't be made right on the host render-target path", "plan": "Fall back to the exact path where needed and make it faster"},

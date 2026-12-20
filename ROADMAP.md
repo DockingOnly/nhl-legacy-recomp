@@ -16,7 +16,7 @@ players are missing, and that's the bar we set:
 
 | Problem in the existing port | Our answer | Milestone |
 |---|---|---|
-| The scene only draws correctly on the slow, exact render path (FSI); fast paths show a black rink | The fast host render-target path (D3D12 `rtv`) is the default and is correct; the exact path stays as a fallback (Vulkan `fbo`: M7) | M1 |
+| The scene only draws correctly on the slow, exact render path (FSI); fast paths show a black rink | The fast host render-target path (D3D12 `rtv`) is the default and is correct; the exact path stays as a fallback (Vulkan `fbo`: M14, on hold) | M1 |
 | Jagged frame pacing: about 30 game frames shown as about 90 presented frames | One present per game frame, steady timing, VRR support, measured with PresentMon | M3 |
 | Intro and arena videos are corrupt (a VP6 decoder bug, worked around with ffmpeg) | Find the bug in the recompiled code and fix it there, upstream if it's in the SDK | M2 |
 | Menu fonts sometimes turn to garbage | Find the race and fix it; check every launch in automated runs | M2 |
@@ -54,7 +54,7 @@ A full game of hockey on the fast path, from launch to the final whistle.
   beats it on equipment colours (Canary has readback off by default).
 - [x] Saves in a per-user folder (`%APPDATA%\NHLLegacyRecomp`; 2026-12-05).
 - Carried to M2: on Vulkan `fbo` the match runs, but the ice is flat white with no light
-  reflections or player shadows. M1's done-when is `rtv` only. (Moved to M7 on 2026-12-10.)
+  reflections or player shadows. M1's done-when is `rtv` only. (Moved to M7 on 2026-12-10, now M14.)
 
 - Missed functions and recompiler warnings resolved (function list in the manifest, as needed).
 - The 720p 2×MSAA scene the game draws as two 640-wide halves renders correctly on `rtv`
@@ -240,7 +240,7 @@ latency, the performance overlay, and VRR checked on real displays.
 **Closed 2026-12-20** (the user): every item below is done, dropped or moved. What was still open
 went to its milestone: Dock UI's branch onto its `main`, a Switch Pro check and the VRR probe
 check to M6; controller button remapping to After 1.0. The Vulkan parity of the D3D12-only patches
-is in M7, first sight in M5, the console save in M6.
+is in M7 (now M14, on hold), first sight in M5, the console save in M6.
 
 **Status** (started 2026-12-12):
 - [x] One settings menu, F1 or Back+Start held 1 s (`src/nhllegacy_menu.cpp`): Display (window
@@ -387,7 +387,7 @@ is in M7, first sight in M5, the console save in M6.
       Checked with autoplay shots (`scripts/routes/widescreen.txt`) at 2560x1080, 3440x1440,
       5120x1440 and 1920x1200 (front end, live play, a goal replay, stoppages, pause) and at 120 fps.
       At 1920x1080, widening on and off give the same picture. Left: any UI not drawn with APT's
-      shaders would be widened (none seen). Vulkan's HUD squeeze moved to M7 (2026-12-19).
+      shaders would be widened (none seen). Vulkan's HUD squeeze moved to M7 (2026-12-19), now M14.
 - [x] Carried from M3: heavy stoppage cutscenes at 120 fps (tester's note: bench shots, RTX
       4070). Closed 2026-12-18 on the 4070 tester's report: smooth gameplay and cinematics
       across the board (by word; no overlay shots or logs came with it). On the RTX 4080 at 2x it now holds the budget (2026-12-15, SDK patch 0009): the
@@ -1205,8 +1205,9 @@ First sight at a match's opening, optional, went to After 1.0.
   save percentage and starts), and the overall the game works out lands within about 2 of ours
   (a few goalies up to 5). The 272 players the game already had keep their face, name call and
   photo; the 528 new ones take the rows of 2015 players no longer in use, with a generic face. 30
-  teams of 22-23 with lines, power play, penalty kill, overtime and shootout; captains are a guess
-  (most NHL games). Utah plays in Arizona's slot as Utah Mammoth (decision 3, decided
+  teams of 22-23 with lines, power play, penalty kill, overtime and shootout; the clubs' own
+  captains and alternates (`rosters/2026-27/letters.json`, since 2026-12-20: one C and two A's a
+  club as the game's data has, the most NHL games filling a missing captain). Utah plays in Arizona's slot as Utah Mammoth (decision 3, decided
   2026-12-20: team names ship, logos are only ever built on the player's PC), with the Coyotes'
   logo, jerseys, arena and name call until M10; the name is in the save and in a mod of the
   player's own language files (`NHL 2026-27`, all 8 languages), both built on their PC. Left for later: Seattle and Vegas players are
@@ -1239,7 +1240,9 @@ First sight at a match's opening, optional, went to After 1.0.
   of the C runtime's 512 streams. Tested with 8,983 files (faces, kits, 3,025 portraits, 1,908
   logo files, the 6 MB stadium files; 1.1 GB): no read errors, none read during live play, and
   live play the same as without them over three runs against two (no frame over 33 ms in any).
-  Boot is 1.3 s longer (3.9 s on a cold file cache) while 3,343 nested archives are rebuilt.
+  Boot was 1.3 s longer (3.9 s on a cold file cache) while 3,343 nested archives were rebuilt;
+  since 2026-12-20 a nested archive is laid out from its table and served as the game reads it
+  (82 ms at that scale, the same bytes, none held in memory).
   True 2048² textures need M11's full-resolution path: the game has none, and its memory holds
   the original sizes.
 - First sight, once a match (from M4, optional): moved to After 1.0 on 2026-12-20.
@@ -1251,27 +1254,82 @@ First sight at a match's opening, optional, went to After 1.0.
   favourite team, its 2026-27 lineup at Starting Lineups, UTA on the score bug, the blue jerseys
   in Select Jerseys and on the ice. The game's own files are read-only throughout.
 
-## M6: Release 1.0 (1–2 weeks)
+## M6: Launcher and build kit (about 3 weeks)
 
-- **Launcher** (comes with Dock UI, all of it, in M4): first-run setup asks for the disc image
-  or extracted folder, checks it's the supported release (hash of `default.xex`), unpacks it,
-  builds the new logo's art from it, then starts the game. The art is the logo where it sits on
-  the game's own art (the intro, the loading screens, the game manual, HUT): it holds the game's
-  pixels, so no release or package carries it. The launcher builds it into `boot-art` beside the
-  game files, where the game reads it at boot, as `setup.ps1` does for a source build
-  (`scripts/make-boot-art.py --game-art-only`). On a player's PC that can't need Python or
-  ffmpeg; since the disc is checked by hash, every PC gets the same result. Settings and mods
-  are reachable from the launcher too. Built on Dock UI's launcher library (`Dock.Wpf`: glass
-  cards, achievements page, toasts, the game's accent). Leave room for an optional later step, "Own NHL 24 or
-  NHL 27? Point at its folder", which the post-1.0 one-step importer fills in.
-- **RecompLauncher:** an in-folder build that RecompLauncher can install and update.
-- Release builds for Windows from CI (GitHub Actions), with symbols kept for crash reports.
-- Crash handler: writes a minidump and log, and tells the player where to send them.
-- Docs: install guide, FAQ, known issues, build-from-source guide, contributing guide.
-- Issue templates that ask for the log, GPU, driver and render path.
+The full Dock UI, first (the user, 2026-12-20): a launcher that takes the player's disc and builds
+the game on their PC, the way the NBA Jam and 3on3 ports do. A release then holds the launcher and
+a build kit (our sources and the patched SDK), and no game files or recompiled code. Plan and order:
+[docs/1.0-PLAN.md](docs/1.0-PLAN.md).
+
 - [x] **Dock UI on its `main`** (from M4): done 2026-12-20. `claude/rex13-menu-port` merged into
   dock-ui's `main` (`13fe0aa`, with main's pad-watcher, config-file and licence commits) and
   pushed; the game's submodule points at it. The smoke tests pass on it.
+- **Launcher** on Dock UI's `Dock.Wpf` (window) and `Dock.Launcher` (the work: the player's copy,
+  the Build Tools, the build pipeline, updates, problem reports, RecompLauncher's `--prepare` and
+  `--play`). First run: pick the disc image or an extracted folder; `default.xex` is checked
+  against the supported release's hash; the Build Tools are installed if missing; the game is
+  built from the kit, then Play. Leave room for the later step "Own NHL 24 or NHL 27? Point at
+  its folder", which the post-1.0 one-step importer fills in.
+- **The disc image in C#:** `Dock.Launcher` reads packages and unpacked folders; NHL Legacy comes
+  on a disc, so an XDVDFS reader goes into the library, and no extract-xiso.
+- **Build kit and release script:** `scripts/make-release.ps1` assembles the launcher, the kit
+  (this repo's sources, the patched SDK 0.13, Dock UI), the README and the licences, and refuses
+  game files, recompiled code and translated shaders (as NBA Jam's `make_release.ps1` does).
+  The shipped shader cache goes: it's built on the player's PC. Symbols stay on this PC, made by
+  the same build as the testers' packages.
+- **The new logo's art inside the game** (decided 2026-12-20): `nhllegacy.exe` builds `boot-art`
+  on first start when it's missing, in C++, with no Python or ffmpeg. The art is the logo where it
+  sits on the game's own art (the intro, the loading screens, the game manual, HUT): it holds the
+  game's pixels, so no release carries it. Since the disc is checked by hash, the fitted
+  placements are the same on every PC and ship as numbers. What runs on the PC: DXT decode and
+  encode (`stb_dxt`), the warp, inpainting (a port of Telea's method) and the intro's model.
+- **Launcher pages:** settings on cards (`nhllegacy.toml`), mods on or off and their load order,
+  the achievements page (`Dock.Wpf`'s `AchievementStore`), a problem report, updates from GitHub
+  releases.
+- **Crash handler:** a minidump beside the log on a crash (the SDK logs the exception but writes
+  no dump), a message that says where the files are; the launcher's problem report packs the
+  newest dump.
+- **RecompLauncher:** `recomplauncher.json` (the disc as the input, its hash) with the launcher's
+  `--prepare` and `--play`.
+- **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
+  installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a
+  problem report are reachable from it; and the release holds no game files or recompiled code.
+
+## M7: Hockey Ultimate Team (4-6 weeks)
+
+Moved into 1.0 by the user on 2026-12-20, after the launcher. (M7 was Linux and the Steam Deck
+until that day; they're M14 now.) HUT's state (cards, coins, squads, packs) lived on EA's Blaze
+server, so playing it needs a local server that answers it, with the progress kept in a file in
+the user folder. The spike (2026-12-14, Go; [docs/HUT-SPIKE.md](docs/HUT-SPIKE.md)) built on the
+NBA Jam port's Blaze work.
+
+- [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
+      `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
+      `server/nhl_server.py`.
+- [x] The OSDK setup the menus need (settings groups, a main-menu message, the roster and
+      tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
+- [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
+      command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
+- [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
+      0x2C4) and the card search (0x322), then packs, the store, match rewards and
+      tournaments. The auction house off or simulated; friends and head-to-head empty.
+- [ ] Progress saved in a local file, which is the point of it.
+- [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
+      isn't on the disc, build it from the rosters.
+- [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
+      values, so edited or downloaded rosters don't bring back the update prompt.
+- [ ] Started from the game for the player (no separate server to run), with the spike's
+      diagnostic hooks removed.
+- **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards and coins
+  still there after a restart, with no separate server to run.
+
+## 1.0: Release (about 1 week)
+
+After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
+
+- **Docs:** install guide (the launcher's steps), FAQ, known issues, build-from-source and
+  contributing guides.
+- **Issue templates** that ask for the problem report, the GPU, driver and render path.
 - **A Switch Pro pad** (from M4): the menu reading it and the Switch prompts (built and walked
   with Switch forced, `docs/BUTTON-PROMPTS.md`), checked by a tester who has one. Without one
   they ship marked untested; doesn't hold up 1.0.
@@ -1283,27 +1341,15 @@ First sight at a match's opening, optional, went to After 1.0.
   profile packaged by an Xbox 360, not built here. Checks the console's signature and whether
   the game accepts saves made under another profile's XUID. From the user or a tester; until
   then the importer is tested on packages built from this PC's saves (50 checks).
+- **Public:** the licence settled (MIT today; PolyForm Strict is ready on
+  `claude/polyform-strict-license`), the repo made public, 1.0 published from the release
+  script's draft. The checks in the "Checks before 1.0" track run before it.
+- **The test:** a dry run on a second Windows account on this PC, timed from the release page, then
+  a tester who hasn't seen the project.
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays
-  a match in under 10 minutes.
-
-## M7: Linux and Steam Deck (last: needs test hardware)
-
-Moved here from M2 and M4 on 2026-12-10: there's no Linux machine or Steam Deck to test on yet.
-Everything Windows-only ships first.
-
-- **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
-  `rtv`). It comes and goes (fine in live play, white after a stoppage in one run), and
-  background runs show it, so it can be worked on in Windows without the screen.
-- Native Linux (Vulkan) build, and release builds for Linux from CI.
-- Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts, suspend and resume), the
-  Deck's 16:10 screen, and its controls as a gamepad.
-- **Vulkan parity for M4's Direct3D 12-only patches** (moved from M4 on 2026-12-19): the
-  ultrawide HUD squeeze (SDK patch 0027, so the front end, HUD and pause menu stay 16:9 in the
-  centre) and Sharpening and upscaling, FSR 1 / CAS (patch 0025).
-- **Dock UI on Linux:** the backdrop blur in the Vulkan presenter (SDK patch 0001 is D3D12
-  only, so the glass draws unfrosted there), and the `dock-fonts` folder (Inter) shipped with
-  the Linux build, since Segoe UI isn't there.
-- **Done when:** a match plays correctly on Vulkan `fbo`, and on a Linux PC and a Steam Deck.
+  a match, in under 10 minutes of their own time besides the one-time build. That build is 5-15
+  minutes on a player's PC (about 2,300 CPU-seconds of compiling on this one), plus the Build
+  Tools download the first time.
 
 ## After 1.0
 
@@ -1321,29 +1367,6 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
 - Widescreen-native replays and camera options (free camera for screenshots).
 - Controller button remapping (from M4): F1 > Keys rebinds the keyboard, but SDK 0.13 has no
   setting for pad buttons, so it needs an SDK patch.
-- **Hockey Ultimate Team, offline, saved locally.** HUT's state (cards, coins, squads, packs)
-  lived on EA's Blaze server, so playing it needs a local server that answers it, with the
-  progress kept in a file in the user folder. The spike (2026-12-14, Go;
-  [docs/HUT-SPIKE.md](docs/HUT-SPIKE.md)) built on the NBA Jam port's Blaze work:
-  - [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
-        `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
-        `server/nhl_server.py`.
-  - [x] The OSDK setup the menus need (settings groups, a main-menu message, the roster and
-        tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
-  - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
-        command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
-  - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
-        0x2C4) and the card search (0x322), then packs, the store, match rewards and
-        tournaments. The auction house off or simulated; friends and head-to-head empty.
-  - [ ] Progress saved in a local file, which is the point of it.
-  - [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
-        isn't on the disc, build it from the rosters.
-  - [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
-        values, so edited or downloaded rosters don't bring back the update prompt.
-  - [ ] Started from the game for the player (no separate server to run), with the spike's
-        diagnostic hooks removed.
-  - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards
-    and coins still there after a restart.
 - **The loading-screen cancel on a console** (moved from M4 on 2026-12-19): whether the console
   cancels the same loading-screen requests that `load_poll_fix` turns into a failure (LOG, "A
   crash: A on the loading screen"), or it's a recomp timing difference. The fix holds (8 of 8).
@@ -1355,8 +1378,28 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
   targets, texture creation and upload, new upload pages (LOG, 2026-12-17, "what the late frames
   at camera cuts are"). Making upload pages ahead costs about 60 MB and leaves 40+ ms, so it would
   take preparing that scene's textures and render targets during the loading screen.
-- Online play between PC players, if a practical route exists. HUT's local server above is the
+- Online play between PC players, if a practical route exists. HUT's local server (M7) is the
   base: the same sign-in and Blaze login, pointed at a shared server instead.
+
+## M14: Linux and Steam Deck (on hold until further notice)
+
+**On hold since 2026-12-20 (the user):** this was M7, and it waited on test hardware. It's now
+M14 and stays on hold until the user picks it up again; nothing in 1.0 or M8-M13 waits on it.
+It holds what moved here from M1, M2 and M4 (2026-12-10 and 2026-12-19).
+
+- **Vulkan `fbo` ice:** the ice draws flat white, with no reflections or player shadows (fine on
+  `rtv`). It comes and goes (fine in live play, white after a stoppage in one run), and
+  background runs show it, so it can be worked on in Windows without the screen.
+- Native Linux (Vulkan) build, and release builds for Linux from CI.
+- Steam Deck: a Deck preset (800p, 40/45 Hz cap, controller prompts, suspend and resume), the
+  Deck's 16:10 screen, and its controls as a gamepad.
+- **Vulkan parity for M4's Direct3D 12-only patches** (moved from M4 on 2026-12-19): the
+  ultrawide HUD squeeze (SDK patch 0027, so the front end, HUD and pause menu stay 16:9 in the
+  centre) and Sharpening and upscaling, FSR 1 / CAS (patch 0025).
+- **Dock UI on Linux:** the backdrop blur in the Vulkan presenter (SDK patch 0001 is D3D12
+  only, so the glass draws unfrosted there), and the `dock-fonts` folder (Inter) shipped with
+  the Linux build, since Segoe UI isn't there.
+- **Done when:** a match plays correctly on Vulkan `fbo`, and on a Linux PC and a Steam Deck.
 
 ## Risks
 
@@ -1365,10 +1408,12 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
 | The tiled 2×MSAA scene can't be made right on the host render-target path | Fall back to the exact path where needed (per draw or per scene) and spend the effort on making it faster; decide at the end of M0/M1, not later |
 | SDK 0.13's breaking changes, or a later SDK release, break the build | Pin the SDK version per release; update on purpose, with the smoke tests |
 | VP6 bug is deep in the recompiler | Build a small test case, report it to ReXGlue, carry a local patch until it's fixed upstream |
-| Steam Deck/Linux GPU drivers lack a feature we rely on | Keep the Vulkan host path free of optional extensions; test on the Deck in M7 |
-| Legal: game assets and EA trademarks | Never ship game files; players supply their own dump; rosters as data built from public facts |
+| Steam Deck/Linux GPU drivers lack a feature we rely on | Keep the Vulkan host path free of optional extensions; test on the Deck in M14 (on hold) |
+| Legal: game assets and EA trademarks | Never ship game files or code recompiled from them: players supply their own dump and the launcher builds the game on their PC; rosters as data built from public facts |
+| HUT's content (the card catalog, packs, rewards) was EA's server's, not on the disc | Build it from the rosters as data; keep the server's answers small and checked against the game's message layouts (M7) |
 
 ## Rough timeline
 
-About 14–18 weeks of part-time work from the spike to 1.0 (spike done 2026-12-05). M3 (smooth) can start alongside M2
-once M1 is in. M7 (Linux and Steam Deck) waits for test hardware.
+About 19–26 weeks of part-time work from the spike to 1.0 by the plan (spike done 2026-12-05), with HUT
+(M7) in 1.0 since 2026-12-20; the work so far has gone several times faster than the plan, and
+the live roadmap's forecast scales by that. M3 (smooth) could start alongside M2 once M1 was in. Linux and the Steam Deck (M14, once M7) are on hold until further notice.

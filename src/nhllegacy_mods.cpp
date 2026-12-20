@@ -62,12 +62,14 @@
 //   bytes, then the files, each 64-byte aligned.
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cctype>
 #include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -77,6 +79,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #include <rex/logging/log_category.h>
@@ -265,8 +268,59 @@ struct ListBudget {
 // Files a later mod took over from an earlier one: listed up to kListedPerArchive, then counted.
 ListBudget g_overrides;
 
+// The first bytes (up to 5) of a file, enough for IsRefPack; empty if it can't be read.
+std::vector<u8> ReadLead(const fs::path& path, u64 size) {
+  std::vector<u8> lead(static_cast<size_t>(std::min<u64>(size, 5)));
+  std::ifstream in(path, std::ios::binary);
+  in.read(reinterpret_cast<char*>(lead.data()), static_cast<std::streamsize>(lead.size()));
+  if (!in || in.gcount() != static_cast<std::streamsize>(lead.size())) lead.clear();
+  return lead;
+}
+
+// The first bytes of the files that replace a nested archive's (a path with a .big folder after the
+// game file's), read on worker threads from InstallMods: a nested archive's layout needs them
+// (whether a file is RefPack packed), and opening thousands of files one after another takes about
+// a second on Windows, on the loader thread when the game first opens the archive.
+struct Leads {
+  std::map<fs::path, size_t> index;  // built before the workers start; read only after
+  std::vector<std::vector<u8>> bytes;
+  std::shared_future<void> ready;
+};
+Leads g_leads;
+
+void PrefetchLeads(const std::vector<std::pair<fs::path, u64>>& files) {
+  for (const auto& [path, size] : files) {
+    if (g_leads.index.emplace(path, g_leads.bytes.size()).second) g_leads.bytes.emplace_back();
+  }
+  std::vector<std::pair<fs::path, u64>> unique(g_leads.bytes.size());
+  for (const auto& [path, size] : files) unique[g_leads.index[path]] = {path, size};
+  g_leads.ready = std::async(std::launch::async, [unique = std::move(unique)] {
+                    std::atomic<size_t> next{0};
+                    auto work = [&] {
+                      for (size_t k; (k = next++) < unique.size();) {
+                        g_leads.bytes[k] = ReadLead(unique[k].first, unique[k].second);
+                      }
+                    };
+                    const unsigned count = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
+                    std::vector<std::thread> workers;
+                    for (unsigned k = 1; k < count; ++k) workers.emplace_back(work);
+                    work();
+                    for (std::thread& t : workers) t.join();
+                  }).share();
+}
+
+// A mod file's first bytes: prefetched, or read now.
+std::vector<u8> Lead(const ModFile& file) {
+  if (const auto found = g_leads.index.find(file.path); found != g_leads.index.end()) {
+    g_leads.ready.wait();
+    return g_leads.bytes[found->second];
+  }
+  return ReadLead(file.path, file.size);
+}
+
 // Every file of one mod, by its path in the mod (parts).
-void ScanMod(const fs::path& folder, const std::string& mod, size_t& files) {
+void ScanMod(const fs::path& folder, const std::string& mod, size_t& files,
+             std::vector<std::pair<fs::path, u64>>& nested) {
   std::error_code ec;
   const fs::path root = folder / fs::path(std::u8string(mod.begin(), mod.end()));
   for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::end(it);
@@ -279,6 +333,12 @@ void ScanMod(const fs::path& folder, const std::string& mod, size_t& files) {
     if (parts.size() == 1 && Lower(parts[0]).ends_with(".txt")) continue;  // a mod's readme
     ModFile file{mod, it->path(), static_cast<u64>(it->file_size(ec))};
     ++files;
+    for (size_t k = 1; k + 1 < parts.size(); ++k) {
+      if (Lower(parts[k]).ends_with(".big")) {
+        nested.emplace_back(file.path, file.size);
+        break;
+      }
+    }
     // Every split is a candidate: the game opens only real files, so only the split at an
     // archive it has (or the whole path) is ever asked for.
     std::string whole;
@@ -321,8 +381,9 @@ class Source {
  public:
   virtual ~Source() = default;
   virtual u64 Size() const = 0;
-  // Fills buffer from offset (within Size()); false on an error.
-  virtual bool Read(std::span<u8> buffer, u64 offset) = 0;
+  // Fills buffer from offset (within Size()); false on an error. base: the game's file, for sources
+  // that serve some of its bytes.
+  virtual bool Read(std::span<u8> buffer, u64 offset, FileOverlayBase& base) = 0;
 };
 
 // A mod's file, opened only for each read: an archive can have thousands replaced, more than the C
@@ -331,7 +392,7 @@ class FileSource final : public Source {
  public:
   explicit FileSource(const ModFile& file) : path_(file.path), size_(file.size) {}
   u64 Size() const override { return size_; }
-  bool Read(std::span<u8> buffer, u64 offset) override {
+  bool Read(std::span<u8> buffer, u64 offset, FileOverlayBase&) override {
     static const bool log_reads = GetSettings().read_log.Get();
     const auto start = log_reads ? std::chrono::steady_clock::now()
                                  : std::chrono::steady_clock::time_point{};
@@ -363,7 +424,7 @@ class MemorySource final : public Source {
  public:
   explicit MemorySource(std::vector<u8> bytes) : bytes_(std::move(bytes)) {}
   u64 Size() const override { return bytes_.size(); }
-  bool Read(std::span<u8> buffer, u64 offset) override {
+  bool Read(std::span<u8> buffer, u64 offset, FileOverlayBase&) override {
     std::memcpy(buffer.data(), bytes_.data() + offset, buffer.size());
     return true;
   }
@@ -372,18 +433,13 @@ class MemorySource final : public Source {
   std::vector<u8> bytes_;
 };
 
-bool ReadSource(Source& source, std::vector<u8>& out) {
-  out.resize(static_cast<size_t>(source.Size()));
-  return out.empty() || source.Read(out, 0);
-}
-
 // A whole file in place of the game's.
 class WholeOverlay final : public FileOverlay {
  public:
   explicit WholeOverlay(std::shared_ptr<Source> source) : source_(std::move(source)) {}
   u64 Size() const override { return source_->Size(); }
-  i64 Read(std::span<u8> buffer, u64 offset, FileOverlayBase&) override {
-    return source_->Read(buffer, offset) ? static_cast<i64>(buffer.size()) : -1;
+  i64 Read(std::span<u8> buffer, u64 offset, FileOverlayBase& base) override {
+    return source_->Read(buffer, offset, base) ? static_cast<i64>(buffer.size()) : -1;
   }
 
  private:
@@ -420,7 +476,7 @@ class SpliceOverlay final : public FileOverlay {
       }
       const size_t n = static_cast<size_t>(std::min<u64>(buffer.size(), at->end - offset));
       if (at->source) {
-        if (!at->source->Read(buffer.first(n), offset - at->start)) return -1;
+        if (!at->source->Read(buffer.first(n), offset - at->start, base)) return -1;
       } else if (at->original) {
         if (!ReadAll(base, buffer.first(n), static_cast<u64>(static_cast<i64>(offset) - at->delta))) {
           return -1;
@@ -440,39 +496,97 @@ class SpliceOverlay final : public FileOverlay {
   u64 size_;
 };
 
-// A RefPack stream holding data as literals only, which the game's unpacker reads like any other.
-std::vector<u8> RefPackStored(std::span<const u8> data) {
-  std::vector<u8> out;
-  const u64 size = data.size();
-  if (size >= (u64{1} << 24)) {
-    out = {0x90, 0xFB, static_cast<u8>(size >> 24), static_cast<u8>(size >> 16),
-           static_cast<u8>(size >> 8), static_cast<u8>(size)};
-  } else {
-    out = {0x10, 0xFB, static_cast<u8>(size >> 16), static_cast<u8>(size >> 8),
-           static_cast<u8>(size)};
+// An overlay as one source: a nested archive inside an EB entry.
+class OverlaySource final : public Source {
+ public:
+  explicit OverlaySource(std::shared_ptr<FileOverlay> overlay) : overlay_(std::move(overlay)) {}
+  u64 Size() const override { return overlay_->Size(); }
+  bool Read(std::span<u8> buffer, u64 offset, FileOverlayBase& base) override {
+    return overlay_->Read(buffer, offset, base) == static_cast<i64>(buffer.size());
   }
-  size_t at = 0;
-  while (data.size() - at >= 4) {
-    const size_t run = std::min<size_t>((data.size() - at) & ~size_t{3}, 112);
-    out.push_back(static_cast<u8>(0xE0 + ((run - 4) >> 2)));
-    out.insert(out.end(), data.begin() + at, data.begin() + at + run);
-    at += run;
+
+ private:
+  std::shared_ptr<FileOverlay> overlay_;
+};
+
+// A file as a RefPack stream of literals only, which the game's unpacker reads like any other,
+// made as it's read: the header (5 bytes, 6 from 16 MB), runs of 112 bytes each after a control
+// byte (0xE0 + (n - 4) / 4; the last run shorter, a multiple of 4), then 0xFC + the 0-3 bytes left
+// and those bytes.
+class RefPackStoredSource final : public Source {
+ public:
+  explicit RefPackStoredSource(std::shared_ptr<Source> inner)
+      : inner_(std::move(inner)),
+        n_(inner_->Size()),
+        header_(n_ >= (u64{1} << 24) ? 6 : 5),
+        full_(n_ & ~u64{3}),
+        runs_((full_ + 111) / 112) {}
+  u64 Size() const override { return header_ + n_ + runs_ + 1; }
+  bool Read(std::span<u8> buffer, u64 offset, FileOverlayBase& base) override {
+    const u64 lo = Before(offset), hi = Before(offset + buffer.size());
+    std::vector<u8> inner(static_cast<size_t>(hi - lo));
+    if (!inner.empty() && !inner_->Read(inner, lo, base)) return false;
+    for (size_t k = 0; k < buffer.size(); ++k) buffer[k] = At(offset + k, inner, lo);
+    return true;
   }
-  out.push_back(static_cast<u8>(0xFC + (data.size() - at)));
-  out.insert(out.end(), data.begin() + at, data.end());
-  return out;
-}
+
+ private:
+  // The inner bytes before position o of the stream.
+  u64 Before(u64 o) const {
+    if (o <= header_) return 0;
+    const u64 q = o - header_;
+    if (q <= full_ + runs_) return std::min(full_, q / 113 * 112 + (q % 113 ? q % 113 - 1 : 0));
+    return std::min(n_, full_ + (q - full_ - runs_ - 1));
+  }
+  // The byte at position o; inner holds the inner bytes from lo on that the read covers.
+  u8 At(u64 o, const std::vector<u8>& inner, u64 lo) const {
+    if (o < header_) {
+      const u8 h[6] = {static_cast<u8>(header_ == 6 ? 0x90 : 0x10), 0xFB,
+                       static_cast<u8>(n_ >> 24), static_cast<u8>(n_ >> 16),
+                       static_cast<u8>(n_ >> 8), static_cast<u8>(n_)};
+      return header_ == 6 ? h[o] : (o < 2 ? h[o] : h[o + 1]);
+    }
+    const u64 q = o - header_;
+    if (q < full_ + runs_) {
+      const u64 run = q / 113, within = q % 113;
+      if (within == 0) return static_cast<u8>(0xE0 + ((std::min<u64>(full_ - run * 112, 112) - 4) >> 2));
+      return inner[static_cast<size_t>(run * 112 + within - 1 - lo)];
+    }
+    if (q == full_ + runs_) return static_cast<u8>(0xFC + (n_ - full_));
+    return inner[static_cast<size_t>(full_ + (q - full_ - runs_ - 1) - lo)];
+  }
+
+  std::shared_ptr<Source> inner_;
+  u64 n_, header_, full_, runs_;
+};
 
 bool IsRefPack(std::span<const u8> data) {
   return data.size() >= 5 && data[1] == 0xFB && (data[0] & 0x3E) == 0x10;
 }
 
-// A BIGF archive with some of its files replaced (by Key()'d name), or nothing when it can't be.
-std::optional<std::vector<u8>> RebuildBigf(std::vector<u8> bigf, const std::string& where,
-                                           const std::map<std::string, ModFile>& files,
-                                           std::set<std::string>& used, ListBudget& budget) {
-  if (bigf.size() < 16 || std::memcmp(bigf.data(), "BIGF", 4) != 0) return std::nullopt;
-  const u32 count = Be32(bigf.data() + 8);
+// A BIGF archive (an EB entry of `size` bytes at `at` in the game's file) with some of its files
+// replaced (by Key()'d name), or nothing when it isn't one; null when none of its files are. Only
+// its table is read here: the rest is served as the game reads it, from the original and the mods'
+// files, so thousands of them cost no time at boot and no memory.
+std::optional<std::shared_ptr<Source>> PlanBigf(FileOverlayBase& base, u64 at, u64 size,
+                                                const std::string& where,
+                                                const std::map<std::string, ModFile>& files,
+                                                std::set<std::string>& used, ListBudget& budget) {
+  // Its start in one read: the table (to its end at +12, and further if the entries run past it)
+  // and, in a small archive, the files' first bytes too.
+  if (size < 16) return std::nullopt;
+  std::vector<u8> head(static_cast<size_t>(std::min<u64>(size, 8192)));
+  if (!ReadAll(base, head, at) || std::memcmp(head.data(), "BIGF", 4) != 0) return std::nullopt;
+  const u32 count = Be32(head.data() + 8);
+  u8 header[16];
+  std::memcpy(header, head.data(), sizeof(header));
+  auto have = [&](size_t n) {
+    if (n <= head.size()) return true;
+    if (n > size) return false;
+    const size_t old = head.size();
+    head.resize(static_cast<size_t>(std::min<u64>(size, std::max<size_t>(n, old * 2))));
+    return ReadAll(base, std::span<u8>(head).subspan(old), at + old);
+  };
   struct Entry {
     size_t at;  // of its offset field
     u32 offset, size;
@@ -481,37 +595,48 @@ std::optional<std::vector<u8>> RebuildBigf(std::vector<u8> bigf, const std::stri
   std::vector<Entry> entries;
   size_t p = 16;
   for (u32 k = 0; k < count; ++k) {
-    if (p + 9 > bigf.size()) return std::nullopt;
-    Entry e{p, Be32(bigf.data() + p), Be32(bigf.data() + p + 4), {}};
+    if (!have(p + 9)) return std::nullopt;
+    Entry e{p, Be32(head.data() + p), Be32(head.data() + p + 4), {}};
     p += 8;
-    const auto end = std::find(bigf.begin() + p, bigf.end(), u8{0});
-    if (end == bigf.end()) return std::nullopt;
-    e.name.assign(bigf.begin() + p, end);
-    p = static_cast<size_t>(end - bigf.begin()) + 1;
-    if (u64{e.offset} + e.size > bigf.size()) return std::nullopt;
+    auto end = std::find(head.begin() + static_cast<std::ptrdiff_t>(p), head.end(), u8{0});
+    while (end == head.end()) {
+      const size_t seen = head.size();
+      if (!have(seen + 1)) return std::nullopt;
+      end = std::find(head.begin() + static_cast<std::ptrdiff_t>(seen), head.end(), u8{0});
+    }
+    e.name.assign(head.begin() + static_cast<std::ptrdiff_t>(p), end);
+    p = static_cast<size_t>(end - head.begin()) + 1;
+    if (u64{e.offset} + e.size > size) return std::nullopt;
     entries.push_back(std::move(e));
   }
-  // The new files, by entry.
+  // The new files, by entry; a packed original's replacement is packed too (stored RefPack).
   std::map<std::string, size_t> by_name;  // Key()'d name -> entry (the first, as a lookup finds)
   for (size_t k = 0; k < entries.size(); ++k) by_name.emplace(Key(entries[k].name), k);
-  std::map<size_t, std::vector<u8>> replaced;
+  std::map<size_t, std::shared_ptr<Source>> replaced;
   for (const auto& [name, file] : files) {
     const auto found = by_name.find(name);
     if (found == by_name.end()) continue;
-    const auto entry = entries.begin() + static_cast<std::ptrdiff_t>(found->second);
-    std::vector<u8> data;
-    FileSource source(file);
-    if (!ReadSource(source, data)) continue;
-    const std::span<const u8> old(bigf.data() + entry->offset, entry->size);
-    if (IsRefPack(old) && !IsRefPack(data)) data = RefPackStored(data);
-    if (budget.Take()) {
-      REXLOG_INFO("nhllegacy: mods: {} {}\\{} ({} bytes{})", file.mod, where, entry->name,
-                  data.size(), IsRefPack(old) ? ", packed as stored RefPack" : "");
+    const Entry& entry = entries[found->second];
+    std::shared_ptr<Source> source = std::make_shared<FileSource>(file);
+    std::vector<u8> old(std::min<size_t>(entry.size, 5));
+    if (u64{entry.offset} + old.size() <= head.size()) {
+      std::memcpy(old.data(), head.data() + entry.offset, old.size());
+    } else if (!old.empty() && !ReadAll(base, old, at + entry.offset)) {
+      old.clear();
     }
-    replaced[static_cast<size_t>(entry - entries.begin())] = std::move(data);
+    const bool packed = IsRefPack(old);
+    if (packed && !IsRefPack(Lead(file))) {
+      source = std::make_shared<RefPackStoredSource>(std::move(source));
+    }
+    if (budget.Take()) {
+      REXLOG_INFO("nhllegacy: mods: {} {}\\{} ({} bytes{})", file.mod, where, entry.name,
+                  source->Size(), packed ? ", packed as stored RefPack" : "");
+    }
+    replaced[found->second] = std::move(source);
     used.insert(name);
   }
-  if (replaced.empty()) return bigf;
+  if (replaced.empty()) return std::shared_ptr<Source>();
+  head.resize(p);  // what follows the table is served from the original
 
   // The files in their order in the original, each where it was plus the growth of the replaced
   // ones before it (a multiple of 64, the files' alignment), so the gaps between them stay.
@@ -519,44 +644,64 @@ std::optional<std::vector<u8>> RebuildBigf(std::vector<u8> bigf, const std::stri
   for (size_t k = 0; k < order.size(); ++k) order[k] = k;
   std::stable_sort(order.begin(), order.end(),
                    [&](size_t a, size_t b) { return entries[a].offset < entries[b].offset; });
-  const u32 data_at = entries.empty() ? static_cast<u32>(p) : entries[order.front()].offset;
-  const u32 old_size = std::min<u32>(static_cast<u32>(bigf.size()), [&] {
+  const u32 old_size = std::min<u32>(static_cast<u32>(size), [&] {
     u32 v;
-    std::memcpy(&v, bigf.data() + 4, 4);  // little-endian
+    std::memcpy(&v, header + 4, 4);  // little-endian
     return v;
   }());
-  std::vector<u8> out(bigf.begin(), bigf.begin() + std::max<u32>(data_at, static_cast<u32>(p)));
-  u64 cursor = out.size();  // in the original
+  std::vector<SpliceOverlay::Segment> segments;
+  u64 out = head.size();  // the new archive's length so far; the table comes first
+  auto original = [&](u64 from, u64 to) {  // the original's [from, to) next
+    if (to <= from) return;
+    const i64 delta = static_cast<i64>(out) - static_cast<i64>(at + from);
+    if (!segments.empty() && segments.back().original && segments.back().delta == delta &&
+        segments.back().end == out) {
+      segments.back().end += to - from;
+    } else {
+      segments.push_back({out, out + (to - from), nullptr, true, delta});
+    }
+    out += to - from;
+  };
+  u64 cursor = head.size();  // in the original
   for (const size_t k : order) {
     Entry& e = entries[k];
-    if (e.offset > cursor) out.insert(out.end(), bigf.begin() + cursor, bigf.begin() + e.offset);
+    original(cursor, e.offset);
     cursor = std::max<u64>(cursor, e.offset);
+    const u64 new_offset = out;
     const auto r = replaced.find(k);
-    const u64 new_offset = out.size();
     if (r == replaced.end()) {
-      out.insert(out.end(), bigf.begin() + e.offset, bigf.begin() + e.offset + e.size);
+      original(e.offset, u64{e.offset} + e.size);
       cursor = std::max<u64>(cursor, u64{e.offset} + e.size);
     } else {
-      out.insert(out.end(), r->second.begin(), r->second.end());
-      out.resize(static_cast<size_t>(AlignUp(out.size(), 64)), 0);
+      const u64 n = r->second->Size();
+      segments.push_back({out, out + n, r->second});
+      out += n;
+      if (AlignUp(out, 64) > out) segments.push_back({out, AlignUp(out, 64), nullptr});
+      out = AlignUp(out, 64);
       cursor = std::max<u64>(cursor, AlignUp(u64{e.offset} + e.size, 64));
-      e.size = static_cast<u32>(r->second.size());
+      if (n > 0xFFFFFFFFull) return std::nullopt;
+      e.size = static_cast<u32>(n);
     }
-    if (new_offset > 0xFFFFFFFFull || out.size() > 0xFFFFFFFFull) return std::nullopt;
+    if (new_offset > 0xFFFFFFFFull || out > 0xFFFFFFFFull) return std::nullopt;
     e.offset = static_cast<u32>(new_offset);
-    PutBe32(out.data() + e.at, e.offset);
-    PutBe32(out.data() + e.at + 4, e.size);
+    PutBe32(head.data() + e.at, e.offset);
+    PutBe32(head.data() + e.at + 4, e.size);
   }
-  if (old_size > cursor) out.insert(out.end(), bigf.begin() + cursor, bigf.begin() + old_size);
-  const u32 size = static_cast<u32>(out.size());
-  std::memcpy(out.data() + 4, &size, 4);  // little-endian, as the game's
-  out.resize(static_cast<size_t>(AlignUp(out.size(), 16)), 0);
-  return out;
+  original(cursor, old_size);
+  const u32 length = static_cast<u32>(out);
+  std::memcpy(head.data() + 4, &length, 4);  // little-endian, as the game's
+  if (AlignUp(out, 16) > out) segments.push_back({out, AlignUp(out, 16), nullptr});
+  out = AlignUp(out, 16);
+  const u64 head_size = head.size();
+  segments.insert(segments.begin(), SpliceOverlay::Segment{
+                                        0, head_size, std::make_shared<MemorySource>(std::move(head))});
+  return std::make_shared<OverlaySource>(std::make_shared<SpliceOverlay>(std::move(segments), out));
 }
 
 // An EB archive with entries (or files in its BIGF entries) replaced.
 std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& target, u64 size,
                                           FileOverlayBase& base) {
+  const auto start = std::chrono::steady_clock::now();
   u8 header[0x30];
   if (size < sizeof(header) || !ReadAll(base, header, 0) || header[0] != 'E' ||
       header[1] != 'B') {
@@ -624,13 +769,12 @@ std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& 
   for (const auto& [entry, files] : nested) {
     if (replaced.contains(entry)) continue;  // the whole entry wins
     const u8* e = head.data() + 0x30 + size_t{entry} * 16;
-    const u64 offset = u64{Be32(e)} << shift;
-    std::vector<u8> bytes(Be32(e + 8));
-    if (offset + bytes.size() > size || !ReadAll(base, bytes, offset)) continue;
+    const u64 offset = u64{Be32(e)} << shift, entry_size = Be32(e + 8);
+    if (offset + entry_size > size) continue;
     const std::string where = std::format("{}\\{}", key, names[entry]);
     std::set<std::string> inner_used;
-    auto rebuilt = RebuildBigf(std::move(bytes), where, files, inner_used, budget);
-    if (!rebuilt) {
+    auto planned = PlanBigf(base, offset, entry_size, where, files, inner_used, budget);
+    if (!planned) {
       REXLOG_WARN("nhllegacy: mods: {} isn't a BIGF archive; the files for it are left out",
                   where);
       continue;
@@ -638,9 +782,7 @@ std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& 
     for (const auto& [inner, file] : files) {
       if (inner_used.contains(inner)) used.insert(Key(names[entry]) + "\\" + inner);
     }
-    if (!inner_used.empty()) {
-      replaced[entry] = {std::make_shared<MemorySource>(std::move(*rebuilt)), {}};
-    }
+    if (*planned) replaced[entry] = {std::move(*planned), {}};
   }
   for (const auto& [path, file] : target.inside) {
     if (!used.contains(path)) {
@@ -718,8 +860,10 @@ std::shared_ptr<FileOverlay> BuildArchive(const std::string& key, const Target& 
   const u64 head_size = head.size();
   segments.insert(segments.begin(), SpliceOverlay::Segment{
                                         0, head_size, std::make_shared<MemorySource>(std::move(head))});
-  REXLOG_INFO("nhllegacy: mods: {}: {} entries replaced, {} bytes more{}", key, replaced.size(),
-              static_cast<i64>(new_size) - static_cast<i64>(size),
+  REXLOG_INFO("nhllegacy: mods: {}: {} entries replaced, {} bytes more, built in {:.0f} ms{}", key,
+              replaced.size(), static_cast<i64>(new_size) - static_cast<i64>(size),
+              std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+                  .count(),
               budget.unlisted ? std::format(" ({} more files not listed above)", budget.unlisted)
                               : std::string());
   return std::make_shared<SpliceOverlay>(std::move(segments), new_size);
@@ -766,7 +910,9 @@ void InstallMods() {
 #if defined(REX_FILESYSTEM_HAS_FILE_OVERLAY)
   const std::vector<std::string> order = LoadOrder(g_folder);
   size_t files = 0;
-  for (const std::string& mod : order) ScanMod(g_folder, mod, files);
+  std::vector<std::pair<fs::path, u64>> nested;
+  for (const std::string& mod : order) ScanMod(g_folder, mod, files, nested);
+  if (!nested.empty()) PrefetchLeads(nested);
   std::string names;
   for (const std::string& mod : order) names += (names.empty() ? "" : ", ") + mod;
   REXLOG_INFO("nhllegacy: mods: {} in {}, in load order: {} ({} files)", order.size(),

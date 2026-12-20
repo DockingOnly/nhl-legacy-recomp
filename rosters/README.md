@@ -6,6 +6,10 @@ Current NHL rosters for NHL Legacy, built from public facts. M5 in [ROADMAP.md](
   there's the NHL API id (the stable id later imports attach to), name, number, position, hand,
   height, weight, birth date and place, draft, career NHL games, and regular-season totals per
   club league since 2023-24. These are facts only: no ratings, no photos, nothing of EA's.
+- `2026-27/letters.json`: each club's captain and alternates (NHL id and name), which the NHL's API
+  doesn't have. Taken from Wikipedia's list of current captains and alternates, every name matched
+  to a player of the same club in `facts.json`. Update it by hand when a club names a captain or
+  trades one; `build.py` reads it from beside `facts.json`.
 - The roster itself is built on the player's PC, from their own copy of the game:
   `scripts/roster/build.py` writes a ROSTER save, which the game loads at start.
 
@@ -49,7 +53,9 @@ python scripts/roster/fetch_facts.py
 ```
 
 Reads the 32 current rosters and each player's page (about 830 requests, a few minutes; answers are
-cached under `out\roster-cache\<date>`). Commit the new `facts.json`.
+cached under `out\roster-cache\<date>`). Commit the new `facts.json`. A traded captain or
+alternate also needs `letters.json`: a lettered player who left the club is left out, and the
+build fills the letter as if the club had no list.
 
 ## How the roster is made
 
@@ -61,9 +67,12 @@ cached under `out\roster-cache\<date>`). Commit the new `facts.json`.
 - **Players already in the game** (272 of 800, matched by birth date and last name) keep their face,
   name call and photo. New players get a generic face, no name call and no photo.
 - **Teams:** the 30 NHL teams get 22 or 23 players each, 20 dressed, with lines, power play,
-  penalty kill, overtime and shootout set from our ratings. Captains are a guess (most NHL games
-  among the team's best ten): the NHL's API doesn't say who wears a letter. The All-Star teams are
-  the best of each conference.
+  penalty kill, overtime and shootout set from our ratings. The letters are the clubs' own
+  (`letters.json`), one C and two A's a club because the game's own data always has that: a club
+  without a captain (Columbus, Detroit, Vancouver in 2026-27) gives the C to its alternate with
+  the most NHL games, and a club that rotates more than two alternates keeps the two with the
+  most. Letters still missing (a club with no list, a lettered player it has no room for) go to
+  the most NHL games among its best ten. The All-Star teams are the best of each conference.
 - **Seattle and Vegas** have no team in the 30-team game until M9, so their players are free
   agents, as are players a team has no room for. **Utah** takes Arizona's slot under its own name,
   with the Coyotes' logo, jerseys, arena and name call until M10. Team names ship as text; logos

@@ -106,10 +106,11 @@ def mid(m):
 
 def group_stats(data, gid):
     ms = [m for m in data["milestones"] if m["group"] == gid]
-    total = sum(mid(m) for m in ms)
-    done = sum(mid(m) * progress(m) for m in ms)
-    left_lo = sum(m["effort"][0] * (1 - progress(m)) for m in ms)
-    left_hi = sum(m["effort"][-1] * (1 - progress(m)) for m in ms)
+    counted = [m for m in ms if not m.get("on_hold")]  # on hold: listed, not in the figures
+    total = sum(mid(m) for m in counted)
+    done = sum(mid(m) * progress(m) for m in counted)
+    left_lo = sum(m["effort"][0] * (1 - progress(m)) for m in counted)
+    left_hi = sum(m["effort"][-1] * (1 - progress(m)) for m in counted)
     return ms, (done / total if total else 0), left_lo, left_hi
 
 

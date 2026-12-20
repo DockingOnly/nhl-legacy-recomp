@@ -25,7 +25,8 @@ What we're aiming to do better than existing ports:
   path only as an accuracy fallback.
 - **Correct movies, text and fonts,** with no external decoders.
 - **2026-27 rosters,** ultrawide, and resolution settings in the menu.
-- **Windows, native Linux and Steam Deck,** and an in-folder build for RecompLauncher.
+- **Windows,** and an in-folder build for RecompLauncher. Native Linux and Steam Deck are M14, on
+  hold until further notice.
 
 ## Getting started (developers)
 

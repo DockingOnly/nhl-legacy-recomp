@@ -78,6 +78,7 @@ The page and `roadmap.py` use the same rules:
     "status": "done | active | planned | waiting",
     "started": "…", "closed": "…", "outcome": "Go",            // outcome: optional, e.g. a spike's answer
     "waiting_on": "test hardware",                             // with status waiting
+    "on_hold": true,                                           // listed, but left out of its group's figures
     "done_when": "the test that closes it",
     "items": [
       {"id": "m4.menu", "text": "…", "status": "done | doing | todo | moved | dropped",

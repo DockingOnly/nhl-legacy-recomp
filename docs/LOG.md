@@ -3872,3 +3872,122 @@ pictures read at start and `texlib_1_22_4` at match load; warnings and errors th
 without mods (8 texture-fetch warnings, 7 "no mount covers").
 
 M5 is closed. First sight at a match's opening (optional) moved to After 1.0.
+
+## 2026-12-20: Mods: nested archives served as the game reads them (importer-scale boot 1.3 s to 82 ms)
+
+Follow-up to the importer-scale test above, for M11's imports (`src/nhllegacy_mods.cpp`).
+
+**Before:** when the game first opened `cache.big`, every nested BIGF archive with a replaced file
+was rebuilt in memory: the archive and each mod file read whole. With the scale set (rebuilt as
+`out/mods-scale`: the same 3,343 portrait and logo pictures in `cache.big` and 4,050 files in
+`cacherender.big`, 1.1 GB) that took 1,337 ms on the loader thread and held 140 MB more.
+
+**Where the time went** (timed with a temporary log): not the 1.1 GB. A packed (RefPack) original
+is replaced by a packed file, so each mod file's first 5 bytes are read to see whether it already
+is: 3,343 file opens, 1,199 ms (about 0.27 ms an open on this PC, likely Defender; 0.18 s on 8
+threads). The other 408 ms were three small reads of `cache.big` per nested archive.
+
+**Now:**
+- A nested archive is planned from its table alone: a `SpliceOverlay` of its patched table, runs
+  of the original, the mod files and padding, the way EB archives already were. Nothing is read
+  until the game reads it, and nothing is held.
+- Stored RefPack (`RefPackStoredSource`) is made as it's read, for any offset and length.
+- The mod files' first bytes are read on up to 8 worker threads from `InstallMods`, for files under
+  a `.big` folder inside an archive; the archive waits for them only if it's opened first.
+- Each nested archive's start (table and, in small ones, its files' first bytes) in one read.
+- The log gives each archive's build time ("built in N ms").
+
+**Checks:**
+- `cache.big` builds in 82-83 ms (was 1,337); `cacherender.big` 13 ms as before.
+- Every byte the same: a temporary log hashed the whole overlay (FNV-1a) with the old code and the
+  new. `cache.big` (452,764,384 bytes) `7420050006cf26ec` both, also read in 55,000 pieces of
+  1-16,384 bytes; `cacherender.big` `6f36981a7ac9c9f4` both.
+- The sample jersey on a fresh install (`fresh-install-jersey.txt`, its Select Jerseys pictures
+  are nested files): blue on Select Jerseys and in live play, no read errors
+  (`captures/20261220-131502-fresh-jersey-lazy`).
+
+Not measured: a cold file cache (it was 3.9 s); the opens now run beside the boot instead of on
+the loader thread. One change in behaviour: a mod file that can't be read when the archive is
+planned used to be left out; now it's kept, and the game's read of it fails with the log's
+"couldn't read" line.
+
+## 2026-12-20: Asset tool: every texture in the game (8888, linear, cube maps)
+
+Optional follow-up to M5, for M10's arena work and M11's kits (`scripts/nhl-assets.py`, commit
+`e82eda2`). A survey read every `.rx2` in the game's EB archives: 16,260 files, 29,171 textures.
+`topng` and `frompng` now take all of them, each one's layout adding up to its block's size:
+- **8888** (1,161; 8in32, A R G B like the menu pictures): the jersey name bars
+  (`rendering/jersey/name_*_cm.rx2`, 256², white with the letter areas in yellow) and some
+  effects. All but one are linear, not tiled: rows of 256 bytes, mips too (the SDK's
+  `GetGuestTextureLayout`). Through `topng` and `frompng` their base bytes come back unchanged,
+  all 1,161.
+- **Cube maps** (72): the arena reflections on helmets (`cacherender.big`,
+  `rendering/enviro/helmet_<team>.rx2`, 256² DXT5: helmet_10 is Detroit's arena, the Red Wings
+  logo at centre ice on -Y) and the trophy's. Six faces a level, each laid out like a 2D surface,
+  `bytes` apart; the next level after all six. The PNG is the faces side by side, +X -X +Y -Y +Z
+  -Z. DXT re-encoding moves them about 1 level a channel, as any DXT texture.
+
+RefPack packing was left out: the mods folder already serves stored RefPack the game reads, so
+packing would only save memory.
+
+## 2026-12-20: The clubs' own captains and alternates; M7 is now M14, on hold; the M6 plan
+
+- **Letters** (`rosters/2026-27/letters.json`, `build.py`, commit `a1e9d83`): the NHL's API has no
+  captaincy, so the C and A's come from Wikipedia's list of current captains and alternates
+  (edited 2026-12-01). All 103 names matched a player of the same club in today's `facts.json`
+  ("Alexander Ovechkin" is "Alex" there), a check that the list was read right. The game's own
+  data has one C and two A's on every one of its 30 clubs, so the build keeps that shape:
+  Columbus, Detroit and Vancouver have no captain and give the C to their alternate with the most
+  NHL games (Werenski, DeBrincat, Boeser), clubs rotating more than two alternates keep the two
+  with the most, and Columbus's two missing A's (the page lists Werenski and "rotating") go to the
+  most NHL games among its best ten. Dry run: "letters: 30 clubs' own".
+- **M14** (the user, 2026-12-20): Linux, the Steam Deck and the Vulkan work move from M7 to M14,
+  on hold until further notice. `roadmap.json` gets `"on_hold": true`: the milestone stays listed
+  but is left out of its group's figures (`roadmap.py`, the page); After 1.0 is 41-51 weeks by the
+  plan without it.
+- **M6 plan** (`docs/M6-PLAN.md`, now `docs/1.0-PLAN.md`): three open decisions in `roadmap.json` (where 1.0 is published,
+  how releases are built since GitHub's runners can't run the code generator without
+  `default.xex`, and how the launcher builds the logo art without Python or ffmpeg), the work in
+  order, about 3 weeks.
+
+## 2026-12-20: Utah's name in every language the game has
+
+The names mod writes all eight language files (`build.py` TEAM_TEXTS); only English had been seen.
+The boot language select is a carousel, Right from English: Svenska, Suomi, Deutsch, Français,
+Русский, Čeština (`nhl_lng_lg.db` is the game's upper-case copy, not a menu language). Czech and
+Finnish have no Xbox console language, so `--kernel.user_language` can't pick them; the routes
+press Right at 14 s, then A. Each run then follows `roster-utah-match.txt` to Starting Lineups on
+the test saves with `out/roster-mods` (`captures/20261220-1323*-utah-rus` to `-1343*-utah-cze`).
+
+In all six, Select Teams shows "Utah" over MAMMOTH against Detroit / RED WINGS, and Starting
+Lineups "Utah vs Detroit" (or "Utah - Detroit") with Mammoth on the team bar and Utah's 2026-27
+lineup. The menus are in each language; the game writes club cities in Latin in Russian too
+("Utah" beside "Detroit"), so the "Аризона" swap is for other text. Each run's log has the same 89
+warnings and errors as the others, none from the mods.
+
+## 2026-12-20: 1.0 re-planned: the launcher first, HUT in 1.0, public at 1.0
+
+The user's calls on the M6 plan's open decisions:
+- **Releases are built by the launcher on the player's PC**, as the NBA Jam and 3on3 ports do
+  (Dock UI's `Dock.Launcher`: the Build Tools, the build pipeline, updates, problem reports). A
+  release is the launcher and a build kit, with no game files or recompiled code, which also
+  settles what the release holds. "The full Dock UI" goes first.
+- **The logo art is built in C++ inside the game.**
+- **HUT is in 1.0.** The repo goes public when 1.0 is ready, after the launcher and HUT.
+
+The roadmap's road to 1.0 is now three steps, the last of them with id `1.0`:
+- **M6, launcher and build kit** (2.5-3.5 weeks): Dock UI on its `main` (done), the launcher, an
+  XDVDFS reader in `Dock.Launcher` (NHL Legacy is a disc, the NBA Jam and 3on3 ports read
+  packages), the kit and release script, the art in the game, the launcher's pages, the crash
+  handler, RecompLauncher.
+- **M7, Hockey Ultimate Team** (4-6 weeks): the spike's done items, then the replies, the catalog
+  from the rosters, progress in a file, versions from the running game, the server inside the
+  game. M7 was Linux and the Steam Deck until this morning; they're M14.
+- **1.0, release** (1-1.5 weeks): docs, issue templates, the testers' checks, the repo public,
+  the done-when test.
+
+The done-when now leaves out the one-time build: compiling the generated code here took 2,316
+CPU-seconds (the latest build of each of 1,088 objects in `.ninja_log`, longest 30 s), about 2.5
+minutes on this PC's 16 threads and 5-15 on a player's, plus the Build Tools download. Plan:
+`docs/1.0-PLAN.md` (was `docs/M6-PLAN.md`). By the plan 1.0 is 7-10 weeks away; the live
+roadmap's pace says 1-2, which won't hold for HUT, whose catalog has to be built.
