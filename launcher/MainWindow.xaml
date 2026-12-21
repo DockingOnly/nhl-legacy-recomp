@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dock="clr-namespace:DockUi;assembly=Dock.Wpf"
+        xmlns:local="clr-namespace:NhlLegacyLauncher"
         Title="NHL Ultimate Legacy" Width="800" Height="640"
         WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="#0A0D12" FontFamily="{StaticResource Dock.Font}" Foreground="{StaticResource Dock.Text}"
@@ -360,6 +361,20 @@
                         </StackPanel>
                     </Button>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                        <Button x:Name="SettingsButton" AutomationProperties.Name="Settings" Style="{StaticResource SecondaryButton}"
+                                Click="SettingsPage_Click" ToolTip="The game's settings: display, graphics, sound and controls" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" Margin="0,1,8,0"/>
+                                <TextBlock Text="Settings"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ModsButton" AutomationProperties.Name="Mods" Style="{StaticResource SecondaryButton}"
+                                Click="ModsPage_Click" ToolTip="The mods in the mods folder: on or off, and their load order" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE74C;" FontSize="13" Margin="0,1,8,0"/>
+                                <TextBlock x:Name="ModsButtonText" Text="Mods"/>
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="AchievementsButton" AutomationProperties.Name="Achievements" Style="{StaticResource SecondaryButton}"
                                 Click="Achievements_Click" ToolTip="The achievements you've earned in the game">
                             <StackPanel Orientation="Horizontal">
@@ -381,12 +396,6 @@
                             <TextBlock Text="Game folder" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource LinkButton}" Click="Settings_Click" Margin="10,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" Margin="0,1,7,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                            <TextBlock Text="Settings file" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-                        </StackPanel>
-                    </Button>
                     <Button Style="{StaticResource LinkButton}" Click="Rebuild_Click" Margin="10,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="13" Margin="0,1,7,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
@@ -404,7 +413,13 @@
 
             <!-- ============ ACHIEVEMENTS ============ (Dock.Wpf, read from the game's user data) -->
             <dock:AchievementsView Grid.Row="1" Grid.RowSpan="2" x:Name="AchievementsPage" Product="NHL LEGACY"
-                                   Margin="44,6,44,26" Visibility="Collapsed" CloseRequested="Achievements_Close"/>
+                                   Margin="44,6,44,26" Visibility="Collapsed" CloseRequested="Page_Close"/>
+
+            <!-- ============ SETTINGS and MODS ============ (nhllegacy.toml, mods\load-order.txt) -->
+            <local:SettingsPage Grid.Row="1" Grid.RowSpan="2" x:Name="SettingsPage"
+                                Margin="44,6,44,26" Visibility="Collapsed" CloseRequested="Page_Close"/>
+            <local:ModsPage Grid.Row="1" Grid.RowSpan="2" x:Name="ModsPage"
+                            Margin="44,6,44,26" Visibility="Collapsed" CloseRequested="Page_Close"/>
         </Grid>
 
         <!-- In-window dialog -->

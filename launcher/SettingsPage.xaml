@@ -1,0 +1,50 @@
+<!--
+  The launcher's settings page: the game's own settings menu (F1) on glass cards, written to
+  nhllegacy.toml as the game reads it (GameSettings.cs). Laid out like Dock UI's achievements page.
+-->
+<UserControl x:Class="NhlLegacyLauncher.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root" Focusable="True" FocusVisualStyle="{x:Null}">
+    <ContentControl Style="{StaticResource Dock.TintedCard}" Padding="28,24,28,0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Dock.AccentCaption}" Text="NHL LEGACY"/>
+                    <TextBlock Style="{StaticResource Dock.Display}" Text="Settings" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="Subtitle" Style="{StaticResource Dock.Body}" Foreground="{StaticResource Dock.TextDim}" Margin="0,6,40,0" TextWrapping="Wrap"
+                               Text="The game reads these when it starts. Its own menu (F1, or hold Back and Start) has these and more."/>
+                </StackPanel>
+                <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-10,0" AutomationProperties.Name="Back"
+                        Style="{StaticResource Dock.Button}" Padding="0" Width="30" Height="30" Click="Close_Click" ToolTip="Back (Esc)">
+                    <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource Dock.TextDim}"/>
+                </Button>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Margin="0,16,-12,0" Padding="0,0,12,0" Style="{StaticResource Dock.ScrollViewer}">
+                <StackPanel x:Name="RowsHost" Margin="0,0,0,12"/>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" BorderBrush="{StaticResource Dock.Hairline}" BorderThickness="0,1,0,0" Height="52">
+                <Grid>
+                    <TextBlock x:Name="Status" Style="{StaticResource Dock.Body}" Foreground="{StaticResource Dock.TextDim}"
+                               VerticalAlignment="Center" Opacity="0.8" Text="Esc  Back"/>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource LinkButton}" Click="OpenFile_Click"
+                            ToolTip="Opens nhllegacy.toml in Notepad: every setting the game has, with notes">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;" FontSize="12" Margin="0,1,7,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Text="Open the settings file" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </ContentControl>
+</UserControl>

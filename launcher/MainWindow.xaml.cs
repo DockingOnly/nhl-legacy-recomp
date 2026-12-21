@@ -81,9 +81,9 @@ public partial class MainWindow : Window, IBuildReporter
 
     /// <summary>For working on the launcher's look: NHLLEGACY_LAUNCHER_SHOT=&lt;file.png&gt; saves
     /// the window as a picture a moment after it opens, then closes it. NHLLEGACY_LAUNCHER_SCREEN=build
-    /// or =install shows that screen or dialog first (the build screen with sample progress); =ready
-    /// and =achievements show the ready screen or the achievements page even without a built game,
-    /// =toast the ready screen with a toast.</summary>
+    /// or =install shows that screen or dialog first (the build screen with sample progress); =ready,
+    /// =achievements, =settings and =mods show the ready screen or that page even without a built
+    /// game, =toast the ready screen with a toast.</summary>
     async Task SnapshotIfAskedAsync()
     {
         string? shot = Environment.GetEnvironmentVariable("NHLLEGACY_LAUNCHER_SHOT");
@@ -99,6 +99,15 @@ public partial class MainWindow : Window, IBuildReporter
                 ShowReady();
                 ShowAchievements();
                 settle = 2600;  // the ring fills and the rows arrive
+                break;
+            case "settings":
+                ShowReady();
+                ShowPage(SettingsPage);
+                break;
+            case "mods":
+                ShowReady();
+                ShowPage(ModsPage);
+                settle = 1500;  // the mods are counted
                 break;
             case "toast":
                 ShowReady();
@@ -135,7 +144,7 @@ public partial class MainWindow : Window, IBuildReporter
 
     void ShowPanel(FrameworkElement panel, int step)
     {
-        AchievementsPage.Visibility = Visibility.Collapsed;
+        AchievementsPage.Visibility = SettingsPage.Visibility = ModsPage.Visibility = Visibility.Collapsed;
         Steps.Visibility = Visibility.Visible;
         foreach (var p in new FrameworkElement[] { SetupPanel, BuildPanel, ReadyPanel })
         {
@@ -695,6 +704,7 @@ public partial class MainWindow : Window, IBuildReporter
     {
         ShowPanel(ReadyPanel, 2);
         RefreshAchievementsButton();
+        RefreshModsButton();
         PlayError.Visibility = Visibility.Collapsed;
 
         var info = BuildInfo.Load();
@@ -724,9 +734,9 @@ public partial class MainWindow : Window, IBuildReporter
         _ = CheckForReleaseAsync();
     }
 
-    // ------------------------------------------------------------------ achievements (Dock.Wpf)
+    // ------------------------------------------------------------------ pages: achievements, settings, mods
 
-    FrameworkElement? _beforeAchievements;  // the screen the achievements page covers
+    FrameworkElement? _beforePage;  // the screen a page covers
 
     static AchievementSummary? LoadAchievements() =>
         AchievementStore.Load(NhlPaths.AchievementsDir, App.Profile.TitleId.ToString("X8"));
@@ -737,30 +747,57 @@ public partial class MainWindow : Window, IBuildReporter
         AchievementsButtonText.Text = summary == null ? "Achievements" : $"Achievements · {summary.Earned}/{summary.Total}";
     }
 
+    void RefreshModsButton()
+    {
+        int on = 0;
+        try
+        {
+            if (GameSettings.ModsOn(AppPaths.GameSettings))
+                on = LoadOrder.Read(LoadOrder.Folder(AppPaths.GameSettings)).Count(m => m.On);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        ModsButtonText.Text = on == 0 ? "Mods" : $"Mods · {on} on";
+    }
+
     void Achievements_Click(object sender, RoutedEventArgs e) => ShowAchievements();
+    void SettingsPage_Click(object sender, RoutedEventArgs e) => ShowPage(SettingsPage);
+    void ModsPage_Click(object sender, RoutedEventArgs e) => ShowPage(ModsPage);
 
     /// <summary>Dock UI's achievements page in place of the screen, read fresh from the files the
     /// game keeps (it writes the list at every start; "Play once" until then).</summary>
     void ShowAchievements()
     {
-        if (AchievementsPage.Visibility == Visibility.Visible) return;
-        var panels = new FrameworkElement[] { SetupPanel, BuildPanel, ReadyPanel };
-        _beforeAchievements = panels.FirstOrDefault(p => p.Visibility == Visibility.Visible);
-        foreach (var p in panels) p.Visibility = Visibility.Collapsed;
-        Steps.Visibility = Visibility.Collapsed;
-        PlayButton.IsDefault = false;  // Enter on the page never starts the game behind it
         AchievementsPage.Summary = LoadAchievements();
-        AchievementsPage.Visibility = Visibility.Visible;
-        AchievementsPage.Opacity = 0;
-        AchievementsPage.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)));
-        AchievementsPage.Replay();
+        if (ShowPage(AchievementsPage)) AchievementsPage.Replay();
     }
 
-    void Achievements_Close(object? sender, EventArgs e)
+    /// <summary>A page in place of the screen; Esc or its close button comes back. Returns false
+    /// when it was showing already.</summary>
+    bool ShowPage(FrameworkElement page)
     {
-        AchievementsPage.Visibility = Visibility.Collapsed;
+        if (page.Visibility == Visibility.Visible) return false;
+        var pages = new FrameworkElement[] { AchievementsPage, SettingsPage, ModsPage };
+        var panels = new FrameworkElement[] { SetupPanel, BuildPanel, ReadyPanel };
+        if (!pages.Any(p => p.Visibility == Visibility.Visible))
+            _beforePage = panels.FirstOrDefault(p => p.Visibility == Visibility.Visible);
+        foreach (var p in panels.Concat(pages)) p.Visibility = Visibility.Collapsed;
+        Steps.Visibility = Visibility.Collapsed;
+        PlayButton.IsDefault = false;  // Enter on the page never starts the game behind it
+        if (page == SettingsPage) SettingsPage.Refresh();
+        if (page == ModsPage) ModsPage.Refresh();
+        page.Visibility = Visibility.Visible;
+        page.Opacity = 0;
+        page.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)));
+        page.Focus();
+        return true;
+    }
+
+    void Page_Close(object? sender, EventArgs e)
+    {
+        var page = sender as FrameworkElement;
+        if (page != null) page.Visibility = Visibility.Collapsed;
         Steps.Visibility = Visibility.Visible;
-        var panel = _beforeAchievements ?? ReadyPanel;
+        var panel = _beforePage ?? ReadyPanel;
         panel.Visibility = Visibility.Visible;
         panel.Opacity = 0;
         panel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(180)));
@@ -768,7 +805,8 @@ public partial class MainWindow : Window, IBuildReporter
         if (panel == ReadyPanel)
         {
             RefreshAchievementsButton();
-            AchievementsButton.Focus();
+            RefreshModsButton();
+            (page == SettingsPage ? SettingsButton : page == ModsPage ? ModsButton : AchievementsButton).Focus();
         }
     }
 
@@ -1040,11 +1078,6 @@ public partial class MainWindow : Window, IBuildReporter
     }
 
     void OpenFolder_Click(object sender, RoutedEventArgs e) => Shell("explorer.exe", AppPaths.BaseDir);
-
-    void Settings_Click(object sender, RoutedEventArgs e)
-    {
-        if (File.Exists(AppPaths.GameSettings)) Shell("notepad.exe", AppPaths.GameSettings);
-    }
 
     async void Rebuild_Click(object sender, RoutedEventArgs e) => await RebuildAsync(confirm: true);
 

@@ -17,4 +17,22 @@ static class NhlPaths
     /// <summary>The player's mods: beside the exe when the game plays from a disc image, as the
     /// launcher sets it up (BesideGameFolder in src/nhllegacy_settings.cpp).</summary>
     public static string ModsDir => Path.Combine(AppPaths.BaseDir, "mods");
+
+    /// <summary>Whether this copy of the game is running (not another one elsewhere, such as a
+    /// developer's build): it reads its settings and mods only as it starts.</summary>
+    public static bool GameRunning()
+    {
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AppPaths.GameExe)))
+        {
+            using (p)
+            {
+                try
+                {
+                    if (string.Equals(p.MainModule?.FileName, AppPaths.GameExe, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+            }
+        }
+        return false;
+    }
 }
