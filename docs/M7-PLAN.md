@@ -164,6 +164,9 @@ Each task writes a note under `docs/hut/`.
   the threads, the tests and an estimate.
 - **The test plan in it:** recorded request and reply pairs from the Python server, which the C++
   server must match byte for byte. Every reply is also checked against `blaze-tdf.json`.
+- **Done 2026-12-20:** [hut/inside-design.md](hut/inside-design.md). It changed W2-C, W3-B, W3-C,
+  W3-D and wave 5 below. The biggest change is that the game's version checks run after the
+  server's replies, so W3-D forces them instead.
 
 **W1-E: a tour of HUT.** The live lane. Sonnet, medium effort. Needs 0.1.
 - **Goal:** with the Python server, walk every HUT screen reachable today, and log what each
@@ -201,11 +204,21 @@ stop and re-plan before building content.
 
 **Meanwhile, static, in worktrees:**
 
-**W2-C: the TDF codec and Blaze framing in C++.** Sonnet, medium effort.
-- **Files:** `src/hut/tdf.{h,cpp}`.
-- **Check:** byte for byte with `server/blaze/tdf.py` on recorded packets, in
-  `tests/hut/golden/`. That needs a raw packet dump in `nhl_server.py`, which this task owns.
-- **Tests:** a unit test target run by ctest.
+**W2-C: the TDF codec and Blaze framing in C++.** Sonnet, medium effort. About 3 days.
+- **Files:** `src/hut/tdf.{h,cpp}` and the framing.
+- **Recording in `nhl_server.py`**, which this task owns (design in `docs/hut/inside-design.md`,
+  point 8):
+  - `--record DIR` writes every packet in and out;
+  - `--clock` fixes the time;
+  - `--replay` makes the replies again with no game;
+  - a script scrubs the XUID and gamertag.
+- **Check:** byte for byte with `server/blaze/tdf.py` on the recorded, scrubbed packets in
+  `tests/hut/golden/`. Sessions holding catalog cards stay in `out\hut-golden\`.
+- **Tests:** a host-only `hut-tests` exe under ctest (no SDK, `ws2_32`). These are the
+  project's first ctest entries.
+- **Open question it owns: replies over 64 KB.** The frame header's length is 16 bits, and a
+  `deckInfo` with a few hundred cards could pass it. Read the game's frame decoder for a longer
+  length, or plan to page the replies.
 
 **W2-D: the reply checker.** Sonnet, medium effort.
 - **What:** `tools/hut_check.py` decodes every reply in a server log or packet dump and checks it
@@ -230,13 +243,34 @@ stop and re-plan before building content.
 
 **W3-B: the server in the game.** Opus, high effort. Its own worktree. Needs W1-D, W2-C and the
 slice.
+- **The design:** `docs/hut/inside-design.md` (W1-D). In short:
+  - one host thread runs a `WSAPoll` loop, bound to 127.0.0.1 only;
+  - the game's sockets are non-blocking and it polls, so nothing waits on the server;
+  - the server thread never waits on the game, the UI or the SDK, and never reads guest memory.
+    Hooks publish what it needs (a `GameInfo` copy).
 - **What:** the redirector, Util, authentication and OSDK parts of `nhl_server.py`, and the
   slice's replies from `hut.py`, on W2-C's codec.
-- **When it runs:** it starts with the game when HUT is enabled.
-- **The spike's diagnostic hooks go:** the allocation helper, the app F4 answer, and the logging.
-  The version hooks stay.
-- **Check:** the recorded slice session's replies, byte for byte, and the slice played again with
-  no Python running.
+- **Every component we don't serve gets a Blaze error**, never an empty reply. Empty replies
+  are what crashed the spike.
+- **Ports:** the game uses 5077, 42124 and 8008, plus Blaze on the port the redirector names. The
+  server listens on free ports, and the `NetDll_connect` hook moves the game's three fixed ports
+  there. In developer mode (`hut_server` set to an address), the Python server keeps the fixed
+  ports.
+- **When it runs:** it binds in `OnTitleLaunch`, before `title.Launch`, so the first connect
+  (about 0.5 s in) finds it. A second launch (a title restart) mustn't start it twice. It stops
+  in `OnStop`, with a bounded join.
+- **Settings:** `nhllegacy.hut` (the player's switch: the LIVE layer, the profile's own XUID and
+  the server) and `nhllegacy.hut_server` (`internal`, or the Python server's address).
+  `online` and `online_keep_xuid` go.
+- **The spike's diagnostic hooks go:** the allocation helper, the roster logging, and
+  `NHL_TRACE`/`CountCall` on the hot path (`XNotifyGetNext` runs ~50,000 times a second). The app
+  F4 answer goes after one live run without it. The table is in the design, point 7.
+- **Check:**
+  - the recorded slice session's replies, byte for byte;
+  - the slice played again with no Python running;
+  - quitting with HUT open takes the usual ~2.5 s, and "Restart" works;
+  - HUT's menus at 60 and 120 fps with the server running.
+- **Size:** 8-10 days with the codec done (the design's estimate).
 
 **W3-C: the save.** Sonnet, medium effort.
 - **Files:** `src/hut/save.*`.
@@ -246,14 +280,25 @@ slice.
   - with a version number in it;
   - to a temp file, then renamed;
   - with the last good copy kept.
+- **Also kept in it:** Util's user settings (`userSettingsSave`), which Python keeps only in
+  memory, so first-time screens don't come back every run.
+- **Read the Python save once,** so the slice's hand-made deck carries over.
 - **The launcher:** add it to the files an update must never replace (`Dock.Launcher`'s
   player-owned list) and to the problem report.
+- **Check:** a kill during a save, then the next start reads the last good copy.
 
-**W3-D: the versions from the running game.** Sonnet, medium effort.
-- **What:** the roster and tuner versions, taken from the hooks that log them today
-  (`sub_82A08100` and `sub_831443E8`), go into the OSDK replies.
-- **Check:** with the 2026-27 roster save loaded, there's no update prompt and the cards still
-  find their players. That's `m7.versions`.
+**W3-D: the roster and tuner checks report "current".** Sonnet, medium effort. Half a day.
+- **Changed by W1-D:** the game builds its roster version, and reads its tuner CRCs, only
+  *after* the server's `OSDK_ROSTER` and `OSDK_CUSTOM_DATA` replies. The logs show the reply at
+  21:56:04.530 and the check at .544. So no hook can hand the values to the server in time.
+- **What:** with HUT on, the hooks on `sub_831E74F8` (the roster check) and `sub_831443E8` (the
+  tuner check) call the game's function, then report "current" and "no update". Edited and
+  downloaded rosters never prompt, and nothing crosses threads. The server still sends the last
+  values a hook saw, or the disc's.
+- **Fallback:** call `sub_82A08100` ourselves before the Blaze login, if forcing the checks
+  breaks something else that reads them (W1-B may say).
+- **Check:** no update prompt with the disc's roster, and none with the 2026-27 roster save
+  loaded; HUT opens, and the cards still find their players. That's `m7.versions`.
 
 ### Wave 4: the rest of HUT, in C++ (about a week)
 
@@ -273,7 +318,16 @@ for the groups that need reading the game, sonnet for the ones already clear.
 ### Wave 5: finish (2-3 days)
 
 - **The online layer, for HUT only.** It's on when HUT is enabled (whether HUT is on by default
-  is your call then). The other online modes end on a clean message; check with their routes.
+  is your call then).
+- **The other online modes** (design point 6) must end on a clean message:
+  - run each `scripts/routes/online-*.txt` route with the LIVE layer on, and log what each sends;
+  - the baseline is W3-B's Blaze errors;
+  - a cheap probe first: refuse multiplayer privileges to everything but HUT
+    (`XamUserCheckPrivilege`);
+  - if the errors' messages aren't clean, gate the menu's sign-in check for every item but HUT
+    (about a day of reading the front end).
+  - Also try Offer Code Entry, the EA Sports Media Hub and Roster Management's download.
+- **The firewall:** no Windows Firewall prompt on a clean PC (the server binds 127.0.0.1 only).
 - **Tests:**
   - a HUT smoke test (`tests/smoke.json`): boot, HUT, and MY COLLECTION shows a fixed deck,
     which the server's debug commands grant (DEV-TOOLS-PLAN step 5);
@@ -337,7 +391,9 @@ For the live lane:
 | The server's thread runs into the SDK's threading hazards | W1-D designs around them; W3-B is checked under load at 60 and 120 |
 | A save is lost or damaged | Temp file then rename, the last good copy kept, a version number |
 | The server isn't listening before the main menu's sign-in | Start it at title launch; W1-D checks the timing |
-| Turning on the LIVE layer breaks the other online modes | Their routes run in wave 5 and must end on a clean message |
+| Turning on the LIVE layer breaks the other online modes | Blaze errors for every component we don't serve from W3-B's first build; their routes run in wave 5; a menu gate if the errors' messages aren't clean |
+| A reply passes the frame's 16-bit length (a large collection in `deckInfo`) | W2-C reads the game's frame decoder; else the replies are paged |
+| The server's fixed ports are taken on a player's PC (8008 is common) | Free ports, with the game's connects moved there by the hook |
 
 ## Estimate
 
