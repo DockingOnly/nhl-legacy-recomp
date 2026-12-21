@@ -18,6 +18,7 @@ The launcher builds nhllegacy.exe on the player's PC from their own disc, the wa
                             the build compiles
   buildkit\sdk\             the installed, patched ReXGlue SDK 0.13, Release files only
   README.txt, licenses\
+  README-TESTERS.txt        with -Testers only: what to test (TEST ME), for a test copy
 
 Before it zips anything it refuses game files, a prebuilt game, recompiled code and shader
 caches. scripts\kit-build.ps1 builds the game from the result the way the launcher does.
@@ -27,6 +28,11 @@ pwsh -NoProfile -File .\scripts\make-release.ps1 -AllowDirty
 
 .EXAMPLE
 pwsh -NoProfile -File .\scripts\make-release.ps1 -Version 1.0.0 -Zip
+
+.EXAMPLE
+pwsh -NoProfile -File .\scripts\make-release.ps1 -Testers -Zip -OutDir out\tester\nhl-legacy-recomp
+A tester's copy: the player's release plus README-TESTERS.txt, zipped as
+nhl-legacy-recomp-<version>-test-<date>-windows-x64.zip next to the folder.
 #>
 param(
     # The installed SDK. Defaults to the one this checkout's build uses (rexglue_DIR in CMakeCache).
@@ -39,7 +45,9 @@ param(
     # Defaults to the origin remote's.
     [string]$Repo,
     # Take uncommitted changes (for testing a kit; never for a published release).
-    [switch]$AllowDirty
+    [switch]$AllowDirty,
+    # A tester's copy: adds scripts\release\README-TESTERS.txt and names the zip -test-<date>.
+    [switch]$Testers
 )
 
 $ErrorActionPreference = 'Stop'
@@ -172,6 +180,7 @@ if ($dirty) { $commit += '-dirty' }
 
 # --- player files ----------------------------------------------------------------------
 Copy-Item (Join-Path $PSScriptRoot 'release\README.txt') $OutDir
+if ($Testers) { Copy-Item (Join-Path $PSScriptRoot 'release\README-TESTERS.txt') $OutDir }
 $licenses = New-Item -ItemType Directory -Force (Join-Path $OutDir 'licenses')
 Copy-Item (Join-Path $repo 'LICENSE') (Join-Path $licenses 'NHLLegacyRecomp-LICENSE.txt')
 Copy-Item (Join-Path $repo 'thirdparty\dock-ui\LICENSE') (Join-Path $licenses 'DockUI-LICENSE.txt')
@@ -202,7 +211,8 @@ $size = (Get-ChildItem -Recurse -File $OutDir | Measure-Object Length -Sum).Sum 
 Write-Host ("Release {0} ({1}) assembled in {2} ({3:N0} MB)" -f $Version, $commit, $OutDir, $size)
 
 if ($Zip) {
-    $zipPath = Join-Path (Split-Path $OutDir) "nhl-legacy-recomp-$Version-windows-x64.zip"
+    $tag = if ($Testers) { "$Version-test-$(Get-Date -Format yyyy-MM-dd)" } else { $Version }
+    $zipPath = Join-Path (Split-Path $OutDir) "nhl-legacy-recomp-$tag-windows-x64.zip"
     if (Test-Path $zipPath) { Remove-Item $zipPath }
     Compress-Archive -Path (Join-Path $OutDir '*') -DestinationPath $zipPath -CompressionLevel Optimal
     Write-Host ("Zipped to {0} ({1:N0} MB)" -f $zipPath, ((Get-Item $zipPath).Length / 1MB))
