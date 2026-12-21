@@ -4635,3 +4635,23 @@ start: another checkout's game was running, and smoke runs one copy at a time. A
 failed on shot size alone (1327x720 against 1280x720): the window's client area wasn't 16:9 while
 the shots were taken, and shots are stretched to the window's shape (`ToScreenShape`). Its
 picture was live play; the next rerun passed.
+
+## 2026-12-20: M6 closed: the tester's copy, from the disc to two matches
+
+The user reported the tester's run of the copy made for M6's done-when: the release from
+`make-release.ps1 -Testers` (0.6.0 at `9abaf84`, a 78 MB zip with `README-TESTERS.txt`). On the
+tester's PC the launcher took the disc, built the game, and two full matches played.
+
+The rest of the done-when was checked here before the copy went out:
+
+- **Pages:** settings, mods, achievements and a problem report are reachable from the launcher
+  (UI Automation runs, LOG "The launcher's settings and mods pages").
+- **Release contents:** the zip holds only the launcher, the build kit, the two READMEs and the
+  licences. `make-release.ps1`'s guard refuses game files, a prebuilt game, recompiled code and
+  shader caches.
+
+Not reported yet: whether the tester's PC already had the Build Tools (so whether the launcher's
+install ran there), and the stage times from `README-TESTERS.txt`'s table. Neither holds the
+milestone; they go here when they come in.
+
+M6 is closed: 10 of 10 items, RecompLauncher moved to 1.0. Next is M7 (HUT).
