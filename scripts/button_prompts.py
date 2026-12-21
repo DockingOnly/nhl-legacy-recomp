@@ -60,6 +60,7 @@ manual = import_module('manual_prompts')     # the Game Manual's controls pages
 
 ROOT = Path(__file__).resolve().parent.parent
 CPP = ROOT / 'src' / 'nhllegacy_prompts.cpp'
+BUILD_CPP = ROOT / 'src' / 'nhllegacy_promptbuild.cpp'  # the game's own build of these files
 MAGIC = b'NHLPRM01'
 SPARSE = 0x80000000   # in an entry's size: only the 16-byte chunks that change (the manual pages)
 SPARSE_OVER = 0x10000  # textures bigger than this are stored sparse
@@ -457,19 +458,24 @@ def sparse_entry(key: tuple, original: bytes, texels: bytes) -> bytes:
 
 
 def check_cpp() -> None:
-    """The C++ reader's magic and header size match this file's."""
+    """The C++ reader's and the game's builder's magics and sparse flag match this file's."""
     import re
-    text = CPP.read_text(encoding='utf-8')
-    m = re.search(r'constexpr char kPromptMagic\[\] = "([^"]*)";', text)
-    if not m or m.group(1).encode() != MAGIC:
-        raise SystemExit(f'{CPP.name}: kPromptMagic is {m and m.group(1)}, the files have {MAGIC}')
-    m = re.search(r'constexpr char kRawMagic\[\] = "([^"]*)";', text)
-    if not m or m.group(1).encode() != pictures.RAW_MAGIC:
-        raise SystemExit(f'{CPP.name}: kRawMagic is {m and m.group(1)}, prompt_pictures.py has '
-                         f'{pictures.RAW_MAGIC}')
-    m = re.search(r'constexpr u32 kSparse = (0x[0-9A-Fa-f]+)u;', text)
-    if not m or int(m.group(1), 16) != SPARSE:
-        raise SystemExit(f'{CPP.name}: kSparse is {m and m.group(1)}, this file has {SPARSE:#x}')
+    for cpp in (CPP, BUILD_CPP):
+        text = cpp.read_text(encoding='utf-8')
+        m = re.search(r'constexpr char kPromptMagic\[\] = "([^"]*)";', text)
+        if not m or m.group(1).encode() != MAGIC:
+            raise SystemExit(f'{cpp.name}: kPromptMagic is {m and m.group(1)}, the files have {MAGIC}')
+        m = re.search(r'constexpr char kRawMagic\[\] = "([^"]*)";', text)
+        if not m or m.group(1).encode() != pictures.RAW_MAGIC:
+            raise SystemExit(f'{cpp.name}: kRawMagic is {m and m.group(1)}, prompt_pictures.py has '
+                             f'{pictures.RAW_MAGIC}')
+        m = re.search(r'constexpr u32 kSparse = (0x[0-9A-Fa-f]+)u;', text)
+        if not m or int(m.group(1), 16) != SPARSE:
+            raise SystemExit(f'{cpp.name}: kSparse is {m and m.group(1)}, this file has {SPARSE:#x}')
+    m = re.search(r'constexpr size_t kSparseOver = (0x[0-9A-Fa-f]+);', BUILD_CPP.read_text(encoding='utf-8'))
+    if not m or int(m.group(1), 16) != SPARSE_OVER:
+        raise SystemExit(f'{BUILD_CPP.name}: kSparseOver is {m and m.group(1)}, this file has '
+                         f'{SPARSE_OVER:#x}')
 
 
 def write(game: Path, out_dir: Path, preview: Path | None = None) -> None:

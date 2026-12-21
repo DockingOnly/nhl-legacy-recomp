@@ -53,6 +53,7 @@ void RunPendingImport();  // nhllegacy_saveimport_menu.cpp: saves picked in F1 >
 void StopSaveImport();
 // nhllegacy_shaders.cpp: the shader cache's shaders from the disc, before the GPU opens it.
 void BuildShaderCache(rex::kernel::TitleRuntime& title, u32 image_base, u32 image_data_end);
+void StartBootArtBuild(rex::kernel::TitleRuntime& title);  // nhllegacy_artbuild.cpp
 }
 
 // Developer: NHLLEGACY_PIX_CAPTURER names PIX's WinPixGpuCapturer.dll, loaded here before anything
@@ -156,6 +157,9 @@ class NhllegacyApp : public dock::rex13::App {
     // after this.
     nhllegacy::BuildShaderCache(title, static_cast<u32>(kPPCImageConfig.image_base),
                                 static_cast<u32>(kPPCImageConfig.code_base));
+    // The boot art that holds the game's pixels, from the disc, when it's missing: on a thread
+    // of its own; the boot-art folder's first read waits for it.
+    nhllegacy::StartBootArtBuild(title);
     nhllegacy::InstallShaderFixes();
     nhllegacy::InstallHudSqueeze();
     nhllegacy::InstallPromptTextures();

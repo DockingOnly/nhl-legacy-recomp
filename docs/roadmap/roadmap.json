@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "039c018",
+  "commit": "57d1d83",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -200,10 +200,11 @@
         {"id": "m6.disc", "text": "The disc image read in C# (XDVDFS) in Dock.Launcher, so no extract-xiso", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "dock-ui 208035d", "note": "Checked on the real disc: same files as extract-xiso. The launcher plays from the image without a copy (title.game_root)."},
         {"id": "m6.kit", "text": "Build kit and release script: the launcher, our sources and the patched SDK; refuses game files, recompiled code and translated shaders", "status": "done", "w": 1, "note": "A 117 MB release with the launcher, stamped with the repository; 235 MB after the build, the disc image apart. The VC++ runtime on a clean account is part of the done-when.", "date": "2026-12-20", "ref": "035a060"},
         {"id": "m6.shaders", "text": "The shader cache built on the player's PC: the pipeline list ships, the shaders come from their disc", "status": "done", "w": 1, "note": "The game builds its shader cache from the player's disc at launch: 863 shaders from boot.big, 3 from the game's image, from a 113 KB list with no microcode. A first match from an empty cache makes no pipeline after boot (237 without).", "date": "2026-12-20", "ref": "039c018"},
-        {"id": "m6.art", "text": "The new logo's art built inside the game on first start (C++), no Python or ffmpeg", "status": "todo", "w": 1.5},
+        {"id": "m6.art", "text": "The new logo's art built inside the game on first start (C++), no Python or ffmpeg", "status": "done", "w": 1.5, "date": "2026-12-20", "ref": "c06c0e3", "note": "Built by the game from the player's disc at launch, in C++ (1.6 s): the 11 pictures byte for byte the Python builder's before encoding; the intro's model recorded from the game's own VP6 frames the first time it plays"},
         {"id": "m6.pages", "text": "Launcher pages: settings on cards, mods and their load order, achievements, problem report, updates", "status": "todo", "w": 1},
         {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "3f593b6"},
-        {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5}
+        {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "moved", "w": 0.5, "to": "1.0", "date": "2026-12-20"},
+        {"id": "m6.prompts", "text": "The PlayStation and Switch prompts built inside the game (C++), so a release has them", "status": "done", "date": "2026-12-20", "ref": "e381132", "note": "The game builds prompts-playstation.bin and prompts-switch.bin from the disc when they're missing (src/nhllegacy_promptbuild.cpp), about 1.5 s after the logo art. The 246 pictures are byte for byte Python's before encoding, and a release's kit build gives the same files. setup.ps1 needs no Python since 57d1d83."}
       ],
       "started": "2026-12-20"
     },
@@ -221,8 +222,9 @@
         {"id": "m7.signin", "text": "Xbox LIVE sign-in with the player's own profile, EA's redirector and the Blaze login on a local server", "status": "done", "w": 0.5, "date": "2026-12-14", "ref": "917f4ee"},
         {"id": "m7.checks", "text": "The OSDK setup the menus need, and the roster and tuner checks", "status": "done", "w": 0.5, "date": "2026-12-14"},
         {"id": "m7.layouts", "text": "Every Blaze message layout and most HUT command numbers; HUT's main menu opens", "status": "done", "w": 0.5, "date": "2026-12-14"},
+        {"id": "m7.switches", "text": "First, HUT's own demo and arcade switches: does HUT run on its own content, and which server commands does it still send?", "status": "todo", "w": 0.25, "note": "Plan step 2 in docs/DEV-TOOLS-PLAN.md. Half a day at most; the answer may shrink m7.replies and m7.catalog."},
         {"id": "m7.replies", "text": "HUT's replies: login, config, squads, card search, packs, the store, match rewards, tournaments; the auction house off or simulated", "status": "todo", "w": 2},
-        {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2},
+        {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2, "note": "The game's debugCreateCards and debugCard commands and its debug card viewer may show how a card is described (DEV-TOOLS-PLAN step 5)."},
         {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "todo", "w": 0.5},
         {"id": "m7.versions", "text": "Roster and tuner versions read from the running game, not the disc's", "status": "todo", "w": 0.5},
         {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5}
@@ -238,6 +240,7 @@
       "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match, in under 10 minutes of their own time besides the one-time build.",
       "effort_note": "After M6 and M7: the repo goes public here (the user, 2026-12-20). The one-time build took 90 s on this PC (the kit dry run), a few minutes on a player's, plus the Build Tools download the first time.",
       "items": [
+        {"id": "rel.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5, "from": "M6", "note": "Moved from M6 by the user on 2026-12-20: after the HUT work"},
         {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
         {"id": "rel.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "todo", "w": 0.5},
         {"id": "rel.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5, "from": "M4"},
@@ -285,8 +288,8 @@
       "id": "M10",
       "group": "after",
       "name": "Look of 2026",
-      "goal": "Current logos, portraits, uniforms and masks, shipped or built on the player's PC. Nothing EA-made in our release.",
-      "effort": [4, 4],
+      "goal": "Current logos, portraits, uniforms, masks and rafter banners, and the player's own goal songs, shipped or built on the player's PC. Nothing EA-made in our release.",
+      "effort": [6, 7],
       "status": "planned",
       "done_when": "Every club shows its current logo in menus and at center ice, the new clubs have full uniforms, and the masks appear in Create a Player.",
       "items": [
@@ -295,16 +298,18 @@
         {"id": "m10.portraits", "text": "Portraits from NHL headshots, fetched on the player's PC", "status": "todo"},
         {"id": "m10.uniforms", "text": "Created uniforms on Legacy's own Edge jersey, new clubs first", "status": "todo", "w": 1.5},
         {"id": "m10.arenas", "text": "Arena seat colours, and cloned arenas for the new clubs", "status": "todo", "w": 0.5},
-        {"id": "m10.masks", "text": "Original goalie masks in free slots, the editor catalog extended", "status": "todo"}
+        {"id": "m10.masks", "text": "Original goalie masks in free slots, the editor catalog extended", "status": "todo"},
+        {"id": "m10.banners", "text": "Rafter banners drawn from public facts: Cups and retired numbers since 2014", "status": "todo"},
+        {"id": "m10.mysongs", "text": "Your own goal songs: Legacy's My Media song screen fed from a music folder on the PC", "status": "todo", "w": 1.5}
       ]
     },
     {
       "id": "M11",
       "group": "after",
       "name": "Importers",
-      "goal": "Faces, kits and equipment from the player's own NHL 24 or NHL 27, in one step that feels like we shipped it.",
-      "effort": [15, 20],
-      "effort_note": "The feature map's estimates added up; the Frostbite reader has none yet.",
+      "goal": "Faces, kits, equipment, arena sound, the PA and goal celebrations from the player's own NHL 24 or NHL 27, in one step that feels like we shipped it.",
+      "effort": [28, 37],
+      "effort_note": "The feature map's estimates added up; the Frostbite reader has none yet. Includes 4-8 weeks of celebrations that only go ahead if their spike says go.",
       "status": "planned",
       "done_when": "Someone new, with only a Legacy image and an NHL 27 dump, goes from the launcher to a match with imported faces and kits in one sitting, with no terminal and no file moved by hand.",
       "items": [
@@ -318,8 +323,13 @@
         {"id": "m11.roster", "text": "Roster importer from NHL 27's database, the NHL API as fallback", "status": "todo"},
         {"id": "m11.onestep", "text": "One-step import: point at a folder, one button, resumable, updates like patches", "status": "todo", "w": 2},
         {"id": "m11.fullres", "text": "Full-resolution textures swapped in on upload, at no cost in game memory", "status": "todo", "w": 3},
-        {"id": "m11.sounds", "text": "Real goal horns and chants for the new clubs", "status": "todo", "w": 1.5, "note": "Shares the NHL 27 audio decoder and the Legacy encoder with M13's commentary."},
-        {"id": "m11.morefaces", "text": "More faces: AHL players, prospects and national teams", "status": "todo"}
+        {"id": "m11.sounds", "text": "Arena sound for all 32 clubs: goal songs, horns, period horns and chants (the new clubs first)", "status": "todo", "w": 3.5, "note": "Widened from the new clubs to all 32 on 2026-12-20. Shares the NHL 27 audio decoder and the Legacy encoder with M13's commentary; Legacy's ABKC bank codec is unknown and gates it."},
+        {"id": "m11.morefaces", "text": "More faces: AHL players, prospects and national teams", "status": "todo"},
+        {"id": "m11.goaliegear", "text": "Goalie pads, blockers, gloves and helmets: NHL 27's branded designs", "status": "todo", "w": 1.5},
+        {"id": "m11.leaguekits", "text": "Kits for the AHL, CHL and European clubs Legacy has", "status": "todo", "w": 1.5},
+        {"id": "m11.pa", "text": "PA announcer who says today's players' names (NHL 24's, swapped whole, a setting picks)", "status": "todo", "w": 2.5},
+        {"id": "m11.celebspike", "text": "Goal celebrations spike: one NHL 24 celebration on a Legacy skater (both use EA's ANT); go or no-go", "status": "todo", "w": 2.0},
+        {"id": "m11.celebs", "text": "Goal celebrations from NHL 24, one for one by kind, with a setting", "status": "todo", "w": 6.0}
       ]
     },
     {
@@ -418,6 +428,22 @@
         {"id": "pre.hotplug", "text": "Input race on hot-plug: a plug and unplug test", "status": "todo"},
         {"id": "pre.exit", "text": "Exit: no hidden cursor left behind, no process left playing music", "status": "todo"},
         {"id": "pre.careers", "text": "Profile settings copied into new careers (could wait for 1.x)", "status": "todo", "w": 0.5}
+      ]
+    },
+    {
+      "id": "devtools",
+      "name": "EA's dev tools in testing",
+      "kind": "Testing",
+      "goal": "Put the tools EA left in the executable (tweak settings, front-end bypass, input replay) to work in the testing routine and HUT.",
+      "status": "planned",
+      "started": "2026-12-20",
+      "doc": "docs/DEV-TOOLS-PLAN.md",
+      "note": "Developer use only; every switch off by default. Settings dumps and input recordings stay local.",
+      "items": [
+        {"id": "dev.tweaks", "text": "Set the game's settings by name (--nhllegacy.tweaks), and a local dump of all of them", "status": "todo"},
+        {"id": "dev.bypass", "text": "Front-end bypass: live play with no menu presses, for a match-direct smoke test and benches", "status": "todo"},
+        {"id": "dev.replay", "text": "Input record and replay to a tick, checked for repeatability at 60 and 120 fps", "status": "todo"},
+        {"id": "dev.menu", "text": "The debug menu opened, only if the bypass or HUT steps need it", "status": "todo"}
       ]
     }
   ],

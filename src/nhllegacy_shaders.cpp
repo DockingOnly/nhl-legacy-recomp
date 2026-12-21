@@ -72,6 +72,9 @@ namespace nhllegacy {
 void ReadOriginalFiles(bool on);  // nhllegacy_mods.cpp: mods off for this thread's opens
 // nhllegacy_shaderfix.cpp: the title's own fixes, on a shader read from the disc.
 bool FixShaderFromDisc(uint32_t shader_type, uint32_t* ucode, uint32_t dword_count);
+// The game's own copy of a file on its disc, mods or not (below; the boot art reads it too).
+std::optional<std::vector<u8>> ReadGameFile(rex::kernel::TitleRuntime& title, const char* path,
+                                            u64 offset, size_t size);
 
 namespace {
 
@@ -182,28 +185,6 @@ bool WriteHostFile(const fs::path& path, std::span<const u8> data) {
     return false;
   }
   return true;
-}
-
-// The game's own copy of a file on its disc, mods or not.
-std::optional<std::vector<u8>> ReadGameFile(rex::kernel::TitleRuntime& title, const char* path,
-                                            u64 offset, size_t size) {
-  ReadOriginalFiles(true);
-  auto opened = title.GetFileSystem().Open(path, {});
-  ReadOriginalFiles(false);
-  if (!opened || !opened->file) return std::nullopt;
-  if (size == SIZE_MAX) {
-    const u64 length = opened->file->GetInfo().size;
-    if (offset > length) return std::nullopt;
-    size = static_cast<size_t>(length - offset);
-  }
-  std::vector<u8> data(size);
-  size_t done = 0;
-  while (done < size) {
-    auto read = opened->file->Read(std::span<u8>(data).subspan(done), offset + done);
-    if (!read || *read == 0) return std::nullopt;
-    done += *read;
-  }
-  return data;
 }
 
 // The .xsh's valid records: the SDK reads them in order and drops everything from the first one
@@ -721,6 +702,29 @@ void WriteList(rex::kernel::TitleRuntime& title, u32 image_base, u32 image_data_
 }
 
 }  // namespace
+
+// The game's own copy of a file on its disc, mods or not: a range of it, or all of it
+// (size SIZE_MAX). The mods overlay is skipped for this open.
+std::optional<std::vector<u8>> ReadGameFile(rex::kernel::TitleRuntime& title, const char* path,
+                                            u64 offset, size_t size) {
+  ReadOriginalFiles(true);
+  auto opened = title.GetFileSystem().Open(path, {});
+  ReadOriginalFiles(false);
+  if (!opened || !opened->file) return std::nullopt;
+  if (size == SIZE_MAX) {
+    const u64 length = opened->file->GetInfo().size;
+    if (offset > length) return std::nullopt;
+    size = static_cast<size_t>(length - offset);
+  }
+  std::vector<u8> data(size);
+  size_t done = 0;
+  while (done < size) {
+    auto read = opened->file->Read(std::span<u8>(data).subspan(done), offset + done);
+    if (!read || *read == 0) return std::nullopt;
+    done += *read;
+  }
+  return data;
+}
 
 void BuildShaderCache(rex::kernel::TitleRuntime& title, u32 image_base, u32 image_data_end) {
   if (const std::string out = GetSettings().shader_list.Get(); !out.empty()) {

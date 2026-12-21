@@ -230,6 +230,18 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, boot_art, true,
               "Show the PC splash at launch and the PC background on the language select "
               "(off: the game's own boot)");
+  REX_SETTING(bool, boot_art_build, true,
+              "At launch, build the boot art that holds the game's own pixels (the new logo on the "
+              "game's pictures and in the intro, the PlayStation and Switch button prompts) from "
+              "the disc when it's missing (nhllegacy_artbuild.cpp, nhllegacy_promptbuild.cpp)");
+  REX_SETTING(std::string, boot_art_folder, "",
+              "Developer: the boot-art folder (empty: boot-art beside the game folder or disc "
+              "image)",
+              rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(std::string, boot_art_dump, "",
+              "Developer: write the boot art built at launch to this folder before it's encoded, "
+              "as raw RGBA (for comparing with make-boot-art.py)",
+              rex::kNoSave, rex::kDebugOnly);
   REX_SETTING(bool, mods, true,
               "Load the mods in the mods folder, in the order of its load-order.txt "
               "(nhllegacy_mods.cpp)");

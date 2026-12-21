@@ -36,10 +36,9 @@ Requirements:
 - CMake 3.25+ and Ninja.
 - The ReXGlue SDK 0.13 (the prebuilt `rexglue-sdk-0.13.0-win-amd64.zip`, unpacked).
 - Your NHL Legacy dump.
-- Python 3.10+ and ffmpeg, for the new logo where it sits on the game's own art (the intro, the
-  loading screens, the game manual). Setup builds that from your dump into `game\boot-art` and
-  installs the Python packages it needs (`scripts/requirements.txt`); without Python or ffmpeg it
-  warns, and those places keep the old logo.
+- No Python or ffmpeg. The new logo where it sits on the game's own art (the intro, the loading
+  screens, the game manual) and the PlayStation and Switch button prompts are built by the game
+  itself from your dump on its first start, into `game\boot-art` (a few seconds).
 
 ```powershell
 # 1. Unpack your disc image into game/extracted, create the ReXGlue project and build it

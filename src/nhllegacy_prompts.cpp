@@ -3,10 +3,11 @@
 //
 // The game draws every prompt (the help bar, the menus' A, the pause menu, the loading screens)
 // from a small APT movie per button in boot.big (a.big, b.big, lb.big, start.big ...): one 32x32
-// to 64x64 DXT5 texture each, which every other movie imports. scripts/button_prompts.py redraws
-// them for each pad and writes the texels into the boot-art folder (prompts-playstation.bin,
-// prompts-switch.bin: they keep the game's outlines, so they are built from the player's disc
-// like the rest of the boot art, never shipped). The APT loader hook (nhllegacy_bootart.cpp) hands
+// to 64x64 DXT5 texture each, which every other movie imports. The game redraws them for each pad
+// at its first start (nhllegacy_promptbuild.cpp, scripts/button_prompts.py ported) and writes the
+// texels into the boot-art folder (prompts-playstation.bin, prompts-switch.bin: they keep the
+// game's outlines, so they are built from the player's disc like the rest of the boot art, never
+// shipped). The APT loader hook (nhllegacy_bootart.cpp) hands
 // every XPR2 it loads to PromptsTextureLoaded; a button's texture is known by its header and the
 // hash of its texels, as the logos are.
 //
@@ -23,7 +24,7 @@
 // that may hold something else by now, and is forgotten instead.
 //
 // The Game Manual's controls pages are 1024x1024 pictures with the Xbox icons drawn in
-// (scripts/manual_prompts.py redraws them). They load through APT like the buttons, but a page is
+// (nhllegacy_promptbuild.cpp redraws them, as scripts/manual_prompts.py does). They load through APT like the buttons, but a page is
 // 1 MB, so its entries are sparse: only the 16-byte chunks a style changes, with the game's bytes
 // beside them. A switch puts the game's bytes back where the old style changed them, then the new
 // style's; nothing keeps a copy of the page.
@@ -171,8 +172,9 @@ void Load() {
   for (size_t style = 1; style < kStyles; ++style) {
     const std::span<const u8> data = BootArtData(kStyleFiles[style]);
     if (data.empty()) {
-      REXLOG_INFO("nhllegacy: button prompts: no {} art in the boot-art folder (run setup again "
-                  "to build it); those pads get Xbox prompts",
+      REXLOG_INFO("nhllegacy: button prompts: no {} art in the boot-art folder (the game builds it "
+                  "from the disc when it's missing: see the boot art lines above); those pads get "
+                  "Xbox prompts",
                   kStyleNames[style]);
       continue;
     }

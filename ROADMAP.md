@@ -1322,12 +1322,34 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   `scripts/shader-list.ps1` refreshes the list.
   - Open: the descriptions are for the default `rtv` path; `rov` and Vulkan get the shaders but
     still make their pipelines as the game draws.
-- **The new logo's art inside the game** (decided 2026-12-20): `nhllegacy.exe` builds `boot-art`
-  on first start when it's missing, in C++, with no Python or ffmpeg. The art is the logo where it
-  sits on the game's own art (the intro, the loading screens, the game manual, HUT): it holds the
-  game's pixels, so no release carries it. Since the disc is checked by hash, the fitted
-  placements are the same on every PC and ship as numbers. What runs on the PC: DXT decode and
-  encode (`stb_dxt`), the warp, inpainting (a port of Telea's method) and the intro's model.
+- [x] **The new logo's art inside the game:** done 2026-12-20 (LOG "The logo art, built by the
+  game from the player's disc"). `nhllegacy.exe` builds it into `boot-art` when it's missing, in
+  C++, with no Python or ffmpeg. The art is the logo where it sits on the game's own art (the
+  intro, the game manual, HUT, the world map): it holds the game's pixels, so no release carries
+  it. What ships is numbers (where each picture is, its hash, the old logo's fitted place, the
+  intro's per-frame values) and the user's logo as layers (`scripts/art-recipe.py`).
+  - **On the PC:** DXT decode and our own encoder, the Xenos tiling, and ports of Pillow's
+    compositing and blur and OpenCV's warp, dilate and Telea inpainting. It takes 1.6 s at
+    launch.
+  - **The intro's model** is made from the game's own VP6 frames the first time the intro plays;
+    that first intro keeps the old logo.
+  - **Checked:** the 11 pictures are byte for byte the Python builder's before encoding, and our
+    DXT5 is closer to them than Pillow's. The intro's model is Python's to within 1 level, and the
+    same at 60 and 144 fps.
+- [x] **The PlayStation and Switch prompts inside the game:** done 2026-12-20 (LOG "The
+  PlayStation and Switch prompts, built by the game"). `nhllegacy.exe` builds
+  `prompts-playstation.bin` and `prompts-switch.bin` into `boot-art` when they're missing, in C++,
+  in 1.7 s after the logo art. They're the game's own pictures with the buttons drawn again (the
+  help bar's buttons, the title's PRESS START, the pads, the practice rink's stick labels, the
+  Game Manual's controls pages), so no release carries them. What ships is numbers
+  (`scripts/prompt-recipe.py`): where each picture is on the disc and its hash, and the Game
+  Manual's 526 icons as `manual_prompts.py` finds them.
+  - **Checked:** all 246 pictures are byte for byte the Python builder's before encoding. The
+    files have Python's entries, order, sizes, hashes and headers, and our DXT is closer to the
+    pictures than Pillow's on every entry. In the game the title, the help bar and the Game
+    Manual look the same as with Python's files, apart from the encoders' small differences on the
+    icons. A release's kit build (0.6.0) builds the same files, byte for byte, into an empty folder.
+  - `setup.ps1` needs no Python or ffmpeg now (`57d1d83`).
 - **Launcher pages:** settings on cards (`nhllegacy.toml`), mods on or off and their load order,
   the achievements page (`Dock.Wpf`'s `AchievementStore`), a problem report, updates from GitHub
   releases.
@@ -1337,8 +1359,7 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   files are and to send them with the launcher's "Report a problem", or Share Logs. No box in
   autoplay runs, without a window or with `crash_box=false`; the dump is written either way.
   Share Logs packs the newest dump. Open: a player's dump needs their own build's PDB (LOG.md).
-- **RecompLauncher:** `recomplauncher.json` (the disc as the input, its hash) with the launcher's
-  `--prepare` and `--play`.
+- **RecompLauncher:** moved to 1.0 by the user on 2026-12-20, after the HUT work.
 - **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
   installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a
   problem report are reachable from it; and the release holds no game files or recompiled code.
@@ -1358,12 +1379,18 @@ NBA Jam port's Blaze work.
       tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
 - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
       command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
+- [ ] First, HUT's own switches (2026-12-20, [docs/DEV-TOOLS-PLAN.md](docs/DEV-TOOLS-PLAN.md)
+      step 2): the game still reads `gHutDemoMode` and `gHutArcadeMode`. Run HUT with each on,
+      with and without the local server, and note which commands it still sends. If one runs
+      HUT on its own content, the replies and catalog items below shrink. Half a day at most.
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
       0x2C4) and the card search (0x322), then packs, the store, match rewards and
       tournaments. The auction house off or simulated; friends and head-to-head empty.
 - [ ] Progress saved in a local file, which is the point of it.
 - [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
-      isn't on the disc, build it from the rosters.
+      isn't on the disc, build it from the rosters. The game's own debug commands
+      (`debugCreateCards`, `debugCard`) and its debug card viewer may show how a card is
+      described (plan step 5).
 - [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
       values, so edited or downloaded rosters don't bring back the update prompt.
 - [ ] Started from the game for the player (no separate server to run), with the spike's
@@ -1371,10 +1398,28 @@ NBA Jam port's Blaze work.
 - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards and coins
   still there after a restart, with no separate server to run.
 
+## Track: EA's dev tools in testing (planned 2026-12-20)
+
+The retail executable still holds EA's dev tools: about 12,000 tweak settings registered at
+boot, a front-end bypass, input record and replay, and debug screens. The plan, its order and
+the testing routine they feed: [docs/DEV-TOOLS-PLAN.md](docs/DEV-TOOLS-PLAN.md). Developer use
+only; every switch is off by default.
+
+- [ ] Setting the game's settings by name (`--nhllegacy.tweaks`) and a local dump of all of
+      them (`--nhllegacy.tweak_dump`), from hooks on the registration functions.
+- [ ] The menu bypass (`--nhllegacy.fe_bypass`): live play with no menu presses, for a
+      `match-direct` smoke test and benches that start at live play.
+- [ ] Input record and replay: a recorded match replayed to a tick, checked for repeatability
+      at 60 and 120 fps; if it holds, A/B runs replay instead of timed routes.
+- [ ] The debug menu opened, if steps above need it (timeboxed, optional).
+
 ## 1.0: Release (about 1 week)
 
 After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
 
+- **RecompLauncher** (from M6; moved after the HUT work by the user on 2026-12-20):
+  `recomplauncher.json` (the disc as the input, its hash) with the launcher's `--prepare` and
+  `--play`.
 - **Docs:** install guide (the launcher's steps), FAQ, known issues, build-from-source and
   contributing guides.
 - **Issue templates** that ask for the problem report, the GPU, driver and render path.
@@ -1409,6 +1454,17 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
   own line ids and rebuilt into Legacy's banks on the player's PC, from their own NHL 27, so the
   game's commentary code runs unchanged. After M11's Frostbite reader; the Legacy-side spike can
   come first. Plan, risks and the go test: M13 in [docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md).
+- **More from NHL 24 and 27 (added 2026-12-20):** found by listing both games' asset names
+  against Legacy's files. Added to M10 and M11 in [docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md):
+  - a PA announcer who says today's players' names (NHL 24's, swapped whole);
+  - goal songs, horns and chants for all 32 clubs, not just the new three;
+  - goalie pads, blockers, gloves and helmets;
+  - kits for the AHL, CHL and European clubs;
+  - rafter banners drawn from public facts;
+  - your own goal songs through Legacy's own My Media screen;
+  - goal celebrations from NHL 24, behind a two-week spike. Both games use EA's ANT animation
+    format. Gameplay animations, cutscenes, AI and the broadcast overlay stay out, for the
+    reasons in the plan.
 - Above 120, or interpolated in-between frames for live play (120 itself runs natively since
   2026-12-13).
 - HD texture packs (higher-resolution ice, boards, crowds, jerseys).
