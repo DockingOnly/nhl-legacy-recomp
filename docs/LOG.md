@@ -4635,3 +4635,61 @@ start: another checkout's game was running, and smoke runs one copy at a time. A
 failed on shot size alone (1327x720 against 1280x720): the window's client area wasn't 16:9 while
 the shots were taken, and shots are stretched to the window's shape (`ToScreenShape`). Its
 picture was live play; the next rerun passed.
+
+## 2026-12-21: M7 wave 2, the reply checker
+
+W2-D. Static work: no game run. `tools/hut_check.py` checks every reply and notification the
+server sends against the game's own message layouts (`out/hut-spike/blaze-tdf.json`, read at run
+time and never copied into the repo; the list element types come from
+`out/hut-spike/cardhouse-lists.txt`).
+
+**Run it**
+- `python tools/hut_check.py --self-test`: builds `nhl_server.Server` and a `Connection` in
+  process (empty saves file in a temp folder, `clock.set_fixed`), sends every registered handler
+  (Util, Redirector, Authentication, OSDK, dynamic messaging, CardHouse) an empty request and a
+  minimal plausible one, twice (a new player, then a signed-in player with cards and a squad),
+  and checks every reply and queued notification as written to the wire and decoded again.
+- `python tools/hut_check.py out/rec/session.jsonl`: a recording (W2-C's `--record`); `out`
+  packets are checked, `in` packets only with `--check-requests`. HTTP lines are skipped.
+- `--commands` prints the command -> class map; `--test` runs `tests/hut/test_hut_check.py`
+  (plain asserts, synthetic layouts); `--json`, `-v` (notes), `--strict` (warnings fail),
+  `--layouts`, `--lists`. Without `--layouts` it looks in this checkout, then the main one (a
+  worktree has no `out\`). Exit code 1 if there are errors.
+
+**What it reports** (one line each: where, command, tag path such as `SQAD.PLRS[3].STRD`, what's
+wrong, what the layout says): a tag the class lacks; a wire type that doesn't fit the member's
+type; a list element or map key/value type that doesn't fit; members out of tag order, or a tag
+twice; nested structs, list elements and union members checked against their own class, down the
+tree. Warnings: no reply class known for the command, a reply where the game has none, a string
+longer than its member, an integer outside its width. Errors (0x3000) are checked against the
+command's error class, else the body must be empty.
+
+**The command -> class map.** CardHouse by rule (`isSearch` -> `ISSearchResponse`, a request class
+and no reply class -> an empty reply) plus an override table (`NumericResponse`, `SquadRename`,
+the empty-reply commands), and an explicit table for Util, Redirector, Authentication, OSDK
+settings and dynamic messaging, and the four UserSessions notifications. 74 of the 90 CardHouse names in
+`hut.COMMANDS` are mapped (including every P0 command), and all 23 others (Util, Redirector,
+Authentication, OSDK, dynamic messaging); 16 CardHouse commands have no reply class (the debug, server-side and "guess" ones: poke, debugGetRandomCards, debugCard, webLogin,
+timerEvent, storeRefresh, cardsRefresh, configRefresh, storePackRewards, tournamentRefresh,
+tournamentCreateTrophyCard, trnmntStart, trnmntGamePlayed, trnmntGameStarted,
+debugChangeTournamentDB, debugTournamentListDB). They warn if a reply is ever sent.
+
+**What the layout data can't say** (tables at the top of the tool; a wrong entry gives a wrong
+finding, never a hidden one): the class of a nested struct (explicit table, else the one class in
+the neighbourhood whose members include every tag, with a note under `-v`), the class of a union's
+member, element types of lists outside CardHouse and of the CardHouse lists built from a shared
+vtable (`82334474`, `823347FC`, `8233E380` ints, `8233386C` strings), and map key/value types.
+The layout's `int?` is also what a map member reads as, so it takes an int or a map. Classes the
+game's data doesn't have (`FetchConfigResponse`, the extended-data update notification, preAuth's
+`CONF` wrapper) are assumed from the server's own code.
+
+**Findings on today's replies.** `--self-test` on `server/` as of e9a70bf: 72 packets, 0 errors,
+0 warnings. No real problems in today's replies. Not covered by the self-test: replies built from
+rarely-set members (card lists `STAT`, `TRNG`, `ATTR`, `STRD`, which `card_fields` doesn't write
+yet) and anything the live lane adds. The checker's own run on real layouts with deliberately
+wrong P0 replies (unknown tag in a `SquadSearch` result, a string `ID` in `matchRegisterStart`)
+found each one.
+
+**Checks of the checker:** `python tools/hut_check.py --test`: 10 of 10 (a good reply passes; a
+wrong type, an unknown tag, an unordered struct, a wrong list element type, a wrong map, a bad
+union member, a recording with a bad reply and a cut packet each fail).
