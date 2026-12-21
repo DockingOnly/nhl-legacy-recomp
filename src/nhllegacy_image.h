@@ -78,9 +78,17 @@ void Bleed(Rgba& picture);
 // OpenCV's dilate with a square kernel of side 2 * radius + 1 (outside the picture counts as 0).
 Plane<u8> Dilate(const Plane<u8>& mask, int radius);
 
-// OpenCV's warpAffine(src, m, size, INTER_LINEAR), border 0: m maps src to the result (its
-// fixed-point coordinates, 1/32 of a texel, as OpenCV has them).
+// OpenCV's warpAffine(src, m, size, INTER_LINEAR), border 0: m maps src to the result (OpenCV 5:
+// coordinates in double, the blend in float).
 Plane<float> WarpAffine(const Plane<float>& src, const double m[6], int width, int height);
+
+// Pillow's picture.resize((width, height), Image.LANCZOS) of an RGBA picture: premultiplied
+// (RGBa), two passes of 8-bit fixed point (Resample.c), and back.
+Rgba ResizeLanczos(const Rgba& src, int width, int height);
+
+// OpenCV's resize(src, (width, height), interpolation=INTER_AREA) of floats: area weights when
+// shrinking (resizeArea_), its linear blend when growing (resizeGeneric_, area mode).
+Plane<float> ResizeArea(const Plane<float>& src, int width, int height);
 
 // OpenCV's inpaint(rgb, mask, radius, INPAINT_TELEA) on the colour channels of `picture` (its
 // alpha stays): the texels under `mask` are painted from around them (photo/inpaint.cpp).

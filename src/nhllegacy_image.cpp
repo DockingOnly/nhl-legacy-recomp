@@ -597,6 +597,193 @@ void GaussianBlur(Plane<u8>& plane, float radius) {
   plane.v = Transpose(t, plane.height, plane.width);
 }
 
+namespace {
+
+// Resample.c: each output's first input and its 8-bit fixed-point weights (precompute_coeffs,
+// normalize_coeffs_8bpc), for the Lanczos filter.
+constexpr int kResampleBits = 32 - 8 - 2;
+
+struct ResampleCoeffs {
+  std::vector<int> first;
+  std::vector<std::vector<int>> weights;
+};
+
+double Sinc(double x) {
+  if (x == 0.0) return 1.0;
+  x *= 3.14159265358979323846;
+  return std::sin(x) / x;
+}
+
+double Lanczos(double x) { return -3.0 <= x && x < 3.0 ? Sinc(x) * Sinc(x / 3.0) : 0.0; }
+
+ResampleCoeffs LanczosCoeffs(int in_size, int out_size) {
+  const double scale = double(in_size) / out_size;
+  const double filter_scale = scale < 1.0 ? 1.0 : scale;
+  const double support = 3.0 * filter_scale;
+  ResampleCoeffs out;
+  for (int xx = 0; xx < out_size; ++xx) {
+    const double center = (xx + 0.5) * scale;
+    const double ss = 1.0 / filter_scale;
+    int xmin = int(center - support + 0.5);
+    if (xmin < 0) xmin = 0;
+    int xmax = int(center + support + 0.5);
+    if (xmax > in_size) xmax = in_size;
+    xmax -= xmin;
+    std::vector<double> k(size_t(std::max(xmax, 0)));
+    double ww = 0.0;
+    for (int x = 0; x < xmax; ++x) {
+      k[x] = Lanczos((x + xmin - center + 0.5) * ss);
+      ww += k[x];
+    }
+    std::vector<int> ki(k.size());
+    for (size_t x = 0; x < k.size(); ++x) {
+      const double v = ww != 0.0 ? k[x] / ww : k[x];
+      ki[x] = v < 0 ? int(-0.5 + v * (1 << kResampleBits)) : int(0.5 + v * (1 << kResampleBits));
+    }
+    out.first.push_back(xmin);
+    out.weights.push_back(std::move(ki));
+  }
+  return out;
+}
+
+u8 Clip8(int64_t v) {
+  if (v >= (int64_t(1) << kResampleBits << 8)) return 255;
+  if (v <= 0) return 0;
+  return u8(v >> kResampleBits);
+}
+
+}  // namespace
+
+Rgba ResizeLanczos(const Rgba& src, int width, int height) {
+  Rgba pre = src;  // RGBA -> RGBa (MULDIV255)
+  for (size_t i = 0; i < pre.px.size(); i += 4) {
+    for (int c = 0; c < 3; ++c) {
+      const u32 t = u32(pre.px[i + c]) * pre.px[i + 3] + 128;
+      pre.px[i + c] = u8(((t >> 8) + t) >> 8);
+    }
+  }
+  const ResampleCoeffs h = LanczosCoeffs(src.width, width), v = LanczosCoeffs(src.height, height);
+  const int first_row = v.first.front();
+  const int last_row = v.first.back() + int(v.weights.back().size());
+  Rgba mid(width, last_row - first_row);
+  for (int y = 0; y < mid.height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      for (int c = 0; c < 4; ++c) {
+        int64_t ss = int64_t(1) << (kResampleBits - 1);
+        for (size_t k = 0; k < h.weights[x].size(); ++k) {
+          ss += int64_t(pre.At(h.first[x] + int(k), y + first_row)[c]) * h.weights[x][k];
+        }
+        mid.At(x, y)[c] = Clip8(ss);
+      }
+    }
+  }
+  Rgba out(width, height);
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      for (int c = 0; c < 4; ++c) {
+        int64_t ss = int64_t(1) << (kResampleBits - 1);
+        for (size_t k = 0; k < v.weights[y].size(); ++k) {
+          ss += int64_t(mid.At(x, v.first[y] - first_row + int(k))[c]) * v.weights[y][k];
+        }
+        out.At(x, y)[c] = Clip8(ss);
+      }
+    }
+  }
+  for (size_t i = 0; i < out.px.size(); i += 4) {  // RGBa -> RGBA (rgbA2rgba)
+    const u32 a = out.px[i + 3];
+    if (a == 0 || a == 255) continue;
+    for (int c = 0; c < 3; ++c) out.px[i + c] = u8(std::min(255u, 255u * out.px[i + c] / a));
+  }
+  return out;
+}
+
+namespace {
+
+// OpenCV's computeResizeAreaTab: (output, input, weight) along one axis.
+struct AreaWeight {
+  int out, in;
+  float weight;
+};
+
+std::vector<AreaWeight> AreaTable(int in_size, int out_size, double scale) {
+  std::vector<AreaWeight> tab;
+  for (int dx = 0; dx < out_size; ++dx) {
+    const double fsx1 = dx * scale, fsx2 = fsx1 + scale;
+    const double cell = std::min(scale, in_size - fsx1);
+    int sx1 = int(std::ceil(fsx1)), sx2 = int(std::floor(fsx2));
+    sx2 = std::min(sx2, in_size - 1);
+    sx1 = std::min(sx1, sx2);
+    if (sx1 - fsx1 > 1e-3) tab.push_back({dx, sx1 - 1, float((sx1 - fsx1) / cell)});
+    for (int sx = sx1; sx < sx2; ++sx) tab.push_back({dx, sx, float(1.0 / cell)});
+    if (fsx2 - sx2 > 1e-3) {
+      tab.push_back({dx, sx2, float(std::min(std::min(fsx2 - sx2, 1.0), cell) / cell)});
+    }
+  }
+  return tab;
+}
+
+// resizeGeneric_'s linear coefficients in area mode (growing): input and weights per output.
+struct LinearWeight {
+  int in;
+  float w0, w1;
+};
+
+std::vector<LinearWeight> AreaLinear(int in_size, int out_size, double inv_scale, double scale) {
+  std::vector<LinearWeight> out;
+  for (int d = 0; d < out_size; ++d) {
+    int s = int(std::floor(d * scale));
+    float f = float((d + 1) - (s + 1) * inv_scale);
+    f = f <= 0 ? 0.f : f - std::floor(f);
+    if (s >= in_size - 1) f = 0.f, s = in_size - 1;
+    out.push_back({s, 1.f - f, f});
+  }
+  return out;
+}
+
+}  // namespace
+
+Plane<float> ResizeArea(const Plane<float>& src, int width, int height) {
+  const double inv_x = double(width) / src.width, inv_y = double(height) / src.height;
+  const double scale_x = 1.0 / inv_x, scale_y = 1.0 / inv_y;
+  Plane<float> out(width, height);
+  if (scale_x >= 1 && scale_y >= 1) {
+    const std::vector<AreaWeight> xt = AreaTable(src.width, width, scale_x);
+    const std::vector<AreaWeight> yt = AreaTable(src.height, height, scale_y);
+    std::vector<float> sum(width, 0.f), buf(width);
+    int prev = yt.front().out;
+    for (const AreaWeight& row : yt) {
+      std::fill(buf.begin(), buf.end(), 0.f);
+      for (const AreaWeight& col : xt) buf[col.out] += src.At(col.in, row.in) * col.weight;
+      if (row.out != prev) {
+        for (int x = 0; x < width; ++x) {
+          out.At(x, prev) = sum[x];
+          sum[x] = row.weight * buf[x];
+        }
+        prev = row.out;
+      } else {
+        for (int x = 0; x < width; ++x) sum[x] += row.weight * buf[x];
+      }
+    }
+    for (int x = 0; x < width; ++x) out.At(x, prev) = sum[x];
+    return out;
+  }
+  const std::vector<LinearWeight> xw = AreaLinear(src.width, width, inv_x, scale_x);
+  const std::vector<LinearWeight> yw = AreaLinear(src.height, height, inv_y, scale_y);
+  auto row = [&](int y, std::vector<float>& r) {
+    for (int x = 0; x < width; ++x) {
+      const LinearWeight& w = xw[x];
+      r[x] = src.At(w.in, y) * w.w0 + src.At(std::min(w.in + 1, src.width - 1), y) * w.w1;
+    }
+  };
+  std::vector<float> r0(width), r1(width);
+  for (int y = 0; y < height; ++y) {
+    row(yw[y].in, r0);
+    row(std::min(yw[y].in + 1, src.height - 1), r1);
+    for (int x = 0; x < width; ++x) out.At(x, y) = r0[x] * yw[y].w0 + r1[x] * yw[y].w1;
+  }
+  return out;
+}
+
 void Bleed(Rgba& picture) {
   const int w = picture.width, h = picture.height;
   Plane<u8> pre[3] = {{w, h}, {w, h}, {w, h}}, alpha(w, h);

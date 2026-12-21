@@ -57,6 +57,7 @@
 #include <rex/kernel/title_runtime.h>
 #include <rex/logging/log_category.h>
 
+#include "nhllegacy_artbuild.h"
 #include "nhllegacy_image.h"
 #include "nhllegacy_motion.h"
 #include "nhllegacy_settings.h"
@@ -71,83 +72,17 @@ std::span<const u8> ExeResource(const char* name);
 u64 BootArtHash(const u8* data, size_t size);
 bool DecodePng(std::span<const u8> png, int& width, int& height, std::vector<u8>& rgba);
 
-namespace {
+namespace artbuild {
 
 namespace fs = std::filesystem;
-using namespace nhllegacy::image;
-using Clock = std::chrono::steady_clock;
-
-enum class ArtMode : u8 { kKeep, kPaint };
-
-// A texture of an APT movie on the disc: the movie's place in its archive, the file in it.
-struct ArtSource {
-  const char* archive;
-  const char* movie;
-  const char* file;
-  u32 offset, size;
-  int width, height;
-  TexelFormat format;
-  u32 texels;
-  u64 hash;  // BootArtHash of its texels
-};
-
-struct ArtTexture {
-  const char* resource;  // NHLLEGACY_MANUAL_1: the file is manual-1.xpr
-  const char* archive;
-  const char* movie;
-  const char* file;
-  u32 offset, size;
-  int width, height;
-  TexelFormat format;
-  u32 texels;
-  u64 hash;
-  ArtMode mode;
-  double m[6];        // the old logo (kOldLogo's 300x100) onto this texture
-  const char* layer;  // NHLLEGACY_LAYER_<LAYER> in the exe: the new logo
-  int layer_x, layer_y;
-};
-
-struct IntroRecipe {
-  u32 offset, size;  // 03_pressstart.big in cacheboot.big
-  u64 plate_hash, old_hash;
-  u32 width, height;
-  u32 x0, y0, box_w, box_h;
-  u32 first;
-};
-
-struct IntroFrame {
-  float g, alpha, ab, print[8];
-};
-
-#include "nhllegacy_art_recipe.inc"
-
-constexpr u32 kHeaderSize = 0x60u;           // XPR2 header + texture header; texels follow
-constexpr int kMenuQuadW = 300, kMenuQuadH = 100;  // what the menu's old logo quad shows
-constexpr int kInpaintRadius = 7;
-constexpr float kLogoThreshold = 8.0f;        // the old logo's warped alpha that counts as logo
-
-// --- the intro's model: checked against make-boot-art.py --------------------------------------
-constexpr char kIntroMagic[] = "NHLINTR1";
-constexpr double kIntroLogoX = 400.75, kIntroLogoY = 116.25;  // INTRO_LOGO_AT
-constexpr u32 kIntroQuadW = 476, kIntroQuadH = 365;           // LOGO_QUAD
-constexpr u32 kHoldFirst = 300, kHoldEnd = 365;               // INTRO_HOLD
-constexpr float kIntroFixed = 16.0f;
-constexpr u32 kIntroStep = 4;
-// --------------------------------------------------------------------------------------------------
+using image::Rgba;
 
 std::string Utf8(const fs::path& path) {
   const std::u8string s = path.generic_u8string();
   return std::string(s.begin(), s.end());
 }
 
-// NHLLEGACY_MANUAL_1 -> manual-1
-std::string Stem(std::string_view resource) {
-  std::string s(resource.starts_with("NHLLEGACY_") ? resource.substr(10) : resource);
-  for (char& c : s) c = c == '_' ? '-' : char(std::tolower(static_cast<unsigned char>(c)));
-  return s;
-}
-
-bool WriteFile(const fs::path& path, std::span<const u8> a, std::span<const u8> b = {}) {
+bool WriteFile(const fs::path& path, std::span<const u8> a, std::span<const u8> b) {
   std::error_code ec;
   fs::create_directories(path.parent_path(), ec);
   fs::path temp = path;
@@ -223,22 +158,38 @@ u32 Be32(std::span<const u8> d, size_t at) {
   return u32(d[at]) << 24 | u32(d[at + 1]) << 16 | u32(d[at + 2]) << 8 | d[at + 3];
 }
 
-// A file of a BIGF archive (an APT movie), unpacked if it's RefPacked.
-std::optional<std::vector<u8>> BigfFile(std::span<const u8> bigf, std::string_view name) {
-  if (bigf.size() < 16 || std::memcmp(bigf.data(), "BIGF", 4) != 0) return std::nullopt;
+std::vector<std::pair<std::string, std::vector<u8>>> BigfFiles(std::span<const u8> bigf) {
+  std::vector<std::pair<std::string, std::vector<u8>>> files;
+  if (bigf.size() < 16 || std::memcmp(bigf.data(), "BIGF", 4) != 0) return files;
   const u32 count = Be32(bigf, 8);
   size_t p = 16;
   for (u32 k = 0; k < count && p + 8 < bigf.size(); ++k) {
     const u32 offset = Be32(bigf, p), size = Be32(bigf, p + 4);
     p += 8;
     const size_t end = std::find(bigf.begin() + p, bigf.end(), u8(0)) - bigf.begin();
-    const std::string_view entry(reinterpret_cast<const char*>(bigf.data() + p), end - p);
+    std::string name(reinterpret_cast<const char*>(bigf.data() + p), end - p);
     p = end + 1;
-    if (entry != name) continue;
-    if (size_t(offset) + size > bigf.size()) return std::nullopt;
+    if (size_t(offset) + size > bigf.size()) continue;
     const std::span<const u8> data = bigf.subspan(offset, size);
-    if (data.size() > 2 && data[1] == 0xFB) return RefPack(data);
-    return std::vector<u8>(data.begin(), data.end());
+    std::vector<u8> unpacked;
+    if (data.size() > 2 && data[1] == 0xFB) {
+      if (auto u = RefPack(data)) unpacked = std::move(*u);
+    } else {
+      unpacked.assign(data.begin(), data.end());
+    }
+    auto it = std::find_if(files.begin(), files.end(), [&](const auto& f) { return f.first == name; });
+    if (it != files.end()) {
+      it->second = std::move(unpacked);
+    } else {
+      files.emplace_back(std::move(name), std::move(unpacked));
+    }
+  }
+  return files;
+}
+
+std::optional<std::vector<u8>> BigfFile(std::span<const u8> bigf, std::string_view name) {
+  for (auto& [n, data] : BigfFiles(bigf)) {
+    if (n == name) return std::move(data);
   }
   return std::nullopt;
 }
@@ -253,19 +204,10 @@ std::optional<std::vector<u8>> ReadMovie(rex::kernel::TitleRuntime& title, const
 std::optional<std::vector<u8>> CheckedTexture(std::optional<std::vector<u8>> xpr, u32 texels,
                                               u64 hash) {
   if (!xpr || xpr->size() != kHeaderSize + texels || std::memcmp(xpr->data(), "XPR2", 4) != 0 ||
-      BootArtHash(xpr->data() + kHeaderSize, texels) != hash) {
+      TexelHash(xpr->data() + kHeaderSize, texels) != hash) {
     return std::nullopt;
   }
   return xpr;
-}
-
-std::optional<Rgba> Layer(const char* name) {
-  std::string resource = std::string("NHLLEGACY_LAYER_") + name;
-  for (char& c : resource) c = c == '-' ? '_' : char(std::toupper(static_cast<unsigned char>(c)));
-  const std::span<const u8> png = ExeResource(resource.c_str());
-  Rgba layer;
-  if (png.empty() || !DecodePng(png, layer.width, layer.height, layer.px)) return std::nullopt;
-  return layer;
 }
 
 void Dump(const fs::path& folder, const std::string& stem, const Rgba& picture) {
@@ -279,6 +221,94 @@ fs::path DumpFolder() {
   const std::string d = GetSettings().boot_art_dump.Get();
   return d.empty() ? fs::path() : fs::path(std::u8string(d.begin(), d.end()));
 }
+
+u64 TexelHash(const u8* data, size_t size) { return BootArtHash(data, size); }
+
+}  // namespace artbuild
+
+namespace {
+
+namespace fs = std::filesystem;
+using namespace nhllegacy::image;
+using namespace nhllegacy::artbuild;
+using Clock = std::chrono::steady_clock;
+
+enum class ArtMode : u8 { kKeep, kPaint };
+
+// A texture of an APT movie on the disc: the movie's place in its archive, the file in it.
+struct ArtSource {
+  const char* archive;
+  const char* movie;
+  const char* file;
+  u32 offset, size;
+  int width, height;
+  TexelFormat format;
+  u32 texels;
+  u64 hash;  // BootArtHash of its texels
+};
+
+struct ArtTexture {
+  const char* resource;  // NHLLEGACY_MANUAL_1: the file is manual-1.xpr
+  const char* archive;
+  const char* movie;
+  const char* file;
+  u32 offset, size;
+  int width, height;
+  TexelFormat format;
+  u32 texels;
+  u64 hash;
+  ArtMode mode;
+  double m[6];        // the old logo (kOldLogo's 300x100) onto this texture
+  const char* layer;  // NHLLEGACY_LAYER_<LAYER> in the exe: the new logo
+  int layer_x, layer_y;
+};
+
+struct IntroRecipe {
+  u32 offset, size;  // 03_pressstart.big in cacheboot.big
+  u64 plate_hash, old_hash;
+  u32 width, height;
+  u32 x0, y0, box_w, box_h;
+  u32 first;
+};
+
+struct IntroFrame {
+  float g, alpha, ab, print[8];
+};
+
+#include "nhllegacy_art_recipe.inc"
+
+constexpr int kMenuQuadW = 300, kMenuQuadH = 100;  // what the menu's old logo quad shows
+constexpr int kInpaintRadius = 7;
+constexpr float kLogoThreshold = 8.0f;        // the old logo's warped alpha that counts as logo
+
+// --- the intro's model: checked against make-boot-art.py --------------------------------------
+constexpr char kIntroMagic[] = "NHLINTR1";
+constexpr double kIntroLogoX = 400.75, kIntroLogoY = 116.25;  // INTRO_LOGO_AT
+constexpr u32 kIntroQuadW = 476, kIntroQuadH = 365;           // LOGO_QUAD
+constexpr u32 kHoldFirst = 300, kHoldEnd = 365;               // INTRO_HOLD
+constexpr float kIntroFixed = 16.0f;
+constexpr u32 kIntroStep = 4;
+// --------------------------------------------------------------------------------------------------
+
+
+// NHLLEGACY_MANUAL_1 -> manual-1
+std::string Stem(std::string_view resource) {
+  std::string s(resource.starts_with("NHLLEGACY_") ? resource.substr(10) : resource);
+  for (char& c : s) c = c == '_' ? '-' : char(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+
+
+std::optional<Rgba> Layer(const char* name) {
+  std::string resource = std::string("NHLLEGACY_LAYER_") + name;
+  for (char& c : resource) c = c == '-' ? '_' : char(std::toupper(static_cast<unsigned char>(c)));
+  const std::span<const u8> png = ExeResource(resource.c_str());
+  Rgba layer;
+  if (png.empty() || !DecodePng(png, layer.width, layer.height, layer.px)) return std::nullopt;
+  return layer;
+}
+
+
 
 // --- the logo on the game's pictures -----------------------------------------------------------
 
@@ -616,7 +646,7 @@ bool g_running = false;
 IntroRecorder g_intro;
 
 void Build(rex::kernel::TitleRuntime& title, fs::path folder, std::vector<const ArtTexture*> todo,
-           bool intro) {
+           bool intro, bool prompts) {
   const Clock::time_point start = Clock::now();
   const fs::path dump = DumpFolder();
   int built = 0, failed = 0;
@@ -633,13 +663,19 @@ void Build(rex::kernel::TitleRuntime& title, fs::path folder, std::vector<const 
     }
   }
   bool intro_ready = intro && g_intro.Prepare(title, folder / "intro-logo.bin");
-  REXLOG_INFO("nhllegacy: boot art: {} pictures built from the disc{}{}; {:.0f} ms ({})", built,
-              failed ? std::format(", {} not", failed) : std::string(),
-              intro ? (intro_ready ? ", the intro's model is made the first time it plays"
-                                   : ", the intro's can't be made")
-                    : "",
-              std::chrono::duration<double, std::milli>(Clock::now() - start).count(),
-              Utf8(folder));
+  const Clock::time_point art_done = Clock::now();
+  if (!todo.empty() || intro) {
+    REXLOG_INFO("nhllegacy: boot art: {} pictures built from the disc{}{}; {:.0f} ms ({})", built,
+                failed ? std::format(", {} not", failed) : std::string(),
+                intro ? (intro_ready ? ", the intro's model is made the first time it plays"
+                                     : ", the intro's can't be made")
+                      : "",
+                std::chrono::duration<double, std::milli>(art_done - start).count(),
+                Utf8(folder));
+  }
+  if (prompts) {
+    REXLOG_INFO("nhllegacy: boot art: {}", BuildPrompts(title, folder, dump));
+  }
   std::lock_guard lock(g_mutex);
   g_running = false;
   g_done.notify_all();
@@ -658,13 +694,16 @@ void StartBootArtBuild(rex::kernel::TitleRuntime& title) {
   }
   std::error_code ec;
   const bool intro = !fs::exists(folder / "intro-logo.bin", ec);
-  if (todo.empty() && !intro) return;
+  // The two prompt files are built together.
+  const bool prompts = !fs::exists(folder / "prompts-playstation.bin", ec) ||
+                       !fs::exists(folder / "prompts-switch.bin", ec);
+  if (todo.empty() && !intro && !prompts) return;
   {
     std::lock_guard lock(g_mutex);
     g_running = true;
   }
-  std::thread([&title, folder, todo = std::move(todo), intro] {
-    Build(title, folder, todo, intro);
+  std::thread([&title, folder, todo = std::move(todo), intro, prompts] {
+    Build(title, folder, todo, intro, prompts);
   }).detach();
 }
 
