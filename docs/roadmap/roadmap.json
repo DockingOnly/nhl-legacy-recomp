@@ -223,12 +223,12 @@
         {"id": "m7.signin", "text": "Xbox LIVE sign-in with the player's own profile, EA's redirector and the Blaze login on a local server", "status": "done", "w": 0.5, "date": "2026-12-14", "ref": "917f4ee"},
         {"id": "m7.checks", "text": "The OSDK setup the menus need, and the roster and tuner checks", "status": "done", "w": 0.5, "date": "2026-12-14"},
         {"id": "m7.layouts", "text": "Every Blaze message layout and most HUT command numbers; HUT's main menu opens", "status": "done", "w": 0.5, "date": "2026-12-14"},
-        {"id": "m7.switches", "text": "First, HUT's own demo and arcade switches: does HUT run on its own content, and which server commands does it still send?", "status": "todo", "w": 0.25, "note": "Plan step 2 in docs/DEV-TOOLS-PLAN.md. Half a day at most; the answer may shrink m7.replies and m7.catalog."},
+        {"id": "m7.switches", "text": "First, HUT's own demo and arcade switches: does HUT run on its own content, and which server commands does it still send?", "status": "done", "w": 0.25, "note": "Demo mode opens HUT with no server and no sign-in and sends no HUT request, but its card tables are empty in the retail game, it saves nothing, and the first pack stalls. Arcade mode only sets CLNT=1. No item shrinks; m7.inside gains an option.", "date": "2026-12-20", "ref": "1b0e26a"},
         {"id": "m7.replies", "text": "HUT's replies: login, config, squads, card search, packs, the store, match rewards, tournaments; the auction house off or simulated", "status": "todo", "w": 2},
         {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2, "note": "The game's debugCreateCards and debugCard commands and its debug card viewer may show how a card is described (DEV-TOOLS-PLAN step 5)."},
         {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "todo", "w": 0.5},
-        {"id": "m7.versions", "text": "Roster and tuner versions read from the running game, not the disc's", "status": "todo", "w": 0.5},
-        {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5}
+        {"id": "m7.versions", "text": "Roster and tuner versions read from the running game, not the disc's", "status": "todo", "w": 0.5, "note": "Until then, server/nhl_server.py --roster-version takes the one from the game log."},
+        {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5, "note": "Option to weigh: answer HUT through demo mode's 34 local paths (no Blaze, no sign-in), with our data in place of its empty tables."}
       ]
     },
     {
@@ -436,13 +436,13 @@
       "name": "EA's dev tools in testing",
       "kind": "Testing",
       "goal": "Put the tools EA left in the executable (tweak settings, front-end bypass, input replay) to work in the testing routine and HUT.",
-      "status": "planned",
+      "status": "active",
       "started": "2026-12-20",
       "doc": "docs/DEV-TOOLS-PLAN.md",
       "note": "Developer use only; every switch off by default. Settings dumps and input recordings stay local.",
       "items": [
-        {"id": "dev.tweaks", "text": "Set the game's settings by name (--nhllegacy.tweaks), and a local dump of all of them", "status": "todo"},
-        {"id": "dev.bypass", "text": "Front-end bypass: live play with no menu presses, for a match-direct smoke test and benches", "status": "todo"},
+        {"id": "dev.tweaks", "text": "Set the game's settings by name (--nhllegacy.tweaks), and a local dump of all of them", "status": "done", "date": "2026-12-20", "ref": "e2b4417"},
+        {"id": "dev.bypass", "text": "Front-end bypass: live play with no menu presses, for a match-direct smoke test and benches", "status": "done", "date": "2026-12-20", "ref": "456ee41", "note": "Done 2026-12-20: --nhllegacy.fe_bypass=match:H,A (src/nhllegacy_bypass.cpp); smoke test match-direct and bench-match-direct"},
         {"id": "dev.replay", "text": "Input record and replay to a tick, checked for repeatability at 60 and 120 fps", "status": "todo"},
         {"id": "dev.menu", "text": "The debug menu opened, only if the bypass or HUT steps need it", "status": "todo"}
       ]

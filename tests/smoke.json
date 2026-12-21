@@ -7,7 +7,8 @@
     "differ between reference runs. coarse: 16x9 cell colours within the range of the reference",
     "runs, for scenes that move too much to compare block by block (live play); moving: true also",
     "fails a series whose frames are all the same (a frozen game).",
-    "ignore: x, y, width, height in 1280x720 shot pixels, plus why, for what changes between days."
+    "ignore: x, y, width, height in 1280x720 shot pixels, plus why, for what changes between days.",
+    "flags: game flags for this test's launch, after smoke.ps1's -Extra."
   ],
   "tests": [
     {
@@ -44,6 +45,15 @@
       "shots": {
         "1-lineups": { "mode": "coarse", "_why": "the teams follow the featured match, which changes between days" },
         "2-play": { "mode": "coarse", "moving": true }
+      }
+    },
+    {
+      "name": "match-direct",
+      "route": "scripts/routes/smoke-match-direct.txt",
+      "flags": ["--nhllegacy.fe_bypass=match:19,15"],
+      "_why": "No menu presses: EA's front-end bypass (src/nhllegacy_bypass.cpp) starts Montreal at the NY Rangers from Press Start, so the menus' timing (which grows with the saves) can't move the shots, and the teams don't change between days",
+      "shots": {
+        "1-play": { "mode": "coarse", "moving": true }
       }
     }
   ]

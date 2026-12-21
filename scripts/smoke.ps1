@@ -5,7 +5,8 @@
 
 .DESCRIPTION
   Tests and their shots are listed in tests\smoke.json: "boot" (launch to the PLAY menu, about
-  2 minutes) and "match" (Play Now to live play, about 5 minutes). Each runs with
+  2 minutes), "match" (Play Now to live play, about 5 minutes) and "match-direct" (EA's front-end
+  bypass straight into a fixed match, no menu presses, about 3 minutes). Each runs with
   autoplay.ps1 -Background, so the PC stays usable. A test fails if the route doesn't finish, the
   game crashes or exits, or a shot doesn't match its reference (scripts\shot-check.py). Tests run
   at the shipped defaults: the build folder's nhllegacy.toml is moved aside for each launch and
@@ -66,8 +67,10 @@ function Invoke-Route($t, [string]$label) {
     $moved = Test-Path -LiteralPath $settingsFile
     if ($moved) { Move-Item -LiteralPath $settingsFile -Destination $settingsAside }
     try {
+        # A test's own flags (tests\smoke.json "flags") come after -Extra's.
+        $flags = @($Extra) + @($t.flags | Where-Object { $_ })
         & (Join-Path $PSScriptRoot 'autoplay.ps1') -StepsFile (Join-Path $Root $t.route) -Label $label `
-            -Background -Extra $Extra | Out-Host
+            -Background -Extra $flags | Out-Host
     } catch { $err = $_.Exception.Message; Write-Warning "$label failed: $err" }
     finally {
         if ($moved) {

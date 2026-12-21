@@ -70,6 +70,13 @@ Nothing in this list has been turned on yet.
 
 ### 1. Setting the game's settings (the shared piece), 1-2 days
 
+**Done 2026-12-20** (`src/nhllegacy_tweaks.cpp`, LOG "The game's own tweak settings, set by
+name"). 12,397 settings registered; bool, int and float can be set (`--nhllegacy.tweaks`), all
+are dumped (`--nhllegacy.tweak_dump=<file>`, a path rather than `logs\tweaks.tsv`). The value
+fields came from each class's reset-to-default method; setting `sShowFramerate=1` shows the
+game's own frame-time readout. What follows is the plan as written.
+
+
 Everything else builds on this.
 
 - **Hooks on the registration functions** (`REX_HOOK_RAW`, as in `nhllegacy_hooks.cpp`). Each one
@@ -92,10 +99,16 @@ Everything else builds on this.
 
 ### 2. The HUT switches, before M7's replies (half a day, timeboxed)
 
+**Done 2026-12-20** ([LOG.md](LOG.md), "HUT's demo and arcade switches"). Demo mode opens HUT with
+no server and no sign-in and sends no HUT request, but its card tables are empty in the retail
+game, it saves nothing, and the first pack stalls on a loading screen. Arcade mode only sets a
+`CLNT` field. So: no change to M7's plan, except one option for its last item (answer HUT inside
+the game through demo mode's local paths). The kiosk and E3 flags weren't run.
+
 Run first in M7, since the answer could shrink the milestone.
 
 - **Runs:** `gHutDemoMode`, `gHutArcadeMode`, and both, each with `--nhllegacy.online` on (the
-  local server, which logs every command) and off. Route: `online-hut.txt`.
+  local server, which logs every command) and off. Route: `online-hut-menu.txt`.
 - **What to note:** does HUT open without the server? Which commands does it still send? Does it
   have cards, a squad, a store, a match?
 - **Outcomes:**
@@ -107,6 +120,12 @@ Run first in M7, since the answer could shrink the milestone.
   priority.
 
 ### 3. The menu bypass: a match with no menu presses, 1-2 days
+
+**Done 2026-12-20** ([LOG.md](LOG.md), "EA's front-end bypass from the command line"). The
+handlers only write globals, so `--nhllegacy.fe_bypass` writes the same ones in front end init
+instead of calling a handler. EA's own script then presses Start and A at the title and starts
+the match 6 s after Press Start. `match-direct` smoke test and `bench-match-direct.txt` added.
+Practice, the tutorial and the path script are untried.
 
 - **Learn the commands:** read the handlers for `EnableFEBypass`, `_Generic`, `_Path` and
   `_Practice`, and the arguments each reads. Find what the game does with the globals they set
@@ -172,9 +191,9 @@ Run first in M7, since the answer could shrink the milestone.
 
 | When | What | Change |
 |---|---|---|
-| Every build | `smoke.ps1`: boot, match | Adds `match-direct` (step 3) once it's stable |
+| Every build | `smoke.ps1`: boot, match, match-direct | `match-direct` added (step 3, 2026-12-20) |
 | A change to motion, timing or rendering | A/B at 60 and 120 | Replays (step 4) instead of timed routes, if repeatable |
-| A perf change | `bench-match` | Starts at live play (step 3) |
+| A perf change | `bench-match-direct` with the bypass flag | No menus before live play (step 3, 2026-12-20) |
 | HUT work | `online-hut` routes | A fixed starting deck (step 5) and a replayed HUT match |
 | Before a release | `modes.ps1`, the matrices, the menu routes | None: the menus are still tested |
 | A tester's bug | Their logs and dump | Their input recording too, if step 4 works |

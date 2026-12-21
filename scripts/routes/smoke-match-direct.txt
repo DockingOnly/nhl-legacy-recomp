@@ -1,0 +1,11 @@
+# Smoke test: a match with no menu presses (scripts/smoke.ps1, tests/smoke.json "match-direct").
+# The test's flag --nhllegacy.fe_bypass=match:19,15 has EA's front-end bypass press Start and A
+# at the title and start Montreal at the NY Rangers (dev tools step 3, docs/DEV-TOOLS-PLAN.md).
+# Nothing is pressed here, so the intro plays in full. On 2026-12-20 (two runs) the bypass
+# started the match about 62 s after launch, the opening faceoff was at about 143 s and live
+# play ran from about 153 s; the shots start 12 s after that.
+wait 165
+# Live play: checked loosely (cell colours); the series passes if any shot looks like the
+# reference, and fails if every frame is the same (a frozen game). 30 s of shots, so that a
+# stoppage can't fill the whole series.
+shots 1-play 10 3
