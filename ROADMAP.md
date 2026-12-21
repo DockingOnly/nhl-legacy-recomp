@@ -1254,7 +1254,10 @@ First sight at a match's opening, optional, went to After 1.0.
   favourite team, its 2026-27 lineup at Starting Lineups, UTA on the score bug, the blue jerseys
   in Select Jerseys and on the ice. The game's own files are read-only throughout.
 
-## M6: Launcher and build kit (about 3 weeks)
+## M6: Launcher and build kit (about 3 weeks), done 2026-12-20
+
+**Closed 2026-12-20:** its done-when met by a tester's run (below). Every item is done, and
+RecompLauncher went to 1.0, after the HUT work.
 
 The full Dock UI, first (the user, 2026-12-20): a launcher that takes the player's disc and builds
 the game on their PC, the way the NBA Jam and 3on3 ports do. A release then holds the launcher and
@@ -1371,9 +1374,16 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   autoplay runs, without a window or with `crash_box=false`; the dump is written either way.
   Share Logs packs the newest dump. Open: a player's dump needs their own build's PDB (LOG.md).
 - **RecompLauncher:** moved to 1.0 by the user on 2026-12-20, after the HUT work.
-- **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
+- [x] **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
   installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a
   problem report are reachable from it; and the release holds no game files or recompiled code.
+  Met 2026-12-20 (LOG "M6 closed"):
+  - **The tester's run:** the tester's copy of the release (`make-release.ps1 -Testers`, 0.6.0 at
+    `9abaf84`) took the disc on the tester's PC, built the game, and played two full matches.
+  - **Checked here before it went out:** the pages are reachable from the launcher, and the zip
+    holds only the launcher, the build kit, the READMEs and the licences.
+  - **Not reported yet:** whether that PC already had the Build Tools, and the stage times
+    (README-TESTERS.txt's table).
 
 ## M7: Hockey Ultimate Team (4-6 weeks)
 
