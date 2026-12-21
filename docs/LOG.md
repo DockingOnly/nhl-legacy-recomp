@@ -4346,6 +4346,7 @@ Checked against the Python builder, from an empty folder:
 | `intro-logo.bin`, recorded at 60 fps (`-201542`) and at the user's 3x/144 (`-201928`) | the same file both times (1,841,036 bytes). Header, regions, frame values and alpha layers are Python's exactly; `lo` within 1 level at a few pixels (the game's VP6 against ffmpeg's) |
 | Second start, 60 and 144 (`-201706`, `-202052`) | the new logo in the intro's fade, hold and press-start screen |
 | Game Manual (`-202232`) | `MANUAL_3` swapped from the built file |
+| The release (`10a6238`, 118 MB), its kit built as the launcher builds it (112 s with the release), into an empty folder (`-202929`) | the same 12 files, byte for byte; the pictures took 2.8 s |
 
 Open:
 - **The PlayStation and Switch prompts** (`prompts-*.bin`) are the boot-art folder's other files
