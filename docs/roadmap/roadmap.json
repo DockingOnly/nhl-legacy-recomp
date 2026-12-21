@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "2db2429",
+  "commit": "57d1d83",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -204,7 +204,7 @@
         {"id": "m6.pages", "text": "Launcher pages: settings on cards, mods and their load order, achievements, problem report, updates", "status": "todo", "w": 1},
         {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "3f593b6"},
         {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "moved", "w": 0.5, "to": "1.0", "date": "2026-12-20"},
-        {"id": "m6.prompts", "text": "The PlayStation and Switch prompts built inside the game (C++), so a release has them", "status": "doing"}
+        {"id": "m6.prompts", "text": "The PlayStation and Switch prompts built inside the game (C++), so a release has them", "status": "done", "date": "2026-12-20", "ref": "e381132", "note": "The game builds prompts-playstation.bin and prompts-switch.bin from the disc when they're missing (src/nhllegacy_promptbuild.cpp), about 1.5 s after the logo art. The 246 pictures are byte for byte Python's before encoding, and a release's kit build gives the same files. setup.ps1 needs no Python since 57d1d83."}
       ],
       "started": "2026-12-20"
     },

@@ -1336,11 +1336,20 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   - **Checked:** the 11 pictures are byte for byte the Python builder's before encoding, and our
     DXT5 is closer to them than Pillow's. The intro's model is Python's to within 1 level, and the
     same at 60 and 144 fps.
-- **The PlayStation and Switch prompts inside the game:** `prompts-playstation.bin` and
-  `prompts-switch.bin` (`button_prompts.py`, `prompt_pictures.py`, `manual_prompts.py`) hold the
-  game's pixels too, and only `make-boot-art.py` builds them. Without them a release shows Xbox
-  prompts on every pad. Same approach: port the drawing, ship what's found as numbers, check
-  against Python. Then `setup.ps1` needs no Python.
+- [x] **The PlayStation and Switch prompts inside the game:** done 2026-12-20 (LOG "The
+  PlayStation and Switch prompts, built by the game"). `nhllegacy.exe` builds
+  `prompts-playstation.bin` and `prompts-switch.bin` into `boot-art` when they're missing, in C++,
+  in 1.7 s after the logo art. They're the game's own pictures with the buttons drawn again (the
+  help bar's buttons, the title's PRESS START, the pads, the practice rink's stick labels, the
+  Game Manual's controls pages), so no release carries them. What ships is numbers
+  (`scripts/prompt-recipe.py`): where each picture is on the disc and its hash, and the Game
+  Manual's 526 icons as `manual_prompts.py` finds them.
+  - **Checked:** all 246 pictures are byte for byte the Python builder's before encoding. The
+    files have Python's entries, order, sizes, hashes and headers, and our DXT is closer to the
+    pictures than Pillow's on every entry. In the game the title, the help bar and the Game
+    Manual look the same as with Python's files, apart from the encoders' small differences on the
+    icons. A release's kit build (0.6.0) builds the same files, byte for byte, into an empty folder.
+  - `setup.ps1` needs no Python or ffmpeg now (`57d1d83`).
 - **Launcher pages:** settings on cards (`nhllegacy.toml`), mods on or off and their load order,
   the achievements page (`Dock.Wpf`'s `AchievementStore`), a problem report, updates from GitHub
   releases.

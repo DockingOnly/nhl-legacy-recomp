@@ -4354,3 +4354,49 @@ Open:
   so a release has no PS or Switch prompts. Next.
 - **`setup.ps1`** still runs `make-boot-art.py` for a source checkout; it can stop once the prompts
   are built in the game too.
+
+## 2026-12-20: The PlayStation and Switch prompts, built by the game (M6)
+
+On a PlayStation or Switch pad the game swaps the textures that show Xbox buttons for redrawn
+ones, from `prompts-playstation.bin` and `prompts-switch.bin` in the boot-art folder. They're the
+game's own pictures with the buttons drawn again, so no release can carry them. Until now only
+`make-boot-art.py` built them, with Python, numpy, Pillow and OpenCV, so a release showed Xbox
+prompts on every pad. Now `nhllegacy.exe` builds them itself from the player's disc when they're
+missing, after the logo art (`src/nhllegacy_promptbuild.cpp`, `e381132`).
+
+- **What's built:** 134 textures for PlayStation, 112 for Switch:
+  - the help bar's buttons (31 movies in `boot.big`), each drawn in its own outline and colours;
+  - the title's PRESS START in 7 languages: OPTIONS or +, in letters cut from the PS3 build's
+    own picture on the same disc;
+  - the controller on Select Teams and two more copies of it (the PS3 build's pad, or a Pro
+    Controller drawn from the Xbox one);
+  - the practice rink's stick labels, from an LZX-packed RenderWare file (`lzx.py`'s decoder,
+    ported: the SDK's is in a plugin DLL with no export for it);
+  - the Game Manual's controls pages (91 pages in 7 languages), every Xbox icon redrawn.
+- **What ships:** numbers (`scripts/prompt-recipe.py` writes `src/nhllegacy_prompt_recipe.inc`):
+  where each picture is on the disc and its texels' hash, and the Game Manual's 526 icons as
+  `manual_prompts.py` finds them (connected components, and a correlation against the game's own
+  icons). `--check` compares instead of writing.
+- **The drawing is the scripts', ported to give the same pixels:**
+  - Python's float `sum` (compensated since 3.12), `math.hypot`, half-even rounding;
+  - numpy's float32 arithmetic: its gray is OpenBLAS's fused multiply-adds, its mean is pairwise;
+  - Pillow's Lanczos on RGBA (premultiplied, 8-bit passes), its bicubic affine (the first pass's
+    sums in float) and its blur;
+  - OpenCV's area resize (`src/nhllegacy_image.cpp`) and its erosion.
+  - Each picture is checked by hash before use; one that doesn't match is left as the game has
+    it, and the log says so.
+- **Time:** 1.7 s at launch, on the logo art's thread, after it (1.7 s too).
+- **`setup.ps1`** needs no Python or ffmpeg now (`57d1d83`). README says so.
+
+Checked from an empty boot-art folder:
+
+| What | Result |
+|---|---|
+| The 246 pictures before encoding (`--nhllegacy.boot_art_dump`) | byte for byte `button_prompts.py`'s |
+| The two files against a Python build | the same entries, order, sizes, hashes, headers and sparse flags; ours slightly smaller |
+| Encoded (PSNR against the picture) | ours 52.6 dB (PlayStation) and 56.4 (Switch), Pillow's 50.5 and 54.3; ours is never lower on any entry |
+| In the game, PlayStation and Switch: the title, the menu's help bar, Game Manual pages 3 and 4 (`-214504`, against Python's files in `-214705`) | the same; the only pixels that differ off the moving backgrounds are on the icons, up to 47 of 255, from the two DXT encoders |
+| The release (`57d1d83`, 0.6.0, 118 MB), its kit built as the launcher builds it (102 s), into an empty folder (`-214930`) | the same 14 files, byte for byte, the two prompt files among them; the logo art took 1.73 s and the prompts 1.24 s after it |
+
+Python is now a developer's tool only: the recipe scripts (`art-recipe.py`, `prompt-recipe.py`) and
+`make-boot-art.py`, which stays the reference the checks compare against.
