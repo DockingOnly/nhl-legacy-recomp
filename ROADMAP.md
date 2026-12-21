@@ -1350,9 +1350,20 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
     Manual look the same as with Python's files, apart from the encoders' small differences on the
     icons. A release's kit build (0.6.0) builds the same files, byte for byte, into an empty folder.
   - `setup.ps1` needs no Python or ffmpeg now (`57d1d83`).
-- **Launcher pages:** settings on cards (`nhllegacy.toml`), mods on or off and their load order,
-  the achievements page (`Dock.Wpf`'s `AchievementStore`), a problem report, updates from GitHub
-  releases.
+- [x] **Launcher pages:** done 2026-12-20 (LOG "The launcher's settings and mods pages"). The
+  ready screen opens Settings, Mods and Achievements; a problem report and updates from GitHub
+  releases were in already.
+  - **Settings** on glass cards: the game's own F1 rows that matter before it starts (display,
+    graphics, performance, audio, controls), in the menu's words and choices, written to
+    `nhllegacy.toml` as soon as they change. A key the file leaves out shows the game's default.
+  - **Mods:** the mods folder in load order, each mod on or off and moved up or down, `imported`
+    and `my` in their fixed places, and a switch for all of them. `load-order.txt` is read and
+    written the way the game reads it; the player's notes in it stay.
+  - **Found on the way, fixed in Dock UI's launcher core** (`launcher-toml-tables`): the game
+    saves its settings as tables, so `title.game_root` came back as `game_root` under
+    `[title]`. After any change in the game's own menu the launcher lost the disc image, and a
+    rebuild or update wrote the key again above `[title]`, which the game's TOML reader refuses
+    (the game then starts with no settings at all). `GameConfig` now reads and writes by table.
 - [x] **Crash handler:** done 2026-12-20 (`3f593b6`). A crash leaves `nhllegacy_crash_<date>.dmp`
   next to the log in use (`logs\` beside the exe, as the launcher expects), about 1 MB, written
   in 66-187 ms, after the SDK's report and backtrace in the log; then one box says where both
