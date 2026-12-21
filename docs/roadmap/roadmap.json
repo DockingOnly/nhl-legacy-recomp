@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "d6281d2",
+  "commit": "2db2429",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -200,10 +200,11 @@
         {"id": "m6.disc", "text": "The disc image read in C# (XDVDFS) in Dock.Launcher, so no extract-xiso", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "dock-ui 208035d", "note": "Checked on the real disc: same files as extract-xiso. The launcher plays from the image without a copy (title.game_root)."},
         {"id": "m6.kit", "text": "Build kit and release script: the launcher, our sources and the patched SDK; refuses game files, recompiled code and translated shaders", "status": "done", "w": 1, "note": "A 117 MB release with the launcher, stamped with the repository; 235 MB after the build, the disc image apart. The VC++ runtime on a clean account is part of the done-when.", "date": "2026-12-20", "ref": "035a060"},
         {"id": "m6.shaders", "text": "The shader cache built on the player's PC: the pipeline list ships, the shaders come from their disc", "status": "done", "w": 1, "note": "The game builds its shader cache from the player's disc at launch: 863 shaders from boot.big, 3 from the game's image, from a 113 KB list with no microcode. A first match from an empty cache makes no pipeline after boot (237 without).", "date": "2026-12-20", "ref": "039c018"},
-        {"id": "m6.art", "text": "The new logo's art built inside the game on first start (C++), no Python or ffmpeg", "status": "todo", "w": 1.5},
+        {"id": "m6.art", "text": "The new logo's art built inside the game on first start (C++), no Python or ffmpeg", "status": "done", "w": 1.5, "date": "2026-12-20", "ref": "c06c0e3", "note": "Built by the game from the player's disc at launch, in C++ (1.6 s): the 11 pictures byte for byte the Python builder's before encoding; the intro's model recorded from the game's own VP6 frames the first time it plays"},
         {"id": "m6.pages", "text": "Launcher pages: settings on cards, mods and their load order, achievements, problem report, updates", "status": "todo", "w": 1},
         {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "3f593b6"},
-        {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "moved", "w": 0.5, "to": "1.0", "date": "2026-12-20"}
+        {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "moved", "w": 0.5, "to": "1.0", "date": "2026-12-20"},
+        {"id": "m6.prompts", "text": "The PlayStation and Switch prompts built inside the game (C++), so a release has them", "status": "doing"}
       ],
       "started": "2026-12-20"
     },

@@ -4302,3 +4302,54 @@ does too, at the user's request:
 
 Checked: `dotnet build launcher -c Release -warnaserror` (0 warnings), and the launcher's own
 `toast` and `ready` screenshots.
+
+## 2026-12-20: The logo art, built by the game from the player's disc (M6)
+
+The new logo sits on some of the game's own pictures: the Game Manual's covers, the HUT tutorial
+(English and French), the world map, a HUT pack card and the intro movie. What's made for those
+holds the game's pixels, so no release can carry it. Until now `make-boot-art.py --game-art-only`
+built them into `boot-art` with Python, OpenCV and ffmpeg, which players don't have. Now
+`nhllegacy.exe` builds them itself, from the player's disc, when the files are missing
+(`src/nhllegacy_artbuild.cpp`).
+
+- **What ships:** numbers and the user's logo (`scripts/art-recipe.py` writes them):
+  - `src/nhllegacy_art_recipe.inc`: where each picture is on the disc and its texels' hash, and
+    the old logo's fitted place on each (SIFT and RANSAC here, a 2x3 matrix there);
+  - the intro's per-frame values and fingerprints;
+  - `assets/boot/layers/`: the new logo as each picture shows it, the user's art alone (5 PNGs,
+    319 KB).
+  - The disc is checked by hash, so the numbers fit every copy.
+- **What runs on the PC** (`src/nhllegacy_image.cpp`):
+  - DXT decode, as Pillow decodes it, and a DXT1/DXT5 encoder of our own (no `stb_dxt`);
+  - the Xenos tiling;
+  - Pillow's alpha compositing and Gaussian blur;
+  - OpenCV's dilate, `warpAffine` and Telea inpainting.
+  - OpenCV 5.1 warps in double-precision coordinates, not 4.x's 1/32-texel fixed point; checked
+    against cv2.
+- **The pictures:** built on a thread at `OnTitleLaunch` in 1.6 s. The boot-art folder's first
+  read waits for it, well before the game wants any of it. Only missing files are built.
+- **The intro:** its model needs the old logo as the movie shows it, and a texture-derived one
+  was off by up to 238 levels at the logo's edges. So the first time the intro plays, the game
+  sums its own VP6 frames 300-364 (the hold) as it decodes them, through the VP6 frame hook. At
+  frame 364 it finishes the model and writes `intro-logo.bin`. That first intro keeps the old
+  logo; from the next start it's swapped.
+- **Settings:**
+  - `--nhllegacy.boot_art_build=false` turns it off.
+  - `boot_art_folder` and `boot_art_dump` are developer settings for the checks below.
+
+Checked against the Python builder, from an empty folder:
+
+| What | Result |
+|---|---|
+| The 11 pictures before encoding | byte for byte make-boot-art.py's (warp, inpainting, compositing, bleed) |
+| Encoded (PSNR against that picture) | ours 38.6 dB on the HUT tutorial and 43.3 on the manuals, Pillow's 34.9 and 38.9; the 8888 world map and pack card exact |
+| `intro-logo.bin`, recorded at 60 fps (`-201542`) and at the user's 3x/144 (`-201928`) | the same file both times (1,841,036 bytes). Header, regions, frame values and alpha layers are Python's exactly; `lo` within 1 level at a few pixels (the game's VP6 against ffmpeg's) |
+| Second start, 60 and 144 (`-201706`, `-202052`) | the new logo in the intro's fade, hold and press-start screen |
+| Game Manual (`-202232`) | `MANUAL_3` swapped from the built file |
+
+Open:
+- **The PlayStation and Switch prompts** (`prompts-*.bin`) are the boot-art folder's other files
+  that hold the game's pixels. `make-boot-art.py` still builds them, and the game doesn't yet,
+  so a release has no PS or Switch prompts. Next.
+- **`setup.ps1`** still runs `make-boot-art.py` for a source checkout; it can stop once the prompts
+  are built in the game too.

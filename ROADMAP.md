@@ -1322,12 +1322,25 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   `scripts/shader-list.ps1` refreshes the list.
   - Open: the descriptions are for the default `rtv` path; `rov` and Vulkan get the shaders but
     still make their pipelines as the game draws.
-- **The new logo's art inside the game** (decided 2026-12-20): `nhllegacy.exe` builds `boot-art`
-  on first start when it's missing, in C++, with no Python or ffmpeg. The art is the logo where it
-  sits on the game's own art (the intro, the loading screens, the game manual, HUT): it holds the
-  game's pixels, so no release carries it. Since the disc is checked by hash, the fitted
-  placements are the same on every PC and ship as numbers. What runs on the PC: DXT decode and
-  encode (`stb_dxt`), the warp, inpainting (a port of Telea's method) and the intro's model.
+- [x] **The new logo's art inside the game:** done 2026-12-20 (LOG "The logo art, built by the
+  game from the player's disc"). `nhllegacy.exe` builds it into `boot-art` when it's missing, in
+  C++, with no Python or ffmpeg. The art is the logo where it sits on the game's own art (the
+  intro, the game manual, HUT, the world map): it holds the game's pixels, so no release carries
+  it. What ships is numbers (where each picture is, its hash, the old logo's fitted place, the
+  intro's per-frame values) and the user's logo as layers (`scripts/art-recipe.py`).
+  - **On the PC:** DXT decode and our own encoder, the Xenos tiling, and ports of Pillow's
+    compositing and blur and OpenCV's warp, dilate and Telea inpainting. It takes 1.6 s at
+    launch.
+  - **The intro's model** is made from the game's own VP6 frames the first time the intro plays;
+    that first intro keeps the old logo.
+  - **Checked:** the 11 pictures are byte for byte the Python builder's before encoding, and our
+    DXT5 is closer to them than Pillow's. The intro's model is Python's to within 1 level, and the
+    same at 60 and 144 fps.
+- **The PlayStation and Switch prompts inside the game:** `prompts-playstation.bin` and
+  `prompts-switch.bin` (`button_prompts.py`, `prompt_pictures.py`, `manual_prompts.py`) hold the
+  game's pixels too, and only `make-boot-art.py` builds them. Without them a release shows Xbox
+  prompts on every pad. Same approach: port the drawing, ship what's found as numbers, check
+  against Python. Then `setup.ps1` needs no Python.
 - **Launcher pages:** settings on cards (`nhllegacy.toml`), mods on or off and their load order,
   the achievements page (`Dock.Wpf`'s `AchievementStore`), a problem report, updates from GitHub
   releases.
