@@ -1,0 +1,351 @@
+# M7 game plan: Hockey Ultimate Team, with subagents
+
+Written 2026-12-20, when M6 was waiting on the tester's clean run. M7's items are in
+[ROADMAP.md](../ROADMAP.md); what the spike found is in [HUT-SPIKE.md](HUT-SPIKE.md); the 1.0 order
+is in [1.0-PLAN.md](1.0-PLAN.md). This is how to get M7 done, split into tasks that subagents can
+take, and in what order.
+
+**Done when** (unchanged): a player opens HUT, plays a match, gets the reward, and finds their
+cards and coins still there after a restart, with no separate server to run.
+
+## Where it starts
+
+- **On `main`:**
+  - the LIVE sign-in with the player's own profile;
+  - EA's redirector and the Blaze login;
+  - the OSDK setup;
+  - every message layout (161 of HUT's);
+  - `server/hut.py`, which answers login, squads, and empty packs and card searches.
+
+  HUT's main menu opens with 1,000 coins.
+- **From `dev-tweaks`, merged into `main` by PR #11 (2026-12-20):**
+  - **`m7.switches` is done:** demo mode isn't HUT on its own content. Its tables are empty in
+    the retail game, nothing is saved, and the first pack stalls.
+  - **Fixes:** the HUT route's fourth press down, and the server's `--roster-version`.
+  - **Tools:** the tweak settings and the front-end bypass, which HUT tests will use.
+- **Never seen yet:**
+  - a card, since there's no catalog;
+  - what most of CardData's fields mean;
+  - a HUT match.
+
+  The match is the biggest unknown. It's why a one-match slice comes before the content.
+
+## Your calls (before wave 2)
+
+1. **Merge `dev-tweaks` into `main`** by a PR. M7's routes and server need its fixes.
+2. **Where the server lives.** Recommended: **in the game, in C++, on loopback.**
+   - **Why it works:** the game's own `connect` already goes to Winsock through the SDK
+     (`NetDll_connect` in `src/nhllegacy_online.cpp`). A listener on 127.0.0.1 in a thread of
+     `nhllegacy.exe` is all it takes, with no other program and no Python.
+   - **Python's part:**
+     - `server/nhl_server.py` and `hut.py` stay for the slice (wave 2), since they change without
+       a rebuild;
+     - then they're the reference the C++ server is tested against;
+     - after that, new replies go straight into C++.
+   - **Not demo mode's local answers:** about 46 of HUT's 80 request functions still go to the
+     network in demo mode, and its first pack stalls.
+3. **Content for 1.0:**
+   - **Cards:** skaters and goalies first. Contracts, injuries and training only if the game
+     makes a squad need them (W1-A and W1-B will say). Jerseys, logos and arenas only if packs
+     can't do without them.
+   - **Modes:** single player only. Play against the CPU, the single-player tournaments, and an
+     auction house that's simulated (buy at the catalog's price, quick-sell to the "market") or
+     off. Friends and head-to-head stay empty.
+4. **The economy is ours:** starting coins, pack prices and odds, rewards. These are numbers in a
+   recipe file we write (`assets/hut/recipe.toml`). Wave 3 proposes defaults, and you tune them.
+
+## Rules every brief carries
+
+- **EA's content never ships.** The catalog is built on the player's PC from their own roster,
+  when HUT first opens. The recipe ships, and it's numbers only. Server logs, captures and dumps
+  hold EA's text, so they stay in `out\` and `captures\` (both git-ignored). Docs name fields,
+  functions and addresses, and nothing more.
+- **`game\exefs` and `game\romfs` are read-only.**
+- **Game runs use a copy of the saves** (`--app.user_root`). Never move PROFILE, BUILDYOURAI or
+  HOCKEYCARD.
+- **One game copy at a time.**
+  - A second copy makes a run fail ("already running"), so every task that runs the game goes
+    through one live lane, one task after another.
+  - Static tasks (reading code, writing code, unit tests) run side by side.
+- **Writers work in their own worktrees**, on files no other task touches. They commit on their
+  own branch with a LOG.md entry. They don't push, merge or publish. I merge, and I update the
+  roadmap and the live roadmap artifact.
+- **SDK threading** (the memory notes):
+  - no `GetState` from the server's thread;
+  - shutdown through `RequestShutdown`;
+  - the save file is written off the game's thread.
+- **Anything a match touches is checked at 60 and 120 fps.**
+
+## Waves
+
+Model and effort follow the routing rules: opus at high effort for reverse engineering and
+design, sonnet at medium for bounded code, and haiku for nothing here.
+
+### Wave 0: set up (me, half a day)
+
+- **0.1** Merge `dev-tweaks`, on your OK (call 1). Done 2026-12-20: PR #11. It's merged from a
+  branch of its own, so the `dev-tweaks` worktree and the uncommitted step-4 work in it aren't
+  touched. The merge builds; a smoke run on it is the live lane's first step.
+- **0.2** Branch `m7` off `main`. Apply the roadmap changes at the end of this plan, then publish
+  the live roadmap. Done 2026-12-20.
+- **0.3** Record call 2 in this plan, and in ROADMAP's `m7.inside`. The recommendation is noted
+  there; your answer is still open, and it's needed before wave 3.
+
+### Wave 1: what we don't know (1-2 days; four static agents side by side, one live)
+
+Each task writes a note under `docs/hut/`.
+
+**W1-A: what CardData's fields mean.** Static. Opus, high effort.
+- **Goal:** for each of CardData's 37 members, find:
+  - what it means;
+  - which roster table and field it points to;
+  - what the game does with it.
+
+  Also: `CDTP`'s values (the card kinds), the element types of `ATTR`, `STAT`, `TRNG`, `AIAT` and
+  `STRD`, and the smallest card the game shows and plays.
+- **Leads:**
+  - **Demo mode builds CardData from a 71-row table** (card id, names, rating, team, eight
+    attributes, position). The function that fills it maps each column to a member, which is
+    most of the answer.
+  - The request builders of `debugCreateCards` and `debugCard`.
+  - The readers of each member by its offset (`CDTP` +24, `DBID` +28, `PTID` +216, `TMID` +212,
+    `ATTR` +184; layouts in `out/hut-spike/cardhouse.txt`).
+  - The card viewer screen (`viewcardsscreen.big`).
+- **Output:** `docs/hut/carddata.md`, with a table of tag, offset, meaning, source in the roster,
+  how sure we are, and the function or address that shows it.
+- **Done when:** every member has a meaning or an explicit "unused/unknown", and the minimal card
+  is written out.
+
+**W1-B: the command map.** Static, plus the logs we have. Opus, high effort.
+- **Goal:** for each of the 90 CardHouse commands, find:
+  - which screen sends it;
+  - which reply fields the game reads;
+  - what it does with an empty reply or an error.
+
+  Then sort them: P0 (needed for the done-when), P1 (the rest of HUT for 1.0), P2 (simulated)
+  and off.
+- **Leads:**
+  - `out/hut-spike/cardhouse-commands.txt`, `cardhouse.txt` and `cardhouse-lists.txt`;
+  - the server logs in `out/hut-spike` and `captures/hut-switches` (the `dev-tweaks` worktree);
+  - the request builders by command id, and the readers of each `*Response` class.
+- **Output:** `docs/hut/commands.md`.
+- **Done when:** the table is complete, and P0 is the shortest list that gets from HUT's menu to a
+  match, its reward and back.
+
+**W1-C: the roster, read from inside the game.** Static. Opus, high effort.
+- **Goal:** the way for C++ in `nhllegacy.exe` to list players and teams with the fields a card
+  needs. Compare two ways:
+  - read the loaded database in guest memory: which roster is active (the disc's or a ROSTER
+    save such as M5's 2026-27), and when it changes;
+  - read `db\nhlng.db` out of `cacheboot.big`, plus the active ROSTER save.
+
+  Also: can a card point at a player the 2026-27 roster added?
+- **Leads:**
+  - `scripts/roster/tdb.py`, `ratings.py` and `build.py`;
+  - `rosters/README.md`;
+  - the roster version function `sub_82A08100`, which walks the loaded roster to make its
+    base-62 string, so it's a way into the database in memory;
+  - `src/nhllegacy_saveimport.cpp`.
+- **Output:** `docs/hut/roster-source.md`: the recommended way, with its functions and
+  addresses, and the fields it gives.
+
+**W1-D: the server inside the game, designed.** Static. The Plan agent, opus at high effort.
+- **Goal:** a design for the C++ server. It covers:
+  - **the listeners:** 42124 for the redirector, 10041 for Blaze, 5077 for `digaprod` over HTTP,
+    8008 for the bug reporter;
+  - **starting early enough:** listening before the main menu's sign-in;
+  - **the code:** the TDF codec, the dispatch table, and how the replies are split into files;
+  - **threading and shutdown**, per the SDK hazards;
+  - **the save file**, written off the game's thread;
+  - **the versions**, taken from the hooks that already exist;
+  - **the other online modes** (EASHL, GM Connected, the community hub) when the LIVE layer is on:
+    their routes `scripts/routes/online-*.txt` must end on a clean message, not a crash.
+- **Output:** `docs/hut/inside-design.md`. It holds the files (`src/hut/*.cpp`), the classes,
+  the threads, the tests and an estimate.
+- **The test plan in it:** recorded request and reply pairs from the Python server, which the C++
+  server must match byte for byte. Every reply is also checked against `blaze-tdf.json`.
+
+**W1-E: a tour of HUT.** The live lane. Sonnet, medium effort. Needs 0.1.
+- **Goal:** with the Python server, walk every HUT screen reachable today, and log what each
+  sends and where it stops (a wait, an error, a crash). The screens:
+  - PLAY GAME's options;
+  - STORE;
+  - MY COLLECTION;
+  - AUCTION HOUSE;
+  - TOURNAMENTS;
+  - the squad screens.
+- **Output:**
+  - the routes `scripts/routes/hut-tour-*.txt`;
+  - `docs/hut/tour.md`: each screen, what it sent, and how it ended;
+  - the captures, which stay local.
+
+### Wave 2: the slice, one HUT match (2-4 days)
+
+The thing no one has seen. It's done on the Python server, because it changes without a rebuild.
+
+**W2-A: a hand-made deck** (me, or opus at high effort, with the live lane).
+- **What:** about 30 cards for real players of the active roster (from W1-A and W1-C), coins and
+  a squad, answered by `hut.py`.
+- **Check:** MY COLLECTION shows the cards with names and ratings, and the squad screen fills.
+
+**W2-B: a match against the CPU from HUT** (the live lane).
+- **The replies:** `playGame`, `matchRegisterStart`, `matchRegisterFinish`, `playedGameReward`
+  and `getGameRewards`.
+- **Check:**
+  - the match loads the squad's players;
+  - the reward screen shows, and the coins change;
+  - after a restart, `hut.json` brings them back.
+
+**This is the done-when on the dev server, and the go/no-go.** If a HUT match can't be started,
+stop and re-plan before building content.
+
+**Meanwhile, static, in worktrees:**
+
+**W2-C: the TDF codec and Blaze framing in C++.** Sonnet, medium effort.
+- **Files:** `src/hut/tdf.{h,cpp}`.
+- **Check:** byte for byte with `server/blaze/tdf.py` on recorded packets, in
+  `tests/hut/golden/`. That needs a raw packet dump in `nhl_server.py`, which this task owns.
+- **Tests:** a unit test target run by ctest.
+
+**W2-D: the reply checker.** Sonnet, medium effort.
+- **What:** `tools/hut_check.py` decodes every reply in a server log or packet dump and checks it
+  against `out/hut-spike/blaze-tdf.json`: unknown tags, wrong types, wrong list element types.
+- **Use:** every reply task after this must pass it.
+
+### Wave 3: the content and the server in the game (about a week)
+
+**W3-A: the catalog builder in C++.** Opus, high effort. Its own worktree.
+- **Files:** `src/hut/catalog.*` and `assets/hut/recipe.toml`.
+- **What it does:**
+  - reads the roster the way W1-C picked;
+  - makes cards for skaters and goalies as W1-A mapped them;
+  - sets rarity tiers by overall, and prices.
+- **Card ids stay stable:** they're keyed by the player's id and the card kind, so a saved
+  collection survives a roster change. A player who leaves the roster keeps his card.
+- **Tests:**
+  - the card count;
+  - every field of one known player's card;
+  - two builds from the same roster are identical;
+  - `make-release`'s guard finds no EA data in the repo.
+
+**W3-B: the server in the game.** Opus, high effort. Its own worktree. Needs W1-D, W2-C and the
+slice.
+- **What:** the redirector, Util, authentication and OSDK parts of `nhl_server.py`, and the
+  slice's replies from `hut.py`, on W2-C's codec.
+- **When it runs:** it starts with the game when HUT is enabled.
+- **The spike's diagnostic hooks go:** the allocation helper, the app F4 answer, and the logging.
+  The version hooks stay.
+- **Check:** the recorded slice session's replies, byte for byte, and the slice played again with
+  no Python running.
+
+**W3-C: the save.** Sonnet, medium effort.
+- **Files:** `src/hut/save.*`.
+- **Where:** the HUT progress, one file per profile in the user folder (beside the profile's
+  saves).
+- **How it's written:**
+  - with a version number in it;
+  - to a temp file, then renamed;
+  - with the last good copy kept.
+- **The launcher:** add it to the files an update must never replace (`Dock.Launcher`'s
+  player-owned list) and to the problem report.
+
+**W3-D: the versions from the running game.** Sonnet, medium effort.
+- **What:** the roster and tuner versions, taken from the hooks that log them today
+  (`sub_82A08100` and `sub_831443E8`), go into the OSDK replies.
+- **Check:** with the 2026-27 roster save loaded, there's no update prompt and the cards still
+  find their players. That's `m7.versions`.
+
+### Wave 4: the rest of HUT, in C++ (about a week)
+
+**Python is frozen from here.** Each group gets its own file and worktree. They're written side
+by side and tested one after another in the live lane. Every reply passes W2-D's checker. Opus
+for the groups that need reading the game, sonnet for the ones already clear.
+
+| Task | Commands | Notes |
+|---|---|---|
+| **W4-A: packs and the store** | `storeGetPackGroups`, `storeGetPackTypes`, `storePackQuantities`, `storeConsumePack`, `storeRefresh`, `storePackRewards`, `createPack`, `discardCard` | Odds from the recipe, duplicates (`DUPL`), quick-sell for coins |
+| **W4-B: rewards and staff** | `playGame`, `playedGameReward`, `getGameRewards`, `staffBonus`, `completion`, `getDailyRewardsInfo` | Moves the slice's rewards onto the recipe |
+| **W4-C: tournaments** | `tournamentList` and the `trnmnt*` commands, `tournamentCreateTrophyCard` | Single player only. Demo mode's 16-team knockout is a model |
+| **W4-D: the auction house** | `isSearch`, `isStart`, `isWatchList` and the rest of `is*` | Simulated or off: your call 3 |
+| **W4-E: cards in play** | `applyCard`, `consumeCard`, `changePlayerInjury`, `moveCard` | Only what W1-A and W1-B show the game enforces |
+| **W4-F: a new player** | Name Your Team, the abbreviation, the free starter pack, `resetUser` | The flow demo mode stalled in. Check it with the real server |
+
+### Wave 5: finish (2-3 days)
+
+- **The online layer, for HUT only.** It's on when HUT is enabled (whether HUT is on by default
+  is your call then). The other online modes end on a clean message; check with their routes.
+- **Tests:**
+  - a HUT smoke test (`tests/smoke.json`): boot, HUT, and MY COLLECTION shows a fixed deck,
+    which the server's debug commands grant (DEV-TOOLS-PLAN step 5);
+  - the done-when on a release kit build, at 60 and at 120 fps, then once more with the 2026-27
+    roster loaded.
+- **The launcher:** a HUT row on the settings page, and possibly a "reset HUT" button.
+- **Docs:**
+  - LOG entries;
+  - ROADMAP, `roadmap.json` and the live roadmap;
+  - the README's known issues;
+  - `1.0-PLAN.md`.
+
+## Lanes
+
+| Lane | Wave 1 | Wave 2 | Wave 3 | Wave 4 | Wave 5 |
+|---|---|---|---|---|---|
+| Static reading (opus) | W1-A, W1-B, W1-C, W1-D | | | Reading for W4-C and W4-E | |
+| Writing (worktrees) | | W2-C, W2-D | W3-A, W3-B, W3-C, W3-D | W4-A to W4-F | Cleanup |
+| Live (one game at a time) | W1-E | W2-A, W2-B | Integration of W3 | Each W4 group | The done-when |
+| Me | 0.1-0.3, reviewing the notes | The go/no-go | Merges | Merges | Release check, docs |
+
+At most 5 agents run at once, under the session's 10. The live lane is the bottleneck, so static
+work is lined up to keep it fed.
+
+## How a brief is written
+
+Every subagent gets a brief, which is all it knows:
+- the goal and the done-when;
+- the files it owns and the files it may read;
+- what's ruled out (what an earlier task settled);
+- the rules above, pasted in;
+- the output's form;
+- the model and the effort.
+
+For static readers:
+- the recompiled code is in `generated/`; look up guest addresses there;
+- `tools/blaze_*.py` read the message layouts;
+- they don't run the game.
+
+For the live lane:
+- `scripts/autoplay.ps1`, or the exe started directly for runs with the server, on a copy of the
+  saves;
+- check that no other copy of the game is running first;
+- server logs go in `captures/<run>/`.
+
+## Roadmap changes proposed (applied at 0.2)
+
+- **`m7.switches`:** done 2026-12-20, from `dev-tweaks` (`1b0e26a`).
+- **Add `m7.slice`** (weight 1), before `m7.replies`: "One HUT match played from a hand-made deck
+  on the dev server: the go/no-go before the content."
+- **`m7.inside`:** gets call 2's answer as its note.
+- **M7's doc:** this plan, with HUT-SPIKE.md linked from it.
+
+## Risks
+
+| Risk | What we do |
+|---|---|
+| A HUT match needs more than the cards: team ratings, chemistry and lines the server worked out | The slice comes before the content. W1-B looks for the fields the match reads |
+| `PTID` or `DBID` is EA's online id, not the roster's row | A map at catalog time, from the player's id |
+| Players new in 2026-27 have no face on the cards (`myclubsfacecards_*`) | See what the game shows for a missing face; a plain silhouette is fine |
+| The server's thread runs into the SDK's threading hazards | W1-D designs around them; W3-B is checked under load at 60 and 120 |
+| A save is lost or damaged | Temp file then rename, the last good copy kept, a version number |
+| The server isn't listening before the main menu's sign-in | Start it at title launch; W1-D checks the timing |
+| Turning on the LIVE layer breaks the other online modes | Their routes run in wave 5 and must end on a clean message |
+
+## Estimate
+
+By the plan, 4-6 weeks part-time:
+- wave 1: 1-2 days;
+- the slice: 2-4 days;
+- waves 3 and 4: about a week each;
+- wave 5: 2-3 days.
+
+M5 and M6 went several times faster than their plans, and the live roadmap scales the forecast by
+that. The slice is the one place it could slip by weeks rather than days.

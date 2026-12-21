@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "e6d903a",
+  "commit": "0028012",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -216,7 +216,7 @@
       "goal": "HUT played offline, its cards, coins and squads kept on this PC instead of EA's servers.",
       "effort": [4, 6],
       "status": "planned",
-      "doc": "docs/HUT-SPIKE.md",
+      "doc": "docs/M7-PLAN.md",
       "done_when": "A player opens HUT, plays a match, gets the reward, and finds their cards and coins still there after a restart, with no separate server to run.",
       "effort_note": "Moved into 1.0 by the user on 2026-12-20, from After 1.0 and the HUT spike (Go, 2026-12-14). M7 was Linux and the Steam Deck until that day (now M14).",
       "items": [
@@ -224,11 +224,12 @@
         {"id": "m7.checks", "text": "The OSDK setup the menus need, and the roster and tuner checks", "status": "done", "w": 0.5, "date": "2026-12-14"},
         {"id": "m7.layouts", "text": "Every Blaze message layout and most HUT command numbers; HUT's main menu opens", "status": "done", "w": 0.5, "date": "2026-12-14"},
         {"id": "m7.switches", "text": "First, HUT's own demo and arcade switches: does HUT run on its own content, and which server commands does it still send?", "status": "done", "w": 0.25, "note": "Demo mode opens HUT with no server and no sign-in and sends no HUT request, but its card tables are empty in the retail game, it saves nothing, and the first pack stalls. Arcade mode only sets CLNT=1. No item shrinks; m7.inside gains an option.", "date": "2026-12-20", "ref": "1b0e26a"},
+        {"id": "m7.slice", "text": "One HUT match played from a hand-made deck on the dev server: the go/no-go before the content", "status": "todo", "note": "Wave 2 of docs/M7-PLAN.md, on the Python server; the C++ server and the catalog wait on it."},
         {"id": "m7.replies", "text": "HUT's replies: login, config, squads, card search, packs, the store, match rewards, tournaments; the auction house off or simulated", "status": "todo", "w": 2},
         {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2, "note": "The game's debugCreateCards and debugCard commands and its debug card viewer may show how a card is described (DEV-TOOLS-PLAN step 5)."},
         {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "todo", "w": 0.5},
         {"id": "m7.versions", "text": "Roster and tuner versions read from the running game, not the disc's", "status": "todo", "w": 0.5, "note": "Until then, server/nhl_server.py --roster-version takes the one from the game log."},
-        {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5, "note": "Option to weigh: answer HUT through demo mode's 34 local paths (no Blaze, no sign-in), with our data in place of its empty tables."}
+        {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5, "note": "Recommended (docs/M7-PLAN.md, call 2): in the game, in C++, on loopback; the game's connect already reaches Winsock through the SDK. W1-D designs it."}
       ]
     },
     {

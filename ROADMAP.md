@@ -1381,7 +1381,8 @@ Moved into 1.0 by the user on 2026-12-20, after the launcher. (M7 was Linux and 
 until that day; they're M14 now.) HUT's state (cards, coins, squads, packs) lived on EA's Blaze
 server, so playing it needs a local server that answers it, with the progress kept in a file in
 the user folder. The spike (2026-12-14, Go; [docs/HUT-SPIKE.md](docs/HUT-SPIKE.md)) built on the
-NBA Jam port's Blaze work.
+NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (2026-12-20):
+[docs/M7-PLAN.md](docs/M7-PLAN.md).
 
 - [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
       `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
@@ -1396,6 +1397,8 @@ NBA Jam port's Blaze work.
       game, it saves nothing, and the first pack stalls on a loading screen. `gHutArcadeMode`
       only sets `CLNT`=1 in five requests. No item below shrinks; the last one gains an
       option (answer HUT inside the game through demo mode's 34 local paths).
+- [ ] One HUT match played from a hand-made deck on the dev server (`server/hut.py`): the
+      go/no-go before the content (docs/M7-PLAN.md, wave 2).
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
       0x2C4) and the card search (0x322), then packs, the store, match rewards and
       tournaments. The auction house off or simulated; friends and head-to-head empty.
