@@ -102,7 +102,7 @@ public partial class MainWindow : Window, IBuildReporter
                 break;
             case "toast":
                 ShowReady();
-                Toast("Game built", "NHL Legacy is ready to play. Built in 9 min 40 s.", reward: true);
+                Toast("Game built", "NHL Ultimate Legacy is ready to play. Built in 9 min 40 s.", reward: true);
                 settle = 1200;
                 break;
             case "install":
@@ -523,7 +523,7 @@ public partial class MainWindow : Window, IBuildReporter
         CancelButton.Visibility = Visibility.Collapsed;
         TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
         Flash();
-        Toast("Game built", $"NHL Legacy is ready to play. Built in {FormatDuration(_buildClock.Elapsed)}.", reward: true);
+        Toast("Game built", $"NHL Ultimate Legacy is ready to play. Built in {FormatDuration(_buildClock.Elapsed)}.", reward: true);
         _source = null;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.4) };
         timer.Tick += (_, _) => { timer.Stop(); ShowReady(); };
@@ -798,7 +798,7 @@ public partial class MainWindow : Window, IBuildReporter
         _release = latest;
         ReleaseNoticeText.Text = $"Version {latest.Version} is out (you have {current}).";
         ReleaseNotice.Visibility = Visibility.Visible;
-        if (toast && isNew) Toast("Update available", $"NHL Legacy {latest.Version} is out. Update now from the launcher.");
+        if (toast && isNew) Toast("Update available", $"NHL Ultimate Legacy {latest.Version} is out. Update now from the launcher.");
     }
 
     async void CheckForUpdates_Click(object sender, RoutedEventArgs e)
@@ -807,7 +807,7 @@ public partial class MainWindow : Window, IBuildReporter
         if (Project.UnderRecompLauncher)
         {
             await ShowDialogAsync("", "RecompLauncher keeps it up to date",
-                "RecompLauncher installs new releases of NHL Legacy itself.", "OK", null);
+                "RecompLauncher installs new releases of NHL Ultimate Legacy itself.", "OK", null);
             return;
         }
         if (Project.Repo.Length == 0)
@@ -835,7 +835,7 @@ public partial class MainWindow : Window, IBuildReporter
         }
         if (current != null && latest.Version <= current)
         {
-            Toast("You're up to date", $"Version {current} is the newest release of NHL Legacy.");
+            Toast("You're up to date", $"Version {current} is the newest release of NHL Ultimate Legacy.");
             return;
         }
         ShowReleaseNotice(latest, toast: false);  // the dialog asks next

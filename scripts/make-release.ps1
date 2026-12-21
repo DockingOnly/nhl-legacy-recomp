@@ -7,7 +7,8 @@ A release holds no game files, no compiled game, no recompiled code and no trans
 The launcher builds nhllegacy.exe on the player's PC from their own disc, the way the NBA Jam and
 3on3 ports do (Dock UI's launcher core, Dock.Launcher's BuildPipeline). What ships:
 
-  NHL Legacy Launcher.exe   the launcher (self-contained .NET 8, launcher\)
+  NHL Ultimate Legacy Launcher.exe
+                            the launcher (self-contained .NET 8, launcher\)
   buildkit\kit.json         the kit's version and commit; the launcher offers a rebuild when it changes
   buildkit\source\          this repo's sources: CMakeLists.txt, the manifest and function lists,
                             src\, thirdparty\ (Dock UI without its launcher library and tools),

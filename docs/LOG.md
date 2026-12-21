@@ -4286,3 +4286,19 @@ Open:
   runs add shaders: run `shader-list.ps1`, then rebuild.
 - The testers' package (`package.ps1`) still copies this PC's cache files. The exe no longer needs
   them.
+
+## 2026-12-20: The launcher says NHL Ultimate Legacy everywhere (M6)
+
+The title bar and window title already said "NHL Ultimate Legacy". Now the rest of the launcher
+does too, at the user's request:
+- **The exe:** `NHL Ultimate Legacy Launcher.exe` (the `.csproj`'s `AssemblyName`), with the same
+  Product and Description. The release README and `make-release.ps1` name it.
+- **Messages:** the error box, the "Game built" and update toasts, the RecompLauncher dialog and
+  the update button's tooltip.
+- **Kept:** "NHL Legacy Edition" where it means the disc (the disc picker, "Verified copy of NHL
+  Legacy Edition", the profile's `Title`).
+- **Updates:** Dock.Launcher's updater looks for its own exe name in a release. No release is
+  published yet, so no installed launcher looks for the old name.
+
+Checked: `dotnet build launcher -c Release -warnaserror` (0 warnings), and the launcher's own
+`toast` and `ready` screenshots.

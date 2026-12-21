@@ -46,7 +46,7 @@ public partial class App : Application
             File.AppendAllText(Path.Combine(AppPaths.LogsDir, "launcher-error.log"), $"{DateTime.Now:u} {e.Exception}\n\n");
         }
         catch (Exception) { }
-        MessageBox.Show(e.Exception.Message, "NHL Legacy", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(e.Exception.Message, "NHL Ultimate Legacy", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

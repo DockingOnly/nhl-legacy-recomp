@@ -61,7 +61,7 @@
                     <Button x:Name="CheckUpdatesButton" AutomationProperties.Name="Check for updates" Style="{StaticResource LinkButton}" FontSize="12"
                             Click="CheckForUpdates_Click" Margin="0,0,14,0" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="Asks GitHub for a newer release of NHL Legacy and installs it here">
+                            ToolTip="Asks GitHub for a newer release of NHL Ultimate Legacy and installs it here">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="12" Margin="0,1,6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             <TextBlock x:Name="CheckUpdatesText" Text="Check for updates" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>

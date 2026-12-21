@@ -9,7 +9,7 @@ buildkit\. That takes 5-15 minutes, once. After that, the game starts in seconds
 
 Getting started
 1. Unzip this folder somewhere you can write to (Documents, or another drive; not Program Files).
-2. Open "NHL Legacy Launcher.exe".
+2. Open "NHL Ultimate Legacy Launcher.exe".
 3. Drop your disc image (.iso) on it, or browse for it. The game plays from the image where it
    is: nothing is copied. If you move or delete the image later, the launcher asks for it again.
 4. Build game. Then Play.
