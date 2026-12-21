@@ -1357,18 +1357,39 @@ NBA Jam port's Blaze work.
       tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
 - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
       command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
+- [ ] First, HUT's own switches (2026-12-20, [docs/DEV-TOOLS-PLAN.md](docs/DEV-TOOLS-PLAN.md)
+      step 2): the game still reads `gHutDemoMode` and `gHutArcadeMode`. Run HUT with each on,
+      with and without the local server, and note which commands it still sends. If one runs
+      HUT on its own content, the replies and catalog items below shrink. Half a day at most.
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
       0x2C4) and the card search (0x322), then packs, the store, match rewards and
       tournaments. The auction house off or simulated; friends and head-to-head empty.
 - [ ] Progress saved in a local file, which is the point of it.
 - [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
-      isn't on the disc, build it from the rosters.
+      isn't on the disc, build it from the rosters. The game's own debug commands
+      (`debugCreateCards`, `debugCard`) and its debug card viewer may show how a card is
+      described (plan step 5).
 - [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
       values, so edited or downloaded rosters don't bring back the update prompt.
 - [ ] Started from the game for the player (no separate server to run), with the spike's
       diagnostic hooks removed.
 - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards and coins
   still there after a restart, with no separate server to run.
+
+## Track: EA's dev tools in testing (planned 2026-12-20)
+
+The retail executable still holds EA's dev tools: about 12,000 tweak settings registered at
+boot, a front-end bypass, input record and replay, and debug screens. The plan, its order and
+the testing routine they feed: [docs/DEV-TOOLS-PLAN.md](docs/DEV-TOOLS-PLAN.md). Developer use
+only; every switch is off by default.
+
+- [ ] Setting the game's settings by name (`--nhllegacy.tweaks`) and a local dump of all of
+      them (`--nhllegacy.tweak_dump`), from hooks on the registration functions.
+- [ ] The menu bypass (`--nhllegacy.fe_bypass`): live play with no menu presses, for a
+      `match-direct` smoke test and benches that start at live play.
+- [ ] Input record and replay: a recorded match replayed to a tick, checked for repeatability
+      at 60 and 120 fps; if it holds, A/B runs replay instead of timed routes.
+- [ ] The debug menu opened, if steps above need it (timeboxed, optional).
 
 ## 1.0: Release (about 1 week)
 
