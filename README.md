@@ -4,10 +4,11 @@ A native PC port of **NHL Legacy** (Xbox 360, EA Sports), built by statically re
 game's PowerPC code to C++ with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). No
 emulator runs while you play.
 
-> **Status: M5 (Content and mods) in progress.** M1-M4 are done: full games play correctly on
-> D3D12 at 60, 120 or 144 fps with even pacing, up to 3x render resolution, with a PC settings
-> menu (F1), achievements (F7), button prompts that follow the pad, ultrawide, save import from
-> the Xbox 360 and a mods folder. Rosters, then the 1.0 release (launcher, CI, docs) are next.
+> **Status: 0.6.1 is out.** M6 (the launcher and build kit) is done, and M7 (Hockey
+> Ultimate Team) is in progress. M1-M5 are done too: full games play correctly on D3D12 at 60, 120
+> or 144 fps with even pacing, up to 3x render resolution, with a PC settings menu (F1),
+> achievements (F7), button prompts that follow the pad, ultrawide, save import from the Xbox 360,
+> a mods folder and 2026-27 rosters. The 1.0 release follows M7.
 > The plan to 1.0 is in [ROADMAP.md](ROADMAP.md), where things stand is on the
 > [live roadmap](https://claude.ai/artifact/HViG4ZSAYKhyfonuhZ47FW), and progress is in
 > [docs/LOG.md](docs/LOG.md).
@@ -28,6 +29,24 @@ What we're aiming to do better than existing ports:
 - **Windows,** and an in-folder build for RecompLauncher. Native Linux and Steam Deck are M14, on
   hold until further notice.
 
+## Download and play
+
+Get the latest zip from the [Releases page](https://github.com/DockingOnly/nhl-legacy-recomp/releases).
+
+You need:
+- Windows 10/11 x64.
+- A DirectX 12 GPU.
+- Your own NHL Legacy disc image (`.iso`).
+
+1. Unzip it somewhere you can write to (not Program Files).
+2. Open `NHL Ultimate Legacy Launcher.exe`.
+3. Give it your `.iso`. The game plays from the image where it is: nothing is copied.
+4. Press Build game. It installs Microsoft's C++ Build Tools if they're missing, then builds the
+   game on your PC. That takes 5-15 minutes, once.
+5. Press Play.
+
+The launcher's Check for updates button fetches new releases. The zip holds no game files.
+
 ## Getting started (developers)
 
 Requirements:
@@ -42,7 +61,7 @@ Requirements:
 
 ```powershell
 # 1. Unpack your disc image into game/extracted, create the ReXGlue project and build it
-.\scripts\setup.ps1 -Iso "E:\PC Port Game Files\NHL Legacy Edition (USA, Europe) (En,Fr,De,Sv,Fi,Ru,Cs).iso" -SdkDir "E:\Dev\rexglue-sdk-0.13\win-amd64"
+.\scripts\setup.ps1 -Iso "<your disc>.iso" -SdkDir "<sdk folder>\win-amd64"
 
 # 2. Play, with frame-time logging
 .\scripts\run-session.ps1
@@ -83,7 +102,7 @@ Horizon or Velocity), or a folder to search: a USB drive's `Content` folder, or 
 emulator's content folder (Xenia's `content`). Dropping the file or folder onto the exe works too.
 
 ```powershell
-.\out\build\win-amd64\RelWithDebInfo\nhllegacy-import.exe "E:\Content" --dry-run
+.\out\build\win-amd64\RelWithDebInfo\nhllegacy-import.exe "<your saves folder>" --dry-run
 ```
 
 - Only NHL Legacy saves (title `454109EC`, saved-game packages) go in; anything else is skipped and

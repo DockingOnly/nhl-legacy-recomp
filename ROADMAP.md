@@ -1447,7 +1447,8 @@ only; every switch is off by default.
 
 ## 1.0: Release (about 1 week)
 
-After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
+After M6 and M7. The repo was to go public here (the user, 2026-12-20). It went public early, on
+2026-12-21, so the tester's launcher can update from GitHub Releases. v0.6.1 is the first release.
 
 - **RecompLauncher** (from M6; moved after the HUT work by the user on 2026-12-20):
   `recomplauncher.json` (the disc as the input, its hash) with the launcher's `--prepare` and
@@ -1467,7 +1468,7 @@ After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
   the game accepts saves made under another profile's XUID. From the user or a tester; until
   then the importer is tested on packages built from this PC's saves (50 checks).
 - **Public:** the licence settled (MIT today; PolyForm Strict is ready on
-  `claude/polyform-strict-license`), the repo made public, 1.0 published from the release
+  `claude/polyform-strict-license`), the repo made public (done 2026-12-21, early), 1.0 published from the release
   script's draft. The checks in the "Checks before 1.0" track run before it.
 - **The test:** a dry run on a second Windows account on this PC, timed from the release page, then
   a tester who hasn't seen the project.
