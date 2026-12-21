@@ -4655,3 +4655,27 @@ install ran there), and the stage times from `README-TESTERS.txt`'s table. Neith
 milestone; they go here when they come in.
 
 M6 is closed: 10 of 10 items, RecompLauncher moved to 1.0. Next is M7 (HUT).
+
+## 2026-12-21: The Winter Classic arch's NHL shield fits its logo
+
+A tester reported the NHL shield on the tunnel arch in the Winter Classic intro (Pittsburgh 2011)
+looking mis-scaled: the logo small, up and to the left, its left edge cut off, with a white grid
+margin at the right and top. NHL 15 on the console shows the same at the same camera (YouTube
+`ZUqsAjPWcr4`, 0:28-0:41), so it is EA's art; fixed anyway.
+
+- **Cause:** the shield is a 3D model in the venue (`stadium_700_container_0.rx2`, mesh entry 2384,
+  428 vertices, material `adbdambient`). Its face is textured from the venue's 512x1024 ad atlas,
+  whose "NHL + NHLPA" panel has the logo at about texels 75-163 x 271-372. The face's UVs span
+  76-184 x 259-382, so they frame more than the logo. The shader's spotlight projectors (c24..c31)
+  are zero at this draw and play no part. That was read from a RenderDoc capture with a
+  `qrenderdoc --python` script: the draw's float constants, and its fetch constants and textures.
+- **Fix:** `src/nhllegacy_wcshield.cpp` hooks the stadium renderer's setup (`sub_836AE4A8`) and
+  finds the shield's vertex buffer in physical memory. It matches the first 16 bytes, then
+  FNV-1a over all 11,984 bytes against the file's. It moves the face's 72 UVs (u < 0.6; the rim's
+  point elsewhere and stay) by `0.83 x + (0.022646, 0.224185)`. The venue leaves two copies, the
+  file's blocks and the one the GPU draws from, and both are fixed; fixing only the first changed
+  nothing on screen. The 0.83 is the smallest scale whose footprint holds the whole logo (99.8%
+  of its silhouette), measured by rendering the face from the atlas.
+- **Checked:** `scripts/routes/wc-pittsburgh-arch.txt` (play now, Winter Classic, Pittsburgh 2011,
+  needs `--app.user_root=out/mode-saves`) at 60 and 144 fps. The log shows both copies fixed, and
+  the intro shots show the logo filling the shield with no panel margin.
