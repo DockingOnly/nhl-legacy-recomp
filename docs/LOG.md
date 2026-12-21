@@ -4302,3 +4302,39 @@ does too, at the user's request:
 
 Checked: `dotnet build launcher -c Release -warnaserror` (0 warnings), and the launcher's own
 `toast` and `ready` screenshots.
+
+## 2026-12-20: The game's own tweak settings, set by name (dev tools step 1)
+
+Step 1 of [DEV-TOOLS-PLAN.md](DEV-TOOLS-PLAN.md): `src/nhllegacy_tweaks.cpp`, with
+`--nhllegacy.tweaks` and `--nhllegacy.tweak_dump`. Branch `dev-tweaks`.
+
+**How the game keeps them.** Every tweak is an object built by one of ten constructors over a
+shared one (`sub_8256A180`), which stores the menu path (+4), name (+8), description (+12) and a
+type number (+16), and pushes the object on a list (head `0x83D93AD0`, next at +20). Each class
+has one method of its own, reset to default, which shows where its value lives:
+- bool (type 1, `sub_8256A580`): default +28, value +29;
+- int (2, `sub_8256A7D0`) and float (4, `sub_8256AA58`): default +28, min +32, max +36, value +40.
+
+Some are also linked to a settings manager entry that keeps a copy (bool +25, int and float +36,
+the entry at +32 or +44). The other types (7, 9-14: vectors, a string, and four kinds with four
+words each) are in the dump with their raw words; they can't be set yet.
+
+**What it does.** The bool, int and float constructors are hooked: after the game's constructor,
+a name in `--nhllegacy.tweaks` (`name=value,...`) gets its value written over the default, the
+value and the manager's copy, so a reset to default keeps it. Each is logged ("tweak
+gHutDemoMode (HUT/Demo) = 1, was 0"). At 30 s and 120 s a check logs and rewrites any value the
+game changed, names that matched nothing are logged, and `--nhllegacy.tweak_dump=<file>` writes
+every registered setting (type, name, path, value, default, range, description). The dump holds
+the game's text, so it stays local. With both settings empty, nothing is written.
+
+**Checked** (worktree build, 1x/60, boot to the title):
+- `captures/20261220-202415-tweaks-first`: `gHutDemoMode=1`, `gMaxTicksOfFakeShotRecording=42`
+  (int, was 2), `gPenShotMinSpeed=1.5` (float, was 20) set at registration and still held at
+  30 s and 120 s; `gNoSuchTweak` reported. The dump: 12,397 settings (8,120 float, 1,572 int,
+  1,235 bool, 1,470 of the other types). The plan's "about 12,000" came from the strings.
+- `captures/20261220-202647-tweaks-fps`: `sShowFramerate=1` (Render/Profile "Show Framerate")
+  draws the game's own frame-time readout ("16.7ms", blue, top centre) on the title; without it
+  that area has no blue text. So a value set this way is one the game acts on.
+
+Open: setting the other types (strings need guest memory for the text); whether any setting is
+read once before boot reaches our hook (none seen so far).

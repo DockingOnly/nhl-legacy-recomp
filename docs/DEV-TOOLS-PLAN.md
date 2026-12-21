@@ -70,6 +70,13 @@ Nothing in this list has been turned on yet.
 
 ### 1. Setting the game's settings (the shared piece), 1-2 days
 
+**Done 2026-12-20** (`src/nhllegacy_tweaks.cpp`, LOG "The game's own tweak settings, set by
+name"). 12,397 settings registered; bool, int and float can be set (`--nhllegacy.tweaks`), all
+are dumped (`--nhllegacy.tweak_dump=<file>`, a path rather than `logs\tweaks.tsv`). The value
+fields came from each class's reset-to-default method; setting `sShowFramerate=1` shows the
+game's own frame-time readout. What follows is the plan as written.
+
+
 Everything else builds on this.
 
 - **Hooks on the registration functions** (`REX_HOOK_RAW`, as in `nhllegacy_hooks.cpp`). Each one

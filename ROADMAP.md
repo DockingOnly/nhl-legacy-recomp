@@ -1383,8 +1383,11 @@ boot, a front-end bypass, input record and replay, and debug screens. The plan, 
 the testing routine they feed: [docs/DEV-TOOLS-PLAN.md](docs/DEV-TOOLS-PLAN.md). Developer use
 only; every switch is off by default.
 
-- [ ] Setting the game's settings by name (`--nhllegacy.tweaks`) and a local dump of all of
-      them (`--nhllegacy.tweak_dump`), from hooks on the registration functions.
+- [x] Setting the game's settings by name (`--nhllegacy.tweaks`) and a local dump of all of
+      them (`--nhllegacy.tweak_dump`), from hooks on the registration functions. Done
+      2026-12-20 (`src/nhllegacy_tweaks.cpp`): 12,397 settings; bool, int and float can be
+      set, checked again at 30 s and 120 s; `sShowFramerate=1` shows the game's own frame-time
+      readout.
 - [ ] The menu bypass (`--nhllegacy.fe_bypass`): live play with no menu presses, for a
       `match-direct` smoke test and benches that start at live play.
 - [ ] Input record and replay: a recorded match replayed to a tick, checked for repeatability
