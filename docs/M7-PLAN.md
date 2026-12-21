@@ -33,7 +33,7 @@ cards and coins still there after a restart, with no separate server to run.
 ## Your calls (before wave 2)
 
 1. **Merge `dev-tweaks` into `main`** by a PR. M7's routes and server need its fixes.
-2. **Where the server lives.** Recommended: **in the game, in C++, on loopback.**
+2. **Where the server lives: in the game, in C++, on loopback.** Decided by you on 2026-12-20.
    - **Why it works:** the game's own `connect` already goes to Winsock through the SDK
      (`NetDll_connect` in `src/nhllegacy_online.cpp`). A listener on 127.0.0.1 in a thread of
      `nhllegacy.exe` is all it takes, with no other program and no Python.
@@ -88,8 +88,8 @@ design, sonnet at medium for bounded code, and haiku for nothing here.
   touched. The merge builds; a smoke run on it is the live lane's first step.
 - **0.2** Branch `m7` off `main`. Apply the roadmap changes at the end of this plan, then publish
   the live roadmap. Done 2026-12-20.
-- **0.3** Record call 2 in this plan, and in ROADMAP's `m7.inside`. The recommendation is noted
-  there; your answer is still open, and it's needed before wave 3.
+- **0.3** Record call 2 in this plan, and in ROADMAP's `m7.inside`. Done 2026-12-20: in the game,
+  in C++, on loopback (your call).
 
 ### Wave 1: what we don't know (1-2 days; four static agents side by side, one live)
 
@@ -324,7 +324,7 @@ For the live lane:
 - **`m7.switches`:** done 2026-12-20, from `dev-tweaks` (`1b0e26a`).
 - **Add `m7.slice`** (weight 1), before `m7.replies`: "One HUT match played from a hand-made deck
   on the dev server: the go/no-go before the content."
-- **`m7.inside`:** gets call 2's answer as its note.
+- **`m7.inside`:** gets call 2's answer as its note (in the game, C++, loopback; 2026-12-20).
 - **M7's doc:** this plan, with HUT-SPIKE.md linked from it.
 
 ## Risks

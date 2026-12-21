@@ -229,7 +229,7 @@
         {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2, "note": "The game's debugCreateCards and debugCard commands and its debug card viewer may show how a card is described (DEV-TOOLS-PLAN step 5)."},
         {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "todo", "w": 0.5},
         {"id": "m7.versions", "text": "Roster and tuner versions read from the running game, not the disc's", "status": "todo", "w": 0.5, "note": "Until then, server/nhl_server.py --roster-version takes the one from the game log."},
-        {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5, "note": "Recommended (docs/M7-PLAN.md, call 2, not settled yet): in the game, in C++, on loopback; the game's connect already reaches Winsock through the SDK. The other option, answering HUT through demo mode's 34 local paths with our data in place of its empty tables, leaves about 46 commands going to the network, and its first pack stalls."}
+        {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5, "note": "Decided 2026-12-20 (the user): in the game, in C++, on loopback; the game's connect already reaches Winsock through the SDK. Set aside: answering HUT through demo mode's 34 local paths, which leaves about 46 commands going to the network, and its first pack stalls."}
       ]
     },
     {

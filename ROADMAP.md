@@ -1411,8 +1411,10 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
       values, so edited or downloaded rosters don't bring back the update prompt. Until then,
       `server/nhl_server.py --roster-version` takes the one from the game log.
 - [ ] Started from the game for the player (no separate server to run), with the spike's
-      diagnostic hooks removed. Option to weigh: answer HUT through demo mode's local paths
-      (no Blaze, no sign-in) with our data in place of its empty tables.
+      diagnostic hooks removed. Decided 2026-12-20 (the user): a server inside the game, in
+      C++, listening on loopback (the game's own connects already reach Winsock through the
+      SDK). Set aside: answering through demo mode's local paths, since about 46 of HUT's
+      request functions still go to the network there and its first pack stalls.
 - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards and coins
   still there after a restart, with no separate server to run.
 
