@@ -1337,8 +1337,7 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   files are and to send them with the launcher's "Report a problem", or Share Logs. No box in
   autoplay runs, without a window or with `crash_box=false`; the dump is written either way.
   Share Logs packs the newest dump. Open: a player's dump needs their own build's PDB (LOG.md).
-- **RecompLauncher:** `recomplauncher.json` (the disc as the input, its hash) with the launcher's
-  `--prepare` and `--play`.
+- **RecompLauncher:** moved to 1.0 by the user on 2026-12-20, after the HUT work.
 - **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
   installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a
   problem report are reachable from it; and the release holds no game files or recompiled code.
@@ -1375,6 +1374,9 @@ NBA Jam port's Blaze work.
 
 After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
 
+- **RecompLauncher** (from M6; moved after the HUT work by the user on 2026-12-20):
+  `recomplauncher.json` (the disc as the input, its hash) with the launcher's `--prepare` and
+  `--play`.
 - **Docs:** install guide (the launcher's steps), FAQ, known issues, build-from-source and
   contributing guides.
 - **Issue templates** that ask for the problem report, the GPU, driver and render path.

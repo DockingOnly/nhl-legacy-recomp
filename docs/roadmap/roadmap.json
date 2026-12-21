@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "039c018",
+  "commit": "bd94a46",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -203,7 +203,7 @@
         {"id": "m6.art", "text": "The new logo's art built inside the game on first start (C++), no Python or ffmpeg", "status": "todo", "w": 1.5},
         {"id": "m6.pages", "text": "Launcher pages: settings on cards, mods and their load order, achievements, problem report, updates", "status": "todo", "w": 1},
         {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "3f593b6"},
-        {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5}
+        {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "moved", "w": 0.5, "to": "1.0", "date": "2026-12-20"}
       ],
       "started": "2026-12-20"
     },
@@ -238,6 +238,7 @@
       "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match, in under 10 minutes of their own time besides the one-time build.",
       "effort_note": "After M6 and M7: the repo goes public here (the user, 2026-12-20). The one-time build took 90 s on this PC (the kit dry run), a few minutes on a player's, plus the Build Tools download the first time.",
       "items": [
+        {"id": "rel.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5, "from": "M6", "note": "Moved from M6 by the user on 2026-12-20: after the HUT work"},
         {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
         {"id": "rel.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "todo", "w": 0.5},
         {"id": "rel.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5, "from": "M4"},
