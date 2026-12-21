@@ -120,6 +120,14 @@ about a week of heavy days.
 | NHL 12 font and main menu | C | Three TTFs replaced (keep the `name` table); NHL 12 menu background plus two APT bytecode edits. | 1 wk |
 | Editor app | — | A roster editor first; an asset browser later. Our own design. | 3–4 wk |
 | Commentary choice (added 2026-12-20) | C | Legacy's booth or NHL 27's, in the audio settings: NHL 27's lines given Legacy's line ids and rebuilt into Legacy's banks on the player's PC (M13). | 6–10 wk |
+| PA announcer who knows today's players (added 2026-12-20) | C | NHL 24's arena announcer has player-name clips (three pitches), numbers, goals and penalties. The whole PA is swapped, never mixed (as decision 5). | 2–3 wk |
+| Goal songs, horns and period horns for every club (added 2026-12-20) | C | Widens "real sounds for the new clubs" to all 32: NHL 27 has a goal song per club and a horn system with intensity levels. | +1 wk on M11 sounds |
+| Chants for all 32 clubs (added 2026-12-20) | C | NHL 27's chant system (organ and voices, rally, drums, mascot, per club) into Legacy's 118 chant banks. | +1 wk on M11 sounds |
+| Goalie gear (added 2026-12-20) | C | Pads, blockers, gloves and goalie helmets: NHL 27's branded designs onto Legacy's catalog slots. | 1–2 wk |
+| Rafter banners (added 2026-12-20) | B | Our tool draws championship and retired-number banners from public facts into Legacy's 318 banner textures. | 1 wk |
+| Kits for other leagues (added 2026-12-20) | C | The kit importer extended to the AHL, CHL and European clubs Legacy has (NHL 27 has ECHL, CHL, DEL, Liiga and more). | +1–2 wk on kits |
+| Your own goal songs (added 2026-12-20) | A | Legacy's own My Media "Audio Track Replacement" screen, fed from a music folder on the PC instead of the Xbox media library. | 1–2 wk |
+| Goal celebrations (added 2026-12-20) | C | NHL 24's celebrations retargeted onto Legacy's skeleton, in place of Legacy's own. Both games use EA's ANT animation format; behind a spike. | spike 2 wk, then 4–8 wk |
 
 ## Milestones
 
@@ -225,6 +233,16 @@ The data foundation, still on 30 teams, so every piece can be tested on its own.
   models.
 - **Goalie masks:** original procedural designs in free slots from 292 up (`maskid` is 9 bits).
   - Extend the editor catalog (86 records of 36 bytes, `82BEC578` and neighbours) from a text file.
+- **Rafter banners (kind B, added 2026-12-20):** Legacy's banners (`rendering/banner/banner_<arena>_<n>_{dm,tm}`,
+  318 files) stop at 2014: no Cups for St. Louis, Washington, Tampa, Colorado, Vegas or Florida, and no number
+  retired since. Our tool draws them from public facts (year, title, number and name) in each arena's existing
+  banner style, on the player's PC. No EA art and no logos.
+- **Your own goal songs (kind A, added 2026-12-20):** Legacy already has a My Media "Audio Track Replacement" screen
+  (`fe/ion/game/screens/mymedia/audiotrackreplacement.big`). It assigns songs per club, per league or for every
+  club, and per game event, from the Xbox media library, with EA Trax switchable on or off.
+  - First check what the recomp gives that screen today (the media library calls, the screen itself).
+  - Then answer those calls from a music folder beside the game, decoded on the host.
+  - The result: a club's real goal song from the player's own files, with no EA content involved.
 - **Done when:** every club shows its current logo in menus and at center ice, the new clubs have full uniforms, and
   the masks appear in Create a Player. Nothing EA-made is in our release.
 
@@ -302,6 +320,23 @@ importer reads NHL 27's database, with the public NHL API as the fallback for pl
 - **Kits (NHL 27 textures on NHL 24 meshes):** a transfer onto Legacy's Edge mesh by nearest surface point, plus per-club fixes for the
   collar, crest, sleeves and laces. Their biggest effort. Do it after M10's builder, which shares the drawing part.
 - **Sticks, skates, masks, helmet decals:** textures transferred onto Legacy's catalog slots.
+- **Goalie gear (added 2026-12-20):** pads, blockers, gloves (trappers) and goalie helmets. Legacy has about 3,800
+  of these textures (`rendering/{goaliepad,blocker,trapper,goaliehelmet}`; pads are `fegoaliepad_<n>_<k>_{dm,tm}`, a
+  colour map and tint masks). NHL 27 has the current branded designs (Vaughn, Warrior, Brian's and others). Same
+  transfer as the masks.
+- **Kits for other leagues (added 2026-12-20):** the kit importer goes on to the AHL, CHL and European clubs Legacy
+  has. NHL 27 carries ECHL, CHL, DEL, Liiga and more, and franchise players see those clubs every season.
+- **Arena sound for every club (added 2026-12-20):** "Real sounds for the new clubs" widened to all 32. NHL 27 has
+  a goal song per club (`Sound/Music_FB/BE/GoalHome`, `GoalHome_Licensed`), a horn system with intensity levels
+  (`sfx_fb/arena/goalhorn`) and a period horn. Its chant system has organ and voices, rally, drums, mascot and a
+  per-club loader (`Sound/Crowds_FB/Chants`). Legacy's side is `audio/sfx/NNN_goal.abk` (one per club),
+  `NNN_period.abk` (32) and 118 `NNN_chant.abk`. These are `ABKC` banks whose codec isn't known yet: the first thing
+  to find out, and it gates this item, the PA and M13.
+- **PA announcer (added 2026-12-20):** Legacy's PA (`audio/speech/ann_eng_*`, 129 MB) can't say the new players'
+  names. NHL 24's announcer has player-name clips in three pitches (`NamesAnn_Down`, `_High`, `_Up`), plus numbers,
+  goals, penalties, times and attendance. The importer swaps the whole PA, never mixing the two voices (as decision
+  5), with the same pipeline as M13 at a sixth of its size. A setting picks Legacy's PA or NHL 24's.
+- **Goal celebrations (added 2026-12-20, behind a spike):** see "Animations" below.
 - **NHL 12 font and menu:** a straight file swap (keep each font's `name` table) plus two same-length APT bytecode
   edits.
 - Needs: a Frostbite reader (TOC/SB/CAS, zstd and Oodle, PS5 texture untiling, rejoining PS5's unshared mesh
@@ -351,6 +386,42 @@ hand. Every piece of M11 plugs into this flow as it lands; it isn't a separate j
 - **Done when:** someone who hasn't seen the project, with only a Legacy image and an NHL 27 dump, goes from the
   launcher to a match with imported faces and kits in one sitting. No terminal, no file moved by hand. Time it, as for
   1.0's done-when.
+
+#### Animations: goal celebrations, behind a spike (added 2026-12-20)
+
+The user's ask: are any of the "rewrite" items worth it, animations most of all? Celebrations are; gameplay
+animations aren't.
+
+- **What we found.** Both games keep animation in EA's ANT format, in the same `GD.STRM` container. Legacy's is
+  `gamedata/anim/anim.cba` in `data0.big` (28 MB, reflection `GD.REFL`); NHL 24's sits in its data files under a
+  newer reflection revision (`GD.REF2`). Legacy has about 100 celebration clips (names from NHL 08 to NHL 14, like
+  `NHL10_player_celeb_crouchfist_Burrows01`); NHL 24's celebration picker has about 150 icons. Legacy's skeleton uses
+  HumanIK-style bone and effector names (`LeftArm`, `LeftArmRoll`, `HIK_*`).
+- **Why celebrations work and gameplay clips don't.** A celebration starts after the goal, when the puck is dead, so
+  nothing in play depends on its timing or root motion. Skating, shooting, dekes, checks and saves are timed against
+  Legacy's physics and its animation graphs (puck release frames, contact frames, blend windows); NHL 24's versions
+  would change how the game plays and break those tags, and the PS5 game's logic that picks them can't come along.
+- **The approach.** Replace Legacy's celebrations one for one by kind (along the boards, knee slide, fist pump, stick
+  up), never add new states to the graph.
+  - Decode NHL 24's clips on the player's PC and retarget them to Legacy's skeleton by bone name, correcting for the
+    rest poses.
+  - Two ways in, chosen by the spike: write them into Legacy's `anim.cba` in its own clip format, or, if that
+    format's compression is too costly to write, play them host-side by overriding the skater's pose while one of
+    Legacy's celebration clips is running.
+- **Spike (2 weeks), go or no-go.** One NHL 24 celebration on one Legacy skater in a match. Answers: can we decode
+  NHL 24's clip compression (the deal-breaker), how closely the skeletons match, which way in works, and whether the
+  stick and gloves stay attached.
+- **Then (4–8 weeks):** the full set, matched by kind, with a setting for Legacy's celebrations, NHL 24's, or both
+  in rotation. Bench and crowd reactions only if the spike finds them cheap.
+- **Not worth it, and why:**
+  - Gameplay animations, for the reasons above.
+  - Cutscenes: Frostbite timelines with their own cameras, lighting and effects.
+  - The broadcast overlay: Frostbite UI. Drawing a modern score bug of our own in our graphics layer, from game
+    state, would be cheaper.
+  - AI, physics and X-Factors: code in the PS5 executable; new systems, not ports.
+  - Full arena models: NHL 24 has every current arena, Seattle's and Vegas's included (Utah's is generic). One bowl
+    is weeks of mesh, material and lighting work. Possible later for Seattle and Vegas only, after M10's cloned
+    arenas.
 
 ### M12: Editor (about 4 weeks)
 

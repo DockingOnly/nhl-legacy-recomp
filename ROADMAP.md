@@ -1432,6 +1432,17 @@ The main plan after release is a modern league: 2026/27 season, 32 NHL and AHL c
   own line ids and rebuilt into Legacy's banks on the player's PC, from their own NHL 27, so the
   game's commentary code runs unchanged. After M11's Frostbite reader; the Legacy-side spike can
   come first. Plan, risks and the go test: M13 in [docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md).
+- **More from NHL 24 and 27 (added 2026-12-20):** found by listing both games' asset names
+  against Legacy's files. Added to M10 and M11 in [docs/POST-1.0-PLAN.md](docs/POST-1.0-PLAN.md):
+  - a PA announcer who says today's players' names (NHL 24's, swapped whole);
+  - goal songs, horns and chants for all 32 clubs, not just the new three;
+  - goalie pads, blockers, gloves and helmets;
+  - kits for the AHL, CHL and European clubs;
+  - rafter banners drawn from public facts;
+  - your own goal songs through Legacy's own My Media screen;
+  - goal celebrations from NHL 24, behind a two-week spike. Both games use EA's ANT animation
+    format. Gameplay animations, cutscenes, AI and the broadcast overlay stay out, for the
+    reasons in the plan.
 - Above 120, or interpolated in-between frames for live play (120 itself runs natively since
   2026-12-13).
 - HD texture packs (higher-resolution ice, boards, crowds, jerseys).
