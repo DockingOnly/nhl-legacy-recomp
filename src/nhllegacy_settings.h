@@ -255,6 +255,22 @@ class Settings final : public rex::SettingOwner {
               "Developer: write the shader list (assets/shaders/454109EC.shaders) to this file "
               "from the shader cache in use, as the game starts (scripts/shader-list.ps1)",
               rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(std::string, tweaks, "",
+              "Developer: set the game's own tweak settings by name, as name=value pairs, comma "
+              "separated (e.g. gHutDemoMode=1,gSomeFloat=0.5); bool, int and float settings "
+              "only. Each is logged as it's set (nhllegacy_tweaks.cpp; empty: off)",
+              rex::kDebugOnly);
+  REX_SETTING(std::string, tweak_dump, "",
+              "Developer: write every tweak setting the game registered (type, name, menu path, "
+              "value, default, range, description) to this tab-separated file, 30 s and 120 s "
+              "after launch. It holds the game's text: keep it out of git (empty: off)",
+              rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(std::string, fe_bypass, "",
+              "Developer: EA's front-end bypass, from boot into play with no menu presses: "
+              "match:HOME,AWAY[,X0,X1] (a match), practice:DRILL[,HOME,AWAY,X0,X1], "
+              "tutorial:LESSON, mode:N, path:N; @TICK after it moves the start step "
+              "(nhllegacy_bypass.cpp; empty: off)",
+              rex::kNoSave, rex::kDebugOnly);
 };
 
 /** The project's settings. Registered by ConfigureSettings. */

@@ -114,7 +114,7 @@ emulator's content folder (Xenia's `content`). Dropping the file or folder onto 
 | `scripts/run-session.ps1` | Launches the build with a chosen render-target path and logs per-frame timings |
 | `scripts/autoplay.ps1`, `scripts/routes/` | Plays the game unattended: keyboard-as-pad routes from launch to a match, with screenshots; stops at a crash |
 | `scripts/run-matrix.ps1`, `scripts/matrix/` | Runs a route under several settings and writes a results table |
-| `scripts/smoke.ps1`, `scripts/shot-check.py`, `tests/smoke.json` | Smoke tests to run after every build: boot to the PLAY menu and Play Now to live play in the background, shots compared with local reference images (`tests/reference/`, ignored) |
+| `scripts/smoke.ps1`, `scripts/shot-check.py`, `tests/smoke.json` | Smoke tests to run after every build: boot to the PLAY menu, Play Now to live play, and a fixed match with no menu presses (EA's front-end bypass), in the background, shots compared with local reference images (`tests/reference/`, ignored) |
 | `scripts/package.ps1`, `scripts/package/` | Makes a portable test build for testers (folder, zip and self-extracting exe; see below) |
 | `scripts/contact-sheet.ps1`, `scripts/compare-shots.ps1` | Tile a run's screenshots, or the same screenshot across runs |
 | `src/nhllegacy_settings.cpp` | The project's settings (`--nhllegacy.*`) and the SDK defaults the game needs |

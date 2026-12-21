@@ -1,0 +1,66 @@
+# Benchmark: bench-match.txt's live play (6 cycles of skating, passes and shots, about 2.5
+# minutes) with no menus before it. Run with --nhllegacy.fe_bypass=match:19,15 (EA's front-end
+# bypass starts Montreal at the NY Rangers, the player on the Rangers) and
+# --nhllegacy.frame_log; compare with python scripts/bench-summary.py <log> 160. The intro plays
+# in full; live play starts at about 153 s (dev tools step 3, 2026-12-20).
+wait 160
+hold lup 2
+hold lright 2
+hold ldown 2
+hold lleft 2
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8
+hold lup 2
+hold lright 2
+press a
+wait 8
+hold ldown 2
+hold lleft 2
+press x
+wait 8

@@ -4482,3 +4482,156 @@ The copy (0.6.0 at `9abaf84`, 78 MB zip) holds only the launcher, the build kit,
 READMEs and the licenses. Unzipped into an empty folder, its launcher opens on "Let's set up
 your game". Until the repository goes public at 1.0, a tester's Check for updates says GitHub
 didn't answer, and the issue link won't open. The notes say so.
+
+## 2026-12-20: The game's own tweak settings, set by name (dev tools step 1)
+
+Step 1 of [DEV-TOOLS-PLAN.md](DEV-TOOLS-PLAN.md): `src/nhllegacy_tweaks.cpp`, with
+`--nhllegacy.tweaks` and `--nhllegacy.tweak_dump`. Branch `dev-tweaks`.
+
+**How the game keeps them.** Every tweak is an object built by one of ten constructors over a
+shared one (`sub_8256A180`), which stores the menu path (+4), name (+8), description (+12) and a
+type number (+16), and pushes the object on a list (head `0x83D93AD0`, next at +20). Each class
+has one method of its own, reset to default, which shows where its value lives:
+- bool (type 1, `sub_8256A580`): default +28, value +29;
+- int (2, `sub_8256A7D0`) and float (4, `sub_8256AA58`): default +28, min +32, max +36, value +40.
+
+Some are also linked to a settings manager entry that keeps a copy (bool +25, int and float +36,
+the entry at +32 or +44). The other types (7, 9-14: vectors, a string, and four kinds with four
+words each) are in the dump with their raw words; they can't be set yet.
+
+**What it does.** The bool, int and float constructors are hooked: after the game's constructor,
+a name in `--nhllegacy.tweaks` (`name=value,...`) gets its value written over the default, the
+value and the manager's copy, so a reset to default keeps it. Each is logged ("tweak
+gHutDemoMode (HUT/Demo) = 1, was 0"). At 30 s and 120 s a check logs and rewrites any value the
+game changed, names that matched nothing are logged, and `--nhllegacy.tweak_dump=<file>` writes
+every registered setting (type, name, path, value, default, range, description). The dump holds
+the game's text, so it stays local. With both settings empty, nothing is written.
+
+**Checked** (worktree build, 1x/60, boot to the title):
+- `captures/20261220-202415-tweaks-first`: `gHutDemoMode=1`, `gMaxTicksOfFakeShotRecording=42`
+  (int, was 2), `gPenShotMinSpeed=1.5` (float, was 20) set at registration and still held at
+  30 s and 120 s; `gNoSuchTweak` reported. The dump: 12,397 settings (8,120 float, 1,572 int,
+  1,235 bool, 1,470 of the other types). The plan's "about 12,000" came from the strings.
+- `captures/20261220-202647-tweaks-fps`: `sShowFramerate=1` (Render/Profile "Show Framerate")
+  draws the game's own frame-time readout ("16.7ms", blue, top centre) on the title; without it
+  that area has no blue text. So a value set this way is one the game acts on.
+
+Open: setting the other types (strings need guest memory for the text); whether any setting is
+read once before boot reaches our hook (none seen so far).
+
+## 2026-12-20: HUT's demo and arcade switches (dev tools step 2)
+
+HUT run with the game's own `gHutDemoMode` and `gHutArcadeMode` (set through step 1's
+`--nhllegacy.tweaks`): none, demo, arcade and both, each with the local server
+(`--nhllegacy.online`) and without. Each run used a copy of the saves, mods off, and the HUT menu
+route plus MY COLLECTION and PLAY GAME. Captures `20261220-2047..2116-hut-*`; the server logs are
+in `captures/hut-switches/`.
+
+| Switches | With the server | Without |
+| --- | --- | --- |
+| none | HUT opens for a returning player (1,000 coins, Getting Started); 15 kinds of HUT request, 29 in all | "You must be signed in to Xbox Live and the EA servers…" |
+| demo | HUT opens as a new player: EA's Build/Manage/Compete screen, then Name Your Team, Enter Abbreviation, Open Your Free Starter Pack. No HUT request at all; the rest (sign-in, config, the main menu's own) is unchanged | The same: HUT opens with no sign-in |
+| arcade | The same screens and requests as none; one field changes, `CLNT` 0 to 1, in login, getConfig, gamerGetInfo, gamerSetInfo and createPack | The sign-in message |
+| both | The same as demo | The same as demo |
+
+**Past the menu in demo mode** (`20261220-213519-hut-demo-team` offline,
+`20261220-214035-hut-demo-team-online` with the server): the team name takes 5 to 14 characters
+(`TEAM_NAME_MIN_LENGTH` 5 and `TEAM_NAME_MAX_LENGTH` 14 in the game's constant table; Done stays
+grey below 5), and the abbreviation keeps "HUT". Then "Are you sure you want to save your team
+name and advance?", Yes, and a loading screen (two spinners) that doesn't end: over 70 s offline
+and with the server, and still no HUT request reaches the server. The game keeps running and
+answering, so it waits on something of its own. Not followed further (the timebox).
+
+**What the code says.** A helper read the demo paths; the empty tables and the 80-card limit
+were checked by hand.
+- 34 of HUT's request functions build a local "DemoResponse" in demo mode instead of sending;
+  the other 46 or so still go to the network.
+- Demo cards come from seven tables compiled into the game, and in the retail game they're
+  empty: every cell points at an empty string (`0x83A5AD30`-`0x83A5AD60`). Every pack is the
+  same 30-card starter set; the picks were made from a 71-row table (card id, names, rating,
+  team, eight attributes, position).
+- Demo progress lives in memory only ("DemoCards::UserStorage", 1,732 bytes), freed at exit;
+  nothing saves it. The collection holds 80 cards, rewards come back empty, and the tournament
+  is one hard-coded 16-team knockout.
+- Arcade mode, apart from `CLNT`: a match's report uses game type 40, its length is a fixed
+  3,600, and the minimum game time check passes. No retail code turns either switch on.
+
+**For M7.** Demo mode isn't HUT on its own content: the content was taken out, nothing is saved,
+and the first pack stalls. That's the plan's "no change" outcome: M7 keeps the local server, the
+replies, the catalog and the save file. Two things carry over:
+- HUT's menus run with no Blaze and no sign-in, through demo mode's local answers. M7's last
+  item (HUT started from the game, no separate server) could answer through those same paths,
+  with our data in place of the empty tables, instead of a Blaze server inside the game. An
+  option to weigh then, not decided.
+- Arcade mode only reaches the server as `CLNT`=1, which the server can ignore.
+
+**Fixed on the way**
+- `scripts/routes/online-hut-menu.txt`: HUT is four presses down now (EXIT GAME moved to the main
+  menu in 4afbdd9, on another branch than the spike); with three, the route stopped on EXIT GAME.
+- The server reported the roster version from the spike (`34MbVi…`), and the roster in these
+  saves has another (`23qADY…`, from the game log's "local roster version"), so HUT asked for a
+  roster update and wouldn't open. `server/nhl_server.py --roster-version` reports a given one.
+  M7's "versions read from the running game" item is the real fix.
+
+Not run: the kiosk and E3 demo flags (low priority in the plan).
+
+## 2026-12-20: EA's front-end bypass from the command line (dev tools step 3)
+
+`--nhllegacy.fe_bypass` takes the game from boot into a match with no menu presses, through the
+bypass EA left in the retail executable (`src/nhllegacy_bypass.cpp`).
+
+**What EA's commands do.** The command table at `0x839BDE04` (`{handler, name, 0, 0}`) has ten
+front-end commands. Nothing in the retail game runs them, and each handler only writes globals:
+"bypass on" (`0x83BCE498`), a game mode (`0x83BCE49C`), two teams (`0x83BCE4A0`, `0x83BCE4A4`),
+one more value per side (`0x839BDBC8`, `0x839BDBCC`), a drill (`0x839BDBD0`) and a path
+(`0x83BCE4A8`). `EnableFEBypass a b c d` is mode 0 with teams a and b; `_Practice` is mode 7,
+`_Tutorial` mode 6, `_Generic m` mode m with teams 28 and 28, `_PracticeDetailed` practice with
+teams. `FEBypassAdjust` and `FEBypassAdjustTime` edit the script below.
+
+**What the front end does with them.** Front end init (`sub_8299B8A0`) makes a small script
+player only if the bypass is on. The boot flow starts it as it reaches Press Start, and the front
+end's update runs it: a table of `{tick, type, arg}` steps that presses front-end input 0 at
+tick 1110 and input 3 at 2200, then at 6000 calls the starter. The starter (`sub_829D7078`) gives
+the game setup the mode, both teams and the per-side values, then sets `_level0.FlowSubState`
+to 2, and the front end goes to the match. A tick is about a millisecond: the start came 6.1 to
+6.2 s after Press Start in every run. (With a path set, the script is eight input presses
+instead, with no starter.)
+
+**The setting** writes the same globals, first thing in front end init, and logs the script and
+the start: `match:HOME,AWAY[,X0,X1]`, `practice:DRILL[,HOME,AWAY,X0,X1]`, `tutorial:N`,
+`mode:N`, `path:N`, and `@TICK` to move the start step. Team numbers are the roster's
+exhibition team index (0 Anaheim, 1 Winnipeg ... 15 Montreal, 19 NY Rangers, 28 Vancouver,
+29 Washington, 30 and 31 the All-Star teams, AHL from 32). The values per side default to 0 and
+-1, as EA's generic form passes; they're probably the controller for each side (-1 the CPU), not
+checked.
+
+**Checked** (worktree build, 1x/60, no input at all):
+- `captures/20261220-215251-bypass-match` (`match:28,28`): language select, legal screen, title,
+  then the bypass presses Start and A and starts Vancouver against Vancouver at Rogers Arena, the
+  full intro (no A presses skip it), the faceoff and live play; the clock ran to 11:32 by 4
+  minutes.
+- `captures/20261220-215845-bypass-mtl-nyr` (`match:19,15`): Montreal at the Rangers, in the
+  Rangers' arena. The start at about 62 s after launch, the faceoff at about 143 s, live play from
+  about 153 s.
+
+**Use**
+- Smoke test `match-direct` (`tests/smoke.json`, `scripts/routes/smoke-match-direct.txt`):
+  Montreal at the Rangers through the bypass, ten shots of live play from 165 s, coarse with the
+  frozen-game check. About 3.5 minutes. Fixed teams, so the shots don't change with the day's
+  featured match, and no menu timing (which grows with the saves) can move them. A test in
+  `tests/smoke.json` can now carry its own `flags`. Reference built from three runs
+  (`20261220-2203..2210-smoke-ref-match-direct-*`).
+- `scripts/routes/bench-match-direct.txt`: `bench-match.txt`'s six cycles of live play after the
+  bypass, for `--nhllegacy.frame_log` benches (`bench-summary.py <log> 160`).
+  `bench-match.txt` itself is unchanged; `latency-matrix.ps1` uses it.
+
+Not checked: practice, the tutorial, other modes and the path script (the same globals, so
+likely, but not run), and what the per-side values are. The match test with menus stays: the
+menus are still tested.
+
+**Smoke** (worktree build): boot and match pass (`captures/20261220-221404-smoke.md`), and
+match-direct passes (`captures/20261220-223205-smoke.md`). In the full run match-direct didn't
+start: another checkout's game was running, and smoke runs one copy at a time. A first rerun
+failed on shot size alone (1327x720 against 1280x720): the window's client area wasn't 16:9 while
+the shots were taken, and shots are stretched to the window's shape (`ToScreenShape`). Its
+picture was live play; the next rerun passed.
