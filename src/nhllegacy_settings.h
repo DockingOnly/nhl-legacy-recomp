@@ -235,6 +235,14 @@ class Settings final : public rex::SettingOwner {
               "(nhllegacy_mods.cpp)");
   REX_SETTING(std::string, mods_folder, "",
               "The mods folder (empty: mods beside the game folder or disc image)");
+  REX_SETTING(bool, shader_cache_from_disc, true,
+              "At launch, add the shaders the shader cache lacks from the disc, with the "
+              "pipelines this PC's matches used, so a first match draws everything from its "
+              "first frame (nhllegacy_shaders.cpp)");
+  REX_SETTING(std::string, shader_list, "",
+              "Developer: write the shader list (assets/shaders/454109EC.shaders) to this file "
+              "from the shader cache in use, as the game starts (scripts/shader-list.ps1)",
+              rex::kNoSave, rex::kDebugOnly);
 };
 
 /** The project's settings. Registered by ConfigureSettings. */

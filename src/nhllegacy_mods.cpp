@@ -354,6 +354,9 @@ void ScanMod(const fs::path& folder, const std::string& mod, size_t& files,
   }
 }
 
+// The opens of this thread see the game's own files (ReadOriginalFiles).
+thread_local bool t_original_files = false;
+
 #if defined(REX_FILESYSTEM_HAS_FILE_OVERLAY)
 
 using rex::filesystem::FileOverlay;
@@ -870,7 +873,7 @@ std::map<std::string, std::shared_ptr<FileOverlay>> g_built;  // by key; null: n
 
 std::shared_ptr<FileOverlay> Resolve(std::string_view mount, std::string_view path, u64 size,
                                      FileOverlayBase& base) {
-  if (mount != kGameMount) return nullptr;
+  if (mount != kGameMount || t_original_files) return nullptr;
   const std::string key = Key(path);
   const auto target = g_targets.find(key);
   if (target == g_targets.end()) return nullptr;
@@ -922,5 +925,9 @@ void InstallMods() {
   REXLOG_WARN("nhllegacy: mods: this build's SDK has no file overlays (patch 0029); mods are off");
 #endif
 }
+
+// The files this thread opens next are the game's own, mods or not: the shader cache is built from
+// the disc as it is (nhllegacy_shaders.cpp). The overlay is chosen when a file is opened.
+void ReadOriginalFiles(bool on) { t_original_files = on; }
 
 }  // namespace nhllegacy

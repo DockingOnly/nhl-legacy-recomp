@@ -10,3 +10,4 @@
 *.vp6 binary
 *.rdc binary
 *.dmp binary
+*.shaders binary

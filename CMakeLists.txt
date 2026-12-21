@@ -18,7 +18,7 @@ rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 # Host sources. src/main.cpp stays on the executable.
 set(NHLLEGACY_HOST_SOURCES src/nhllegacy_aspect.cpp src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_crash.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
     src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_mods.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_screenshot.cpp src/nhllegacy_saveimport.cpp src/nhllegacy_saveimport_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
-    src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
+    src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_shaders.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(nhllegacy_common OBJECT ${NHLLEGACY_HOST_SOURCES})
@@ -64,6 +64,11 @@ if (WIN32)
   foreach (name file IN ZIP_LISTS NHLLEGACY_BOOT_ART_NAMES NHLLEGACY_BOOT_ART)
     string(APPEND NHLLEGACY_BOOT_ART_RC "${name} RCDATA \"${file}\"\n")
   endforeach ()
+  # The shader list (src/nhllegacy_shaders.cpp): where each shader of the cache is on the disc,
+  # and the pipelines made from them; no microcode. The game builds its shader cache from it.
+  set(NHLLEGACY_SHADER_LIST "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/454109EC.shaders")
+  string(APPEND NHLLEGACY_BOOT_ART_RC "NHLLEGACY_SHADER_LIST RCDATA \"${NHLLEGACY_SHADER_LIST}\"\n")
+  list(APPEND NHLLEGACY_BOOT_ART "${NHLLEGACY_SHADER_LIST}")
   file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc" CONTENT
        "${NHLLEGACY_BOOT_ART_RC}" @ONLY)
   target_sources(nhllegacy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc")

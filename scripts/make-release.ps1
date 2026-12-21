@@ -11,7 +11,10 @@ The launcher builds nhllegacy.exe on the player's PC from their own disc, the wa
   buildkit\kit.json         the kit's version and commit; the launcher offers a rebuild when it changes
   buildkit\source\          this repo's sources: CMakeLists.txt, the manifest and function lists,
                             src\, thirdparty\ (Dock UI without its launcher library and tools),
-                            assets\boot\ (our own art) and the two tools the build compiles
+                            assets\boot\ (our own art), assets\shaders\ (where each shader is on
+                            the disc, and the pipelines made from them: no microcode; the game
+                            builds its shader cache from the disc at launch) and the two tools
+                            the build compiles
   buildkit\sdk\             the installed, patched ReXGlue SDK 0.13, Release files only
   README.txt, licenses\
 
@@ -55,7 +58,7 @@ if (-not (Test-Path (Join-Path $SdkDir 'lib\cmake\rexglue\rexglueConfig.cmake'))
 # What the kit's source is made of. Only tracked files ship.
 $sourceFiles = 'CMakeLists.txt', 'CMakePresets.json', 'nhllegacy_manifest.toml',
     'nhllegacy_functions.toml', 'LICENSE', 'tools/movie-interp-test.cpp', 'tools/save-import.cpp'
-$sourceDirs = 'src', 'thirdparty', 'assets/boot'
+$sourceDirs = 'src', 'thirdparty', 'assets/boot', 'assets/shaders'
 if (-not (Test-Path (Join-Path $repo 'thirdparty\dock-ui\CMakeLists.txt'))) {
     throw "thirdparty\dock-ui is empty; run 'git submodule update --init' first."
 }
