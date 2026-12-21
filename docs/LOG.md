@@ -4667,9 +4667,9 @@ command's error class, else the body must be empty.
 **The command -> class map.** CardHouse by rule (`isSearch` -> `ISSearchResponse`, a request class
 and no reply class -> an empty reply) plus an override table (`NumericResponse`, `SquadRename`,
 the empty-reply commands), and an explicit table for Util, Redirector, Authentication, OSDK
-settings and dynamic messaging, and the four UserSessions notifications. All 93 CardHouse names in
-`hut.COMMANDS` that the game can send are mapped, including every P0 command; 16 have no reply
-class (the debug, server-side and "guess" ones: poke, debugGetRandomCards, debugCard, webLogin,
+settings and dynamic messaging, and the four UserSessions notifications. 74 of the 90 CardHouse names in
+`hut.COMMANDS` are mapped (including every P0 command), and all 23 others (Util, Redirector,
+Authentication, OSDK, dynamic messaging); 16 CardHouse commands have no reply class (the debug, server-side and "guess" ones: poke, debugGetRandomCards, debugCard, webLogin,
 timerEvent, storeRefresh, cardsRefresh, configRefresh, storePackRewards, tournamentRefresh,
 tournamentCreateTrophyCard, trnmntStart, trnmntGamePlayed, trnmntGameStarted,
 debugChangeTournamentDB, debugTournamentListDB). They warn if a reply is ever sent.
