@@ -1,0 +1,37 @@
+# M7 slice (W2-B): the error baseline. PLAY GAME > HUT ONLINE SEASONS, with the server answering
+# Sports Seasons (0x816) and Sports Cups (0x815) with ERR_COMPONENT_NOT_FOUND instead of an empty
+# reply (hut-tour-play.txt crashed on the empty ones). Y on the tutorials ("Don't Show Again").
+wait 65
+press start
+wait 8
+press a
+wait 45
+press down 4
+wait 2
+press a
+wait 40
+shot 00-entry
+press y
+wait 3
+shot 01-menu
+press a
+wait 5
+shot 02-play
+press y
+wait 3
+shot 03-play-after-y
+press a
+wait 5
+shot 04-seasons-5s
+wait 10
+shot 05-seasons-15s
+press a
+wait 5
+shot 06-after-a
+wait 10
+shot 07-after-a-15s
+press b
+wait 3
+shot 08-after-b
+wait 10
+shot 09-after-b-13s
