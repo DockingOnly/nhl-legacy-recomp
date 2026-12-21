@@ -1,0 +1,44 @@
+# M7 slice (W2-B): PLAY GAME > SINGLE PLAYER with the deck's squad, as far as the match.
+# A first look: shots after each press. Y dismisses tutorials ("never show again").
+wait 65
+press start
+wait 8
+press a
+wait 45
+press down 4
+wait 2
+press a
+wait 40
+shot 00-entry
+press a
+wait 5
+shot 01-play
+press y
+wait 3
+press down 2
+wait 1
+shot 02-single-selected
+press a
+wait 10
+shot 03-single
+press y
+wait 3
+shot 04-single-after-y
+press start
+wait 10
+shot 05-after-start
+press a
+wait 10
+shot 06-after-a
+wait 20
+shot 07-30s
+press a
+wait 10
+shot 08-after-a2
+wait 30
+shot 09-40s
+press a
+wait 30
+shot 10-after-a3
+wait 30
+shot 11-60s

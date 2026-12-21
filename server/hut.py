@@ -72,7 +72,9 @@ SQUAD_PLAYERS, SQUAD_LINES = 20, 59  # SquadSave's PLRS and LINE lengths (run 30
 NO_CARD = -1
 # The opponent squad (deck.json's): a user id and squad id of its own, and card ids far from
 # the player's.
-OPPONENT_UID, OPPONENT_SQUAD, OPPONENT_FIRST_CID = 1000002, 9001, 900001
+# The opponent's SQID stays under 256: SquadSearch answered 9001 and the game asked
+# SquadLoad for 41 (9001 & 0xFF; slice run b2).
+OPPONENT_UID, OPPONENT_SQUAD, OPPONENT_FIRST_CID = 1000002, 201, 900001
 # A squad's LINE: 59 slots, each the PLRS index of its player (-1 empty), in the order of the
 # squad the game built itself at HUT's entry (slice run a1): four forward lines (LW, C, RW),
 # three pairs (LD, RD), two power-play units of five, two 4-on-5 power-play units, two 4-man and

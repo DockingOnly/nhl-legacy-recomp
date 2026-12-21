@@ -1,0 +1,47 @@
+# M7 slice (W2-B): PLAY GAME > SINGLE PLAYER > Advance > SELECT TEAMS (the pad to the away
+# side, the player's squad) > the match. Shots through the start of the match.
+wait 65
+press start
+wait 8
+press a
+wait 45
+press down 4
+wait 2
+press a
+wait 40
+shot 00-entry
+press a
+wait 5
+press down 2
+wait 1
+press a
+wait 10
+shot 01-lines
+press start
+wait 8
+shot 02-eligible
+press a
+wait 30
+shot 03-select-teams
+press left
+wait 2
+shot 04-pad-left
+press a
+wait 15
+shot 05-after-a
+wait 20
+shot 06-35s
+press a
+wait 20
+shot 07-a-20s
+wait 30
+shot 08-50s
+press a
+wait 30
+shot 09-a-30s
+wait 30
+shot 10-60s
+wait 60
+shot 11-120s
+wait 60
+shot 12-180s
