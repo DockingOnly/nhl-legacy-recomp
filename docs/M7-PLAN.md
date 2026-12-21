@@ -302,7 +302,8 @@ worktree.
   - on a roster change, cards are matched to people again;
   - a card whose person isn't in the active roster stays in the save but isn't sent, and comes
     back when that roster does;
-  - so nothing is ever lost. A different rule for those cards is your call.
+  - so nothing is ever lost. This rule is yours, decided 2026-12-20: missing-player cards stay
+    in the save.
 - **Tests:**
   - the card count;
   - every field of one known player's card;
