@@ -20,6 +20,9 @@ Where things go
 - Settings: nhllegacy.toml next to the launcher.
 - Logs and crash reports: logs\. "Report a problem" in the launcher packs them in one zip.
 
+The launcher's Settings and Mods pages change both before the game starts. In the game, F1 opens
+its settings menu.
+
 The full install guide comes with 1.0 (ROADMAP).
 
 Licences: licenses\.

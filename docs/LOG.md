@@ -4400,3 +4400,85 @@ Checked from an empty boot-art folder:
 
 Python is now a developer's tool only: the recipe scripts (`art-recipe.py`, `prompt-recipe.py`) and
 `make-boot-art.py`, which stays the reference the checks compare against.
+
+## 2026-12-20: The launcher's settings and mods pages (M6)
+
+The last of M6's launcher pages (`launcher\SettingsPage`, `launcher\ModsPage`, `e6d903a`). The
+ready screen now has Settings, Mods (with how many are on) and Achievements under Play; "Settings
+file" moved onto the settings page.
+
+**Settings** are the game's own F1 rows that matter before it starts, in the menu's words and with
+its choices (`launcher\GameSettings.cs`): window mode, picture shape, frame rate, refresh rate,
+menus and cutscenes, movie smoothing, render resolution, anti-aliasing, texture filtering, low
+latency, readback, volume, check volume, mute, button prompts, vibration and keyboard as a
+controller. Each is a glass card with its value between two arrows (the keys' left and right
+move it too), saved to `nhllegacy.toml` as soon as it changes. A key the file leaves out shows
+the game's default: the game's title default where it has one (`kTitleDefaults`: letterbox off,
+readback fast), else the SDK's. The SDK reads every TOML value as text
+(`CollectLeaves`), so a value's TOML type doesn't matter to the game. The rows have to follow
+`GameRows` in `nhllegacy_menu.cpp` and Dock UI's `SdkSettings`: there's one list in each.
+
+**Mods** lists the mods folder in the order the game loads it (`launcher\Mods.cs`, the same rules
+as `LoadOrder` in `nhllegacy_mods.cpp`): a switch on each mod, arrows to move it, `imported` and
+`my` in their fixed places last (off is `# imported`, as the game reads it), and a switch for all
+of them (`nhllegacy.mods`). Each mod shows its files, its size and the game files it changes.
+`load-order.txt` is written with the player's own `#` notes kept. The folder is
+`nhllegacy.mods_folder` if set, else `mods` beside the exe, where the launcher's install puts it.
+
+**A bug on the way, in Dock UI's launcher core.** The game saves its settings with the SDK's
+`Save()`, which writes the whole file again as tables (toml++): the launcher's top-level
+`title.game_root = "..."` comes back as `game_root = '...'` under `[title]`. `GameConfig` read
+top-level lines only, so after any change in the game's own menu (or F9's overlay, which saves
+too) the launcher no longer found the disc image and went back to setup. A rebuild or update then
+wrote `title.game_root` above `[title]` again: the same table defined twice, which toml++ refuses
+("cannot redefine existing table 'title'", checked by compiling the SDK's toml++), so the game
+started with none of its settings. The package's own `nhllegacy.toml` has a `[title]` table too.
+`GameConfig` now finds a key wherever the file keeps it (top level dotted, its table, or a table
+above it) and replaces it there, puts a new key at the end of the deepest table the file has for
+it, else dotted at the top level as before (nbajam's flat keys are unchanged), and reads
+single-quoted strings and escapes. Dock UI branch `launcher-toml-tables` (`53daabd`): 7 new tests,
+all 7 failing on the old code, 56 passing; every file they write parses in the SDK's toml++.
+
+Checked:
+- **The pages** from a test folder with a settings file in the game's own table form and six
+  mods, driven through UI Automation (`powershell.exe`, the buttons by their names): seven
+  settings changed, each landing in its table (`present_letterbox` under `[gpu.xenos]`,
+  `button_prompts` under `[nhllegacy]`, `apu.gain` dotted at the top as the file has no `[apu]`),
+  toml++ reads the result, and the page reads the values back. The mod switches first saved only
+  on a mouse click (`Click`): a keyboard or UI Automation toggle changed nothing. They use
+  `Checked`/`Unchecked` now.
+- **A release** (`make-release.ps1`, 118 MB): its `nhllegacy.toml` written as the game saves it,
+  `[title] game_root` naming an old place. `--prepare --game=<the .iso>` built the game in 114 s
+  and replaced that line in `[title]`; nothing was added above it.
+- **The game reads what the launcher wrote.** From that release's own window (UI Automation):
+  Refresh rate set to Leave as is and Texture filtering to 8x, and a test mod (a file the game
+  doesn't have) turned off and moved above the 2026-27 roster mod. The game's log: "game files:
+  <the .iso> (title.game_root is set)", `refresh_rate off`, `gpu.anisotropic_override=4`, and
+  "mods: 1 ... NHL 2026-27 (8 files)" with no word of the test mod. Portable, with a copy of the
+  saves in `user\`.
+- **The smoke match on it, twice.** The first start in the empty folder builds the logo art (2.1
+  s) and the prompts (1.7 s) and records the intro's model, so the splash ended 5 s later and the
+  title came late; the timed route's START at 65 s was missed and it ended on the lineups (still
+  the 2026-27 roster). The second start (the art there, the new intro logo from frame 178) went to
+  live play, with the same warnings as the first release match (7 "no mount covers", 26 missing
+  `D:\rendering` files, 8 texture fetch constants). A route run on a fresh folder needs a first
+  start before it.
+
+Not done here: the done-when's run on a Windows account with no developer tools (the Build
+Tools install and the VC++ runtime). Dock UI's `launcher-toml-tables` was merged into its `main`
+(`fe354d6`, pushed) and the submodule points there.
+
+**A tester's copy for the done-when.** `make-release.ps1 -Testers` adds
+`scripts/release/README-TESTERS.txt` to the player's release and names the zip
+`-test-<date>`. Its TEST ME is the first run as a new player sees it: unzipping a downloaded zip,
+SmartScreen, the disc check, the Build Tools install, the build, the first and second start
+(and a missing VC++ runtime DLL, if any), both pages, the disc image kept after a change in the
+game's menu, and a problem report, with a table for the times. Making it turned up a bug in
+`make-release.ps1` from the start of M6. PowerShell variable names ignore case, so `$repo` (the
+repo root) overwrote the `-Repo` parameter, and every release's launcher was stamped with a
+folder path, which the launcher drops. So no release had an update check or an "Open a new issue
+on GitHub" link. The root is `$root` now, and the stamp reads `DockingOnly/nhl-legacy-recomp`.
+The copy (0.6.0 at `9abaf84`, 78 MB zip) holds only the launcher, the build kit, the two
+READMEs and the licenses. Unzipped into an empty folder, its launcher opens on "Let's set up
+your game". Until the repository goes public at 1.0, a tester's Check for updates says GitHub
+didn't answer, and the issue link won't open. The notes say so.

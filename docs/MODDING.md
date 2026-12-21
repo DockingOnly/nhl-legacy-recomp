@@ -37,6 +37,10 @@ file, the one lower in the list wins (the log names both). A mod the list doesn'
 the end, so a new mod works as soon as you drop it in. To turn a mod off, put `#` before its line.
 The game writes the file when it's missing.
 
+The launcher's **Mods** page does the same without the text file: each mod with a switch and
+arrows to move it, and a switch for all of them (`mods` under `[nhllegacy]`). It writes
+`load-order.txt` as the game reads it and keeps your own `#` notes in it.
+
 Two folders have fixed places after every listed mod, and aren't added to the list:
 
 | Folder | What goes in it | Order |
