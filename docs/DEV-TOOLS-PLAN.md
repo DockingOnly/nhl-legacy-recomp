@@ -99,10 +99,16 @@ Everything else builds on this.
 
 ### 2. The HUT switches, before M7's replies (half a day, timeboxed)
 
+**Done 2026-12-20** ([LOG.md](LOG.md), "HUT's demo and arcade switches"). Demo mode opens HUT with
+no server and no sign-in and sends no HUT request, but its card tables are empty in the retail
+game, it saves nothing, and the first pack stalls on a loading screen. Arcade mode only sets a
+`CLNT` field. So: no change to M7's plan, except one option for its last item (answer HUT inside
+the game through demo mode's local paths). The kiosk and E3 flags weren't run.
+
 Run first in M7, since the answer could shrink the milestone.
 
 - **Runs:** `gHutDemoMode`, `gHutArcadeMode`, and both, each with `--nhllegacy.online` on (the
-  local server, which logs every command) and off. Route: `online-hut.txt`.
+  local server, which logs every command) and off. Route: `online-hut-menu.txt`.
 - **What to note:** does HUT open without the server? Which commands does it still send? Does it
   have cards, a squad, a store, a match?
 - **Outcomes:**

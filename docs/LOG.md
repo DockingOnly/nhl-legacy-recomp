@@ -4338,3 +4338,59 @@ the game's text, so it stays local. With both settings empty, nothing is written
 
 Open: setting the other types (strings need guest memory for the text); whether any setting is
 read once before boot reaches our hook (none seen so far).
+
+## 2026-12-20: HUT's demo and arcade switches (dev tools step 2)
+
+HUT run with the game's own `gHutDemoMode` and `gHutArcadeMode` (set through step 1's
+`--nhllegacy.tweaks`): none, demo, arcade and both, each with the local server
+(`--nhllegacy.online`) and without. Each run used a copy of the saves, mods off, and the HUT menu
+route plus MY COLLECTION and PLAY GAME. Captures `20261220-2047..2116-hut-*`; the server logs are
+in `captures/hut-switches/`.
+
+| Switches | With the server | Without |
+| --- | --- | --- |
+| none | HUT opens for a returning player (1,000 coins, Getting Started); 15 kinds of HUT request, 29 in all | "You must be signed in to Xbox Live and the EA servers…" |
+| demo | HUT opens as a new player: EA's Build/Manage/Compete screen, then Name Your Team, Enter Abbreviation, Open Your Free Starter Pack. No HUT request at all; the rest (sign-in, config, the main menu's own) is unchanged | The same: HUT opens with no sign-in |
+| arcade | The same screens and requests as none; one field changes, `CLNT` 0 to 1, in login, getConfig, gamerGetInfo, gamerSetInfo and createPack | The sign-in message |
+| both | The same as demo | The same as demo |
+
+**Past the menu in demo mode** (`20261220-213519-hut-demo-team` offline,
+`20261220-214035-hut-demo-team-online` with the server): the team name takes 5 to 14 characters
+(`TEAM_NAME_MIN_LENGTH` 5 and `TEAM_NAME_MAX_LENGTH` 14 in the game's constant table; Done stays
+grey below 5), and the abbreviation keeps "HUT". Then "Are you sure you want to save your team
+name and advance?", Yes, and a loading screen (two spinners) that doesn't end: over 70 s offline
+and with the server, and still no HUT request reaches the server. The game keeps running and
+answering, so it waits on something of its own. Not followed further (the timebox).
+
+**What the code says.** A helper read the demo paths; the empty tables and the 80-card limit
+were checked by hand.
+- 34 of HUT's request functions build a local "DemoResponse" in demo mode instead of sending;
+  the other 46 or so still go to the network.
+- Demo cards come from seven tables compiled into the game, and in the retail game they're
+  empty: every cell points at an empty string (`0x83A5AD30`-`0x83A5AD60`). Every pack is the
+  same 30-card starter set; the picks were made from a 71-row table (card id, names, rating,
+  team, eight attributes, position).
+- Demo progress lives in memory only ("DemoCards::UserStorage", 1,732 bytes), freed at exit;
+  nothing saves it. The collection holds 80 cards, rewards come back empty, and the tournament
+  is one hard-coded 16-team knockout.
+- Arcade mode, apart from `CLNT`: a match's report uses game type 40, its length is a fixed
+  3,600, and the minimum game time check passes. No retail code turns either switch on.
+
+**For M7.** Demo mode isn't HUT on its own content: the content was taken out, nothing is saved,
+and the first pack stalls. That's the plan's "no change" outcome: M7 keeps the local server, the
+replies, the catalog and the save file. Two things carry over:
+- HUT's menus run with no Blaze and no sign-in, through demo mode's local answers. M7's last
+  item (HUT started from the game, no separate server) could answer through those same paths,
+  with our data in place of the empty tables, instead of a Blaze server inside the game. An
+  option to weigh then, not decided.
+- Arcade mode only reaches the server as `CLNT`=1, which the server can ignore.
+
+**Fixed on the way**
+- `scripts/routes/online-hut-menu.txt`: HUT is four presses down now (EXIT GAME moved to the main
+  menu in 4afbdd9, on another branch than the spike); with three, the route stopped on EXIT GAME.
+- The server reported the roster version from the spike (`34MbVi…`), and the roster in these
+  saves has another (`23qADY…`, from the game log's "local roster version"), so HUT asked for a
+  roster update and wouldn't open. `server/nhl_server.py --roster-version` reports a given one.
+  M7's "versions read from the running game" item is the real fix.
+
+Not run: the kiosk and E3 demo flags (low priority in the plan).

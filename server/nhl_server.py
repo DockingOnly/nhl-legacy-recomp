@@ -411,7 +411,13 @@ async def main() -> None:
                         help="each player's Hockey Ultimate Team (JSON)")
     parser.add_argument("--ports", type=lambda v: [int(x) for x in v.split(",")],
                         default=list(PORTS), help="comma-separated ports to listen on")
+    parser.add_argument("--roster-version",
+                        help="the roster version to report as current (OSDK_ROSTER), for a game "
+                             "whose roster isn't the disc's: copy it from the game log's "
+                             "'local roster version' line (default: the disc's)")
     args = parser.parse_args()
+    if args.roster_version:
+        CLIENT_CONFIG["OSDK_ROSTER"]["CRC"] = args.roster_version
     handlers: list[logging.Handler] = [logging.StreamHandler()]
     if args.log:
         args.log.parent.mkdir(parents=True, exist_ok=True)

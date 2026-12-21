@@ -1357,10 +1357,12 @@ NBA Jam port's Blaze work.
       tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
 - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
       command numbers (`tools/blaze_commands.py`; HUT is component 0x864).
-- [ ] First, HUT's own switches (2026-12-20, [docs/DEV-TOOLS-PLAN.md](docs/DEV-TOOLS-PLAN.md)
-      step 2): the game still reads `gHutDemoMode` and `gHutArcadeMode`. Run HUT with each on,
-      with and without the local server, and note which commands it still sends. If one runs
-      HUT on its own content, the replies and catalog items below shrink. Half a day at most.
+- [x] First, HUT's own switches (2026-12-20, [docs/DEV-TOOLS-PLAN.md](docs/DEV-TOOLS-PLAN.md)
+      step 2, [docs/LOG.md](docs/LOG.md)): with `gHutDemoMode` HUT opens with no server and no
+      sign-in and sends no HUT request, but the demo's card tables are empty in the retail
+      game, it saves nothing, and the first pack stalls on a loading screen. `gHutArcadeMode`
+      only sets `CLNT`=1 in five requests. No item below shrinks; the last one gains an
+      option (answer HUT inside the game through demo mode's 34 local paths).
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
       0x2C4) and the card search (0x322), then packs, the store, match rewards and
       tournaments. The auction house off or simulated; friends and head-to-head empty.
@@ -1370,9 +1372,11 @@ NBA Jam port's Blaze work.
       (`debugCreateCards`, `debugCard`) and its debug card viewer may show how a card is
       described (plan step 5).
 - [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
-      values, so edited or downloaded rosters don't bring back the update prompt.
+      values, so edited or downloaded rosters don't bring back the update prompt. Until then,
+      `server/nhl_server.py --roster-version` takes the one from the game log.
 - [ ] Started from the game for the player (no separate server to run), with the spike's
-      diagnostic hooks removed.
+      diagnostic hooks removed. Option to weigh: answer HUT through demo mode's local paths
+      (no Blaze, no sign-in) with our data in place of its empty tables.
 - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards and coins
   still there after a restart, with no separate server to run.
 
