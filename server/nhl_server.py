@@ -10,7 +10,7 @@ bytes aren't Blaze (SSL/TLS, HTTP) is logged as such.
     python server/nhl_server.py [--log out/nhl-server.log] [--hut-saves out/hut/hut.json]
 
 Hockey Ultimate Team (CardHouse) is answered by server/hut.py, which keeps each player's HUT in
-the --hut-saves file.
+the --hut-saves file, with their Util user settings. Times come from server/clock.py.
 
 The login sequence and its replies come from DockingOnly/nbajam-recomp's server
 (nbajam_server.py, MIT): same BlazeSDK 3.x family, same xbl2 platform, same OSDK layer. NHL
@@ -23,12 +23,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-import time
 from pathlib import Path
 
 import hut
 from blaze import tdf
 from blaze.tdf import INT, STRING, STRUCT, Field, blob, i, lst, mp, s, struct, union
+from clock import now
 
 # Ports the game might use: 5077 is where NHL Legacy connects after the title server lookup
 # (2026-12-14); NBA Jam's redirector was 42124 (LSP title server), 42127 is EA's
@@ -284,7 +284,7 @@ class Connection:
         return [mp("CONF", STRING, STRING, sorted(values.items()))]
 
     def ping(self, request: list[Field]) -> list[Field]:
-        return [i("STIM", int(time.time()))]
+        return [i("STIM", now())]
 
     def post_auth(self, request: list[Field]) -> list[Field]:
         return [
@@ -297,16 +297,22 @@ class Connection:
             struct("UROP", [i("TMOP", 0)]),
         ]
 
+    @property
+    def settings(self) -> dict[str, str]:
+        """The signed-in player's Util user settings, kept in the HUT saves file."""
+        return self.server.hut_store.util_settings(self.xuid)
+
     def user_settings_load(self, request: list[Field]) -> list[Field]:
         key = field(request, "KEY", "")
-        return [s("DATA", self.server.settings.get(key, "")), s("KEY", key)]
+        return [s("DATA", self.settings.get(key, "")), s("KEY", key)]
 
     def user_settings_save(self, request: list[Field]) -> list[Field]:
-        self.server.settings[field(request, "KEY", "")] = field(request, "DATA", "")
+        self.settings[field(request, "KEY", "")] = field(request, "DATA", "")
+        self.server.hut_store.save()
         return []
 
     def user_settings_load_all(self, request: list[Field]) -> list[Field]:
-        return [mp("SMAP", STRING, STRING, sorted(self.server.settings.items()))]
+        return [mp("SMAP", STRING, STRING, sorted(self.settings.items()))]
 
     # --- authentication -----------------------------------------------------------------
 
@@ -329,10 +335,10 @@ class Connection:
         self.gamertag = field(request, "GTAG", "Player") or "Player"
         log.info("%s: signed in as %s (%016x)", self.peer, self.gamertag, self.xuid)
         # Blaze::UserSessionLoginInfo: the SDK takes the local user from this notice.
-        now = int(time.time())
+        stamp = now()
         self.notify(USER_SESSIONS, USER_AUTHENTICATED,
                     [i("ALOC", 0x656E5553), i("BUID", USER_ID), s("DSNM", self.gamertag),
-                     i("FRST", 0), s("KEY", "local-session"), i("LAST", now), i("LLOG", now),
+                     i("FRST", 0), s("KEY", "local-session"), i("LAST", stamp), i("LLOG", stamp),
                      s("MAIL", ""), i("PID", USER_ID), i("UID", USER_ID), i("XREF", self.xuid)])
         # Blaze::UserData in 3.19: EDAT, FLGS, USER (NBA Jam's older SDK sends DATA, USER).
         self.notify(USER_SESSIONS, USER_ADDED, [struct("EDAT", self.extended_data()),
@@ -341,12 +347,11 @@ class Connection:
         self.notify(USER_SESSIONS, USER_UPDATED, [i("FLGS", 3), i("ID", USER_ID)])
         self.notify(USER_SESSIONS, USER_EXTENDED_DATA_UPDATE,
                     [struct("DATA", self.extended_data()), i("USID", USER_ID)])
-        now = int(time.time())
         # Blaze::Authentication::ConsoleLoginResponse in 3.19: AGUP ANON NTOS SESS SPAM UNDR.
         return [i("AGUP", 0), i("ANON", 0), i("NTOS", 0),
                 struct("SESS", [i("BUID", USER_ID), i("FRST", 0), s("KEY", "local-session"),
-                                i("LLOG", now), s("MAIL", ""),
-                                struct("PDTL", [s("DSNM", self.gamertag), i("LAST", now),
+                                i("LLOG", stamp), s("MAIL", ""),
+                                struct("PDTL", [s("DSNM", self.gamertag), i("LAST", stamp),
                                                 i("PID", USER_ID), i("STAS", PERSONA_ACTIVE),
                                                 i("XREF", self.xuid)]),
                                 i("UID", USER_ID)]),
@@ -358,7 +363,6 @@ class Server:
         self.host = host
         self.hut_store = hut.Store(hut_saves)
         self.ip = int.from_bytes(bytes(int(p) for p in host.split(".")), "big")
-        self.settings: dict[str, str] = {"FirstTimeFlag": "0"}
         self.unhandled: dict[tuple[int, int], int] = {}
         # Components the game's own requests named (added to preAuth's list once seen).
         self.extra_components: set[int] = set()

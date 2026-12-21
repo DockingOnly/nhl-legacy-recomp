@@ -19,11 +19,11 @@ from __future__ import annotations
 import json
 import logging
 import threading
-import time
 from pathlib import Path
 from typing import Any, Callable
 
 from blaze.tdf import INT, STRUCT, Field, i, lst, s, struct
+from clock import now
 
 log = logging.getLogger("nhl.hut")
 
@@ -61,6 +61,8 @@ COMMANDS = {
 }
 
 STARTING_CREDITS = 1000  # EA's starting coins aren't in the game; a placeholder
+# Util user settings a new player starts with (userSettingsLoad/Save, keyed by name).
+DEFAULT_UTIL_SETTINGS = {"FirstTimeFlag": "0"}
 SQUAD_PLAYERS, SQUAD_LINES = 20, 59  # SquadSave's PLRS and LINE lengths (run 30)
 NO_CARD = -1
 
@@ -90,8 +92,17 @@ def ordered(fields: list[Field]) -> list[Field]:
     return sorted(fields, key=lambda f: f.tag)
 
 
+def xuid_key(xuid: int) -> str:
+    """A player's key in the saves: the XUID in hex (the request's XUID is signed)."""
+    return f"{xuid & 0xFFFFFFFFFFFFFFFF:016X}"
+
+
 class Store:
-    """Every player's HUT, keyed by XUID, in one JSON file written after each change."""
+    """Every player's HUT, keyed by XUID, in one JSON file written after each change.
+
+    Util's user settings (userSettingsSave/Load, outside HUT: the tutorial's "never show
+    again", for one) are kept here too, under "util_settings", so they last between runs.
+    """
 
     def __init__(self, path: Path):
         self.path = path
@@ -103,10 +114,10 @@ class Store:
 
     def user(self, xuid: int) -> dict[str, Any]:
         users = self.data["users"]
-        key = f"{xuid & 0xFFFFFFFFFFFFFFFF:016X}"  # the request's XUID is signed
+        key = xuid_key(xuid)
         if key not in users:
             users[key] = {
-                "created": int(time.time()),
+                "created": now(),
                 "credits": STARTING_CREDITS,
                 "versions": {"VGEN": 1, "VESC": 1, "VUNA": 1},
                 "gamer_info": None,     # GamerInfo as the game last sent it (gamerSetInfo)
@@ -119,6 +130,11 @@ class Store:
             }
             log.info("HUT: new player %s", key)
         return users[key]
+
+    def util_settings(self, xuid: int) -> dict[str, str]:
+        """The player's Util user settings (name -> text), made from the defaults if new."""
+        every = self.data.setdefault("util_settings", {})
+        return every.setdefault(xuid_key(xuid), dict(DEFAULT_UTIL_SETTINGS))
 
     def save(self) -> None:
         with self.lock:
@@ -163,7 +179,7 @@ class Hut:
         info = user["gamer_info"] or {}
         self.store.save()
         return ordered([i("UID", self.user_id), s("NAME", gamertag),
-                        s("ABBR", info.get("TMAB", "")), i("TNOW", int(time.time())),
+                        s("ABBR", info.get("TMAB", "")), i("TNOW", now()),
                         i("BNUS", 0), i("CONS", 0), i("RWRD", 0)])
 
     def logout(self, request: list[Field]) -> list[Field]:

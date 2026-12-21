@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-21",
-  "commit": "d12dda3",
+  "commit": "23b6c14",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -225,7 +225,7 @@
         {"id": "m7.layouts", "text": "Every Blaze message layout and most HUT command numbers; HUT's main menu opens", "status": "done", "w": 0.5, "date": "2026-12-14"},
         {"id": "m7.switches", "text": "First, HUT's own demo and arcade switches: does HUT run on its own content, and which server commands does it still send?", "status": "done", "w": 0.25, "note": "Demo mode opens HUT with no server and no sign-in and sends no HUT request, but its card tables are empty in the retail game, it saves nothing, and the first pack stalls. Arcade mode only sets CLNT=1. No item shrinks; m7.inside gains an option.", "date": "2026-12-20", "ref": "1b0e26a"},
         {"id": "m7.wave1", "text": "What HUT needs, read from the game: what a card is, the command map, the roster in memory, the in-game server's design, a tour of every HUT screen", "status": "done", "w": 0.5, "date": "2026-12-21", "note": "docs/hut/: a card is a roster player (DBID = game_id) and the match plays his roster ratings; 93 commands, 75 sent, 22 needed for the done-when; HUT Online Seasons crashes on empty replies, so unserved components get Blaze errors."},
-        {"id": "m7.slice", "text": "One HUT match played from a hand-made deck on the dev server: the go/no-go before the content", "status": "todo", "note": "Wave 2 of docs/M7-PLAN.md, on the Python server; the C++ server and the catalog wait on it."},
+        {"id": "m7.slice", "text": "One HUT match played from a hand-made deck on the dev server: the go/no-go before the content", "status": "doing", "note": "Wave 2 of docs/M7-PLAN.md, on the Python server; the C++ server and the catalog wait on it."},
         {"id": "m7.replies", "text": "HUT's replies: login, config, squads, card search, packs, the store, match rewards, tournaments; the auction house off or simulated", "status": "todo", "w": 2, "note": "docs/hut/commands.md: 93 commands, 75 sent by the game, 22 needed for the done-when. Components we don't serve get a Blaze error, never an empty reply."},
         {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2, "note": "Cards are roster players (game_id), built from the loaded roster in guest memory (docs/hut/roster-source.md). Cards whose player isn't in the active roster stay in the save (the user, 2026-12-20)."},
         {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "todo", "w": 0.5},
