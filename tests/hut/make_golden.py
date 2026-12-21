@@ -180,23 +180,30 @@ class Game:
 
 
 def card_struct(n: int) -> list[Field]:
-    """A made-up card: a few long members, numbered, nothing from the game (long, so that a
-    few cards pass 64 KB and the golden file stays small)."""
-    return [i("ID", n), s("NAMA", f"made-up card {n} " + "a" * 180), s("NAMB", "b" * 190),
-            s("NAMC", "c" * 190), s("NAMD", "d" * 190)]
+    """A made-up CardData: numbered, with made-up ids and names, nothing from the game. Its four
+    strings (STRD, 96 characters at most each) make a few hundred cards pass 64 KB."""
+    return [i("CID", n), i("DBID", 900000 + n), i("POSI", n % 6), i("RTNG", 60 + n % 30),
+            lst("STRD", STRING, [f"made-up card {n}".ljust(90, "a"), "b" * 90, "c" * 90,
+                                 "d" * 90]),
+            i("SUB", n % 6), i("TMID", n % 30), i("PTID", n % 30), i("UID", USER_ID)]
 
 
 def big_session() -> list[dict]:
-    """A deckInfo-like reply of made-up cards, past the 16-bit frame length (the extended
-    header): the server can't make one yet (no card catalog), so it is built here."""
+    """A deckInfo reply of 200 made-up cards, past the 16-bit frame length (the extended
+    header), then a short notification after it. A codec and framing test only: the server
+    doesn't make this reply from these requests (no catalog), so a dispatcher test skips it."""
     request = tdf.encode_packet(0x864, 0x12D, tdf.encode(sort_fields([
         i("ACID", 0), i("AHSD", 0), i("PERS", USER_ID), i("UID", USER_ID),
         struct("VER", [i("VESC", 0), i("VGEN", 0), i("VUNA", 0)])])), type=REQUEST, id=1)
-    cards = [sort_fields(card_struct(n)) for n in range(1, 91)]
-    body = tdf.encode([lst("CDAT", STRUCT, cards), i("NUM", len(cards))])
+    cards = [sort_fields(card_struct(n)) for n in range(1, 201)]
+    body = tdf.encode(sort_fields([
+        i("UID", USER_ID), struct("GEN", [i("CRED", 1000)]), lst("UCDL", STRUCT, cards),
+        struct("VER", [i("VESC", 1), i("VGEN", 1), i("VUNA", 1)])]))
     reply = tdf.encode_packet(0x864, 0x12D, body, type=nhl_server.REPLY, id=1)
     assert len(body) > 0xFFFF
-    notify = tdf.encode_packet(0x864, 0x1, tdf.encode([i("UID", USER_ID)]), type=nhl_server.NOTIFY)
+    notify = tdf.encode_packet(nhl_server.USER_SESSIONS, nhl_server.USER_UPDATED,
+                               tdf.encode([i("FLGS", 3), i("ID", USER_ID)]),
+                               type=nhl_server.NOTIFY)
     return [{"seq": 1, "conn": 1, "port": 10041, "dir": "in", "hex": request.hex()},
             {"seq": 2, "conn": 1, "port": 10041, "dir": "out", "hex": reply.hex()},
             {"seq": 3, "conn": 1, "port": 10041, "dir": "out", "hex": notify.hex()}]
