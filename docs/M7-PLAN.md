@@ -115,6 +115,13 @@ Each task writes a note under `docs/hut/`.
   how sure we are, and the function or address that shows it.
 - **Done when:** every member has a meaning or an explicit "unused/unknown", and the minimal card
   is written out.
+- **Done 2026-12-20:** [hut/carddata.md](hut/carddata.md).
+  - **A card is a roster player.** `DBID & 0xFFFFFF` is the player's `game_id`.
+  - **The match plays him with his roster ratings,** plus the card's boosts (`AIAT`). I checked
+    this in the code: `sub_82F82DE0` to `sub_82F82668`, `sub_82B19F50`, `sub_82B387A8`.
+  - **What's only shown:** `ATTR`, `RTNG` and the names. `TMID` and `PTID` are team indexes.
+    `SUB` is the card kind, which for a player is his position.
+  - **The tiers are the game's own:** `RTNG` 64 or less bronze, 65-74 silver, 75 and up gold.
 
 **W1-B: the command map.** Static, plus the logs we have. Opus, high effort.
 - **Goal:** for each of the 90 CardHouse commands, find:
@@ -131,6 +138,16 @@ Each task writes a note under `docs/hut/`.
 - **Output:** `docs/hut/commands.md`.
 - **Done when:** the table is complete, and P0 is the shortest list that gets from HUT's menu to a
   match, its reward and back.
+- **Done 2026-12-20:** [hut/commands.md](hut/commands.md).
+  - **Counts:** 93 commands, of which the game can send 75. 22 are P0, 35 P1, 10 P2, and the
+    rest are off.
+  - **The match against the CPU seems to load a downloaded squad** (`SquadSearch`, `SquadLoad`),
+    so the slice needs an opponent squad. This is medium confidence; W1-A found that a side with
+    an NHL team value skips HUT's build. The slice settles it.
+  - **The game works out a match's coins itself** and sends the total (`PlayGameRequest.CRED`).
+  - **`getGameRewards` isn't HUT's.**
+  - **Errors:** SDK errors and the database error drop the connection. Version fields use -1 for
+    "unchanged".
 
 **W1-C: the roster, read from inside the game.** Static. Opus, high effort.
 - **Goal:** the way for C++ in `nhllegacy.exe` to list players and teams with the fields a card
@@ -148,6 +165,14 @@ Each task writes a note under `docs/hut/`.
   - `src/nhllegacy_saveimport.cpp`.
 - **Output:** `docs/hut/roster-source.md`: the recommended way, with its functions and
   addresses, and the fields it gives.
+- **Done 2026-12-20:** [hut/roster-source.md](hut/roster-source.md).
+  - **Read the loaded database in guest memory.** A fixed address leads through Datagate to the
+    TDB tables, which are byte for byte the file's format, so `tdb.py`'s decoding applies. It
+    always sees the active roster, with edits.
+  - **When:** on the main thread, in the roster check hook (`sub_831E74F8`) as HUT opens. Key it
+    by the game's roster version string.
+  - **Player ids:** `game_id` is the id within one loaded roster. Players the 2026-27 roster
+    added take a donor's `game_id`, so the same id can be another person in another roster.
 
 **W1-D: the server inside the game, designed.** Static. The Plan agent, opus at high effort.
 - **Goal:** a design for the C++ server. It covers:
@@ -187,13 +212,28 @@ Each task writes a note under `docs/hut/`.
 The thing no one has seen. It's done on the Python server, because it changes without a rebuild.
 
 **W2-A: a hand-made deck** (me, or opus at high effort, with the live lane).
-- **What:** about 30 cards for real players of the active roster (from W1-A and W1-C), coins and
-  a squad, answered by `hut.py`.
+- **What:** answered by `hut.py`:
+  - about 30 cards for real players of the active roster;
+  - coins and a squad;
+  - **an opponent squad of 20 cards** for `SquadSearch` and `SquadLoad` (W1-B).
+- **The cards:** each is the minimal card in `docs/hut/carddata.md`:
+  - `DBID` = the player's `game_id`, `SUB` = `POSI` = his position;
+  - `TMID` and `PTID` = his team's index;
+  - `CID` above 0, contract games (`USRE`) and career length (`FTNS`) above 0.
+- **Where the values come from:** the saves' roster, read with `scripts/roster/tdb.py` on this PC.
+  The values stay in `out\`; none go in the repo.
 - **Check:** MY COLLECTION shows the cards with names and ratings, and the squad screen fills.
 
 **W2-B: a match against the CPU from HUT** (the live lane).
-- **The replies:** `playGame`, `matchRegisterStart`, `matchRegisterFinish`, `playedGameReward`
-  and `getGameRewards`.
+- **The replies,** P0 in W1-B's order:
+  - `SquadSearch` and `SquadLoad` (the opponent);
+  - `matchRegisterStart` and `playGame` (`STAT` 1, at kickoff);
+  - after the match, `playGame` (`STAT` 2: add the game's `CRED` to the coins and return the
+    balance), `matchRegisterFinish` and `playedGameReward`;
+  - `changePlayers`, and `logout` when leaving HUT.
+- **Never send an SDK error or the database error:** those drop the connection.
+- **First question the slice answers:** does the CPU match need the downloaded squad, or can an
+  NHL team be the opponent (W1-A versus W1-B)?
 - **Check:**
   - the match loads the squad's players;
   - the reward screen shows, and the coins change;
@@ -227,19 +267,54 @@ stop and re-plan before building content.
 
 ### Wave 3: the content and the server in the game (about a week)
 
-**W3-A: the catalog builder in C++.** Opus, high effort. Its own worktree.
+**W3-A1: the roster snapshot.** Sonnet, medium effort. 1-2 days (W1-C's estimate). Its own
+worktree.
+- **Files:** `src/hut/roster.*`, and the snapshot taken in the roster check hook.
+- **What it does:**
+  - walks W1-C's chain from the fixed address to the TDB tables;
+  - copies the bio, skater, goalie, player and team tables a card needs into host memory, on
+    the main thread, in the `sub_831E74F8` hook as HUT opens;
+  - hands the copy to the server through `GameInfo`.
+
+  It doesn't read the roster from the `sub_82A08100` hook alone: `sub_831E7410` calls that on a
+  roster loaded only for a check.
+- **Rule:** the server thread never reads guest memory, since roster loads free and move the
+  tables.
+- **Tests:**
+  - the decoder on `tdb.py`'s format;
+  - a snapshot taken twice from the same roster is the same.
+
+**W3-A2: the catalog.** Opus, high effort. Its own worktree. Needs W3-A1.
 - **Files:** `src/hut/catalog.*` and `assets/hut/recipe.toml`.
 - **What it does:**
-  - reads the roster the way W1-C picked;
-  - makes cards for skaters and goalies as W1-A mapped them;
-  - sets rarity tiers by overall, and prices.
-- **Card ids stay stable:** they're keyed by the player's id and the card kind, so a saved
-  collection survives a roster change. A player who leaves the roster keeps his card.
+  - **one card per player** (skaters and goalies) in the snapshot, as W1-A mapped them;
+  - **ratings stay the roster's:** the match reads them by `game_id`, so a card holds only what
+    its screens show;
+  - **`RTNG` and the five `ATTR` values** by our formula from the roster's ratings, weighted by
+    HUT's own `gCardOverallWeights_*` (read through the tweak system);
+  - **the game's own tiers:** bronze, silver and gold by `RTNG`;
+  - **prices and odds** from the recipe;
+  - **opponent squads** for `SquadSearch`, made from the snapshot's NHL lines.
+- **Not in 1.0:** special editions (`DBID` bits 28-30: legends, all-stars and the like).
+- **Keeping cards across roster changes** (W1-C):
+  - a card's `game_id` can be another person in another roster, so the save keeps each card's
+    person: names, and birth month and day;
+  - on a roster change, cards are matched to people again;
+  - a card whose person isn't in the active roster stays in the save but isn't sent, and comes
+    back when that roster does;
+  - so nothing is ever lost. A different rule for those cards is your call.
 - **Tests:**
   - the card count;
   - every field of one known player's card;
   - two builds from the same roster are identical;
+  - the person check across the disc roster and the 2026-27 one;
   - `make-release`'s guard finds no EA data in the repo.
+
+**W3-E: keep new players' ids across roster rebuilds.** Sonnet, low effort. Half a day.
+- **What:** `scripts/roster/build.py` reuses the last `ids.json`, so a refreshed 2026-27 roster
+  doesn't move a new player to another `game_id` (W1-C).
+- **Fix on the way:** `rosters/README.md` calls the `ids.json` `row` a game row. It's the
+  `game_id`.
 
 **W3-B: the server in the game.** Opus, high effort. Its own worktree. Needs W1-D, W2-C and the
 slice.
@@ -309,7 +384,7 @@ for the groups that need reading the game, sonnet for the ones already clear.
 | Task | Commands | Notes |
 |---|---|---|
 | **W4-A: packs and the store** | `storeGetPackGroups`, `storeGetPackTypes`, `storePackQuantities`, `storeConsumePack`, `storeRefresh`, `storePackRewards`, `createPack`, `discardCard` | Odds from the recipe, duplicates (`DUPL`), quick-sell for coins |
-| **W4-B: rewards and staff** | `playGame`, `playedGameReward`, `getGameRewards`, `staffBonus`, `completion`, `getDailyRewardsInfo` | Moves the slice's rewards onto the recipe |
+| **W4-B: rewards and staff** | `playGame`, `playedGameReward`, `staffBonus`, `completion`, `getDailyRewardsInfo` | The game works out a match's coins itself (`CRED`), so the server mostly keeps the balance. `getGameRewards` isn't HUT's (off) |
 | **W4-C: tournaments** | `tournamentList` and the `trnmnt*` commands, `tournamentCreateTrophyCard` | Single player only. Demo mode's 16-team knockout is a model |
 | **W4-D: the auction house** | `isSearch`, `isStart`, `isWatchList` and the rest of `is*` | Simulated or off: your call 3 |
 | **W4-E: cards in play** | `applyCard`, `consumeCard`, `changePlayerInjury`, `moveCard` | Only what W1-A and W1-B show the game enforces |
@@ -345,7 +420,7 @@ for the groups that need reading the game, sonnet for the ones already clear.
 | Lane | Wave 1 | Wave 2 | Wave 3 | Wave 4 | Wave 5 |
 |---|---|---|---|---|---|
 | Static reading (opus) | W1-A, W1-B, W1-C, W1-D | | | Reading for W4-C and W4-E | |
-| Writing (worktrees) | | W2-C, W2-D | W3-A, W3-B, W3-C, W3-D | W4-A to W4-F | Cleanup |
+| Writing (worktrees) | | W2-C, W2-D | W3-A1, W3-A2, W3-B, W3-C, W3-D, W3-E | W4-A to W4-F | Cleanup |
 | Live (one game at a time) | W1-E | W2-A, W2-B | Integration of W3 | Each W4 group | The done-when |
 | Me | 0.1-0.3, reviewing the notes | The go/no-go | Merges | Merges | Release check, docs |
 
@@ -386,8 +461,9 @@ For the live lane:
 | Risk | What we do |
 |---|---|
 | A HUT match needs more than the cards: team ratings, chemistry and lines the server worked out | The slice comes before the content. W1-B looks for the fields the match reads |
-| `PTID` or `DBID` is EA's online id, not the roster's row | A map at catalog time, from the player's id |
-| Players new in 2026-27 have no face on the cards (`myclubsfacecards_*`) | See what the game shows for a missing face; a plain silhouette is fine |
+| A card's `game_id` is another person after a roster change (W1-C) | The save keeps each card's person and matches again; a card with no match is kept, not sent (W3-A2) |
+| The CPU match needs a downloaded opponent squad (W1-B, medium) | The slice hand-makes one; the catalog makes them from NHL lines |
+| Players new in 2026-27 have no photo (`artid` 0, W1-C) | See what the card shows for them; a plain silhouette is fine |
 | The server's thread runs into the SDK's threading hazards | W1-D designs around them; W3-B is checked under load at 60 and 120 |
 | A save is lost or damaged | Temp file then rename, the last good copy kept, a version number |
 | The server isn't listening before the main menu's sign-in | Start it at title launch; W1-D checks the timing |
