@@ -121,6 +121,12 @@ Run first in M7, since the answer could shrink the milestone.
 
 ### 3. The menu bypass: a match with no menu presses, 1-2 days
 
+**Done 2026-12-20** ([LOG.md](LOG.md), "EA's front-end bypass from the command line"). The
+handlers only write globals, so `--nhllegacy.fe_bypass` writes the same ones in front end init
+instead of calling a handler. EA's own script then presses Start and A at the title and starts
+the match 6 s after Press Start. `match-direct` smoke test and `bench-match-direct.txt` added.
+Practice, the tutorial and the path script are untried.
+
 - **Learn the commands:** read the handlers for `EnableFEBypass`, `_Generic`, `_Path` and
   `_Practice`, and the arguments each reads. Find what the game does with the globals they set
   (which code reads them at boot).
@@ -185,9 +191,9 @@ Run first in M7, since the answer could shrink the milestone.
 
 | When | What | Change |
 |---|---|---|
-| Every build | `smoke.ps1`: boot, match | Adds `match-direct` (step 3) once it's stable |
+| Every build | `smoke.ps1`: boot, match, match-direct | `match-direct` added (step 3, 2026-12-20) |
 | A change to motion, timing or rendering | A/B at 60 and 120 | Replays (step 4) instead of timed routes, if repeatable |
-| A perf change | `bench-match` | Starts at live play (step 3) |
+| A perf change | `bench-match-direct` with the bypass flag | No menus before live play (step 3, 2026-12-20) |
 | HUT work | `online-hut` routes | A fixed starting deck (step 5) and a replayed HUT match |
 | Before a release | `modes.ps1`, the matrices, the menu routes | None: the menus are still tested |
 | A tester's bug | Their logs and dump | Their input recording too, if step 4 works |

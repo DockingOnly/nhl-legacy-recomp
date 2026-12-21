@@ -253,6 +253,12 @@ class Settings final : public rex::SettingOwner {
               "value, default, range, description) to this tab-separated file, 30 s and 120 s "
               "after launch. It holds the game's text: keep it out of git (empty: off)",
               rex::kNoSave, rex::kDebugOnly);
+  REX_SETTING(std::string, fe_bypass, "",
+              "Developer: EA's front-end bypass, from boot into play with no menu presses: "
+              "match:HOME,AWAY[,X0,X1] (a match), practice:DRILL[,HOME,AWAY,X0,X1], "
+              "tutorial:LESSON, mode:N, path:N; @TICK after it moves the start step "
+              "(nhllegacy_bypass.cpp; empty: off)",
+              rex::kNoSave, rex::kDebugOnly);
 };
 
 /** The project's settings. Registered by ConfigureSettings. */

@@ -1392,8 +1392,12 @@ only; every switch is off by default.
       2026-12-20 (`src/nhllegacy_tweaks.cpp`): 12,397 settings; bool, int and float can be
       set, checked again at 30 s and 120 s; `sShowFramerate=1` shows the game's own frame-time
       readout.
-- [ ] The menu bypass (`--nhllegacy.fe_bypass`): live play with no menu presses, for a
-      `match-direct` smoke test and benches that start at live play.
+- [x] The menu bypass (`--nhllegacy.fe_bypass`): live play with no menu presses, for a
+      `match-direct` smoke test and benches that start at live play. Done 2026-12-20
+      (`src/nhllegacy_bypass.cpp`): EA's bypass script presses Start and A at the title and
+      starts a match 6 s after Press Start, with any two teams; `match-direct` (Montreal at the
+      Rangers, about 3.5 minutes) and `bench-match-direct.txt` use it. Practice and the
+      tutorial forms are untried.
 - [ ] Input record and replay: a recorded match replayed to a tick, checked for repeatability
       at 60 and 120 fps; if it holds, A/B runs replay instead of timed routes.
 - [ ] The debug menu opened, if steps above need it (timeboxed, optional).

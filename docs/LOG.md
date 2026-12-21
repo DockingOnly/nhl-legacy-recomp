@@ -4394,3 +4394,64 @@ replies, the catalog and the save file. Two things carry over:
   M7's "versions read from the running game" item is the real fix.
 
 Not run: the kiosk and E3 demo flags (low priority in the plan).
+
+## 2026-12-20: EA's front-end bypass from the command line (dev tools step 3)
+
+`--nhllegacy.fe_bypass` takes the game from boot into a match with no menu presses, through the
+bypass EA left in the retail executable (`src/nhllegacy_bypass.cpp`).
+
+**What EA's commands do.** The command table at `0x839BDE04` (`{handler, name, 0, 0}`) has ten
+front-end commands. Nothing in the retail game runs them, and each handler only writes globals:
+"bypass on" (`0x83BCE498`), a game mode (`0x83BCE49C`), two teams (`0x83BCE4A0`, `0x83BCE4A4`),
+one more value per side (`0x839BDBC8`, `0x839BDBCC`), a drill (`0x839BDBD0`) and a path
+(`0x83BCE4A8`). `EnableFEBypass a b c d` is mode 0 with teams a and b; `_Practice` is mode 7,
+`_Tutorial` mode 6, `_Generic m` mode m with teams 28 and 28, `_PracticeDetailed` practice with
+teams. `FEBypassAdjust` and `FEBypassAdjustTime` edit the script below.
+
+**What the front end does with them.** Front end init (`sub_8299B8A0`) makes a small script
+player only if the bypass is on. The boot flow starts it as it reaches Press Start, and the front
+end's update runs it: a table of `{tick, type, arg}` steps that presses front-end input 0 at
+tick 1110 and input 3 at 2200, then at 6000 calls the starter. The starter (`sub_829D7078`) gives
+the game setup the mode, both teams and the per-side values, then sets `_level0.FlowSubState`
+to 2, and the front end goes to the match. A tick is about a millisecond: the start came 6.1 to
+6.2 s after Press Start in every run. (With a path set, the script is eight input presses
+instead, with no starter.)
+
+**The setting** writes the same globals, first thing in front end init, and logs the script and
+the start: `match:HOME,AWAY[,X0,X1]`, `practice:DRILL[,HOME,AWAY,X0,X1]`, `tutorial:N`,
+`mode:N`, `path:N`, and `@TICK` to move the start step. Team numbers are the roster's
+exhibition team index (0 Anaheim, 1 Winnipeg ... 15 Montreal, 19 NY Rangers, 28 Vancouver,
+29 Washington, 30 and 31 the All-Star teams, AHL from 32). The values per side default to 0 and
+-1, as EA's generic form passes; they're probably the controller for each side (-1 the CPU), not
+checked.
+
+**Checked** (worktree build, 1x/60, no input at all):
+- `captures/20261220-215251-bypass-match` (`match:28,28`): language select, legal screen, title,
+  then the bypass presses Start and A and starts Vancouver against Vancouver at Rogers Arena, the
+  full intro (no A presses skip it), the faceoff and live play; the clock ran to 11:32 by 4
+  minutes.
+- `captures/20261220-215845-bypass-mtl-nyr` (`match:19,15`): Montreal at the Rangers, in the
+  Rangers' arena. The start at about 62 s after launch, the faceoff at about 143 s, live play from
+  about 153 s.
+
+**Use**
+- Smoke test `match-direct` (`tests/smoke.json`, `scripts/routes/smoke-match-direct.txt`):
+  Montreal at the Rangers through the bypass, ten shots of live play from 165 s, coarse with the
+  frozen-game check. About 3.5 minutes. Fixed teams, so the shots don't change with the day's
+  featured match, and no menu timing (which grows with the saves) can move them. A test in
+  `tests/smoke.json` can now carry its own `flags`. Reference built from three runs
+  (`20261220-2203..2210-smoke-ref-match-direct-*`).
+- `scripts/routes/bench-match-direct.txt`: `bench-match.txt`'s six cycles of live play after the
+  bypass, for `--nhllegacy.frame_log` benches (`bench-summary.py <log> 160`).
+  `bench-match.txt` itself is unchanged; `latency-matrix.ps1` uses it.
+
+Not checked: practice, the tutorial, other modes and the path script (the same globals, so
+likely, but not run), and what the per-side values are. The match test with menus stays: the
+menus are still tested.
+
+**Smoke** (worktree build): boot and match pass (`captures/20261220-221404-smoke.md`), and
+match-direct passes (`captures/20261220-223205-smoke.md`). In the full run match-direct didn't
+start: another checkout's game was running, and smoke runs one copy at a time. A first rerun
+failed on shot size alone (1327x720 against 1280x720): the window's client area wasn't 16:9 while
+the shots were taken, and shots are stretched to the window's shape (`ToScreenShape`). Its
+picture was live play; the next rerun passed.
