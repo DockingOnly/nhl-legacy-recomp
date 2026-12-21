@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-20",
-  "commit": "1b0e26a",
+  "commit": "456ee41",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -441,7 +441,7 @@
       "note": "Developer use only; every switch off by default. Settings dumps and input recordings stay local.",
       "items": [
         {"id": "dev.tweaks", "text": "Set the game's settings by name (--nhllegacy.tweaks), and a local dump of all of them", "status": "done", "date": "2026-12-20", "ref": "e2b4417"},
-        {"id": "dev.bypass", "text": "Front-end bypass: live play with no menu presses, for a match-direct smoke test and benches", "status": "todo"},
+        {"id": "dev.bypass", "text": "Front-end bypass: live play with no menu presses, for a match-direct smoke test and benches", "status": "done", "date": "2026-12-20", "ref": "456ee41", "note": "Done 2026-12-20: --nhllegacy.fe_bypass=match:H,A (src/nhllegacy_bypass.cpp); smoke test match-direct and bench-match-direct"},
         {"id": "dev.replay", "text": "Input record and replay to a tick, checked for repeatability at 60 and 120 fps", "status": "todo"},
         {"id": "dev.menu", "text": "The debug menu opened, only if the bypass or HUT steps need it", "status": "todo"}
       ]
