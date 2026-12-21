@@ -1397,6 +1397,15 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
       game, it saves nothing, and the first pack stalls on a loading screen. `gHutArcadeMode`
       only sets `CLNT`=1 in five requests. No item below shrinks; the last one gains an
       option (answer HUT inside the game through demo mode's 34 local paths).
+- [x] What HUT needs, read from the game (2026-12-20/21, M7-PLAN wave 1, notes in
+      `docs/hut/`):
+      - a card is a roster player (`DBID` = his `game_id`), and the match plays his roster
+        ratings;
+      - 93 HUT commands, of which the game sends 75 and the done-when needs 22;
+      - the roster can be read from the loaded database in memory;
+      - the in-game server is designed;
+      - a tour of every HUT screen. HUT ONLINE SEASONS crashes on empty replies, so
+        components we don't serve get Blaze errors.
 - [ ] One HUT match played from a hand-made deck on the dev server (`server/hut.py`): the
       go/no-go before the content (docs/M7-PLAN.md, wave 2).
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
@@ -1407,8 +1416,9 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
       isn't on the disc, build it from the rosters. The game's own debug commands
       (`debugCreateCards`, `debugCard`) and its debug card viewer may show how a card is
       described (plan step 5).
-- [ ] Roster and tuner versions read from the running game, not the disc's hard-coded
-      values, so edited or downloaded rosters don't bring back the update prompt. Until then,
+- [ ] The roster and tuner checks report "current" with HUT on, so edited or downloaded
+      rosters don't bring back the update prompt. The game builds its own version only after
+      the server's reply (W1-D), so no hook can pass it on in time. Until then,
       `server/nhl_server.py --roster-version` takes the one from the game log.
 - [ ] Started from the game for the player (no separate server to run), with the spike's
       diagnostic hooks removed. Decided 2026-12-20 (the user): a server inside the game, in

@@ -206,6 +206,17 @@ Each task writes a note under `docs/hut/`.
   - the routes `scripts/routes/hut-tour-*.txt`;
   - `docs/hut/tour.md`: each screen, what it sent, and how it ended;
   - the captures, which stay local.
+- **Done 2026-12-21:** [hut/tour.md](hut/tour.md).
+  - **The merged build passed its boot and match smoke tests.**
+  - **The tour:** 16 runs, of which 15 had no crash or hang. The agent went past its run limit,
+    with its presses stuck on HUT's tutorial overlay, so I stopped it and wrote the note from
+    its logs.
+  - **HUT ONLINE SEASONS crashes on empty replies**, from Sports Seasons and Sports Cups.
+  - **Team of the Week downloads a squad through `SquadLoad`** and shows a clean message when
+    it gets an empty one.
+  - **Nothing gets further without cards.**
+  - **The tutorial overlay comes back every run,** because the Python server keeps user
+    settings only in memory.
 
 ### Wave 2: the slice, one HUT match (2-4 days)
 
@@ -222,6 +233,8 @@ The thing no one has seen. It's done on the Python server, because it changes wi
   - `CID` above 0, contract games (`USRE`) and career length (`FTNS`) above 0.
 - **Where the values come from:** the saves' roster, read with `scripts/roster/tdb.py` on this PC.
   The values stay in `out\`; none go in the repo.
+- **Keep Util's user settings in `hut.json`** (`userSettingsSave`/`Load`), so "never show again"
+  on HUT's tutorial sticks and the routes stop landing on it (W1-E).
 - **Check:** MY COLLECTION shows the cards with names and ratings, and the squad screen fills.
 
 **W2-B: a match against the CPU from HUT** (the live lane).
@@ -234,6 +247,9 @@ The thing no one has seen. It's done on the Python server, because it changes wi
 - **Never send an SDK error or the database error:** those drop the connection.
 - **First question the slice answers:** does the CPU match need the downloaded squad, or can an
   NHL team be the opponent (W1-A versus W1-B)?
+- **Try the error baseline early.** Answer Sports Seasons (0x816) and Sports Cups (0x815) with a
+  Blaze error instead of an empty reply, then press HUT ONLINE SEASONS (`hut-tour-play.txt`):
+  today it crashes (W1-E). A clean message there means the C++ server's baseline works.
 - **Check:**
   - the match loads the squad's players;
   - the reward screen shows, and the coins change;
@@ -403,6 +419,8 @@ for the groups that need reading the game, sonnet for the ones already clear.
   - if the errors' messages aren't clean, gate the menu's sign-in check for every item but HUT
     (about a day of reading the front end).
   - Also try Offer Code Entry, the EA Sports Media Hub and Roster Management's download.
+  - **HUT ONLINE SEASONS is inside HUT's own menu,** so it must end clean before 1.0, whether
+    by the errors or by a gate (W1-E: it crashes on empty replies today).
 - **The firewall:** no Windows Firewall prompt on a clean PC (the server binds 127.0.0.1 only).
 - **Tests:**
   - a HUT smoke test (`tests/smoke.json`): boot, HUT, and MY COLLECTION shows a fixed deck,
