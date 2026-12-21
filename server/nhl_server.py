@@ -9,6 +9,11 @@ bytes aren't Blaze (SSL/TLS, HTTP) is logged as such.
 
     python server/nhl_server.py [--log out/nhl-server.log] [--hut-saves out/hut/hut.json]
 
+    python server/nhl_server.py --record DIR [--clock SECONDS]   write DIR/session.jsonl, one JSON
+                                                                 line per packet, as framed
+    python server/nhl_server.py --replay FILE --write FILE       feed a session's requests to the
+                                                                 handlers, no game, no sockets
+
 Hockey Ultimate Team (CardHouse) is answered by server/hut.py, which keeps each player's HUT in
 the --hut-saves file, with their Util user settings. Times come from server/clock.py.
 
@@ -22,12 +27,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
+import tempfile
 from pathlib import Path
 
 import hut
 from blaze import tdf
 from blaze.tdf import INT, STRING, STRUCT, Field, blob, i, lst, mp, s, struct, union
+import clock
 from clock import now
 
 # Ports the game might use: 5077 is where NHL Legacy connects after the title server lookup
@@ -153,6 +161,46 @@ def first_bytes(data: bytes) -> str:
     return "raw: " + data[:64].hex(" ")
 
 
+class Recorder:
+    """Writes every packet to session.jsonl, one JSON line each (tests/hut/golden has examples):
+
+        {"seq": 1, "conn": 1, "port": 10041, "dir": "in", "hex": "<header and body as framed>"}
+
+    `dir` is "in" (to the server) or "out"; `seq` counts from 1 over the whole session; `conn`
+    numbers connections from 1 in the order they connected; `port` is the local port. An HTTP
+    message has "http": "<the whole message as text>" in place of "hex".
+    """
+
+    def __init__(self, directory: Path, name: str = "session.jsonl"):
+        directory.mkdir(parents=True, exist_ok=True)
+        self.path = directory / name
+        self.file = open(self.path, "w", encoding="utf-8", newline="\n")
+        self.seq = 0
+        self.connections = 0
+
+    def new_connection(self) -> int:
+        self.connections += 1
+        return self.connections
+
+    def packet(self, conn: int, port: int, direction: str, data: bytes) -> None:
+        self._line(conn, port, direction, "hex", data.hex())
+
+    def http(self, conn: int, port: int, direction: str, data: bytes) -> None:
+        self._line(conn, port, direction, "http", data.decode("latin-1"))
+
+    def _line(self, conn: int, port: int, direction: str, key: str, value: str) -> None:
+        self.seq += 1
+        self.file.write(json.dumps({"seq": self.seq, "conn": conn, "port": port, "dir": direction,
+                                    key: value}) + "\n")
+        self.file.flush()
+
+    def close(self) -> None:
+        self.file.close()
+
+
+HTTP_OK = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+
+
 class Connection:
     def __init__(self, server: "Server", writer: asyncio.StreamWriter, peer: str, port: int):
         self.server, self.writer, self.peer, self.port = server, writer, peer, port
@@ -179,8 +227,11 @@ class Connection:
 
     def send(self, component: int, command: int, fields: list[Field], *, type: int = REPLY,
              id: int = 0, error: int = 0) -> None:
-        self.writer.write(tdf.encode_packet(component, command, tdf.encode(fields), error=error,
-                                            type=type, id=id))
+        data = tdf.encode_packet(component, command, tdf.encode(fields), error=error, type=type,
+                                 id=id)
+        self.writer.write(data)
+        if self.server.recorder:
+            self.server.recorder.packet(getattr(self, "conn_id", 0), self.port, "out", data)
         kind = {REPLY: "reply", NOTIFY: "notification", ERROR_REPLY: "error"}.get(type, hex(type))
         what = COMMANDS.get((component, command), f"command {command:#x}")
         log.info("%s -> %s %s %s", self.peer, component_name(component), what, kind)
@@ -359,8 +410,13 @@ class Connection:
 
 
 class Server:
-    def __init__(self, host: str, hut_saves: Path):
+    def __init__(self, host: str, hut_saves: Path, recorder: Recorder | None = None,
+                 deterministic: bool = False):
         self.host = host
+        self.recorder = recorder
+        # Recording and replaying keep preAuth's component list fixed (it would otherwise grow
+        # with the components the game asks for), so the same requests get the same replies.
+        self.deterministic = deterministic
         self.hut_store = hut.Store(hut_saves)
         self.ip = int.from_bytes(bytes(int(p) for p in host.split(".")), "big")
         self.unhandled: dict[tuple[int, int], int] = {}
@@ -373,29 +429,37 @@ class Server:
         peer = f"{address}:{remote}>{port}"
         log.info("%s connected", peer)
         connection = Connection(self, writer, peer, port)
+        connection.conn_id = self.recorder.new_connection() if self.recorder else 0
         buffer, first = b"", True
         try:
             while chunk := await reader.read(65536):
                 buffer += chunk
                 if first:
                     first = False
+                    if self.recorder and buffer[:4] in (b"GET ", b"POST"):
+                        self.recorder.http(connection.conn_id, port, "in", buffer)
                     log.info("%s first bytes: %s", peer, first_bytes(buffer))
                     if buffer[:4] in (b"GET ", b"POST"):
                         # An HTTP service the game polls (port 5077 at boot): an empty 200.
                         log.info("%s HTTP request:\n%s", peer,
                                  buffer[:2000].decode(errors="replace"))
-                        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"
-                                     b"Connection: close\r\n\r\n")
+                        writer.write(HTTP_OK)
+                        if self.recorder:
+                            self.recorder.http(connection.conn_id, port, "out", HTTP_OK)
                         await writer.drain()
                         break
                     if not first_bytes(buffer).startswith("raw"):
                         log.warning("%s: not Blaze; closing", peer)
                         break
                 while True:
+                    if self.recorder:
+                        frame, _ = tdf.split_frame(buffer)
+                        if frame is not None:
+                            self.recorder.packet(connection.conn_id, port, "in", frame)
                     packet, buffer = tdf.decode_packet(buffer)
                     if packet is None:
                         break
-                    if packet.component not in COMPONENTS:
+                    if packet.component not in COMPONENTS and not self.deterministic:
                         self.extra_components.add(packet.component)
                     await connection.handle(packet)
         except (ConnectionError, ValueError) as error:
@@ -405,6 +469,53 @@ class Server:
         finally:
             log.info("%s closed", peer)
             writer.close()
+
+
+class ReplayWriter:
+    """Stands in for a socket's writer while replaying: keeps nothing, the Recorder has it all."""
+
+    def write(self, data: bytes) -> None:
+        pass
+
+    async def drain(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+REPLAY_CLOCK = 1767225600  # 2026-01-01 00:00:00 UTC, unless --clock says another
+
+
+async def replay(session: Path, output: Path, host: str) -> int:
+    """Feeds a recorded session's requests to the handlers, in recorded order, and writes the
+    session they make (requests and replies and notifications) to `output`, as session.jsonl.
+    The saves file starts empty, in a temp folder. Returns the number of requests."""
+    lines = [json.loads(line) for line in session.read_text(encoding="utf-8").splitlines() if line]
+    requests = sorted((line for line in lines if line["dir"] == "in"), key=lambda line: line["seq"])
+    recorder = Recorder(output.parent, output.name)
+    connections: dict[int, Connection] = {}
+    with tempfile.TemporaryDirectory() as folder:
+        server = Server(host, Path(folder) / "hut.json", recorder, deterministic=True)
+        for line in requests:
+            conn_id, port = line["conn"], line["port"]
+            if conn_id not in connections:
+                connection = Connection(server, ReplayWriter(), f"replay:{conn_id}>{port}", port)
+                connection.conn_id = conn_id
+                connections[conn_id] = connection
+            connection = connections[conn_id]
+            if "http" in line:
+                recorder.http(conn_id, port, "in", line["http"].encode("latin-1"))
+                recorder.http(conn_id, port, "out", HTTP_OK)
+                continue
+            frame = bytes.fromhex(line["hex"])
+            recorder.packet(conn_id, port, "in", frame)
+            packet, rest = tdf.decode_packet(frame)
+            if packet is None or rest:
+                raise ValueError(f"seq {line['seq']}: not exactly one whole frame")
+            await connection.handle(packet)
+    recorder.close()
+    return len(requests)
 
 
 async def main() -> None:
@@ -419,7 +530,17 @@ async def main() -> None:
                         help="the roster version to report as current (OSDK_ROSTER), for a game "
                              "whose roster isn't the disc's: copy it from the game log's "
                              "'local roster version' line (default: the disc's)")
+    parser.add_argument("--record", type=Path, metavar="DIR",
+                        help="write every packet to DIR/session.jsonl (one JSON line each)")
+    parser.add_argument("--clock", type=int, metavar="SECONDS",
+                        help="answer with this time (seconds since 1970) instead of the real one")
+    parser.add_argument("--replay", type=Path, metavar="FILE",
+                        help="feed FILE's recorded requests to the handlers (no game, no sockets) "
+                             "and write the session they make to --write")
+    parser.add_argument("--write", type=Path, metavar="FILE", help="where --replay writes")
     args = parser.parse_args()
+    if args.clock is not None:
+        clock.set_fixed(args.clock)
     if args.roster_version:
         CLIENT_CONFIG["OSDK_ROSTER"]["CRC"] = args.roster_version
     handlers: list[logging.Handler] = [logging.StreamHandler()]
@@ -428,7 +549,18 @@ async def main() -> None:
         handlers.append(logging.FileHandler(args.log, encoding="utf-8"))
     logging.basicConfig(level=logging.INFO, handlers=handlers,
                         format="%(asctime)s %(levelname)s %(message)s")
-    server = Server(args.host, args.hut_saves)
+    if args.replay:
+        if not args.write:
+            parser.error("--replay needs --write")
+        if args.clock is None:
+            clock.set_fixed(REPLAY_CLOCK)
+        count = await replay(args.replay, args.write, args.host)
+        log.info("replayed %d requests from %s into %s", count, args.replay, args.write)
+        return
+    recorder = Recorder(args.record) if args.record else None
+    server = Server(args.host, args.hut_saves, recorder, deterministic=recorder is not None)
+    if recorder:
+        log.info("recording to %s", recorder.path)
     servers = []
     for port in args.ports:
         servers.append(await asyncio.start_server(
@@ -439,6 +571,8 @@ async def main() -> None:
     finally:
         for (component, command), count in sorted(server.unhandled.items()):
             log.info("unhandled: %s command %#x x%d", component_name(component), command, count)
+        if recorder:
+            recorder.close()
 
 
 if __name__ == "__main__":
