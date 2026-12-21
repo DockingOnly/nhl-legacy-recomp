@@ -68,9 +68,9 @@ The launcher's new pages:
 
 Send it back:
 11. Press Report a problem, even if everything worked. It saves a zip in reports\ and shows it in
-    File Explorer. Send us that zip with your notes. Skip its "Open a new issue on GitHub"
-    button: the project's GitHub page stays private until 1.0, so it won't open for you. For the
-    same reason, Check for updates says GitHub didn't answer. That's expected in this build.
+    File Explorer. Send us that zip with your notes. You can also report
+    a problem on the project's GitHub Issues page (https://github.com/DockingOnly/nhl-legacy-recomp/issues).
+    Updates arrive through the launcher: press Check for updates.
 
 Times, in minutes:
   Checking your copy (step 3):          ___

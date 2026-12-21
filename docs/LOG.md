@@ -4679,3 +4679,14 @@ margin at the right and top. NHL 15 on the console shows the same at the same ca
 - **Checked:** `scripts/routes/wc-pittsburgh-arch.txt` (play now, Winter Classic, Pittsburgh 2011,
   needs `--app.user_root=out/mode-saves`) at 60 and 144 fps. The log shows both copies fixed, and
   the intro shots show the logo filling the shield with no panel margin.
+
+## 2026-12-21: The repository is public, and 0.6.1 is the first GitHub release
+
+- The repo went public early, so the tester's launcher can update straight from GitHub Releases.
+  The plan was to go public at 1.0. 1.0 itself still follows M7.
+- v0.6.1 is the first release. It carries the Winter Classic arch shield fix (PR #13).
+- How a release reaches launchers: bump `<Version>` in `launcher\NhlLegacyLauncher.csproj`, merge
+  to main, run `make-release.ps1 -Zip`, check the result with `kit-build.ps1`, then
+  `gh release create v<ver> <zip> --target <full commit sha> --latest`.
+- The launcher reads releases/latest (pre-releases are skipped) and takes the
+  `*-windows-x64.zip`. `buildkit\kit.json`'s version must equal the tag.
