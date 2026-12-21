@@ -4465,5 +4465,20 @@ Checked:
   start before it.
 
 Not done here: the done-when's run on a Windows account with no developer tools (the Build
-Tools install and the VC++ runtime). Dock UI's `launcher-toml-tables` isn't on its `main` yet,
-so this branch's submodule points at a commit only this PC has.
+Tools install and the VC++ runtime). Dock UI's `launcher-toml-tables` was merged into its `main`
+(`fe354d6`, pushed) and the submodule points there.
+
+**A tester's copy for the done-when.** `make-release.ps1 -Testers` adds
+`scripts/release/README-TESTERS.txt` to the player's release and names the zip
+`-test-<date>`. Its TEST ME is the first run as a new player sees it: unzipping a downloaded zip,
+SmartScreen, the disc check, the Build Tools install, the build, the first and second start
+(and a missing VC++ runtime DLL, if any), both pages, the disc image kept after a change in the
+game's menu, and a problem report, with a table for the times. Making it turned up a bug in
+`make-release.ps1` from the start of M6. PowerShell variable names ignore case, so `$repo` (the
+repo root) overwrote the `-Repo` parameter, and every release's launcher was stamped with a
+folder path, which the launcher drops. So no release had an update check or an "Open a new issue
+on GitHub" link. The root is `$root` now, and the stamp reads `DockingOnly/nhl-legacy-recomp`.
+The copy (0.6.0 at `9abaf84`, 78 MB zip) holds only the launcher, the build kit, the two
+READMEs and the licenses. Unzipped into an empty folder, its launcher opens on "Let's set up
+your game". Until the repository goes public at 1.0, a tester's Check for updates says GitHub
+didn't answer, and the issue link won't open. The notes say so.
