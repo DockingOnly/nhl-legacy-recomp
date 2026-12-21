@@ -56,6 +56,18 @@ COMPONENTS = {AUTHENTICATION: "authentication", GAME_MANAGER: "game manager",
               0x8CC: "OSDK arena", 0x8D1: "OSDK seasonal play", 0x8DC: "OSDK online pass",
               0x8DE: "OSDK digital download preview", 0x8DF: "OSDK tournaments"}
 
+# Components we don't serve get a Blaze error for every command instead of an empty reply
+# (docs/hut/inside-design.md, section 6, option A). An empty reply from Sports Seasons and Sports
+# Cups crashes HUT ONLINE SEASONS (docs/hut/tour.md). The framework's errors, from the game's
+# getErrorName (sub_824D04A8): ERR_SYSTEM 0x40010000, ERR_COMPONENT_NOT_FOUND 0x40020000,
+# ERR_COMMAND_NOT_FOUND 0x40030000, ERR_TIMEOUT 0x40050000, ERR_DISCONNECTED 0x40060000; the
+# SDK's own are 0x8001xxxx and up. ERR_SYSTEM and ERR_TIMEOUT are on CardHouse's list of errors
+# that drop the connection (sub_82F8F368), so the error sent is ERR_COMPONENT_NOT_FOUND. The
+# packet header holds an error's upper 16 bits (code << 16 | component).
+UNSERVED_COMPONENTS = {0x815, 0x816}  # sports cups, sports seasons
+ERR_COMPONENT_NOT_FOUND = 0x40020000
+UNSERVED_ERROR = ERR_COMPONENT_NOT_FOUND >> 16
+
 # OSDK settings: every O_* name in the executable (integer settings), and the groups the game
 # names (O_SG_*). Which setting belongs to which group isn't in the game; the ticker's (O_TK*,
 # O_TF_*) go in O_SG_TCKR, the rest in O_SG_USER. EA's values aren't in the game either: 0
@@ -192,7 +204,13 @@ class Connection:
         log.info("%s <- %s\n%s", self.peer, describe(packet), tdf.dump(packet.fields))
         key = (packet.component, packet.command)
         handler = self.handlers.get(key)
-        if handler is None:
+        if handler is None and packet.component in UNSERVED_COMPONENTS:
+            self.server.unhandled[key] = self.server.unhandled.get(key, 0) + 1
+            log.warning("%s: %s isn't served; error %#x", self.peer, describe(packet),
+                        UNSERVED_ERROR << 16)
+            self.send(packet.component, packet.command, [], type=ERROR_REPLY, id=packet.id,
+                      error=UNSERVED_ERROR)
+        elif handler is None:
             self.server.unhandled[key] = self.server.unhandled.get(key, 0) + 1
             log.warning("%s: no handler for %s; empty reply", self.peer, describe(packet))
             self.send(packet.component, packet.command, [], id=packet.id)

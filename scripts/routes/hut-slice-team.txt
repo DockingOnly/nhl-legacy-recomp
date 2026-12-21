@@ -1,0 +1,52 @@
+# M7 slice (W2-A): a new player's entry with the deck already in the collection (the game
+# builds its squad), then MY TEAM and its squad screens, then MY COLLECTION > NHL > the first
+# team. Y on each tutorial ("Dismiss and never show again").
+wait 65
+press start
+wait 8
+press a
+wait 45
+press down 4
+wait 2
+press a
+wait 40
+shot 00-entry
+press y
+wait 3
+shot 01-after-y
+press down
+wait 1
+press a
+wait 8
+shot 02-my-team
+press y
+wait 3
+shot 03-my-team-after-y
+press a
+wait 8
+shot 04-my-team-a1
+press y
+wait 3
+shot 05-my-team-a1-after-y
+press down
+wait 2
+shot 06-down
+press b
+wait 4
+shot 07-back
+press b
+wait 4
+shot 08-back2
+press down
+wait 1
+press a
+wait 8
+shot 09-collection
+press a
+wait 6
+shot 10-collection-nhl
+press right 4
+wait 2
+press a
+wait 6
+shot 11-collection-team
