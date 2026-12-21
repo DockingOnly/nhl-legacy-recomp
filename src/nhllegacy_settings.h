@@ -232,8 +232,8 @@ class Settings final : public rex::SettingOwner {
               "(off: the game's own boot)");
   REX_SETTING(bool, boot_art_build, true,
               "At launch, build the boot art that holds the game's own pixels (the new logo on the "
-              "game's pictures and in the intro) from the disc when it's missing "
-              "(nhllegacy_artbuild.cpp)");
+              "game's pictures and in the intro, the PlayStation and Switch button prompts) from "
+              "the disc when it's missing (nhllegacy_artbuild.cpp, nhllegacy_promptbuild.cpp)");
   REX_SETTING(std::string, boot_art_folder, "",
               "Developer: the boot-art folder (empty: boot-art beside the game folder or disc "
               "image)",
