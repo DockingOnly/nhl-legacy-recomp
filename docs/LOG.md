@@ -4205,3 +4205,100 @@ End to end on this PC, from `make-release.ps1 -AllowDirty` (`out\release`, 117 M
 
 Not exercised: the Build Tools install (this PC has them; the done-when's clean account covers
 it), and the window's own Build click (the same `BuildPipeline` the command line ran).
+
+## 2026-12-20: The shader cache, built from the player's disc (M6)
+
+A release can't ship this PC's shader cache: its `.xsh` is the game's shader microcode. Without
+one, a first match makes its pipelines as it plays and skips the draws that aren't ready yet (LOG
+2026-12-12). So the game builds the cache from the player's disc when it starts
+(`src/nhllegacy_shaders.cpp`, `039c018`).
+
+**Where the shaders are.** This PC's cache (the build folder's, every scripted run adds to it)
+holds 866 shaders: 529 vertex, 337 pixel.
+- **On the disc:** 863 are in `boot.big`, uncompressed, in its `shaders/*.fxo` effect files. The
+  bytes are the same as the cache's, in the console's byte order.
+- **In the game's image:** 3 small ones (two vertex shaders of 24 and 27 dwords, a 9-dword pixel
+  shader) are in the xex at `0x822FFB18`-`0x822FFC8C`, its D3D's own. By `OnTitleLaunch` the
+  image is in guest memory.
+- **Pixel shaders** are the disc's byte for byte (335). The NHL 94 star shader is the disc's with
+  the title's own fix (`FixShaderFromDisc` in `nhllegacy_shaderfix.cpp`).
+- **Vertex shaders** are the disc's as the game's D3D binds them to a vertex declaration:
+  - it fills in each vertex fetch's layout (format, offset, stride): 6,053 dwords in 527 shaders;
+  - it turns the code for an element the declaration doesn't have into its no-op (`c8000000
+    00000000 02000000`): 243 instructions;
+  - it copies the shader with whatever followed it in memory: 16 dwords after the last
+    instruction;
+  - it rewrites one instruction in 5 shaders (the missing element's default value).
+
+**The list** (`assets/shaders/454109EC.shaders`, 113 KB, a resource of the exe):
+- for each shader: where it is (`boot.big` offset or guest address), its size, its XXH3 and the
+  binding's changes;
+- the changes: the fetches' changed bits as XOR masks; everything else as the bound shader's own
+  dwords (the no-ops, the filler, the 5 rewritten instructions), never derived from the disc's;
+- the writer checks every changed dword against the shader's control flow (fetch, no-op, after the
+  last instruction, or one of at most 2 rewritten instructions) and takes nothing else;
+- this PC's pipeline descriptions, once each: 571 (the SDK's `.xpso` had 1,287 records, a
+  pipeline appended again when a run makes it anew), and 38 render target pipelines. Hashes and
+  render states.
+
+So the list holds no microcode of the game's. `scripts/shader-list.ps1` writes it from the build
+folder's cache (`--nhllegacy.shader_list`, 12 s, the same bytes on a second run); rebuild the game
+afterwards to embed it. `make-release.ps1` puts `assets\shaders` in the kit.
+
+**At launch** (`OnTitleLaunch`: the disc is mounted and the image loaded; the GPU opens its cache
+only after it, in `TitleRuntime::Launch`):
+- the shaders the `.xsh` lacks are read (`boot.big` in one read, the image from guest memory), the
+  changes applied, each checked against its hash, and appended;
+- the descriptions the `.xpso` and `.xrtp` lack are appended;
+- what the player's own runs added stays; a file from another SDK version is left for the SDK to
+  empty; a damaged record cuts the file where the SDK stops reading;
+- the disc is read as it is, mods or not (`ReadOriginalFiles` in `nhllegacy_mods.cpp`, the
+  overlay is skipped for that one open);
+- `--nhllegacy.shader_cache_from_disc=false` turns it off.
+
+**Checked** (smoke match routes, a copy of the saves, `--log.categories.gpu=debug`, which logs
+each pipeline made; an empty `--app.cache_root` unless said):
+
+| Run | Cache built | Pipelines made after boot | Shots |
+| --- | --- | --- | --- |
+| Dev build, 1x, 60 fps (`match`, `-190617-shaders-fresh-1x60`) | 866 shaders in 7 ms | 0 (554 at boot, 111 ms) | live play drawn whole |
+| Dev build, the user's 3x, 144 fps (`smoke-match`, `-191156`) | 866 in 7 ms | 0 (554 at boot, 107 ms) | pass: lineups 4%, play 0% |
+| Rebuild off, 1x, 60 fps (`-191619-shaders-off-1x60`) | none | 237: 13 in menus, 48 loading and at lineups, 164 from the cut-scenes into live play | pass: 6%, 0% |
+| Release `039c018`, launcher-built from the `.iso` (`-193631-shaders-release-final`) | 866 in 10 ms | 0 (554 at boot, 83 ms) | pass: 3%, 2% |
+| An older cache (401 shaders, 253 pipelines) and a mod that grows `boot.big` by 8 KB (`-192819`) | 465 added, 401 kept; 318 pipelines added | (boot only) | - |
+| Second start on that cache (`-192853`) | all there, 5 ms | (boot only) | - |
+| The older cache with record 100 of its `.xpso` damaged (`-193338`) | cut at 100, 471 added | 554 at boot | - |
+
+- **Same as this PC's:** the rebuilt `.xsh` is byte for byte this PC's (651,956 bytes), and so is
+  the `.xrtp`. This PC's own full cache also makes 554 pipelines at boot from its 571
+  descriptions. None of the files grew during a match.
+- **The release:** `make-release.ps1` (117 MB). Its launcher's `--prepare --game=<the .iso>` built
+  the game in 99-109 s.
+- **First start with a new exe:** the first release run (`-192315`, the list before its
+  pipelines were made unique), with the driver's own shader cache cold for it, made the 554
+  pipelines in 2,571 ms, behind the splash. Later starts took 83 ms.
+- **Warnings:** the same as the kit smoke run's (`-142604`).
+
+Open:
+- The descriptions are the default render path's (`rtv`). With `rov` or Vulkan the shaders come
+  from the disc, but the pipelines are still made as the game draws.
+- A shader no route on this PC reached is still made as it's first drawn. Refresh the list when
+  runs add shaders: run `shader-list.ps1`, then rebuild.
+- The testers' package (`package.ps1`) still copies this PC's cache files. The exe no longer needs
+  them.
+
+## 2026-12-20: The launcher says NHL Ultimate Legacy everywhere (M6)
+
+The title bar and window title already said "NHL Ultimate Legacy". Now the rest of the launcher
+does too, at the user's request:
+- **The exe:** `NHL Ultimate Legacy Launcher.exe` (the `.csproj`'s `AssemblyName`), with the same
+  Product and Description. The release README and `make-release.ps1` name it.
+- **Messages:** the error box, the "Game built" and update toasts, the RecompLauncher dialog and
+  the update button's tooltip.
+- **Kept:** "NHL Legacy Edition" where it means the disc (the disc picker, "Verified copy of NHL
+  Legacy Edition", the profile's `Title`).
+- **Updates:** Dock.Launcher's updater looks for its own exe name in a release. No release is
+  published yet, so no installed launcher looks for the old name.
+
+Checked: `dotnet build launcher -c Release -warnaserror` (0 warnings), and the launcher's own
+`toast` and `ready` screenshots.

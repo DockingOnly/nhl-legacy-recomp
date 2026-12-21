@@ -51,6 +51,8 @@ void InstallMods();  // nhllegacy_mods.cpp: mods\ (SDK patch 0029)
 void UninstallScreenshotKey();
 void RunPendingImport();  // nhllegacy_saveimport_menu.cpp: saves picked in F1 > Saves
 void StopSaveImport();
+// nhllegacy_shaders.cpp: the shader cache's shaders from the disc, before the GPU opens it.
+void BuildShaderCache(rex::kernel::TitleRuntime& title, u32 image_base, u32 image_data_end);
 }
 
 // Developer: NHLLEGACY_PIX_CAPTURER names PIX's WinPixGpuCapturer.dll, loaded here before anything
@@ -150,6 +152,10 @@ class NhllegacyApp : public dock::rex13::App {
     if (auto result = App::OnTitleLaunch(title); !result) {
       return result;
     }
+    // The disc is mounted and the image loaded; the GPU reads its shader cache in title.Launch,
+    // after this.
+    nhllegacy::BuildShaderCache(title, static_cast<u32>(kPPCImageConfig.image_base),
+                                static_cast<u32>(kPPCImageConfig.code_base));
     nhllegacy::InstallShaderFixes();
     nhllegacy::InstallHudSqueeze();
     nhllegacy::InstallPromptTextures();

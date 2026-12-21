@@ -39,9 +39,12 @@
 #endif
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <cstring>
+#include <span>
 
+#include <rex/hash.h>
 #include <rex/xenos/ucode.h>
 
 #include <rex/logging/log_category.h>
@@ -50,7 +53,6 @@
 
 namespace nhllegacy {
 
-#ifdef REX_GPU_HAS_SHADER_UCODE_FILTER
 namespace {
 
 constexpr uint32_t kPixelShader = 1;
@@ -61,6 +63,40 @@ constexpr uint32_t kStarFloorDword = 9;
 constexpr uint32_t kScalarOpcShift = 26;
 constexpr uint32_t kFloors = 13;
 constexpr uint32_t kSgts = 8;
+
+// The star's floor turned into "set if greater than 0", when the shader has it.
+bool FixStar(uint32_t* ucode) {
+  uint32_t& word = ucode[kStarFloorDword];
+  if ((word >> kScalarOpcShift) != kFloors) {
+    return false;
+  }
+  word = (word & ((1u << kScalarOpcShift) - 1)) | (kSgts << kScalarOpcShift);
+  return true;
+}
+
+}  // namespace
+
+// The title's fixes on a shader read from the disc, for the shader cache (nhllegacy_shaders.cpp):
+// the cache holds the star shader as the filter below leaves it, whatever the settings say.
+// `ucode` is in the console's byte order, as the cache and the hashes have it; the filter gets it
+// in the host's.
+bool FixShaderFromDisc(uint32_t shader_type, uint32_t* ucode, uint32_t dword_count) {
+  if (shader_type != kPixelShader || dword_count != kStarShaderDwords ||
+      rex::HashXXH3(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(ucode),
+                                             size_t{dword_count} * 4)) != kStarShaderHash) {
+    return false;
+  }
+  uint32_t host[kStarShaderDwords];
+  for (uint32_t i = 0; i < kStarShaderDwords; ++i) host[i] = std::byteswap(ucode[i]);
+  if (!FixStar(host)) {
+    return false;
+  }
+  for (uint32_t i = 0; i < kStarShaderDwords; ++i) ucode[i] = std::byteswap(host[i]);
+  return true;
+}
+
+#ifdef REX_GPU_HAS_SHADER_UCODE_FILTER
+namespace {
 
 // The fetch constant of the shadow filter's 16 taps, or UINT32_MAX when the shader has none: 2D
 // texture fetches of one fetch constant at every pair of offsets from -1.5, -0.5, 0.5 and 1.5.
@@ -155,13 +191,11 @@ bool FilterUcode(uint32_t shader_type, uint64_t hash, uint32_t* ucode, uint32_t 
   if (!g_star_fill_fix || hash != kStarShaderHash || dword_count != kStarShaderDwords) {
     return false;
   }
-  uint32_t& word = ucode[kStarFloorDword];
-  if ((word >> kScalarOpcShift) != kFloors) {
+  if (!FixStar(ucode)) {
     REXLOG_WARN("nhllegacy: star fill fix: shader {:016X} isn't the one expected ({:08X})", hash,
-                word);
+                ucode[kStarFloorDword]);
     return false;
   }
-  word = (word & ((1u << kScalarOpcShift) - 1)) | (kSgts << kScalarOpcShift);
   REXLOG_INFO("nhllegacy: star fill fix: NHL 94 star shader's floor of the vertex alpha is now "
               "a test for above 0");
   return true;

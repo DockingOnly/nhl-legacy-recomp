@@ -1311,12 +1311,17 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   - The launcher core installs the exe and DLLs; NHL's profile (`InstallExtra`) adds Dock UI's
     fonts and `nhllegacy-import.exe`. Check the Visual C++ runtime on a clean account (the
     testers' package carries it app-local): part of the done-when's run.
-- **The shader cache, built on the player's PC:** the testers' package ships this PC's cache, and
-  without it a first match translates shaders as it plays and skips draws that aren't ready
-  (whole skaters, LOG 2026-12-12). Its `.xsh` files hold the game's shader microcode, so they
-  can't ship. The pipeline descriptions (`.xpso`, `.xrtp`) are hashes and render states: ship
-  those, and get the shaders from the player's disc at first start (find where the microcode sits
-  in the game's files), or warm them some other way before the first match.
+- [x] **The shader cache, built on the player's PC:** done 2026-12-20 (`039c018`, LOG "The
+  shader cache, built from the player's disc"). The game builds the `.xsh` from the player's
+  disc as it starts: 863 of this PC's 866 shaders are in `boot.big` (its `.fxo` effect files) and
+  3 in the game's image. The exe carries a 113 KB list (`assets/shaders`): where each shader is,
+  its hash and the D3D binding's changes to the vertex shaders, plus 571 pipeline descriptions
+  and 38 render target pipelines. No microcode of the game's. From an empty cache, a first match
+  makes no pipeline after boot, against 237 without it, at 1x/60 and 3x/144 and from the
+  launcher-built release on the `.iso`. The rebuilt `.xsh` is byte for byte this PC's.
+  `scripts/shader-list.ps1` refreshes the list.
+  - Open: the descriptions are for the default `rtv` path; `rov` and Vulkan get the shaders but
+    still make their pipelines as the game draws.
 - **The new logo's art inside the game** (decided 2026-12-20): `nhllegacy.exe` builds `boot-art`
   on first start when it's missing, in C++, with no Python or ffmpeg. The art is the logo where it
   sits on the game's own art (the intro, the loading screens, the game manual, HUT): it holds the
