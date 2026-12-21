@@ -4693,3 +4693,35 @@ found each one.
 **Checks of the checker:** `python tools/hut_check.py --test`: 10 of 10 (a good reply passes; a
 wrong type, an unknown tag, an unordered struct, a wrong list element type, a wrong map, a bad
 union member, a recording with a bad reply and a cut packet each fail).
+
+## 2026-12-21: M7 wave 2, the TDF codec in C++
+
+W2-C, static work only (the game was not run). Branch `m7-w2c-tdf`, from the wave's prep commit.
+
+**Built**
+- `src/hut/tdf.{h,cpp}`: the TDF codec in plain C++23, no SDK. Values, a decoder bounded the way
+  `tdf.py`'s is (depth 32, counts no larger than the bytes left, integers to 64 bits, structs that
+  must end), an encoder that writes struct members in tag order, `Dump` with `tdf.dump`'s lines.
+- `src/hut/blaze.{h,cpp}`: the 12-byte header as `nhl_server.py` frames it, `FrameReader` (any
+  split of the stream, a size cap, an error state), `EncodeFrame`, message types, component ids.
+- `tests/hut`: the host-only exe `hut-tests` (no framework; `check.h` has the assert macros), unit
+  tests of every wire type, the decoder's limits and the framing, and the golden test over
+  `tests/hut/golden`. In the root `CMakeLists.txt` as `hut-tests`, with `enable_testing()` and
+  ctest entries `hut-unit` and `hut-golden`: the project's first.
+- `server/nhl_server.py`: `--record DIR` (DIR/session.jsonl, one JSON line per packet),
+  `--clock SECONDS`, `--replay FILE --write FILE` (the requests through the handlers, no game, no
+  sockets, from an empty saves file). While recording or replaying, preAuth's component list no
+  longer grows from the requests seen. `server/scrub.py` replaces a session's XUID and gamertag.
+- `tests/hut/make_golden.py` builds the golden sessions from made-up requests (the tour's member
+  lists, no EA content) and replays them; `--check` says whether they are current. Rerun it when a
+  handler's reply changes, and read the diff.
+- `tests/hut/make_vectors.py`: the codec's test vectors from `tdf.py`, in `vectors.inc`.
+
+**Frames over 64 KB** ([docs/hut/framing.md](hut/framing.md)): the game takes them. Flag 0x10 in
+the type field and the length's high 16 bits at header bytes 12-13; the limit is at least 512 KiB
+(sub_824CB840, sub_824CBB28, sub_824C8058). Both codecs write and read it.
+
+**Differences from `tdf.py`:** the C++ decoder's integers are 64-bit (a value of 2^63 or more is an
+error; Python reads up to 69 bits), and the C++ side reads and writes floats and lists in lists
+(Python's encoder can't). Everything else the vectors and goldens check matches, down to the error
+messages.

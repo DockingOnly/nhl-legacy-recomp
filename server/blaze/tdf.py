@@ -49,6 +49,7 @@ class Packet:
     id: int
     body: bytes = b""
     fields: list[Field] = field(default_factory=list)
+    extended: bool = False  # the header carried the length's high 16 bits (a body of 64 KB or more)
 
 
 def decode_tag(raw: bytes) -> str:
@@ -197,23 +198,51 @@ def decode(data: bytes) -> list[Field]:
 
 
 HEADER = 12
+HEADER_EXTENDED = 14         # with the length's high 16 bits
+EXTENDED_LENGTH = 0x0010     # in the type field: the length continues in bytes 12-13
+FLAG_BITS = 0x00F0           # the type field's flag bits; only EXTENDED_LENGTH is understood
+MAX_FRAME_BODY = 1 << 20     # the game takes at least 512 KiB (docs/hut/framing.md)
+
+
+def split_frame(data: bytes) -> tuple[bytes | None, bytes]:
+    """One whole frame (header and body, as framed) from the front of `data` and what is left;
+    None if it is incomplete. Raises ValueError for a body over MAX_FRAME_BODY or for header flags
+    this server doesn't know (the game never sends them)."""
+    if len(data) < HEADER:
+        return None, data
+    kind = int.from_bytes(data[8:10], "big")
+    if kind & FLAG_BITS & ~EXTENDED_LENGTH:
+        raise ValueError(f"unsupported frame flags {kind & FLAG_BITS:#x}")
+    header = HEADER_EXTENDED if kind & EXTENDED_LENGTH else HEADER
+    if len(data) < header:
+        return None, data
+    length = int.from_bytes(data[0:2], "big")
+    if header == HEADER_EXTENDED:
+        length |= int.from_bytes(data[12:14], "big") << 16
+    if length > MAX_FRAME_BODY:
+        raise ValueError(f"frame body of {length} bytes is over the limit of {MAX_FRAME_BODY}")
+    if len(data) < header + length:
+        return None, data
+    return data[:header + length], data[header + length:]
 
 
 def decode_packet(data: bytes) -> tuple[Packet | None, bytes]:
     """One packet from the front of `data` and what is left; None if it is incomplete."""
-    if len(data) < HEADER:
+    frame, rest = split_frame(data)
+    if frame is None:
         return None, data
-    be = lambda i: int.from_bytes(data[i:i + 2], "big")
-    length = be(0)
-    if len(data) < HEADER + length:
-        return None, data
-    packet = Packet(be(2), be(4), be(6), be(8), be(10), data[HEADER:HEADER + length])
+    be = lambda i: int.from_bytes(frame[i:i + 2], "big")
+    extended = bool(be(8) & EXTENDED_LENGTH)
+    header = HEADER_EXTENDED if extended else HEADER
+    packet = Packet(be(2), be(4), be(6), be(8) & ~EXTENDED_LENGTH, be(10), frame[header:],
+                    extended=extended)
     try:
         packet.fields = decode(packet.body)
     except ValueError as error:
         raise ValueError(f"{error} in component {packet.component:#x} command "
-                         f"{packet.command:#x}; body {packet.body.hex()}") from error
-    return packet, data[HEADER + length:]
+                         f"{packet.command:#x}; body {packet.body[:256].hex()}"
+                         + ("..." if len(packet.body) > 256 else "")) from error
+    return packet, rest
 
 
 def dump(fields: list[Field], indent: int = 0) -> str:
@@ -301,8 +330,17 @@ def encode(fields: list[Field]) -> bytes:
 
 
 def encode_packet(component: int, command: int, body: bytes, *, error: int = 0, type: int = 0,
-                  id: int = 0) -> bytes:
-    header = b"".join(v.to_bytes(2, "big") for v in (len(body), component, command, error, type, id))
+                  id: int = 0, extended: bool = False) -> bytes:
+    """A frame. A body over 65535 bytes (or `extended`) gets the 14-byte header: the type field's
+    flag 0x10 and the length's high 16 bits after the 12 bytes the short header has."""
+    if len(body) > 0xFFFFFFFF:
+        raise ValueError("a Blaze body of 4 GiB or more")
+    extended = extended or len(body) > 0xFFFF or bool(type & EXTENDED_LENGTH)
+    type = (type | EXTENDED_LENGTH) if extended else (type & ~EXTENDED_LENGTH)
+    header = b"".join(v.to_bytes(2, "big") for v in (len(body) & 0xFFFF, component, command, error,
+                                                     type, id))
+    if extended:
+        header += (len(body) >> 16).to_bytes(2, "big")
     return header + body
 
 

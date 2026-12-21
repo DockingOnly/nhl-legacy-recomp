@@ -107,3 +107,17 @@ target_compile_definitions(nhllegacy-import PRIVATE _CRT_SECURE_NO_WARNINGS)
 if (WIN32)
   target_link_libraries(nhllegacy-import PRIVATE shell32 ole32)
 endif ()
+
+# The local HUT server's host-only tests (tests/hut): the TDF codec and Blaze framing in src/hut,
+# plain C++ with no SDK. The golden sessions in tests/hut/golden come from tests/hut/make_golden.py.
+#   cmake --build out/build --target hut-tests --config Release && ctest --test-dir out/build -C Release
+enable_testing()
+add_executable(hut-tests
+  tests/hut/main.cpp tests/hut/check.cpp tests/hut/unit_tdf.cpp tests/hut/unit_blaze.cpp
+  tests/hut/golden.cpp src/hut/tdf.cpp src/hut/blaze.cpp)
+target_include_directories(hut-tests PRIVATE src/hut tests/hut)
+if (WIN32)
+  target_link_libraries(hut-tests PRIVATE ws2_32)
+endif ()
+add_test(NAME hut-unit COMMAND hut-tests)
+add_test(NAME hut-golden COMMAND hut-tests --golden ${CMAKE_CURRENT_SOURCE_DIR}/tests/hut/golden)

@@ -1,0 +1,425 @@
+== seq 1
+BSDK string '3.19.09.0'
+BTIM string 'Oct 1 2015 00:00:00'
+CLNT string 'NHL16'
+CLTP int 0
+CPLT string 'Xenon'
+CSKU string '73051'
+CVER string '1.00'
+DSDK string 'false'
+ENV string 'prod'
+FPID union member 1
+  VALU struct
+    GTAG string 'TestUser'
+    XUID int 2533274790395905
+LOC int 1701730906
+NAME string 'nhl-2016-xbl2'
+PLAT string 'Xenon'
+PROF string 'xbox360Secure_v3'
+== seq 2
+ADDR union member 0
+  VALU struct
+    HOST string '127.0.0.1'
+    IP int 2130706433
+    PORT int 10041
+SECU int 0
+XDNS int 0
+== seq 3
+CDAT struct
+  IITO int 0
+  LANG int 1701729619
+  SVCN string 'nhl-2016-xbl2'
+  TYPE int 0
+CINF struct
+  BSDK string '3.19.09.0'
+  BTIM string 'Oct 1 2015 00:00:00'
+  CLNT string 'NHL16'
+  CPFT int 0
+  CSKU string '73051'
+  CVER string '1.00'
+  DSDK string 'false'
+  ENV string 'prod'
+  HWID string ''
+  LOC int 1701730906
+  MAC string ''
+FCCR struct
+  CFID string 'BlazeSDK'
+== seq 4
+ASRC string '303107'
+CIDS list [1, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 20, 21, 24, 25, 27, 28, 2069, 2070, 2148, 2189, 2249, 2250, 2251, 2252, 2257, 2268, 2270, 2271, 30722]
+CONF struct
+  CONF map []
+INST string 'nhl-2016-xbl2'
+NASP string 'cem_ea_id'
+PILD string ''
+PLAT string 'xbl2'
+QOSS struct
+  BWPS struct
+    PSA string ''
+    PSP int 0
+    SNA string ''
+  LNP int 10
+  LTPS map []
+  SVID int 1161889797
+RSRC string '303107'
+SVER string 'Blaze 3.19.09 (NHL Legacy local)'
+== seq 5
+
+== seq 6
+STIM int 1767225600
+== seq 7
+CFID string 'OSDK_CORE'
+== seq 8
+CONF map []
+== seq 9
+CFID string 'OSDK_CLIENT'
+== seq 10
+CONF map []
+== seq 11
+CFID string 'OSDK_NUCLEUS'
+== seq 12
+CONF map []
+== seq 13
+CFID string 'OSDK_WEBOFFER'
+== seq 14
+CONF map []
+== seq 15
+CFID string 'OSDK_XMS_ABUSE_REPORTING'
+== seq 16
+CONF map []
+== seq 17
+CFID string 'OSDK_SOCIAL_NETWORKS'
+== seq 18
+CONF map []
+== seq 19
+CFID string 'OSDK_TOLLBOOTH'
+== seq 20
+CONF map []
+== seq 21
+CFID string 'NHL_CUSTOM'
+== seq 22
+CONF map []
+== seq 23
+CFID string 'OSDK_CUSTOM_DATA'
+== seq 24
+CONF map [('OSDK_CUSTOMDATAFILE_CRC_1', '16906773452154923379'), ('OSDK_CUSTOMDATAFILE_CRC_4', '2011949121255525806')]
+== seq 25
+CFID string 'OSDK_TICKER'
+== seq 26
+CONF map []
+== seq 27
+CFID string 'OSDK_ABUSE_REPORTING'
+== seq 28
+CONF map []
+== seq 29
+CFID string 'OSDK_SPONSORED_EVENT'
+== seq 30
+CONF map []
+== seq 31
+CFID string 'OSDK_ARENA'
+== seq 32
+CONF map []
+== seq 33
+CFID string 'OSDK_ROSTER'
+== seq 34
+CONF map [('CRC', '34MbVi3Cn22f0H2Y7K2fSUql4BtuKH2v7P3A2uNP5t48SYOI1S1Tv3')]
+== seq 35
+ADDR union member 0
+  VALU struct
+    XDDR blob 08090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2021222324252627
+    XUID int 2533274790395905
+NQOS struct
+  DBPS int 0
+  NATT int 2
+  UBPS int 0
+== seq 36
+
+== seq 37
+GTAG string 'TestUser'
+PASS string ''
+XUID int 2533274790395905
+== seq 38
+AGUP int 0
+ANON int 0
+NTOS int 0
+SESS struct
+  BUID int 1000001
+  FRST int 0
+  KEY string 'local-session'
+  LLOG int 1767225600
+  MAIL string ''
+  PDTL struct
+    DSNM string 'TestUser'
+    LAST int 1767225600
+    PID int 1000001
+    STAS int 1
+    XREF int 2533274790395905
+  UID int 1000001
+SPAM int 0
+UNDR int 0
+== seq 39
+ALOC int 1701729619
+BUID int 1000001
+DSNM string 'TestUser'
+FRST int 0
+KEY string 'local-session'
+LAST int 1767225600
+LLOG int 1767225600
+MAIL string ''
+PID int 1000001
+UID int 1000001
+XREF int 2533274790395905
+== seq 40
+EDAT struct
+  ADDR union (unset)
+  BPS string 'nhl-legacy'
+  CMAP map []
+  CTY string ''
+  CVAR int list []
+  DMAP map []
+  HWFG int 0
+  PSLM list [10]
+  QDAT struct
+    DBPS int 0
+    NATT int 0
+    UBPS int 0
+  UATT int 0
+  ULST list []
+FLGS int 3
+USER struct
+  AID int 1000001
+  ALOC int 1701729619
+  EXBB blob 
+  EXID int 2533274790395905
+  ID int 1000001
+  NAME string 'TestUser'
+  ORIG int 2533274790395905
+== seq 41
+FLGS int 3
+ID int 1000001
+== seq 42
+DATA struct
+  ADDR union (unset)
+  BPS string 'nhl-legacy'
+  CMAP map []
+  CTY string ''
+  CVAR int list []
+  DMAP map []
+  HWFG int 0
+  PSLM list [10]
+  QDAT struct
+    DBPS int 0
+    NATT int 0
+    UBPS int 0
+  UATT int 0
+  ULST list []
+USID int 1000001
+== seq 43
+
+== seq 44
+PSS struct
+  ADRS string ''
+  CSIG blob 
+  OIDS list []
+  PJID string ''
+  PORT int 0
+  RPRT int 0
+  TIID int 0
+TELE struct
+  ADRS string ''
+  ANON int 0
+  DISA string ''
+  FILT string ''
+  LOC int 1701729619
+  NOOK string ''
+  PORT int 0
+  SDLY int 0
+  SESS string ''
+  SKEY string ''
+  SPCT int 0
+TICK struct
+  ADRS string ''
+  PORT int 0
+  SKEY string ''
+UROP struct
+  TMOP int 0
+== seq 45
+CMAC string ''
+SNAM string 'nhl-2016-xbl2'
+== seq 46
+
+== seq 47
+KEY string 'FirstTimeFlag'
+UID int 1000001
+== seq 48
+DATA string '0'
+KEY string 'FirstTimeFlag'
+== seq 49
+HWFG int 0
+== seq 50
+
+== seq 51
+
+== seq 52
+
+== seq 53
+UPDT int 1
+== seq 54
+
+== seq 55
+FLAG int 0
+MGID int 0
+PIDX int 0
+PSIZ int 50
+SMSK int 0
+SORT int 0
+SRCE object id (30722, 1, 1000001)
+STAT int 0
+TARG object id (30722, 1, 1000001)
+TYPE int 0
+== seq 56
+
+== seq 57
+
+== seq 58
+
+== seq 59
+ALST list of 3 structs
+  [0]
+    BOID int 0
+    FLGS int 0
+    LID struct
+      LNM string 'friendList'
+      TYPE int 1
+    LMS int 0
+    PRID int 0
+  [1]
+    BOID int 0
+    FLGS int 0
+    LID struct
+      LNM string 'recentPlayers'
+      TYPE int 1
+    LMS int 0
+    PRID int 0
+  [2]
+    BOID int 0
+    FLGS int 0
+    LID struct
+      LNM string 'blockList'
+      TYPE int 1
+    LMS int 0
+    PRID int 0
+MXRC int 100
+OFRC int 0
+== seq 60
+
+== seq 61
+
+== seq 62
+LSIN list of 5 structs
+  [0]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_TKfilter'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [1]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_TKfriend'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [2]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_TKsport'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [3]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_SPAMEA'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [4]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_SPAMPART'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+LSST list of 0 structs
+== seq 63
+
+== seq 64
+LGRP list of 6 structs
+  [0]
+    ID string 'O_SG_TCKR'
+    LSET list ['O_TKfilter', 'O_TKfriend', 'O_TKsport']
+    LVWS list of 0 structs
+  [1]
+    ID string 'O_SG_USER'
+    LSET list ['O_SPAMEA', 'O_SPAMPART']
+    LVWS list of 1 structs
+      [0]
+        ID string 'UACCT'
+        LVDS list of 2 structs
+          [0]
+            DEFS string '0'
+            HLAB string ''
+            ID string 'O_SPAMEA'
+            TOGG int 0
+            VAL string '0'
+          [1]
+            DEFS string '0'
+            HLAB string ''
+            ID string 'O_SPAMPART'
+            TOGG int 0
+            VAL string '0'
+  [2]
+    ID string 'O_SG_LCKR'
+    LSET list []
+    LVWS list of 0 structs
+  [3]
+    ID string 'O_SG_NRAD'
+    LSET list []
+    LVWS list of 0 structs
+  [4]
+    ID string 'O_SG_QMSG'
+    LSET list []
+    LVWS list of 0 structs
+  [5]
+    ID string 'O_SG_SYSS'
+    LSET list []
+    LVWS list of 0 structs
+== seq 65
+
+== seq 66
+SMAP map [('FirstTimeFlag', '0')]
+== seq 67
+
+== seq 68
+
+== seq 69
+
+== seq 70
+
+== seq 71
+
+== seq 72
+
+== seq 73
+DOLO int 0
+LOC int 1701730906
+USRF int 0
+== seq 74
+
