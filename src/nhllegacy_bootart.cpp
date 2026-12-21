@@ -111,10 +111,18 @@
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
+#define STBI_ONLY_PNG  // the new logo's layers for the boot art built at first start
 #define STBI_NO_STDIO
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
 #include "stb_image.h"  // thirdparty/stb
+
+namespace nhllegacy {
+// nhllegacy_artbuild.cpp
+void WaitForBootArtBuild();
+bool IntroRecorderWants(u32 n, u32 width, u32 height);
+void IntroRecorderAdd(u32 n, const motion::MutableFrame& image);
+}  // namespace nhllegacy
 
 namespace {
 
@@ -175,14 +183,21 @@ constexpr u32 kIntroStep = 4;           // fingerprint: every 4th pixel each way
 // When the language select's background was replaced, in clock ticks; 0 until then.
 std::atomic<Clock::rep> g_language_loaded{0};
 
-// The boot-art folder: beside the game (BesideGameFolder), next to mods.
+// The boot-art folder: beside the game (BesideGameFolder), next to mods; or the developer's
+// --nhllegacy.boot_art_folder.
 std::filesystem::path BootArtFolder() {
+  const std::string chosen = nhllegacy::GetSettings().boot_art_folder.Get();
+  if (!chosen.empty()) {
+    return std::filesystem::path(std::u8string(chosen.begin(), chosen.end()));
+  }
   const std::filesystem::path beside = nhllegacy::BesideGameFolder();
   return beside.empty() ? std::filesystem::path() : beside / "boot-art";
 }
 
-// A file in the boot-art folder, read once and kept for the life of the process.
+// A file in the boot-art folder, read once and kept for the life of the process. At first
+// start the game builds the folder from the disc (nhllegacy_artbuild.cpp): a read waits for that.
 std::span<const u8> BootArtFile(const char* name) {
+  nhllegacy::WaitForBootArtBuild();
   // NHLLEGACY_MANUAL_1 -> manual-1, then .xpr or .bin.
   std::string stem = name;
   if (stem.starts_with("NHLLEGACY_")) stem.erase(0, 10);
@@ -211,9 +226,8 @@ std::span<const u8> BootArtFile(const char* name) {
   return {};
 }
 
-// A resource of the exe (the user's art), else a file in the boot-art folder (built from the
-// player's game).
-std::span<const u8> Resource(const char* name) {
+// A resource of the exe (the user's art); empty if it isn't there.
+std::span<const u8> ExeData(const char* name) {
 #ifdef _WIN32
   if (HRSRC found = FindResourceA(nullptr, name, MAKEINTRESOURCEA(10))) {  // RT_RCDATA
     HGLOBAL loaded = LoadResource(nullptr, found);
@@ -222,7 +236,14 @@ std::span<const u8> Resource(const char* name) {
     }
   }
 #endif
-  return BootArtFile(name);
+  return {};
+}
+
+// A resource of the exe (the user's art), else a file in the boot-art folder (built from the
+// player's game).
+std::span<const u8> Resource(const char* name) {
+  const std::span<const u8> exe = ExeData(name);
+  return exe.empty() ? BootArtFile(name) : exe;
 }
 
 // FNV-1a over big-endian 8-byte words: quick, and the script computes the same with numpy.
@@ -576,20 +597,38 @@ std::span<const u8> BootArtData(const char* name) { return BootArtFile(name); }
 
 u64 BootArtHash(const u8* data, size_t size) { return Fnv1a64Words(data, size); }
 
+// For nhllegacy_artbuild.cpp: the folder, the exe's resources, and PNG pictures (RGBA).
+std::filesystem::path BootArtFolderPath() { return BootArtFolder(); }
+
+std::span<const u8> ExeResource(const char* name) { return ExeData(name); }
+
+bool DecodePng(std::span<const u8> png, int& width, int& height, std::vector<u8>& rgba) {
+  int channels = 0;
+  stbi_uc* pixels = stbi_load_from_memory(png.data(), static_cast<int>(png.size()), &width,
+                                          &height, &channels, 4);
+  if (!pixels) return false;
+  rgba.assign(pixels, pixels + size_t(width) * height * 4);
+  stbi_image_free(pixels);
+  return true;
+}
+
 // Called by the APT relocator hook (nhllegacy_exitmenu.cpp) for every movie's Apt data.
 void BootArtMovieLoaded(u8* base, u32 movie) {
   if (GetSettings().boot_art.Get()) ScaleMenuLogo(base, movie);
 }
 
+// With no model yet (the first start), the intro's frames go to nhllegacy_artbuild.cpp, which
+// makes it from them; the frame stays as it is.
 bool IntroLogoWants(u32 n, u32 width, u32 height) {
   if (!GetSettings().boot_art.Get()) return false;
   const IntroLogo* logo = IntroLogo::Get();
-  return logo && logo->Wants(n, width, height);
+  return logo ? logo->Wants(n, width, height) : IntroRecorderWants(n, width, height);
 }
 
 bool IntroLogoApply(u32 n, const motion::MutableFrame& image) {
-  const IntroLogo* logo = IntroLogo::Get();
-  return logo && logo->Apply(n, image);
+  if (const IntroLogo* logo = IntroLogo::Get()) return logo->Apply(n, image);
+  IntroRecorderAdd(n, image);
+  return false;
 }
 
 void ShowSplash(rex::ui::IUISystem& ui) {

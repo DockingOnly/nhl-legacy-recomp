@@ -16,8 +16,8 @@ endif ()
 rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
-set(NHLLEGACY_HOST_SOURCES src/nhllegacy_aspect.cpp src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_crash.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
-    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_mods.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_screenshot.cpp src/nhllegacy_saveimport.cpp src/nhllegacy_saveimport_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
+set(NHLLEGACY_HOST_SOURCES src/nhllegacy_artbuild.cpp src/nhllegacy_aspect.cpp src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_crash.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
+    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_mods.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_screenshot.cpp src/nhllegacy_saveimport.cpp src/nhllegacy_saveimport_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_image.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_shaders.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
@@ -63,6 +63,16 @@ if (WIN32)
   set(NHLLEGACY_BOOT_ART_RC "")
   foreach (name file IN ZIP_LISTS NHLLEGACY_BOOT_ART_NAMES NHLLEGACY_BOOT_ART)
     string(APPEND NHLLEGACY_BOOT_ART_RC "${name} RCDATA \"${file}\"\n")
+  endforeach ()
+  # The new logo as the game's own pictures show it (scripts/art-recipe.py): the user's art alone,
+  # drawn over those pictures when the game builds its boot art (src/nhllegacy_artbuild.cpp).
+  file(GLOB NHLLEGACY_LAYERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/boot/layers/*.png")
+  foreach (layer IN LISTS NHLLEGACY_LAYERS)
+    get_filename_component(layer_name "${layer}" NAME_WE)
+    string(TOUPPER "${layer_name}" layer_name)
+    string(REPLACE "-" "_" layer_name "${layer_name}")
+    string(APPEND NHLLEGACY_BOOT_ART_RC "NHLLEGACY_LAYER_${layer_name} RCDATA \"${layer}\"\n")
+    list(APPEND NHLLEGACY_BOOT_ART "${layer}")
   endforeach ()
   # The shader list (src/nhllegacy_shaders.cpp): where each shader of the cache is on the disc,
   # and the pipelines made from them; no microcode. The game builds its shader cache from it.
