@@ -1407,7 +1407,9 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
       - a tour of every HUT screen. HUT ONLINE SEASONS crashes on empty replies, so
         components we don't serve get Blaze errors.
 - [ ] One HUT match played from a hand-made deck on the dev server (`server/hut.py`): the
-      go/no-go before the content (docs/M7-PLAN.md, wave 2).
+      go/no-go before the content (docs/M7-PLAN.md, wave 2). 2026-12-21: a match against the CPU
+      played to its end at 60 fps and paid 150 coins (docs/hut/slice.md). Left: the reward screen,
+      the balance after a restart, 120 fps.
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
       0x2C4) and the card search (0x322), then packs, the store, match rewards and
       tournaments. The auction house simulated, with an off switch (the user, 2026-12-21);
