@@ -1773,3 +1773,22 @@ REX_HOOK_RAW(sub_8361D068) {
   }
   __imp__sub_8361D068(ctx, base);
 }
+
+// ---------------------------------------------------------------------------------------------
+// The render loop's lock (sub_82FEC178 enter, sub_82FEC188 leave; 2026-12-22, docs/LOG.md). The
+// loop holds it for a whole drawn frame, our frame pacing wait included, and takes it back right
+// after leaving. The console hands a lock to the thread waiting for it. The SDK only marks it free
+// (signal_state = 1) and wakes that thread, so the loop took it back first, frame after frame:
+// Training's player list hung for up to 36 s with the main thread waiting in sub_82FECBB8. The loop
+// now yields until the waiting thread has taken the lock. A leave marks it free only when a thread
+// waits, and that thread always takes it, so this ends.
+// ---------------------------------------------------------------------------------------------
+REX_HOOK_RAW(sub_82FEC188) {
+  constexpr u32 kSignalState = 0x83BFEAA0 + 4;
+  __imp__sub_82FEC188(ctx, base);
+  while (REX_LOAD_U32(kSignalState) == 1) {
+    ctx.r3.u64 = 0;  // SleepEx(0, FALSE), which also lets the thread stop when the game quits
+    ctx.r4.u64 = 0;
+    sub_83067720(ctx, base);
+  }
+}
