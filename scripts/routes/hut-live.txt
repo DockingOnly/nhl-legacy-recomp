@@ -1,0 +1,18 @@
+# HUT, then whatever is added to live.txt in the capture folder (autoplay's follow step):
+#   hut-run.ps1 -Internal -GameCheckout <build> -Route scripts\routes\hut-live.txt -Label hut-in-c1
+# Boot, the main menu's sign-in, down to HUT (docs/hut/tour.md), and 40 s for HUT to open.
+wait 65
+press start
+wait 8
+press a
+wait 45
+shot 00-main
+press down 4
+wait 2
+shot 01-hut-row
+press a
+wait 10
+shot 02-hut-10s
+wait 30
+shot 03-hut-40s
+follow 3000

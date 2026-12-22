@@ -222,6 +222,15 @@ REX_HOOK_RAW(sub_82FB7BB8) {
   ctx.r3.u64 = 1;
 }
 
+// HUT's store looks each pack up in the game's table of 86 Microsoft offers, by the pack's id (r4). For
+// an id that isn't there it uses null as the offer's name, and sub_82F73F18 crashes measuring it.
+// Our packs are from 101 up, away from the table's own names. Offer 1 has an empty name, which these
+// functions take as "not sold by Microsoft", so the server's texts and the price in coins are used.
+static u64 HutOfferId(u64 id) { return HutOn() && (u32(id) < 1 || u32(id) > 86) ? 1 : id; }
+REX_HOOK_RAW(sub_82F73F18) { ctx.r4.u64 = HutOfferId(ctx.r4.u64); __imp__sub_82F73F18(ctx, base); }
+REX_HOOK_RAW(sub_82F74128) { ctx.r4.u64 = HutOfferId(ctx.r4.u64); __imp__sub_82F74128(ctx, base); }
+REX_HOOK_RAW(sub_82F741F8) { ctx.r4.u64 = HutOfferId(ctx.r4.u64); __imp__sub_82F741F8(ctx, base); }
+
 // ---------------------------------------------------------------------------------------------
 // XNet: a link, an online address, and every server lookup answered with the local server.
 // ---------------------------------------------------------------------------------------------
