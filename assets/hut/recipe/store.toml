@@ -1,0 +1,92 @@
+# HUT's store: packs, what a new player starts with, and the daily reward. Coins only.
+# The reasoning, and what a match pays: docs/hut/notes-store.md.
+
+[folder]
+name = "Packs"
+text = "Packs for coins."
+
+# id:             87 to 32767, not 777, and never changed or reused
+# cards:          40 at most (the game's pile of new cards holds 40)
+# odds:           bronze, silver, gold: each card's tier, as weights
+# guarantee:      at least this many cards of that tier or a better one
+# rare:           the chance that a card is one of its tier's rare ones
+# rare_guarantee: at least this many are drawn as rare
+# falloff:        within a tier, each point of rating makes a card this much less likely (1 = even)
+# front, back:    the pack's art, 1-9 and 0-6
+
+[packs.pond]
+id = 101
+name = "Pond Pack"
+text = "6 players, mostly bronze."
+price = 500
+cards = 6
+odds = [82, 16, 2]
+guarantee = [0, 0, 0]
+rare = 0.04
+rare_guarantee = 0
+falloff = 0.90
+front = 1
+back = 1
+
+[packs.farm]
+id = 102
+name = "Farm Team Pack"
+text = "8 players, at least 4 silver or better."
+price = 1500
+cards = 8
+odds = [35, 55, 10]
+guarantee = [0, 4, 0]
+rare = 0.08
+rare_guarantee = 0
+falloff = 0.90
+front = 2
+back = 2
+
+[packs.club]
+id = 103
+name = "Big Club Pack"
+text = "8 players, at least 3 gold."
+price = 4000
+cards = 8
+odds = [10, 50, 40]
+guarantee = [0, 0, 3]
+rare = 0.15
+rare_guarantee = 0
+falloff = 0.90
+front = 3
+back = 3
+
+[packs.marquee]
+id = 104
+name = "Marquee Pack"
+text = "10 players, at least 6 gold and 2 rare."
+price = 9000
+cards = 10
+odds = [0, 30, 70]
+guarantee = [0, 0, 6]
+rare = 0.25
+rare_guarantee = 2
+falloff = 0.95
+front = 4
+back = 3
+
+# 26 players: a full squad and a spare at each position. The rest are bronze.
+[new_player]
+coins = 2000
+gold = 1
+silver = 5
+max_rating = 80
+falloff = 0.90
+abbreviation = "HUT"
+# The NHL team whose logo and jerseys the player's team wears, by its short name in the roster, such
+# as "MTL". Empty: any of them. It is picked once, and again when the player starts over.
+club_team = ""
+# true: the game asks for the team's name on the first visit. Not tried in the game yet; with false
+# the team is called after the gamertag.
+ask_name = false
+
+# Paid by itself on the first visit of a day. A missed day starts again at the first number, and
+# after the last one it goes round. Seven at most; [0] turns it off.
+[daily]
+coins = [100, 100, 150, 150, 200, 200, 400]
+reset_hour_utc = 9

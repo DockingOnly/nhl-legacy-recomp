@@ -107,7 +107,7 @@ the game through demo mode's local paths). The kiosk and E3 flags weren't run.
 
 Run first in M7, since the answer could shrink the milestone.
 
-- **Runs:** `gHutDemoMode`, `gHutArcadeMode`, and both, each with `--nhllegacy.online` on (the
+- **Runs:** `gHutDemoMode`, `gHutArcadeMode`, and both, each with `--nhllegacy.online` (now `--nhllegacy.hut`) on (the
   local server, which logs every command) and off. Route: `online-hut-menu.txt`.
 - **What to note:** does HUT open without the server? Which commands does it still send? Does it
   have cards, a squad, a store, a match?

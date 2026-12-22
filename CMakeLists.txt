@@ -17,8 +17,8 @@ rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
 set(NHLLEGACY_HOST_SOURCES src/nhllegacy_artbuild.cpp src/nhllegacy_aspect.cpp src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_bypass.cpp src/nhllegacy_crash.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
-    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_mods.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_screenshot.cpp src/nhllegacy_saveimport.cpp src/nhllegacy_saveimport_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_image.cpp
-    src/nhllegacy_promptbuild.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
+    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_mods.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_screenshot.cpp src/nhllegacy_saveimport.cpp src/nhllegacy_saveimport_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_hut.cpp src/nhllegacy_image.cpp
+    src/nhllegacy_promptbuild.cpp src/nhllegacy_motion.cpp src/nhllegacy_wcshield.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_shaders.cpp src/nhllegacy_tweaks.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
 # The local HUT server (src/hut): plain C++, no SDK headers. src/nhllegacy_hut.cpp joins it to the game.
@@ -33,6 +33,9 @@ rexglue_setup_host_library(nhllegacy_common)
 # achievements panel, key rows, the F9 performance overlay); its ReX layer is for SDK 0.10.
 add_subdirectory(thirdparty/dock-ui)
 target_link_libraries(nhllegacy_common PRIVATE dock_ui dock_ui_rex13)
+if (WIN32)
+  target_link_libraries(nhllegacy_common PRIVATE ws2_32)  # src/hut/server.cpp
+endif ()
 # stb_image (thirdparty/stb, the copy the SDK ships): decodes the splash.
 target_include_directories(nhllegacy_common PRIVATE thirdparty/stb)
 

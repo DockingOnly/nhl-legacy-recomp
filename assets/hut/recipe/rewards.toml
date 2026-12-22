@@ -1,0 +1,107 @@
+# HUT's rewards: what a match pays, what it wears down, and the other gifts of coins. Our own
+# numbers. The reasoning: docs/hut/notes-replies.md. A line taken out gets the same number from
+# the code (src/hut/hut_session.cpp, hut_rewards.cpp).
+
+# --- A match's coins -----------------------------------------------------------------------------
+# The game works them out itself, from this table:
+#   finish + (all the other lines, never under 0) x difficulty x how strong the opponent is
+# Each line pays `each` for every one, and counts `most` of them at most.
+
+[coins]
+scale = 1.0         # on top of what the game worked out. The reward screen shows the game's number
+most_per_match = 0  # 0 = no limit
+reliability = 100   # percent of the coins that are paid. EA lowered it for leaving matches
+home_crowd = 0      # a gift for each match, on top
+bonus_window_percent = 100
+
+[coins.finish]  # playing it to the end
+each = 220
+most = 1
+
+[coins.goals]
+each = 30
+most = 6
+
+[coins.shots]
+each = 2
+most = 45
+
+[coins.hits]
+each = 2
+most = 25
+
+[coins.faceoffs]  # won
+each = 2
+most = 25
+
+[coins.attack_time]
+each = 1
+most = 40
+
+[coins.power_play]  # a quarter of the percentage
+each = 2
+most = 25
+
+[coins.passing]  # a quarter of the percentage
+each = 3
+most = 25
+
+[coins.goals_against]
+each = -20
+most = 6
+
+[coins.penalty_minutes]
+each = -3
+most = 20
+
+[coins.icing]
+each = -4
+most = 15
+
+[coins.offsides]
+each = -4
+most = 15
+
+[coins.difficulty]  # in tenths: 10 is x1
+amateur = 5
+semi_pro = 7
+pro = 9
+all_star = 12
+superstar = 15
+
+# --- What playing wears down -----------------------------------------------------------------------
+# All off. Contracts, healing and rest come from cards the store doesn't sell, so with these on a
+# player's team would only ever get worse.
+
+[upkeep]
+contracts = false       # a dressed player's contract goes down after each match
+contract_games = 1
+career = false          # a player's career gets shorter with each match
+career_games = 1
+injuries = false        # players get hurt and miss matches
+most_injured = 2        # at once
+goalie_fatigue = false  # a goalie who starts every match gets worse
+goalie_starts = 4       # in a row before it shows
+goalie_starts_most = 10
+goalie_rating_lost = 1  # for each start after that
+
+# --- Other rewards ---------------------------------------------------------------------------------
+
+[collection]
+team = 1000             # for having every player of a team
+counts = true           # the collection's own counts; false leaves its pages without any
+consumables_shown = 50
+
+[other]
+outside_hut_most = 1000  # coins the other modes hand over at once
+scenario = 100           # for each difficulty a scenario was played at
+
+[match]
+picked_goalie_percent = 100  # how often the goalie you picked is the one who starts
+
+[menu]
+news_ms = 4000
+
+# Any of the game's 144 places by its number, over everything above and over auction.toml's
+# (27 = 200). What each does: docs/hut/notes-replies.md.
+[config]

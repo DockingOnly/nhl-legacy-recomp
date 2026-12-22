@@ -80,6 +80,7 @@ inline constexpr u16 kCardHouse = 0x864;  // Hockey Ultimate Team
 inline constexpr u16 kNhlClubs = 0x88D;
 inline constexpr u16 kOsdkSettings = 0x8C9;
 inline constexpr u16 kDynamicMessaging = 0x8CA;
+inline constexpr u16 kTicker = 0x8D6;  // answered, but not in preAuth's list (blaze.cpp)
 inline constexpr u16 kOsdkWebOfferSurvey = 0x8CB;
 inline constexpr u16 kOsdkArena = 0x8CC;
 inline constexpr u16 kOsdkSeasonalPlay = 0x8D1;

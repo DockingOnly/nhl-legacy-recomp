@@ -49,8 +49,9 @@ cards and coins still there after a restart, with no separate server to run.
      makes a squad need them (W1-A and W1-B will say). Jerseys, logos and arenas only if packs
      can't do without them.
    - **Modes:** single player only. Play against the CPU, the single-player tournaments, and an
-     auction house that's simulated (buy at the catalog's price, quick-sell to the "market") or
-     off. Friends and head-to-head stay empty.
+     auction house that's simulated (buy at the catalog's price, quick-sell to the "market").
+     **Decided (the user, 2026-12-21):** simulated, with a switch (`auction.enabled`) that turns
+     it off if it can't be made to work right. Friends and head-to-head stay empty.
 4. **The economy is ours:** starting coins, pack prices and odds, rewards. These are numbers in a
    recipe file we write (`assets/hut/recipe.toml`). Wave 3 proposes defaults, and you tune them.
 
@@ -403,7 +404,7 @@ for the groups that need reading the game, sonnet for the ones already clear.
 | **W4-A: packs and the store** | `storeGetPackGroups`, `storeGetPackTypes`, `storePackQuantities`, `storeConsumePack`, `storeRefresh`, `storePackRewards`, `createPack`, `discardCard` | Odds from the recipe, duplicates (`DUPL`), quick-sell for coins |
 | **W4-B: rewards and staff** | `playGame`, `playedGameReward`, `staffBonus`, `completion`, `getDailyRewardsInfo` | The game works out a match's coins itself (`CRED`), so the server mostly keeps the balance. `getGameRewards` isn't HUT's (off) |
 | **W4-C: tournaments** | `tournamentList` and the `trnmnt*` commands, `tournamentCreateTrophyCard` | Single player only. Demo mode's 16-team knockout is a model |
-| **W4-D: the auction house** | `isSearch`, `isStart`, `isWatchList` and the rest of `is*` | Simulated or off: your call 3 |
+| **W4-D: the auction house** | `isSearch`, `isStart`, `isWatchList` and the rest of `is*` | Simulated, off only if it can't be worked out right (decided 2026-12-21, call 3) |
 | **W4-E: cards in play** | `applyCard`, `consumeCard`, `changePlayerInjury`, `moveCard` | Only what W1-A and W1-B show the game enforces |
 | **W4-F: a new player** | Name Your Team, the abbreviation, the free starter pack, `resetUser` | The flow demo mode stalled in. Check it with the real server |
 

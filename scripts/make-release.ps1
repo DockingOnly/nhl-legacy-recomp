@@ -67,7 +67,7 @@ if (-not (Test-Path (Join-Path $SdkDir 'lib\cmake\rexglue\rexglueConfig.cmake'))
 # What the kit's source is made of. Only tracked files ship.
 $sourceFiles = 'CMakeLists.txt', 'CMakePresets.json', 'nhllegacy_manifest.toml',
     'nhllegacy_functions.toml', 'LICENSE', 'tools/movie-interp-test.cpp', 'tools/save-import.cpp'
-$sourceDirs = 'src', 'thirdparty', 'assets/boot', 'assets/shaders'
+$sourceDirs = 'src', 'thirdparty', 'assets/boot', 'assets/shaders', 'assets/hut'
 if (-not (Test-Path (Join-Path $root 'thirdparty\dock-ui\CMakeLists.txt'))) {
     throw "thirdparty\dock-ui is empty; run 'git submodule update --init' first."
 }

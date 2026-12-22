@@ -55,7 +55,7 @@ struct Card {
   int training_slots = 0;     // MORL
   int training_used = 0;      // TRUD
   int training_duration = 0;  // TRDR
-  int state = 0;   // CDST
+  int state = 1;   // CDST: the trade pile shows only 1; 101 and 102 are the active kits
   int price = 0;   // PRIC: the quick-sell value
   int salary = 0;  // SCAP (0: the game works it out from attributes)
   int owners = 0;  // OWNR

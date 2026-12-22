@@ -3,6 +3,10 @@
 Started 2026-12-14. Goal: decide go or no-go on making Hockey Ultimate Team (HUT) playable with
 its progress kept on this PC instead of EA's servers.
 
+**The settings named here are gone** (2026-12-21, M7). `--nhllegacy.hut=true` replaces `online` and
+`online_keep_xuid`, `--nhllegacy.hut_server` replaces `online_server`, and the diagnostic hooks were
+removed. To run the game with the Python server now: `scripts/hut-run.ps1`.
+
 ## What HUT needs
 
 - **Everything is on EA's server.** HUT is a Blaze component, `CardHouse`, with about 80
