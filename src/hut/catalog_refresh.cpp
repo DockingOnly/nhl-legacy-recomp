@@ -1,5 +1,6 @@
 // Keeping the catalog, and the player's cards, in step with the roster the game has loaded.
 
+#include <algorithm>
 #include <chrono>
 
 #include "register.h"
@@ -59,6 +60,10 @@ void RefreshCatalog(HutContext& ctx, const Session& session) {
     if (!ctx.catalog->game_overall)
       ctx.Log(LogLevel::kWarning,
               "hut: catalog: the game's overall tables can't be read, cards show our stand-in");
+    const auto& teams = ctx.catalog->teams;
+    if (std::none_of(teams.begin(), teams.end(),
+                     [](const CatalogTeam& t) { return t.jersey_home || t.jersey_away; }))
+      ctx.Log(LogLevel::kWarning, "hut: catalog: the roster has no team jerseys, matches use jersey 0");
   }
   if (!ctx.catalog) return;
 

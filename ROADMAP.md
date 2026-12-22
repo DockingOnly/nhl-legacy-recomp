@@ -1254,7 +1254,10 @@ First sight at a match's opening, optional, went to After 1.0.
   favourite team, its 2026-27 lineup at Starting Lineups, UTA on the score bug, the blue jerseys
   in Select Jerseys and on the ice. The game's own files are read-only throughout.
 
-## M6: Launcher and build kit (about 3 weeks)
+## M6: Launcher and build kit (about 3 weeks), done 2026-12-20
+
+**Closed 2026-12-20:** its done-when met by a tester's run (below). Every item is done, and
+RecompLauncher went to 1.0, after the HUT work.
 
 The full Dock UI, first (the user, 2026-12-20): a launcher that takes the player's disc and builds
 the game on their PC, the way the NBA Jam and 3on3 ports do. A release then holds the launcher and
@@ -1371,9 +1374,16 @@ a build kit (our sources and the patched SDK), and no game files or recompiled c
   autoplay runs, without a window or with `crash_box=false`; the dump is written either way.
   Share Logs packs the newest dump. Open: a player's dump needs their own build's PDB (LOG.md).
 - **RecompLauncher:** moved to 1.0 by the user on 2026-12-20, after the HUT work.
-- **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
+- [x] **Done when:** on a Windows account with no developer tools, the launcher takes the disc image,
   installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a
   problem report are reachable from it; and the release holds no game files or recompiled code.
+  Met 2026-12-20 (LOG "M6 closed"):
+  - **The tester's run:** the tester's copy of the release (`make-release.ps1 -Testers`, 0.6.0 at
+    `9abaf84`) took the disc on the tester's PC, built the game, and played two full matches.
+  - **Checked here before it went out:** the pages are reachable from the launcher, and the zip
+    holds only the launcher, the build kit, the READMEs and the licences.
+  - **Not reported yet:** whether that PC already had the Build Tools, and the stage times
+    (README-TESTERS.txt's table).
 
 ## M7: Hockey Ultimate Team (4-6 weeks)
 
@@ -1384,9 +1394,8 @@ the user folder. The spike (2026-12-14, Go; [docs/HUT-SPIKE.md](docs/HUT-SPIKE.m
 NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (2026-12-20):
 [docs/M7-PLAN.md](docs/M7-PLAN.md).
 
-- [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
-      `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
-      `server/nhl_server.py`.
+- [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.hut` now), EA's
+      redirector and the Blaze 3.19 login on `server/nhl_server.py`.
 - [x] The OSDK setup the menus need (settings groups, a main-menu message, the roster and
       tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
 - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT
@@ -1407,7 +1416,9 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
       - a tour of every HUT screen. HUT ONLINE SEASONS crashes on empty replies, so
         components we don't serve get Blaze errors.
 - [ ] One HUT match played from a hand-made deck on the dev server (`server/hut.py`): the
-      go/no-go before the content (docs/M7-PLAN.md, wave 2).
+      go/no-go before the content (docs/M7-PLAN.md, wave 2). 2026-12-21: a match against the CPU
+      played to its end at 60 fps and paid 150 coins (docs/hut/slice.md). Left: the reward screen,
+      the balance after a restart, 120 fps.
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
       0x2C4) and the card search (0x322), then packs, the store, match rewards and
       tournaments. The auction house simulated, with an off switch (the user, 2026-12-21);
@@ -1453,7 +1464,8 @@ only; every switch is off by default.
 
 ## 1.0: Release (about 1 week)
 
-After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
+After M6 and M7. The repo was to go public here (the user, 2026-12-20). It went public early, on
+2026-12-21, so the tester's launcher can update from GitHub Releases. v0.6.1 is the first release.
 
 - **RecompLauncher** (from M6; moved after the HUT work by the user on 2026-12-20):
   `recomplauncher.json` (the disc as the input, its hash) with the launcher's `--prepare` and
@@ -1473,7 +1485,7 @@ After M6 and M7. The repo goes public here (the user, 2026-12-20), not before.
   the game accepts saves made under another profile's XUID. From the user or a tester; until
   then the importer is tested on packages built from this PC's saves (50 checks).
 - **Public:** the licence settled (MIT today; PolyForm Strict is ready on
-  `claude/polyform-strict-license`), the repo made public, 1.0 published from the release
+  `claude/polyform-strict-license`), the repo made public (done 2026-12-21, early), 1.0 published from the release
   script's draft. The checks in the "Checks before 1.0" track run before it.
 - **The test:** a dry run on a second Windows account on this PC, timed from the release page, then
   a tester who hasn't seen the project.

@@ -99,11 +99,6 @@ scenario = 100           # for each difficulty a scenario was played at
 [match]
 picked_goalie_percent = 100  # how often the goalie you picked is the one who starts
 
-[team]
-# Whose badge and kits your team wears, by the team's number in the game (exhibitionteams.index; 0 to
-# 29 are the NHL's). -1: the team most of your first squad plays for.
-index = -1
-
 [menu]
 news_ms = 4000
 

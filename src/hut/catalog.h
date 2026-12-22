@@ -43,7 +43,11 @@ struct CatalogTeam {
   int index = 0;  // exhibitionteams.index
   std::string name, abbreviation;
   int league = 0;
+  int jersey_home = 0, jersey_away = 0;  // the team's own pick (roster.h), 0 without one
 };
+
+// One of the NHL's 30 clubs. Its All-Star teams are in league 0 too, and aren't.
+bool IsNhlClub(int team, int league);
 
 // A CPU opponent: an NHL team's own lines as a squad. `cards` are the 20 dressed, the two goalies
 // last (the game goes by the place); the squad's
@@ -51,11 +55,9 @@ struct CatalogTeam {
 struct CatalogOpponent {
   int team = 0;  // exhibitionteams.index
   std::string name, abbreviation;
-  // The team's own jerseys: stockteamjerseys.jerseyindex of its default rows with locstring 0 and
-  // 1. Both 0 = not read from the roster yet.
-  int jersey_home = 0, jersey_away = 0;
   std::vector<int> cards;  // indexes into Catalog::cards
   Squad squad;             // id 1-127 (a signed 8 bits in the game), unique in the catalog
+  int jersey_home = 0, jersey_away = 0;  // the team's: SquadLoad's JEHA and JEAA
 };
 
 struct Catalog {

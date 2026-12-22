@@ -105,6 +105,8 @@ FakeRoster::FakeRoster() {
   team.name = "ttOk";
   team.text = {{"JkmY", 400}, {"nnsx", 96}};
   team.number = {{"jjMx", 4}, {"NYKk", 1}, {"qEfv", 8}};
+  jersey.name = "wgjx";
+  jersey.number = {{"MSFy", 1}, {"gXCm", 8}, {"gZuU", 3}, {"xnYt", 5}};
 
   const struct {
     const char *name, *abbreviation;
@@ -117,6 +119,18 @@ FakeRoster::FakeRoster() {
     r.text = {{"JkmY", t.name}, {"nnsx", t.abbreviation}};
     r.number = {{"jjMx", t.league}, {"NYKk", t.active}, {"qEfv", t.index}};
   }
+
+  Jersey(0, 6, 1);
+  Jersey(0, 0, 1, false);
+  Jersey(0, 0, 4);
+  Jersey(0, 1, 5);
+  Jersey(1, 1, 10);
+  Jersey(1, 0, 9);
+  Jersey(1, 2, 11);
+  Jersey(40, 0, 2);
+  Jersey(2, 0, 30);  // a row's number, no team's index
+  Jersey(0, 1, 31);
+  jersey.rows.back().deleted = true;
 
   // Four lines, three pairs, two goalies and a spare a club, 90 down to 71 by line.
   for (int club = 0; club < 2; ++club) {
@@ -190,6 +204,10 @@ void FakeRoster::Spot(int team_row, int id, const std::vector<std::string>& line
   FakeRow& s = spot.Add();
   s.number = {{"BSXd", team_row}, {"TWSX", id + 5000}, {"tRVs", id % 98 + 1}, {"jZSh", dressed}};
   for (const std::string& l : lines) s.number[kLineNames[hut::LineSlot(l)]] = 1;
+}
+
+void FakeRoster::Jersey(int team_index, int slot, int number, bool is_default) {
+  jersey.Add().number = {{"MSFy", is_default}, {"gXCm", team_index}, {"gZuU", slot}, {"xnYt", number}};
 }
 
 FakeRow& FakeRoster::Bio(int id) {

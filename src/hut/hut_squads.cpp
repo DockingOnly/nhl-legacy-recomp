@@ -6,10 +6,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
-#include <map>
 #include <string>
 #include <vector>
 
+#include "club_items.h"
 #include "hut_auction.h"
 #include "replies.h"
 
@@ -108,73 +108,26 @@ Reply SquadList(HutContext& ctx, Session& session) {
   return Fields{tdf::I("ACTV", player.active_squad), tdf::Structs("SQDS", std::move(squads))};
 }
 
-const CatalogOpponent* TeamLines(const HutContext& ctx, i64 team) {
-  if (!ctx.catalog) return nullptr;
-  const auto& all = ctx.catalog->opponents;
-  const auto it = std::find_if(all.begin(), all.end(), [&](const CatalogOpponent& o) { return o.team == team; });
-  return it == all.end() ? nullptr : &*it;
-}
-
-// The NHL team whose badge and kits the player's team wears while it has no cards for them: the
-// recipe's, else the one most of the squad plays for. It is chosen once and then kept, so a trade
-// doesn't change the kit. Null for none. `changed`: the save has a new choice.
-const CatalogOpponent* KitTeam(HutContext& ctx, PlayerSave& player, bool& changed) {
-  if (const i64 wanted = ctx.recipe.Int("rewards.team.index", -1); wanted >= 0) return TeamLines(ctx, wanted);
-  if (const auto kept = player.sections.find("team"); kept != player.sections.end())
-    if (const CatalogOpponent* team = TeamLines(ctx, tdf::Int(kept->second, "INDX", -1))) return team;
-  const Squad* squad = player.FindSquad(player.active_squad);
-  std::map<int, int> count;
-  for (int n = 0; squad && n < kSquadDressed && n < static_cast<int>(squad->players.size()); ++n)
-    if (const Card* c = squad->players[n] > 0 ? player.FindCard(squad->players[n]) : nullptr)
-      if (TeamLines(ctx, c->team)) ++count[c->team];
-  if (count.empty()) return nullptr;
-  const int team = std::max_element(count.begin(), count.end(), [](const auto& a, const auto& b) {
-                     return a.second < b.second;
-                   })->first;
-  SetField(player.sections["team"], tdf::I("INDX", team));
-  changed = true;
-  return TeamLines(ctx, team);
-}
-
-// SquadLoadActive's ACTV: the badge and the two kits in use, five cards at most (the game copies
-// them into room for five without checking). With none it takes team 0's. STAT[0] is the badge's
-// team or the kit's stockteamjerseys.jerseyindex, STAT[3] what it is worn as.
-std::vector<Card> ActiveItems(HutContext& ctx, PlayerSave& player, bool& changed) {
-  constexpr i64 kFirstCard = 800000001;  // the ones the player has no card for
-  const CatalogOpponent* team = KitTeam(ctx, player, changed);
-  const bool kits = team && (team->jersey_home || team->jersey_away);
-  std::vector<Card> out;
-  for (int n = 0; n < 3; ++n) {
-    const int sub = n == 0 ? 13 : 11;
+// SquadLoadActive's ACTV: the club's badge and two kits, five cards at most (club_items.h). A badge
+// or kit card of the player's own that is in use (activateCard) goes instead of the club's.
+std::vector<Card> ActiveItems(const HutContext& ctx, const PlayerSave& player) {
+  std::vector<Card> items = ClubItems(ctx, player);
+  for (Card& item : items) {
     const auto own = std::find_if(player.cards.begin(), player.cards.end(), [&](const Card& c) {
-      return c.available && c.state == 100 + n && c.sub == sub;
+      return c.available && c.state == item.state && c.sub == item.sub;
     });
-    Card card;
-    if (own != player.cards.end()) {
-      card = *own;
-    } else if (n == 0 ? team != nullptr : kits) {
-      card.cid = kFirstCard + n;
-      card.dbid = static_cast<i32>(card.cid & 0xFFFFFF);
-      card.deck = 4;
-      card.sub = sub;
-      card.level = 1;
-      card.team = team->team;
-      card.state = 100 + n;
-      card.stats[0] = n == 0 ? team->team : n == 1 ? team->jersey_home : team->jersey_away;
-    } else {
-      continue;
-    }
-    card.stats[3] = n + 1;
-    out.push_back(std::move(card));
+    if (own == player.cards.end()) continue;
+    const int place = item.stats[3];
+    item = *own;
+    item.stats[3] = place;
   }
-  return out;
+  return items;
 }
 
 Reply SquadLoadActive(HutContext& ctx, Session& session) {
   PlayerSave& player = ctx.Player(session);
-  bool changed = EnsureActiveSquad(ctx, player);
-  const std::vector<Card> items = ActiveItems(ctx, player, changed);
-  if (changed) ctx.Commit(session);
+  if (EnsureActiveSquad(ctx, player)) ctx.Commit(session);
+  const std::vector<Card> items = ActiveItems(ctx, player);
   std::vector<const Card*> active;
   for (const Card& c : items) active.push_back(&c);
   const Squad* squad = player.FindSquad(player.active_squad);

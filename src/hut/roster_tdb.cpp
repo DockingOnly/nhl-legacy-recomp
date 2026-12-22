@@ -238,6 +238,11 @@ std::shared_ptr<RosterSnapshot> DecodeRoster(std::span<const TdbTable> tables,
   for (const RatingName& r : RatingNames(false)) skater_ratings.push_back(skater.Field(r.field));
   for (const RatingName& r : RatingNames(true)) goalie_ratings.push_back(goalie.Field(r.field));
   if (!why.empty()) return nullptr;
+  // stockteamjerseys only dresses the teams: a roster without it is still a roster.
+  std::string no_jerseys;
+  Source jersey(tables, "wgjx", no_jerseys);
+  const TdbField *j_team = jersey.Field("gXCm"), *j_default = jersey.Field("MSFy"),
+                 *j_slot = jersey.Field("gZuU"), *j_number = jersey.Field("xnYt");
 
   auto out = std::make_shared<RosterSnapshot>();
   out->version = version;
@@ -256,6 +261,23 @@ std::shared_ptr<RosterSnapshot> DecodeRoster(std::span<const TdbTable> tables,
   }
   std::stable_sort(out->teams.begin(), out->teams.end(),
                    [](const RosterTeam& a, const RosterTeam& b) { return a.index < b.index; });
+  // A team's own pick is its default row for home (0) and away (1), as the game takes it
+  // (sub_82F72000, sub_82F72070). `teamid` is the team's index: the game looks it up with the same
+  // number it dresses the team by. (Row and index are the same in every roster so far.)
+  if (no_jerseys.empty()) {
+    std::unordered_map<i64, int> picks[2];
+    for (u32 r = 0; r < jersey->count; ++r) {
+      if (!jersey->Live(r) || !jersey->Number(r, *j_default)) continue;
+      const i64 slot = jersey->Number(r, *j_slot);
+      if (slot == 0 || slot == 1)
+        picks[slot].try_emplace(jersey->Number(r, *j_team),
+                                static_cast<int>(jersey->Number(r, *j_number)));
+    }
+    for (RosterTeam& t : out->teams) {
+      if (const auto it = picks[0].find(t.index); it != picks[0].end()) t.jersey_home = it->second;
+      if (const auto it = picks[1].find(t.index); it != picks[1].end()) t.jersey_away = it->second;
+    }
+  }
   const auto team_index = [&](i64 row) {
     return row >= 0 && row < static_cast<i64>(team_of_row.size()) ? team_of_row[row] : -1;
   };
@@ -397,23 +419,35 @@ std::shared_ptr<RosterSnapshot> ReadGuestRoster(const GuestMemory& memory, std::
     // Only what a card needs is looked into: other tables may be empty or laid out otherwise.
     static constexpr u32 kNeeded[] = {TdbName("cPbu"), TdbName("yvSd"), TdbName("yuHm"),
                                       TdbName("caBZ"), TdbName("ulGe"), TdbName("ttOk")};
-    if (std::find(std::begin(kNeeded), std::end(kNeeded), t.name) != std::end(kNeeded)) {
+    static constexpr u32 kJerseys = TdbName("wgjx");  // welcome, but nothing fails without it
+    const u32 next = Be32(head + 40);
+    if (t.name == kJerseys ||
+        std::find(std::begin(kNeeded), std::end(kNeeded), t.name) != std::end(kNeeded)) {
       const u32 capacity = Be16(head + 4), fields = head[6], records = Be32(head + 56);
       t.record_size = Be32(head + 12);
       t.deleted_bit = Be32(head + 64);
       t.count = Be16(head + 76);
       const u8* descriptors = memory.At(at + 84, fields * kFieldSize);
-      if (!descriptors || t.count > capacity || !t.record_size || t.record_size > kMaxRecordSize)
+      if (!descriptors || t.count > capacity || !t.record_size || t.record_size > kMaxRecordSize) {
+        if (t.name == kJerseys) {
+          at = next;
+          continue;
+        }
         return fail("table " + NameText(t.name) + " at " + Hex(at) + " doesn't look like a table");
+      }
       ReadFields(descriptors, fields, t.fields);
       if (t.count) {
         t.records = memory.At(records, t.count * t.record_size);
+        if (!t.records && t.name == kJerseys) {
+          at = next;
+          continue;
+        }
         if (!t.records)
           return fail("table " + NameText(t.name) + "'s rows at " + Hex(records) + " can't be read");
       }
       tables.push_back(std::move(t));
     }
-    at = Be32(head + 40);
+    at = next;
   }
   auto out = DecodeRoster(tables, version, why);
   if (out && loading()) return fail("a roster load started while it was read");

@@ -39,14 +39,18 @@ struct FakeTable {
 // differ after it. game_ids: club 0 has 100-120, club 1 200-220, league 1's man is 300, a man on
 // the national team only 301, a free agent 302. 303 is retired, 304's row is deleted, 305 isn't in
 // exhibitionplayers and 306 has no ratings.
+//
+// Jerseys, home and away: club 0 has 4 and 5, club 1 has 9 and 10, index 40 has 2 and none, and
+// index 41 has no row.
 struct FakeRoster {
-  FakeTable bio, skater, goalie, index, spot, team;
+  FakeTable bio, skater, goalie, index, spot, team, jersey;
 
   FakeRoster();
   // Adds a player with every rating at `rating`. `team_row` -1: none.
   void Player(int game_id, int position, int rating, int team_row);
   void Spot(int team_row, int game_id, const std::vector<std::string>& lines, bool dressed = true);
-  std::vector<FakeTable*> Tables() { return {&bio, &skater, &goalie, &index, &spot, &team}; }
+  std::vector<FakeTable*> Tables() { return {&bio, &skater, &goalie, &index, &spot, &team, &jersey}; }
+  void Jersey(int team_index, int slot, int number, bool is_default = true);
   FakeRow& Bio(int game_id);
 
   std::vector<u8> File();

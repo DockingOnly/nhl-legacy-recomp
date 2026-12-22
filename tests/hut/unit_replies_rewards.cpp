@@ -247,12 +247,12 @@ TEST(replies_a_whole_visit) {
   CHECK_EQ(again.Send(0x65).error, 0u);
   const Fields& deck = again.Send(0x12D).fields;
   CHECK_EQ(Num(Sub(deck, "GEN"), "CRED"), 1412 + price);
-  CHECK_EQ(IntsOf(Sub(deck, "GEN"), "STAT")[8], i64{1});
+  CHECK_EQ(At(IntsOf(Sub(deck, "GEN"), "STAT"), 8), i64{1});
   const Fields& after = Sub(again.Send(0x2C7).fields, "SQAD");
   CHECK(Cids(after, "PLRS") == cids);
   CHECK(IntsOf(after, "LINE") == lines.lines);
   for (std::size_t n = 0; n < kSquadDressed; ++n) {
-    CHECK_EQ(IntsOf(*StructsOf(after, "PLRS")[n], "STAT")[0], i64{1});
+    CHECK_EQ(At(IntsOf(*StructsOf(after, "PLRS")[n], "STAT"), 0), i64{1});
     CHECK(Num(*StructsOf(after, "PLRS")[n], "RTNG") > 0);
   }
   const auto collection = Cids(again.Send(0x322, {tdf::I("CTYP", 1), tdf::I("NUMR", 100)}).fields, "SRES");

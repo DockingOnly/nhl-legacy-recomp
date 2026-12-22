@@ -16,8 +16,6 @@ namespace {
 
 constexpr int kNhlClubs = 30;  // exhibitionteams rows 0-29; 30 and 31 are the All-Star teams
 
-bool IsNhlClub(const RosterTeam& team) { return team.index < kNhlClubs && team.league == 0; }
-
 // A price that grows by a factor for each point of rating, tier by tier.
 struct PriceRule {
   const char* start;   // the price at the tier's first rating
@@ -137,6 +135,8 @@ const CatalogCard* Catalog::Find(i32 dbid) const {
   return it != cards.end() && it->dbid == dbid ? &*it : nullptr;
 }
 
+bool IsNhlClub(int team, int league) { return team >= 0 && team < kNhlClubs && league == 0; }
+
 const CatalogTeam* Catalog::Team(int index) const {
   for (const CatalogTeam& t : teams)
     if (t.index == index) return &t;
@@ -159,7 +159,8 @@ std::shared_ptr<const Catalog> BuildCatalog(const RosterSnapshot& roster, const 
   std::unordered_map<int, const RosterTeam*> teams;
   for (const RosterTeam& t : roster.teams) {
     if (!t.active || !teams.try_emplace(t.index, &t).second) continue;
-    catalog->teams.push_back({t.index, t.name, t.abbreviation, t.league});
+    catalog->teams.push_back(
+        {t.index, t.name, t.abbreviation, t.league, t.jersey_home, t.jersey_away});
   }
 
   // Where each player plays: his NHL club when he has one, else the team his own row names. The
@@ -168,7 +169,7 @@ std::shared_ptr<const Catalog> BuildCatalog(const RosterSnapshot& roster, const 
   std::unordered_map<int, std::vector<const RosterSpot*>> spots;
   for (const RosterSpot& s : roster.spots) {
     const auto team = teams.find(s.team);
-    if (team == teams.end() || !IsNhlClub(*team->second)) continue;
+    if (team == teams.end() || !IsNhlClub(team->second->index, team->second->league)) continue;
     club.try_emplace(s.game_id, &s);
     spots[s.team].push_back(&s);
   }
@@ -218,6 +219,8 @@ std::shared_ptr<const Catalog> BuildCatalog(const RosterSnapshot& roster, const 
     o.team = t.index;
     o.name = t.name;
     o.abbreviation = t.abbreviation;
+    o.jersey_home = t.jersey_home;
+    o.jersey_away = t.jersey_away;
     if (FillOpponent(o, its->second, *catalog, recipe)) catalog->opponents.push_back(std::move(o));
   }
   return catalog;

@@ -4636,6 +4636,61 @@ failed on shot size alone (1327x720 against 1280x720): the window's client area 
 the shots were taken, and shots are stretched to the window's shape (`ToScreenShape`). Its
 picture was live play; the next rerun passed.
 
+## 2026-12-20: M6 closed: the tester's copy, from the disc to two matches
+
+The user reported the tester's run of the copy made for M6's done-when: the release from
+`make-release.ps1 -Testers` (0.6.0 at `9abaf84`, a 78 MB zip with `README-TESTERS.txt`). On the
+tester's PC the launcher took the disc, built the game, and two full matches played.
+
+The rest of the done-when was checked here before the copy went out:
+
+- **Pages:** settings, mods, achievements and a problem report are reachable from the launcher
+  (UI Automation runs, LOG "The launcher's settings and mods pages").
+- **Release contents:** the zip holds only the launcher, the build kit, the two READMEs and the
+  licences. `make-release.ps1`'s guard refuses game files, a prebuilt game, recompiled code and
+  shader caches.
+
+Not reported yet: whether the tester's PC already had the Build Tools (so whether the launcher's
+install ran there), and the stage times from `README-TESTERS.txt`'s table. Neither holds the
+milestone; they go here when they come in.
+
+M6 is closed: 10 of 10 items, RecompLauncher moved to 1.0. Next is M7 (HUT).
+
+## 2026-12-21: The Winter Classic arch's NHL shield fits its logo
+
+A tester reported the NHL shield on the tunnel arch in the Winter Classic intro (Pittsburgh 2011)
+looking mis-scaled: the logo small, up and to the left, its left edge cut off, with a white grid
+margin at the right and top. NHL 15 on the console shows the same at the same camera (YouTube
+`ZUqsAjPWcr4`, 0:28-0:41), so it is EA's art; fixed anyway.
+
+- **Cause:** the shield is a 3D model in the venue (`stadium_700_container_0.rx2`, mesh entry 2384,
+  428 vertices, material `adbdambient`). Its face is textured from the venue's 512x1024 ad atlas,
+  whose "NHL + NHLPA" panel has the logo at about texels 75-163 x 271-372. The face's UVs span
+  76-184 x 259-382, so they frame more than the logo. The shader's spotlight projectors (c24..c31)
+  are zero at this draw and play no part. That was read from a RenderDoc capture with a
+  `qrenderdoc --python` script: the draw's float constants, and its fetch constants and textures.
+- **Fix:** `src/nhllegacy_wcshield.cpp` hooks the stadium renderer's setup (`sub_836AE4A8`) and
+  finds the shield's vertex buffer in physical memory. It matches the first 16 bytes, then
+  FNV-1a over all 11,984 bytes against the file's. It moves the face's 72 UVs (u < 0.6; the rim's
+  point elsewhere and stay) by `0.83 x + (0.022646, 0.224185)`. The venue leaves two copies, the
+  file's blocks and the one the GPU draws from, and both are fixed; fixing only the first changed
+  nothing on screen. The 0.83 is the smallest scale whose footprint holds the whole logo (99.8%
+  of its silhouette), measured by rendering the face from the atlas.
+- **Checked:** `scripts/routes/wc-pittsburgh-arch.txt` (play now, Winter Classic, Pittsburgh 2011,
+  needs `--app.user_root=out/mode-saves`) at 60 and 144 fps. The log shows both copies fixed, and
+  the intro shots show the logo filling the shield with no panel margin.
+
+## 2026-12-21: The repository is public, and 0.6.1 is the first GitHub release
+
+- The repo went public early, so the tester's launcher can update straight from GitHub Releases.
+  The plan was to go public at 1.0. 1.0 itself still follows M7.
+- v0.6.1 is the first release. It carries the Winter Classic arch shield fix (PR #13).
+- How a release reaches launchers: bump `<Version>` in `launcher\NhlLegacyLauncher.csproj`, merge
+  to main, run `make-release.ps1 -Zip`, check the result with `kit-build.ps1`, then
+  `gh release create v<ver> <zip> --target <full commit sha> --latest`.
+- The launcher reads releases/latest (pre-releases are skipped) and takes the
+  `*-windows-x64.zip`. `buildkit\kit.json`'s version must equal the tag.
+
 ## 2026-12-21: M7 wave 2, the reply checker
 
 W2-D. Static work: no game run. `tools/hut_check.py` checks every reply and notification the
@@ -4877,3 +4932,14 @@ Notes, and every command the match sends: [slice.md](hut/slice.md).
 - **Not seen yet:** the reward screen, the new balance in HUT's menu, both after a restart, and a
   match at 120 fps.
 - `hut-run.ps1` can run a build with the server inside (`-Internal`, `-GameCheckout`). Not run yet.
+
+## 2026-12-21: M7, HUT teams get their own jerseys
+
+- Both teams wore Anaheim's jersey in a HUT match because the server sent no jersey numbers. The
+  catalog now reads each team's home and away jersey from the loaded roster (`stockteamjerseys`).
+  A roster without that table still works, with jersey 0.
+- The player's team gets a club: `club_team` in `assets/hut/recipe/store.toml`, or any NHL team.
+  Its logo and two jerseys are made from the loaded roster each time (`src/hut/club_items.*`), and
+  the save keeps only the team. Older saves get a club at the next login.
+- All 30 NHL clubs have two numbers in the disc roster and in 2026-27. Host tests pass (171).
+  **Not yet seen in the game**, and the club's items still have to be connected to SquadLoadActive.

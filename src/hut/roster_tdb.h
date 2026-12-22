@@ -54,7 +54,8 @@ std::string CheckTable(const TdbTable& table);
 std::string ReadTdbFile(std::span<const u8> file, std::vector<TdbTable>& out);
 
 // The snapshot of the roster in `tables` (which may hold others too). Null and `why` when a table
-// or field a card needs is missing. `overall` is left empty.
+// or field a card needs is missing. The jersey table isn't one: without it the teams' jerseys are 0.
+// `overall` is left empty.
 std::shared_ptr<RosterSnapshot> DecodeRoster(std::span<const TdbTable> tables,
                                              std::string_view version, std::string& why);
 

@@ -70,6 +70,24 @@ question 5 in [carddata.md](carddata.md):
 - **Opponents:** each NHL club's 20 dressed players in the roster's own lines, squad id = team
   index + 1. A club without a full lineup gets `BuildSquad`'s lines, or is left out.
 
+## Jerseys, and the player's club
+
+- **A team's own jerseys** are `stockteamjerseys` (`wgjx`) rows with `teamid` (`gXCm`) = the team,
+  `isdefault` (`MSFy`) 1 and `locstring` (`gZuU`) 0 for home, 1 for away; the number is `jerseyindex`
+  (`xnYt`). They go on `RosterTeam`, `CatalogTeam` and `CatalogOpponent`.
+- **`teamid` is `exhibitionteams.index`**, a reading: `sub_82F72000`'s caller looks the jersey up with
+  the same number it stores as the team. The rosters can't tell, since row and index are equal in
+  all of them.
+- **`jerseyindex` counts within a team.** In the disc roster and the 2026-27 one all 30 clubs have
+  two numbers, but only 7 different pairs between them, so a number means nothing without its team.
+- **The table is optional.** Missing or odd, every team has 0 and 0, the log says so, and the rest of
+  the catalog stands. The four Winter Classic teams have only a home or only an away row; the other
+  side is 0.
+- **The player's club** (`club_items.*`) is an NHL team picked once: `club_team` in `store.toml`, or
+  any of the 30. The save keeps only its index, in `sections["club"]` as `TEAM`. `ClubItems` makes the
+  logo and the two jerseys from the current catalog each time, for SquadLoadActive's `ACTV`. A save
+  without a club gets one at the next login, and starting over picks again.
+
 ## Matching cards to people
 
 - Same birth month and day, same last name, and the same first name. A different first name counts

@@ -57,6 +57,8 @@ inline const Fields& Sub(const Fields& fields, tdf::Tag tag) {
   const Fields* s = f ? f->value.Get<Fields>() : nullptr;
   return s ? *s : none;
 }
+// One of a list's numbers; -999 past its end.
+inline i64 At(const std::vector<i64>& list, std::size_t n) { return n < list.size() ? list[n] : -999; }
 inline std::vector<i64> Cids(const Fields& reply, tdf::Tag tag) {
   std::vector<i64> out;
   for (const Fields* card : StructsOf(reply, tag)) out.push_back(tdf::Int(*card, "CID"));

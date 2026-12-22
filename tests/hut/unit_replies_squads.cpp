@@ -24,6 +24,10 @@ void AddJerseys(Fixture& f) {
     o.jersey_home = 10 + 2 * o.team;
     o.jersey_away = 11 + 2 * o.team;
   }
+  for (CatalogTeam& t : catalog->teams) {
+    t.jersey_home = 10 + 2 * t.index;
+    t.jersey_away = 11 + 2 * t.index;
+  }
   f.ctx.catalog = catalog;
 }
 
@@ -53,46 +57,28 @@ TEST(replies_squad_with_no_cards) {
 TEST(replies_badge_and_kits) {
   // Never the squad's players here (slice.md, run a1), and never more than five cards.
   Replies f;
-  auto items = StructsOf(f.Send(0x2C7).fields, "ACTV");
-  CHECK_EQ(items.size(), std::size_t{1});  // the jerseys' numbers aren't known: the badge only
+  CHECK(StructsOf(f.Send(0x2C7).fields, "ACTV").empty());  // no club
   AddJerseys(f);
-  f.ctx.recipe.Set("rewards.team.index", "1");
-  Reply r = f.Send(0x2C7);
-  items = StructsOf(r.fields, "ACTV");
+  f.Player().sections["club"] = {tdf::I("TEAM", 1)};
+  const auto items = StructsOf(f.Send(0x2C7).fields, "ACTV");
   CHECK_EQ(items.size(), std::size_t{3});
   if (items.size() != 3) return;
   for (int n = 0; n < 3; ++n) {
     CHECK_EQ(Num(*items[n], "SUB"), i64{n == 0 ? 13 : 11});
     CHECK_EQ(Num(*items[n], "CDST"), i64{100 + n});
-    CHECK_EQ(Num(*items[n], "TMID"), i64{1});
     const auto stat = IntsOf(*items[n], "STAT");
     CHECK_EQ(stat[0], i64{n == 0 ? 1 : 11 + n});
     CHECK_EQ(stat[3], i64{n + 1});
     CHECK(!f.Player().FindCard(Num(*items[n], "CID")));
   }
-  // A kit card of his own goes first.
-  Card& kit = f.AddItem(11, {42});
-  const i64 cid = kit.cid;
-  f.Send(0x323, {tdf::I("CID", cid), tdf::I("ATYP", 101)});
-  r = f.Send(0x2C7);
-  CHECK_EQ(Cids(r.fields, "ACTV")[1], cid);
-  CHECK_EQ(IntsOf(*StructsOf(r.fields, "ACTV")[1], "STAT")[0], i64{42});
-  CHECK_EQ(StructsOf(r.fields, "ACTV").size(), std::size_t{3});
-  f.ctx.catalog = nullptr;
-  CHECK_EQ(StructsOf(f.Send(0x2C7).fields, "ACTV").size(), std::size_t{1});
-}
-
-TEST(replies_the_kit_stays_when_the_squad_changes) {
-  Replies f;
-  AddJerseys(f);
-  Squad& s = f.MakeSquad();
-  const auto badge = [&] { return IntsOf(*StructsOf(f.Send(0x2C7).fields, "ACTV")[0], "STAT")[0]; };
-  // Everyone in the squad on team 1, then on team 0.
-  for (Card& c : f.Player().cards) c.team = 1;
-  CHECK_EQ(badge(), i64{1});
-  for (Card& c : f.Player().cards) c.team = 0;
-  CHECK_EQ(badge(), i64{1});
-  CHECK(!s.players.empty());
+  // A kit card of his own goes instead of the club's.
+  const i64 cid = f.AddItem(11, {42}).cid;
+  f.Send(0x323, {tdf::I("ATYP", 101), tdf::I("CID", cid)});
+  const auto after = StructsOf(f.Send(0x2C7).fields, "ACTV");
+  CHECK_EQ(after.size(), std::size_t{3});
+  CHECK_EQ(Num(*after[1], "CID"), cid);
+  CHECK_EQ(At(IntsOf(*after[1], "STAT"), 0), i64{42});
+  CHECK_EQ(At(IntsOf(*after[1], "STAT"), 3), i64{2});
 }
 
 TEST(replies_squad_gap_is_never_closed) {
@@ -123,7 +109,7 @@ TEST(replies_squad_player_not_in_the_roster) {
   // The save keeps him, for when his player is back.
   CHECK_EQ(f.MakeSquad().players[0], out);
   f.Player().FindCard(out)->available = true;
-  CHECK_EQ(Cids(Sub(f.Send(0x2C7).fields, "SQAD"), "PLRS")[0], out);
+  CHECK_EQ(At(Cids(Sub(f.Send(0x2C7).fields, "SQAD"), "PLRS"), 0), out);
 }
 
 TEST(replies_squad_save_puts_goalies_right) {

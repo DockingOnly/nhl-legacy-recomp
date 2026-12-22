@@ -7,6 +7,19 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Release 0.6.1 (2026-12-21)
+
+The first release published on GitHub (the repository went public the same day), so a 0.6.0
+launcher offers it as an update and rebuilds the game from its kit. Made by `make-release.ps1`
+from `main`.
+
+### Fixed
+- **Winter Classic arch shield** (verified at 60 and 144 fps, `scripts/routes/wc-pittsburgh-arch.txt`).
+  The NHL shield on the tunnel arch at Pittsburgh 2011 showed its logo small, up and to the left,
+  clipped, with the ad panel's white grid beside it. This is EA's own UV mapping into the venue's
+  ad atlas, and NHL 15 on the console shows the same. `src/nhllegacy_wcshield.cpp` moves the
+  face's UVs onto the logo when the venue loads. See LOG, 2026-12-21.
+
 ## Test build 2026-12-17
 
 Built from the working tree on `m4-pc` (`baea8ef` plus uncommitted work: the prompt pictures,

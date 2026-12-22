@@ -88,10 +88,11 @@ CatalogCard Player(const Json& j) {
   return c;
 }
 
-void Jerseys(CatalogOpponent& o, const Json& pair) {
+template <class T>
+void Jerseys(T& team, const Json& pair) {
   if (pair.items.size() != 2) return;
-  o.jersey_home = static_cast<int>(pair.items[0].number);
-  o.jersey_away = static_cast<int>(pair.items[1].number);
+  team.jersey_home = static_cast<int>(pair.items[0].number);
+  team.jersey_away = static_cast<int>(pair.items[1].number);
 }
 
 }  // namespace
@@ -116,10 +117,13 @@ bool LoadDeck(const std::string& path, Fixture& f) {
     fresh.AddCard(c);
   }
 
-  // The player's own team is there for its kits: it has no players, so it is never an opponent.
-  CatalogOpponent own;
-  own.team = static_cast<int>(deck["team"]["index"].number);
-  Jerseys(own, deck["team"]["jerseys"]);
+  if (deck["team"]["jerseys"].items.size() == 2) {
+    CatalogTeam club;
+    club.index = static_cast<int>(deck["team"]["index"].number);
+    Jerseys(club, deck["team"]["jerseys"]);
+    catalog->teams.push_back(club);
+    fresh.sections["club"] = {tdf::I("TEAM", club.index)};
+  }
   const Json& other = deck["opponent"];
   CatalogOpponent opponent;
   opponent.name = other["name"].text;
@@ -144,7 +148,6 @@ bool LoadDeck(const std::string& path, Fixture& f) {
   std::vector<const Card*> dressed;
   for (const Card& c : cards) dressed.push_back(&c);
   RateSquad(squad, dressed);
-  if (deck["team"]["jerseys"].items.size() == 2) catalog->opponents.push_back(own);
   if (!cards.empty()) catalog->opponents.push_back(opponent);
   f.ctx.catalog = std::move(catalog);
   return true;

@@ -53,6 +53,9 @@ struct RosterTeam {
   std::string name, abbreviation;
   int league = 0;
   bool active = false;
+  // Its own home and away jersey, as stockteamjerseys.jerseyindex: a number within the team. 0 when
+  // the roster has none.
+  int jersey_home = 0, jersey_away = 0;
 
   bool operator==(const RosterTeam&) const = default;
 };

@@ -181,7 +181,6 @@ TEST(replies_recipe_file_says_what_the_code_does) {
   Replies plain, with_file;
   CHECK_EQ(AddRecipeToml(with_file.ctx.recipe, "rewards", text), std::string());
   CHECK_EQ(with_file.ctx.recipe.Int("rewards.coins.finish.each", -1), i64{220});
-  CHECK_EQ(with_file.ctx.recipe.Int("rewards.team.index", 5), i64{-1});
   CHECK(with_file.ctx.recipe.Num("rewards.coins.scale", 0) == 1.0);
   CHECK_EQ(with_file.ctx.recipe.Int("rewards.coins.most_per_match", 7), i64{0});
   const Upkeep a = LoadUpkeep(plain.ctx.recipe), b = LoadUpkeep(with_file.ctx.recipe);
