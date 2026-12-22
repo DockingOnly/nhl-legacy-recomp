@@ -23,6 +23,8 @@ Where things go
 The launcher's Settings and Mods pages change both before the game starts. In the game, F1 opens
 its settings menu.
 
-The full install guide comes with 1.0 (ROADMAP).
+More: the repository's README (https://github.com/DockingOnly/nhl-legacy-recomp) and the
+Releases page (https://github.com/DockingOnly/nhl-legacy-recomp/releases). Updates arrive through
+the launcher: press Check for updates.
 
 Licences: licenses\.

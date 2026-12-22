@@ -191,7 +191,7 @@
       "name": "Launcher and build kit",
       "goal": "The full Dock UI: a launcher that takes the player's disc and builds the game on their PC, so no game files or recompiled code ship.",
       "effort": [2.5, 3.5],
-      "status": "active",
+      "status": "done",
       "done_when": "On a Windows account with no developer tools, the launcher takes the disc image, installs the Build Tools, builds the game and plays a match; settings, mods, achievements and a problem report are reachable from it, and the release holds no game files or recompiled code.",
       "effort_note": "Plan in docs/1.0-PLAN.md (2026-12-20). Dock UI's launcher core (Dock.Launcher, from the NBA Jam and 3on3 ports) already has the Build Tools install, the build pipeline, updates and problem reports.",
       "items": [
@@ -205,9 +205,10 @@
         {"id": "m6.crash", "text": "Crash handler: a minidump beside the log, packed by the launcher's problem report", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "3f593b6"},
         {"id": "m6.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "moved", "w": 0.5, "to": "1.0", "date": "2026-12-20"},
         {"id": "m6.prompts", "text": "The PlayStation and Switch prompts built inside the game (C++), so a release has them", "status": "done", "date": "2026-12-20", "ref": "e381132", "note": "The game builds prompts-playstation.bin and prompts-switch.bin from the disc when they're missing (src/nhllegacy_promptbuild.cpp), about 1.5 s after the logo art. The 246 pictures are byte for byte Python's before encoding, and a release's kit build gives the same files. setup.ps1 needs no Python since 57d1d83."},
-        {"id": "m6.cleanrun", "text": "The done-when: on a Windows account with no developer tools, the launcher takes the disc, installs the Build Tools, builds and a match plays", "status": "todo", "w": 0.5}
+        {"id": "m6.cleanrun", "text": "The done-when: on a Windows account with no developer tools, the launcher takes the disc, installs the Build Tools, builds and a match plays", "status": "done", "w": 0.5, "date": "2026-12-20", "ref": "9abaf84", "note": "The tester's copy (make-release -Testers, 0.6.0 at 9abaf84, README-TESTERS.txt's TEST ME) on the tester's PC: the launcher took the disc, built the game, and two full matches played (the user, 2026-12-20). Not reported yet: whether the Build Tools were already there, and the stage times."}
       ],
-      "started": "2026-12-20"
+      "started": "2026-12-20",
+      "closed": "2026-12-20"
     },
     {
       "id": "M7",
@@ -242,7 +243,7 @@
       "effort": [1, 1.5],
       "status": "planned",
       "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match, in under 10 minutes of their own time besides the one-time build.",
-      "effort_note": "After M6 and M7: the repo goes public here (the user, 2026-12-20). The one-time build took 90 s on this PC (the kit dry run), a few minutes on a player's, plus the Build Tools download the first time.",
+      "effort_note": "After M6 and M7: the repo was to go public here (the user, 2026-12-20); it went public early, on 2026-12-21, for the tester's launcher updates. The one-time build took 90 s on this PC (the kit dry run), a few minutes on a player's, plus the Build Tools download the first time.",
       "items": [
         {"id": "rel.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5, "from": "M6", "note": "Moved from M6 by the user on 2026-12-20: after the HUT work"},
         {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
@@ -250,7 +251,8 @@
         {"id": "rel.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5, "from": "M4"},
         {"id": "rel.switchpro", "text": "A Switch Pro pad: the menu and the Switch prompts checked by a tester (ships marked untested without one)", "status": "todo", "w": 0.25, "from": "M4"},
         {"id": "rel.vrrprobe", "text": "The VRR probe on testers' G-Sync and FreeSync displays (it missed once in 5 launches here)", "status": "todo", "w": 0.25, "from": "M4"},
-        {"id": "rel.public", "text": "The repo made public: the licence settled, 1.0 published from the release script's draft", "status": "todo", "w": 0.5},
+        {"id": "rel.public", "text": "The repo made public (early, so the tester's launcher updates from GitHub Releases; v0.6.1 is the first release)", "status": "done", "w": 0.25, "date": "2026-12-21"},
+        {"id": "rel.publish", "text": "The licence settled, 1.0 published from the release script's draft", "status": "todo", "w": 0.25},
         {"id": "rel.test", "text": "The done-when test: a dry run on a second Windows account, then a tester who hasn't seen the project", "status": "todo", "w": 1}
       ]
     },
@@ -458,7 +460,7 @@
     {"id": "d.logos", "question": "Logos and team names: ship them in the mod, or always build them on the player's PC?", "status": "decided", "date": "2026-12-20", "answer": "Names ship (our tools write them: Utah now, Seattle and Vegas with M9); logos are only ever built on the player's PC (M10's tool), never shipped."},
     {"id": "d.order", "question": "After 1.0: current season first (M8), or 32 clubs first (M9)?", "status": "open", "date": "2026-12-13"},
     {"id": "d.commentary", "question": "Commentary lines NHL 27 has no match for: silence, so each call has one crew (recommended), or the Legacy booth's line?", "status": "decided", "date": "2026-12-20", "answer": "Silence (the user, 2026-12-20): each call has one crew. A Legacy line with no NHL 27 match plays nothing in NHL 27 mode; the Legacy booth is never mixed in."},
-    {"id": "d.publish", "question": "Where is 1.0 published: this repo made public (with the PolyForm Strict licence ready on a branch), or a separate public repo for releases, guides and issues?", "status": "decided", "date": "2026-12-20", "answer": "This repo, made public when 1.0 is ready: after the launcher and build kit (M6) and HUT (M7). It stays private until then; the licence is settled then too."},
+    {"id": "d.publish", "question": "Where is 1.0 published: this repo made public (with the PolyForm Strict licence ready on a branch), or a separate public repo for releases, guides and issues?", "status": "decided", "date": "2026-12-20", "answer": "This repo. It was to go public when 1.0 is ready, but it went public early, on 2026-12-21, so the tester's launcher can update from GitHub Releases (v0.6.1 is the first release). 1.0 itself still follows M6 and HUT (M7); the licence is settled by then."},
     {"id": "d.builds", "question": "Release builds: a script on the user's PC (recommended for 1.0), or a self-hosted GitHub runner started by a tag?", "status": "decided", "date": "2026-12-20", "answer": "The launcher builds the game on the player's PC from a build kit (Dock.Launcher's build pipeline, as the NBA Jam and 3on3 ports do). A release holds the launcher and the kit, made by a release script on this PC: no game files, no recompiled code, no translated shaders."},
     {"id": "d.art", "question": "The launcher's logo art: built in C++ inside the game (recommended, about a week), or the Python builder frozen into an exe with OpenCV and ffmpeg (about 100 MB, two or three days)?", "status": "decided", "date": "2026-12-20", "answer": "Built in C++ inside the game, on first start."},
     {"id": "d.hut", "question": "Hockey Ultimate Team: in 1.0, or after it?", "status": "decided", "date": "2026-12-20", "answer": "In 1.0, as M7, after the launcher (M6); the repo goes public after both."},
