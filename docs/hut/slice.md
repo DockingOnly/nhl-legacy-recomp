@@ -111,8 +111,8 @@ Run b1 (`captures\20261221-125832-hut-slice-b1-seasons`), PLAY GAME > HUT ONLINE
 2. Start gives "Your team is eligible to play in the game. Do you want to advance, or edit your
    lineup?". A is Advance.
 3. **SquadSearch** {CLNT 0, MAXN 3, NAME '', TOR 95, UID} goes out, and SELECT TEAMS shows the
-   player's squad (away) and the result (home: TMNM, ROFF, RDEF, RGK, LOGO). The pad starts on the
-   player's side.
+   player's squad and the result (TMNM, ROFF, RDEF, RGK, LOGO). The player was away in b4 and home in
+   b6; the pad starts on the player's side either way.
 4. A sends **SquadLoad** {SQID, UID = the result's OID}, then SELECT JERSEYS opens; A again gives
    STARTING LINEUPS, then GAME SETTINGS.
 5. HUT's game settings are skill level, game style and dynamic ratings, plus volume and visual pages.
@@ -213,7 +213,9 @@ would retry every 5 s, so empty replies are the better answer.
 ## Names, logos and jerseys
 
 Before this, both teams wore Anaheim's jerseys and the player's name was blank on the scoreboard (b4).
-From the code, not yet seen live:
+**All of it is live since b6** (`captures\20261221-232604-hut-slice-b6-match120`): Montreal in its away
+whites against the player's Toronto blues, "Ultimate Team" on the menus, `MTL 0 HUT 0` on the
+scoreboard, and the player's logo and both jerseys on HUT's menu (My Team Gear).
 
 - **The player's name** on the scoreboard is GamerInfo's NAME (13 characters at most) and TMAB (3) from
   gamerGetInfo. The game saves them back as empty as it got them, so a blank gamerSetInfo must
