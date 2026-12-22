@@ -1,0 +1,27 @@
+# Smoke test: Hockey Ultimate Team on the server inside the game, from launch to MY COLLECTION with a
+# team open, on the saves in tests\reference\hut-saves (scripts/smoke.ps1, tests/smoke.json). Those
+# have no tutorial left on these screens, and a hut\recipe\store.toml with the daily reward off: its
+# popup would come once a day and change the coins. Anaheim has five cards in them. About 4 minutes.
+wait 90
+press start
+wait 8
+press a
+wait 45
+press down 4
+wait 2
+press a
+wait 40
+shots 1-hut-menu 2 1
+press down 2
+wait 1
+press a
+wait 8
+press a
+wait 6
+shots 2-leagues 2 1
+press a
+wait 6
+shots 3-teams 2 1
+press a
+wait 6
+shots 4-team 2 1
