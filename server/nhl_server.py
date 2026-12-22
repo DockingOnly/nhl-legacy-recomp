@@ -29,6 +29,7 @@ import argparse
 import asyncio
 import json
 import logging
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -124,7 +125,12 @@ CLIENT_CONFIG: dict[str, dict[str, str]] = {
                          "OSDK_CUSTOMDATAFILE_CRC_4": "2011949121255525806"},
 }
 
+# Named, but not in COMPONENTS (preAuth's CIDS lists those): the news ticker (82F29C00). The game
+# polls its GetMessages {IDEN: the user} on a timer; an empty reply is no messages.
+OTHER_COMPONENTS = {0x8D6: "OSDK ticker 2"}
+
 COMMANDS = {
+    (0x8D6, 0x2): "Register", (0x8D6, 0x3): "GetMessages", (0x8D6, 0x4): "UpdateFilters",
     # CardHouse (HUT), from its getCommandName (tools/blaze_commands.py 82FCDF90).
     **{(CARD_HOUSE, command): name for command, name in hut.COMMANDS.items()},
     (REDIRECTOR, 0x1): "getServerInstance",
@@ -149,7 +155,8 @@ log = logging.getLogger("nhl")
 
 
 def component_name(component: int) -> str:
-    return COMPONENTS.get(component, f"component {component:#x}")
+    return (COMPONENTS.get(component) or OTHER_COMPONENTS.get(component)
+            or f"component {component:#x}")
 
 
 def describe(packet: tdf.Packet) -> str:
@@ -505,15 +512,18 @@ class ReplayWriter:
 REPLAY_CLOCK = 1767225600  # 2026-01-01 00:00:00 UTC, unless --clock says another
 
 
-async def replay(session: Path, output: Path, host: str) -> int:
+async def replay(session: Path, output: Path, host: str, deck: Path | None = None) -> int:
     """Feeds a recorded session's requests to the handlers, in recorded order, and writes the
     session they make (requests and replies and notifications) to `output`, as session.jsonl.
-    The saves file starts empty, in a temp folder. Returns the number of requests."""
+    The saves file starts empty, in a temp folder, with `deck` (a deck.json) beside it if given.
+    Returns the number of requests."""
     lines = [json.loads(line) for line in session.read_text(encoding="utf-8").splitlines() if line]
     requests = sorted((line for line in lines if line["dir"] == "in"), key=lambda line: line["seq"])
     recorder = Recorder(output.parent, output.name)
     connections: dict[int, Connection] = {}
     with tempfile.TemporaryDirectory() as folder:
+        if deck:
+            shutil.copyfile(deck, Path(folder) / "deck.json")
         server = Server(host, Path(folder) / "hut.json", recorder, deterministic=True)
         for line in requests:
             conn_id, port = line["conn"], line["port"]
@@ -555,6 +565,7 @@ async def main() -> None:
     parser.add_argument("--replay", type=Path, metavar="FILE",
                         help="feed FILE's recorded requests to the handlers (no game, no sockets) "
                              "and write the session they make to --write")
+    parser.add_argument("--deck", type=Path, metavar="FILE", help="the deck.json a --replay starts with")
     parser.add_argument("--write", type=Path, metavar="FILE", help="where --replay writes")
     args = parser.parse_args()
     if args.clock is not None:
@@ -572,7 +583,7 @@ async def main() -> None:
             parser.error("--replay needs --write")
         if args.clock is None:
             clock.set_fixed(REPLAY_CLOCK)
-        count = await replay(args.replay, args.write, args.host)
+        count = await replay(args.replay, args.write, args.host, args.deck)
         log.info("replayed %d requests from %s into %s", count, args.replay, args.write)
         return
     recorder = Recorder(args.record) if args.record else None

@@ -72,9 +72,27 @@ SQUAD_PLAYERS, SQUAD_LINES = 20, 59  # SquadSave's PLRS and LINE lengths (run 30
 NO_CARD = -1
 # The opponent squad (deck.json's): a user id and squad id of its own, and card ids far from
 # the player's.
-# The opponent's SQID stays under 256: SquadSearch answered 9001 and the game asked
-# SquadLoad for 41 (9001 & 0xFF; slice run b2).
-OPPONENT_UID, OPPONENT_SQUAD, OPPONENT_FIRST_CID = 1000002, 201, 900001
+# The opponent's SQID must be 1-127: the game cuts it to a signed 8 bits when it sends
+# SquadLoad (extsb at 82FA31E0 and 82F9730C; run b2 got 9001 back as 41).
+OPPONENT_UID, OPPONENT_SQUAD, OPPONENT_FIRST_CID = 1000002, 101, 900001
+# getConfig's CFGL: 144 numbers the game works its coin rewards out with. With none, every
+# reward is 0. These are our own numbers for the ones whose use is known (docs/hut/slice.md);
+# the rest stay 0. A `config.json` beside the saves ({"cfgl": {"27": 100, ...}}) overrides them.
+CONFIG_VALUES = 144
+CONFIG = {
+    # bonus i: coins each at 27+2i, the most that count at 28+2i
+    27: 150, 28: 1, 29: 30, 30: 6, 31: 2, 32: 50, 33: 2, 34: 25, 35: 2, 36: 25, 37: 5, 38: 40,
+    39: 5, 40: 40, 41: 3, 42: 60, 43: -20, 44: 6, 45: -2, 46: 25, 47: -4, 48: 20, 49: -4, 50: 20,
+    # the difficulty multipliers in tenths, Amateur to Legendary
+    82: 5, 83: 7, 84: 9, 85: 11, 86: 13,
+    125: 100,  # % chance the starting goalie plays (0: always the backup, a reading)
+    127: 10,   # the most games a goalie stays tired
+}
+# The player's team until the game saves a name: GamerInfo's NAME (13 characters at most) and TMAB
+# (3). They name the player's side on the scoreboard, which was blank with both empty (run b4).
+TEAM_NAME, TEAM_ABBR = "Ultimate Team", "HUT"
+# The active items' cards (SquadLoadActive's ACTV) are numbered from here.
+ACTIVE_FIRST_CID = 800000001
 # A squad's LINE: 59 slots, each the PLRS index of its player (-1 empty), in the order of the
 # squad the game built itself at HUT's entry (slice run a1): four forward lines (LW, C, RW),
 # three pairs (LD, RD), two power-play units of five, two 4-on-5 power-play units, two 4-man and
@@ -143,6 +161,13 @@ class Store:
                      len(self.deck.get("cards", [])),
                      len(self.deck.get("opponent", {}).get("cards", [])))
 
+        self.config: dict[int, int] = {}
+        config = path.parent / "config.json"
+        if config.exists():
+            cfgl = json.loads(config.read_text(encoding="utf-8"))["cfgl"]
+            self.config = {int(k): int(v) for k, v in cfgl.items()}
+            log.info("HUT config: %s (%d values)", config, len(self.config))
+
     def user(self, xuid: int) -> dict[str, Any]:
         users = self.data["users"]
         key = xuid_key(xuid)
@@ -195,7 +220,11 @@ class Store:
             return None
         if "squad" not in opp:
             cards = []
-            for n, card in enumerate(opp["cards"]):
+            # PLRS entry n is dressed slot n: 18 skaters, then the 2 goalies. With a skater at
+            # 18 or 19 SELECT TEAMS says the team "does not have a valid roster" (run b2).
+            skaters = [c for c in opp["cards"] if c["POSI"] != 5][:18]
+            goalies = [c for c in opp["cards"] if c["POSI"] == 5][:2]
+            for n, card in enumerate(skaters + goalies):
                 card = dict(card)
                 card["CID"] = OPPONENT_FIRST_CID + n
                 cards.append(card)
@@ -273,11 +302,16 @@ class Hut:
 
     def gamer_get_info(self, request: list[Field]) -> list[Field]:
         """GamerGetInfoResponse: the GamerInfo the game saved last (empty for a new player)."""
-        info = self.user["gamer_info"]
-        reply = [i("UID", self.user_id), i("CONS", 0)]
-        if info:
-            reply.append(struct("INFO", gamer_info_fields(info)))
-        return ordered(reply)
+        return ordered([i("UID", self.user_id), i("CONS", 0),
+                        struct("INFO", gamer_info_fields(self.gamer_info()))])
+
+    def gamer_info(self) -> dict[str, Any]:
+        """The saved GamerInfo, with a name when the game has sent none: it saves NAME and TMAB
+        back as empty as it got them."""
+        info = dict(self.user["gamer_info"] or {})
+        info["NAME"] = info.get("NAME") or TEAM_NAME
+        info["TMAB"] = info.get("TMAB") or TEAM_ABBR
+        return info
 
     def gamer_set_info(self, request: list[Field]) -> list[Field]:
         info = field(request, "INFO")
@@ -287,13 +321,15 @@ class Hut:
         return []
 
     def get_config(self, request: list[Field]) -> list[Field]:
-        """GetConfigResponse: CFGL is a list of 64-bit integers whose meaning isn't known yet."""
-        return []
+        """GetConfigResponse: CFGL, 144 64-bit integers (CONFIG above)."""
+        values = [0] * CONFIG_VALUES
+        for index, value in {**CONFIG, **self.store.config}.items():
+            values[index] = value
+        return [lst("CFGL", INT, values)]
 
     def get_hut_user_info(self, request: list[Field]) -> list[Field]:
-        info = self.user["gamer_info"] or {}
-        return ordered([i("UID", self.user_id), s("TMNM", info.get("NAME", "")),
-                        s("TMAB", info.get("TMAB", ""))])
+        info = self.gamer_info()
+        return ordered([i("UID", self.user_id), s("TMNM", info["NAME"]), s("TMAB", info["TMAB"])])
 
     def user_reliability_info(self, request: list[Field]) -> list[Field]:
         """UserReliabilityInfoResponse: a player who never quits."""
@@ -368,19 +404,25 @@ class Hut:
         return [lst("STAT", STRUCT, []), lst("TTLS", STRUCT, [])]
 
     def change_players(self, request: list[Field]) -> list[Field]:
-        """ChangePlayersRequest: cards the game changed (CARD, CardData); kept by CID."""
+        """ChangePlayersRequest: cards the game changed (CARD, CardData); kept by CID. After a
+        match only CID, INJT, INJG, MORL, TRDR and STAT hold anything: every other member is in
+        the request too, as 0 (DBID, RTNG, CDTP, USRE...), and FTNS as a constant 50 (82FDC648,
+        82FC7EE0). So only CHANGED_TAGS are kept: run b4 wiped 27 cards with the rest. The
+        reply's PLRS are the whole cards: the game copies them over the squad's (82FB0B88)."""
         changed = field(request, "CARD", []) or []
         cards = {c["CID"]: c for c in self.user["cards"]}
+        out = []
         for fields in changed:
             new = fields_to_json(fields)
             card = cards.get(new.get("CID"))
             if card is None:
                 log.warning("HUT: changePlayers for a card we don't have: %s", new.get("CID"))
                 continue
-            card.update({k: v for k, v in new.items() if k in CARD_TAGS and k not in ("UID",)})
+            card.update({k: v for k, v in new.items() if k in CHANGED_TAGS})
+            out.append(card)
         self.store.save()
         log.info("HUT: changePlayers, %d cards", len(changed))
-        return [i("VAL", 0)]
+        return ordered([i("VAL", 0), lst("PLRS", STRUCT, self.cards_out(out))])
 
     def assign_cards(self, request: list[Field]) -> list[Field]:
         """AssignCardsRequest: LIST of {CID, DTYP (the deck, CDTP's values), DPOS, CSTT}.
@@ -418,7 +460,8 @@ class Hut:
         result = ordered([i("OID", OPPONENT_UID), i("SQID", OPPONENT_SQUAD),
                           s("TMNM", opp.get("name", "")), s("TABR", opp.get("abbr", "")),
                           i("RTNG", squad["RTNG"]), i("ROFF", mean((0, 1, 2))),
-                          i("RDEF", mean((3, 4))), i("RGK", mean((5,))), i("LOGO", 0),
+                          i("RDEF", mean((3, 4))), i("RGK", mean((5,))),
+                          i("LOGO", cards[0].get("TMID", 0)),
                           i("TOPT", 0)])
         return [lst("RTLT", STRUCT, [result])]
 
@@ -428,9 +471,14 @@ class Hut:
         if opp is None:
             return [i("UID", OPPONENT_UID)]
         squad = opp["squad"]
+        team = squad["cards"][0].get("TMID", 0)
+        home, away = opp.get("jerseys", (0, 0))
         return ordered([i("UID", OPPONENT_UID), i("SQID", OPPONENT_SQUAD),
+                        # The jerseys: a team index and that team's stockteamjerseys.jerseyindex.
+                        i("JERH", team), i("JEHA", home), i("JERA", team), i("JEAA", away),
                         s("NAME", opp.get("name", "")), s("TMAB", opp.get("abbr", "")),
                         i("RTNG", squad["RTNG"]), i("CHEM", 0), i("FORM", 0),
+                        i("LOGO", team),
                         lst("LINE", INT, squad["LINE"]),
                         lst("PLRS", STRUCT, [card_fields(c, OPPONENT_UID)
                                              for c in squad["cards"]])])
@@ -471,7 +519,14 @@ class Hut:
             self.bump("VGEN")
             log.info("HUT: playGame result %s, %d coins earned, balance %d", game.get("PGMR"),
                      earned, user["credits"])
+            # The game never sends the contracts back, so the server takes a game off each
+            # card that dressed (kickoff's ACID).
+            dressed = set(user.pop("dressed", []))
+            for card in user["cards"]:
+                if card["CID"] in dressed:
+                    card["USRE"] = max(0, int(card.get("USRE", 0)) - 1)
         else:
+            user["dressed"] = list(game.get("ACID") or [])
             log.info("HUT: playGame STAT %s", stat)
         user.setdefault("games", []).append({"time": now(), **{k: v for k, v in game.items()
                                                                if k != "ACID"}})
@@ -530,10 +585,11 @@ class Hut:
         squad = self.squad(user["active_squad"])
         # ACTV isn't the squad's players: with them there, HUT's entry ended on "An Error has
         # occurred" as the game looked for a card background that doesn't exist (slice run a1).
-        # Guess: it is the active items (logo, jersey, arena, coach). None yet.
+        # It is the active items: the player's logo and jerseys (active_items).
         return ordered([i("TUID", field(request, "TUID", self.user_id) or self.user_id),
                         struct("SQAD", self.squad_fields(user["active_squad"])),
-                        lst("ACTV", STRUCT, [])])
+                        lst("ACTV", STRUCT, [card_fields(c, self.user_id)
+                                             for c in active_items(self.store.deck.get("team"))])])
 
     def squad(self, squad_id: int) -> dict[str, Any] | None:
         return next((q for q in self.user["squads"] if q["SQID"] == squad_id), None)
@@ -558,6 +614,23 @@ class Hut:
                         lst("PLRS", STRUCT, self.cards_out(self.squad_cards(q)))])
 
 
+def active_items(team: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The logo, home jersey and away jersey cards of deck.json's "team" (index, jerseys).
+
+    With none the game takes logo 0 and jersey 0, Anaheim's. SUB is the item (13 logo, 11
+    jersey), STAT[0] its number (the team's index; the team's stockteamjerseys.jerseyindex) and
+    STAT[3] its place (1 logo, 2 home, 3 away). Five at most: the game copies the list into room
+    for five without a check."""
+    if not team:
+        return []
+    home, away = team["jerseys"]
+    items = [(13, 100, team["index"], 1), (11, 101, home, 2), (11, 102, away, 3)]
+    return [{"CID": ACTIVE_FIRST_CID + n, "DBID": ACTIVE_FIRST_CID + n & 0xFFFFFF, "SUB": sub,
+             "CDST": cdst, "CDTP": 4, "GRAD": 1, "TMID": team["index"],
+             "STAT": [number, 0, 0, place, 0]}
+            for n, (sub, cdst, number, place) in enumerate(items)]
+
+
 def gamer_info_fields(info: dict[str, Any]) -> list[Field]:
     """GamerInfo back from JSON: strings and integers, as the game sent them."""
     out = []
@@ -573,6 +646,7 @@ CARD_INT_TAGS = ("ARTI CAID CDST CDTP CID CTCY DBID FORM FREE FTNS GRAD HAND INJ
 # 32-bit integers, STRD strings, AIAT AiBoostPair structs {ATID, ABVL}.
 CARD_LIST_TAGS = {"ATTR": INT, "STAT": INT, "TRNG": INT, "STRD": STRING, "AIAT": STRUCT}
 CARD_TAGS = set(CARD_INT_TAGS) | set(CARD_LIST_TAGS)
+CHANGED_TAGS = {"INJT", "INJG", "MORL", "TRDR", "STAT"}  # what changePlayers really brings
 
 
 # CDTP, the deck a card is in (enum table 0x8210C700): 1 squad, 5 escrow, 6 unassigned, 7 the

@@ -9,10 +9,18 @@ the game's own database with our facts and ratings written into it (POST-1.0-PLA
 
 Options: --game (the extracted game, default game/extracted), --mods (the mods folder, default
 beside the game folder, where the game looks), --facts, --name (the save's name in the game's
-lists, and the mod's), --year-shift (see below), --report FILE.
+lists, and the mod's), --year-shift (see below), --report FILE, --ids FILE and --fresh-ids (see
+below).
 
-Beside the save it writes <saves>/rosters/<save>.ids.json: each NHL API id with its game row and,
-where the game already had the player, his EA id. Later imports (faces, updates) use it.
+Beside the save it writes <saves>/rosters/<save>.ids.json: each NHL API id with the player's
+game_id (the game's own id for him, under "row") and, where the game already had him, his EA id.
+Later imports (faces, updates) use it.
+
+A rebuild keeps ids, as Hockey Ultimate Team cards point at players by game_id. The newest
+ids.json made with the same --name (or --ids FILE) gives each new player his last game_id back,
+while it's still free for him. Players who have left the facts stay in the file under
+"retired_ids", and their ids go to someone else only when no other is left, so one who comes back
+gets his own again. --fresh-ids ignores earlier builds.
 
 In the mods folder it writes the mod <name> (mods/NHL 2026-27): the game's own language files
 with the renamed clubs' names (TEAM_TEXTS). The roster save names a club for some screens, the
@@ -604,8 +612,46 @@ def choose(ps: list[Player], size: int) -> tuple[list[Player], list[Player]]:
     return keep, rest
 
 
-def build(db: Database, facts: dict, year_shift: int,
-          letters: dict | None = None) -> tuple[Database, list[str], list[dict]]:
+def assign_rows(players: list[Player], matched: dict[int, int], pools: dict[bool, list[int]],
+                previous: dict[int, int], report: list[str]) -> dict[int, int]:
+    """nhl_id -> game_id for everyone there's a row for: the matched keep theirs, and new players
+    take rows out of `pools`, their last build's (`previous`) where they can."""
+    gid_of = dict(matched)
+    new = [p for p in players if p.facts["nhl_id"] not in matched]
+    # All the ids to be kept come out first, before anyone else draws one.
+    for p in new:
+        gid, pool = previous.get(p.facts["nhl_id"]), pools[p.group == "G"]
+        if gid in pool:
+            pool.remove(gid)
+            gid_of[p.facts["nhl_id"]] = gid
+            p.new_row = True
+    kept = sum(p.new_row for p in new)
+    lost = sum(p.facts["nhl_id"] in previous and not p.new_row for p in new)
+    # Ids of players who have left, the longest gone first: used only when no other is left.
+    here = {p.facts["nhl_id"] for p in players}
+    held = dict.fromkeys(gid for nhl_id, gid in previous.items() if nhl_id not in here)
+    for p in new:
+        if p.new_row:
+            continue
+        pool = pools[p.group == "G"]
+        if not pool:
+            report.append(f"NO ROOM for {p.facts['first']} {p.facts['last']} ({p.facts['team']}): "
+                          f"no free {'goalie' if p.group == 'G' else 'skater'} row")
+            continue
+        gid = next((g for g in pool if g not in held), None)
+        if gid is None:
+            gid = next(g for g in held if g in pool)
+        pool.remove(gid)
+        gid_of[p.facts["nhl_id"]] = gid
+        p.new_row = True
+    report.append(f"game_ids of new players: {kept} kept from the last build, "
+                  f"{len(new) - kept - lost} new, {lost} couldn't keep theirs")
+    return gid_of
+
+
+def build(db: Database, facts: dict, year_shift: int, letters: dict | None = None,
+          previous: dict[int, int] | None = None) -> tuple[Database, list[str], list[dict]]:
+    """`previous` is the last build's nhl_id -> game_id, retired players' too."""
     report: list[str] = []
     bd = Builder(db, facts, year_shift, report, letters)
     players = rate_facts(facts)
@@ -617,20 +663,7 @@ def build(db: Database, facts: dict, year_shift: int,
 
     # Rows for the new players.
     pools = {True: bd.donors(set(matched.values()), True), False: bd.donors(set(matched.values()), False)}
-    gid_of = dict(matched)
-    skipped = []
-    for p in players:
-        if p.facts["nhl_id"] in gid_of:
-            continue
-        pool = pools[p.group == "G"]
-        if not pool:
-            skipped.append(p)
-            continue
-        gid_of[p.facts["nhl_id"]] = pool.pop(0)
-        p.new_row = True
-    for p in skipped:
-        report.append(f"NO ROOM for {p.facts['first']} {p.facts['last']} ({p.facts['team']}): "
-                      f"no free {'goalie' if p.group == 'G' else 'skater'} row")
+    gid_of = assign_rows(players, matched, pools, previous or {}, report)
     players = [p for p in players if p.facts["nhl_id"] in gid_of]
 
     # Teams.
@@ -719,8 +752,8 @@ def build(db: Database, facts: dict, year_shift: int,
     for t in NHL_ROWS:
         rows = team_rows[t]
         report.append(f"{bd.teams.get(t, 'abbrname'):4s} {len(rows)} players")
-    # Stable ids (POST-1.0-PLAN.md, "Ready for the importers"): which game row each NHL player is
-    # in, and his EA id where the game already had him. Later imports find players by these.
+    # Stable ids (POST-1.0-PLAN.md, "Ready for the importers"): each NHL player's game_id (as
+    # "row"), and his EA id where the game already had him. Later imports find players by these.
     ids = [{"nhl_id": p.facts["nhl_id"], "row": gid_of[p.facts["nhl_id"]],
             "ea_id": matched.get(p.facts["nhl_id"]), "team": p.facts["team"]}
            for p in sorted(players, key=lambda p: p.facts["nhl_id"])]
@@ -766,6 +799,39 @@ def default_content_dir(saves: Path) -> Path:
     return profiles[0] / TITLE_FOLDER / CONTENT_TYPE
 
 
+def read_ids(path: Path) -> tuple[str, list[dict]]:
+    """An ids.json's save name and its players, the retired ones first (the longest gone first)."""
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    entries = data.get("retired_ids", []) + data["players"]
+    if not all(type(e["nhl_id"]) is int and type(e["row"]) is int for e in entries):
+        raise ValueError("an id that isn't a number")
+    return data["name"], entries
+
+
+def previous_ids(saves: Path, name: str, wanted: Path | None) -> tuple[list[dict], list[str]]:
+    """The last build's ids, from `wanted` or the newest ids.json of the same name, and what to
+    report about it. A file that can't be read is passed over."""
+    files = [wanted] if wanted else sorted((saves / "rosters").glob("ROSTER *.ids.json"),
+                                           key=lambda p: p.name, reverse=True)
+    report = []
+    for path in files:
+        try:
+            made_as, entries = read_ids(path)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            report.append(f"previous ids: can't read {path.name} ({type(e).__name__}), left out")
+            continue
+        if wanted or made_as == name:
+            return entries, report + [f"previous ids: {path.name}"]
+    return [], report + ["previous ids: none, new players get fresh game_ids"]
+
+
+def retired_ids(before: list[dict], ids: list[dict]) -> list[dict]:
+    """The earlier entries to carry on: players not in this build whose id nobody has taken."""
+    players, rows = {i["nhl_id"] for i in ids}, {i["row"] for i in ids}
+    return list({e["nhl_id"]: e for e in before
+                 if e["nhl_id"] not in players and e["row"] not in rows}.values())
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--game", type=Path, default=REPO / "game" / "extracted")
@@ -778,13 +844,21 @@ def main() -> int:
     ap.add_argument("--year-shift", type=int, default=11)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--report", type=Path)
+    earlier = ap.add_mutually_exclusive_group()
+    earlier.add_argument("--ids", type=Path, help="keep the game_ids in this ids.json (default: "
+                         "the newest of the same --name)")
+    earlier.add_argument("--fresh-ids", action="store_true", help="ignore earlier builds' ids")
     args = ap.parse_args()
 
     facts = json.loads(args.facts.read_text(encoding="utf-8"))
     letters_file = args.letters or args.facts.with_name("letters.json")
     letters = json.loads(letters_file.read_text(encoding="utf-8")) if letters_file.exists() else None
     db = load_game_db(args.game)
-    db, report, ids = build(db, facts, args.year_shift, letters)
+    before, about_ids = (([], []) if args.fresh_ids
+                         else previous_ids(args.saves, args.name, args.ids))
+    db, report, ids = build(db, facts, args.year_shift, letters,
+                            {e["nhl_id"]: e["row"] for e in before})
+    report = about_ids + report
     roster_database(db)  # checks every table still fits the save
     texts = team_texts(args.game)
     report.append(f"team names: {len(texts)} language files")
@@ -801,7 +875,9 @@ def main() -> int:
     head = json.dumps({"name": args.name, "season": facts["season"],
                        "facts_fetched": facts.get("fetched")})[:-1]
     rows = ",\n  ".join(json.dumps(i) for i in ids)  # one player a line
-    id_file.write_text(f'{head}, "players": [\n  {rows}\n]}}\n', encoding="utf-8")
+    retired = ",\n  ".join(json.dumps(i) for i in retired_ids(before, ids))
+    tail = f', "retired_ids": [\n  {retired}\n]' if retired else ""
+    id_file.write_text(f'{head}, "players": [\n  {rows}\n]{tail}}}\n', encoding="utf-8")
     mod = write_mod(args.mods or args.game.resolve().parent / "mods", args.name, texts)
     print(f"wrote {folder}")
     print(f"wrote {id_file}")

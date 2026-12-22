@@ -13,34 +13,38 @@ bool Parse(const std::string& text, T& out) {
   return error == std::errc() && end == text.data() + text.size();
 }
 
+// A key's first (or only) value.
+template <class T>
+bool Parse(const std::vector<std::string>* values, T& out) {
+  return values && !values->empty() && Parse(values->front(), out);
+}
+
 }  // namespace
 
 const std::vector<std::string>* Recipe::Get(std::string_view key) const {
   const auto it = values_.find(key);
-  return it == values_.end() || it->second.empty() ? nullptr : &it->second;
+  return it == values_.end() ? nullptr : &it->second;
 }
 
 i64 Recipe::Int(std::string_view key, i64 fallback) const {
-  const auto* v = Get(key);
   i64 out = 0;
-  return v && Parse(v->front(), out) ? out : fallback;
+  return Parse(Get(key), out) ? out : fallback;
 }
 
 double Recipe::Num(std::string_view key, double fallback) const {
-  const auto* v = Get(key);
   double out = 0;
-  return v && Parse(v->front(), out) ? out : fallback;
+  return Parse(Get(key), out) ? out : fallback;
 }
 
 bool Recipe::Bool(std::string_view key, bool fallback) const {
   const auto* v = Get(key);
-  if (!v) return fallback;
+  if (!v || v->empty()) return fallback;
   return v->front() == "true" ? true : v->front() == "false" ? false : fallback;
 }
 
 std::string Recipe::Str(std::string_view key, std::string_view fallback) const {
   const auto* v = Get(key);
-  return v ? v->front() : std::string(fallback);
+  return v && !v->empty() ? v->front() : std::string(fallback);
 }
 
 std::vector<double> Recipe::Nums(std::string_view key, std::vector<double> fallback) const {

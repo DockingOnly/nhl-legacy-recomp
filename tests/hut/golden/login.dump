@@ -3,7 +3,7 @@ BSDK string '3.19.09.0'
 BTIM string 'Oct 1 2015 00:00:00'
 CLNT string 'NHL16'
 CLTP int 0
-CPLT string 'Xenon'
+CPLT int 1
 CSKU string '73051'
 CVER string '1.00'
 DSDK string 'false'

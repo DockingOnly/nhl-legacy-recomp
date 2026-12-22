@@ -31,7 +31,7 @@ position 6 C, 6 LW, 6 RW, 4 LD, 4 RD, 4 G for 30 (scaled for other counts), take
 down each position's list by overall so the deck has bronze, silver and gold cards.
 
 The opponent: the 20 players --opponent's team dresses, with the roster's line slots (the
-server turns them into SquadSave's LINE).
+server turns them into SquadSave's LINE), and the team's home and away jersey.
 """
 from __future__ import annotations
 
@@ -145,12 +145,20 @@ class Roster:
             "STAT": [0] * 5, "TRNG": [0] * 5,
         }
 
+    def jerseys(self, team: int) -> list[int]:
+        """The team's [home, away] jersey: stockteamjerseys.jerseyindex of its default rows with
+        locstring 0 and 1, the rows the game itself picks. SquadLoad's JEHA and JEAA."""
+        table = self.db["stockteamjerseys"]
+        slots = {table.get(r, "locstring"): table.get(r, "jerseyindex") for r in range(table.count)
+                 if table.get(r, "teamid") == team and table.get(r, "isdefault")}
+        return [slots.get(0, 0), slots.get(1, slots.get(0, 0))]
+
     def nhl_rows(self) -> list[dict]:
         """Roster rows of the 30 NHL teams, with the row's team."""
         return [self.ros.row(r) for r in range(self.ros.count) if self.ros.get(r, "team") < 30]
 
 
-def build_deck(roster: Roster, opponent: str, count: int) -> dict:
+def build_deck(roster: Roster, opponent: str, count: int, team: str) -> dict:
     opp_row = roster.team_row(opponent)
     rows = roster.nhl_rows()
     # The opponent: his team's dressed players, with their slots.
@@ -180,9 +188,12 @@ def build_deck(roster: Roster, opponent: str, count: int) -> dict:
         step = max(1, len(ranked) // want)
         cards += ranked[::step][:want]
     teams = roster.teams
+    own = roster.team_index(roster.team_row(team))
     return {
         "opponent": {"abbr": teams.get(opp_row, "abbrname"), "name": teams.get(opp_row, "fullname"),
-                     "team_index": roster.team_index(opp_row), "cards": opp_cards},
+                     "team_index": roster.team_index(opp_row),
+                     "jerseys": roster.jerseys(roster.team_index(opp_row)), "cards": opp_cards},
+        "team": {"index": own, "jerseys": roster.jerseys(own)},
         "cards": cards,
     }
 
@@ -195,12 +206,13 @@ def main() -> int:
                                               "read from --game)")
     ap.add_argument("--game", type=Path, default=REPO / "game" / "extracted")
     ap.add_argument("--opponent", default="MTL", help="the opponent squad's NHL team")
+    ap.add_argument("--team", default="TOR", help="the NHL team whose logo and jerseys the player has")
     ap.add_argument("--cards", type=int, default=30)
     ap.add_argument("--out", type=Path, default=REPO / "out" / "hut-slice" / "deck.json")
     args = ap.parse_args()
     save = args.roster or newest_roster(args.saves)
     db = Database(GameSave.load(save).database(), find_meta(args))
-    deck = build_deck(Roster(db), args.opponent, args.cards)
+    deck = build_deck(Roster(db), args.opponent, args.cards, args.team)
     deck["roster"] = save.name
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(deck, indent=1, ensure_ascii=False), encoding="utf-8")

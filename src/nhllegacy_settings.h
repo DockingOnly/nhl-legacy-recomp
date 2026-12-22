@@ -198,19 +198,17 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, audio_log, false,
               "Log the audio mix every 5 s: open streams, queued frames, underruns (periods a "
               "stream had nothing queued, heard as gaps or crackle) and latency");
-  REX_SETTING(bool, online, false,
-              "HUT spike: present player 1 as signed in to Xbox LIVE with a working network, "
-              "and send every EA server lookup (DNS, LIVE title servers) to online_server, where "
-              "server/nhl_server.py answers; nothing reaches EA");
-  REX_SETTING(std::string, online_server, "127.0.0.1",
-              "IPv4 address of the local Blaze server that every lookup resolves to when "
-              "online is on");
-  REX_SETTING(bool, online_keep_xuid, false,
-              "Online, keep the profile's own XUID instead of an online-style one (0x0009...): "
-              "the saves are tied to it");
+  REX_SETTING(bool, hut, false,
+              "Hockey Ultimate Team: player 1 is signed in to a LIVE that is only this PC, and a "
+              "small server inside the game answers for EA's; progress is saved in the user "
+              "folder's hut folder and nothing reaches EA");
+  REX_SETTING(std::string, hut_server, "internal",
+              "With hut on, who answers the game: internal (the server inside the game), or the "
+              "IPv4 address of a PC running server/nhl_server.py, on the game's own ports "
+              "(testing)");
   REX_SETTING(bool, net_log, false,
-              "Log the game's DNS lookups and connects even with online off (online logs them "
-              "always)");
+              "Log the game's DNS lookups, connects and LIVE calls, and every request to the HUT "
+              "server (diagnostic)");
   REX_SETTING(std::string, button_prompts, "auto",
               "The game's own button prompts: auto (the pad used last: PlayStation art on a "
               "DualSense or DualShock, Switch letters on a Switch pad, Xbox on anything else or "

@@ -18,14 +18,18 @@ namespace nhllegacy::hut {
 
 struct RosterSnapshot;  // roster.h
 
+// TMID of a player with no team. No exhibitionteams row has it, so the game shows its own blank
+// logo (sub_82F727C0's default) and no team name.
+inline constexpr int kNoTeam = 255;
+
 struct CatalogCard {
   i32 dbid = 0;  // the player's game_id
   int position = 0;  // Position (the roster's D split into LD and RD)
   int rating = 0;
   int level = 1;  // CardLevel(rating)
   bool rare = false;
-  int team = 0;    // exhibitionteams.index
-  int league = 0;  // that team's league (0 the NHL)
+  int team = 0;    // exhibitionteams.index, or kNoTeam
+  int league = 0;  // that team's league (0 the NHL), -1 without a team
   int jersey = 0;
   int captaincy = 0;
   std::string first_name, last_name;
@@ -41,13 +45,14 @@ struct CatalogTeam {
   int league = 0;
 };
 
-// A CPU opponent: an NHL team's own lines as a squad. `cards` are the 20 dressed; the squad's
+// A CPU opponent: an NHL team's own lines as a squad. `cards` are the 20 dressed, the two goalies
+// last (the game goes by the place); the squad's
 // `players` are 1-based places in `cards` (hut_squads.cpp gives them real card ids).
 struct CatalogOpponent {
   int team = 0;  // exhibitionteams.index
   std::string name, abbreviation;
   std::vector<int> cards;  // indexes into Catalog::cards
-  Squad squad;             // id 1-255, unique in the catalog
+  Squad squad;             // id 1-127 (a signed 8 bits in the game), unique in the catalog
 };
 
 struct Catalog {
@@ -55,6 +60,8 @@ struct Catalog {
   std::vector<CatalogCard> cards;  // by dbid, ascending
   std::vector<CatalogTeam> teams;
   std::vector<CatalogOpponent> opponents;
+  bool game_overall = false;  // the ratings are the game's own overall, not our stand-in
+  std::vector<int> by_person;  // indexes into cards, in FindPerson's order; empty = not made
 
   const CatalogCard* Find(i32 dbid) const;
   const CatalogTeam* Team(int index) const;
@@ -64,8 +71,14 @@ struct Catalog {
 std::shared_ptr<const Catalog> BuildCatalog(const RosterSnapshot& roster, const Recipe& recipe);
 
 // The catalog's card for a person: the same name and birth month and day, whatever his game_id is
-// in this roster. Null when he isn't in it.
+// in this roster. Capitals, accents and punctuation don't count, and a first name may be written
+// another way (Alex, Alexander) when the game_id is the same. Null when he isn't in it, and when
+// two people fit equally well: then the card waits rather than turn into someone else.
 const CatalogCard* FindPerson(const Catalog& catalog, const Card& card);
+
+// What a card is worth: quick sell and the simulated market, from the recipe.
+int QuickSellPrice(int rating, bool rare, const Recipe& recipe);
+int MarketPrice(int rating, bool rare, const Recipe& recipe);
 
 // A new card (no cid yet) of a catalog player, with a full contract and career from the recipe.
 Card MakeCard(const CatalogCard& from, const Recipe& recipe, i64 issued);

@@ -4766,3 +4766,114 @@ W2-B 2 of 16.
 - waits for the server's "listening" line;
 - keeps its stderr;
 - binds 127.0.0.1 when another program's connection holds a port.
+
+## 2026-12-21: M7 W3-C, HUT's save file
+
+HUT progress is one file per player in `<user folder>\hut` ([notes-save.md](hut/notes-save.md)).
+
+- **The file:** a version, a checksum and a TDF body. It's written to a temp file, then renamed,
+  and the last good copy is kept as `.bak`. Damaged files are set aside, never deleted, and a
+  newer version's file is left alone.
+- **Checked:** 60 random kills a run always left a save that loads. A 1,000-card save (231 KB)
+  takes about 9 ms to write.
+- **The Python server's `hut.json`** is brought over once, for a player with no save yet, if it's
+  in the hut folder.
+- **Launcher:** an Ultimate Team switch (`nhllegacy.hut`, off by default) and a Reset HUT button,
+  which renames the save aside. Problem reports get only the saves' sizes and versions. Updates
+  keep `user\` and `hut\`.
+- **Not yet run in the game.** A new member of `PlayerSave`, `Card` or `Squad` needs a line in
+  `save_format.cpp` and a higher `kSaveVersion`, or it isn't saved.
+
+## 2026-12-21: M7 W3-A and W3-E, HUT's cards come from the loaded roster
+
+Notes: [notes-catalog.md](hut/notes-catalog.md).
+
+- **The roster:** at the roster check, the game's roster tables are copied out of its memory
+  (`src/hut/roster*.cpp`), with every pointer checked. The server makes one card a player from
+  them: 5,395 cards in about 3 ms.
+- **Ratings** use the game's own overall formula, with its tables read from the player's game.
+  HUT's `gCardOverallWeights_*` turned out to be unused. The disc roster gives 1,097 gold, 1,861
+  silver and 2,437 bronze cards; 2026-27 gives 1,149, 1,924 and 2,322.
+- **Our own numbers:** the five attributes, rare cards and prices, in
+  `assets/hut/recipe/cards.toml`.
+- **When the roster changes,** owned cards find their player by name and birthday. Between the disc
+  roster and 2026-27, 4,867 match and 528 don't. A card without its player waits in the save until
+  a roster has him.
+- **`scripts/roster/build.py`** keeps new players' game_ids from the last `ids.json`. With changed
+  facts, the old code moved 472 of 521 new players; now none move.
+- **Checked:** the host tests, also under ASan and UBSan. **Not yet run in the game.**
+- **To look at when tuning:** 75 NHL players come out at 95 or more on 2026-27, against 1 on the
+  disc. That comes from our roster's ratings.
+- `make-release.ps1` now copies `assets/hut`, so a release builds with the recipe files.
+
+## 2026-12-21: M7 W4-A and W4-F, packs, the store and a new player
+
+Notes: [notes-store.md](hut/notes-store.md).
+
+- **The store** sells four packs for coins, drawn by the odds and guarantees in
+  `assets/hut/recipe/store.toml`. There's a daily reward, and starting over works.
+- **A new player** gets 26 cards, a full squad, a team name and 2,000 coins before HUT opens.
+- **Why run a5 crashed:** with no active squad the client builds one on a stack array that holds 28
+  cards (`sub_82FDB688`), and got 30. So the squad exists before any card goes out, and packs stay
+  within the 40-card pile.
+- **createPack came at every entry** because the Python server sent LOGU back empty. It holds the
+  "had the starter pack" flag.
+- **The team's name** is the gamertag for now. Asking for one is written, but off until it's tried
+  in the game. The game has Xbox Live check a typed name (`sub_82FB7BB8`), which would have refused
+  every one, so with HUT on that check always passes.
+- **Checked:** 21 new host tests; 100 pass with the save and catalog lanes merged. **Not yet run in
+  the game.**
+
+## 2026-12-21: M7 W3-B and W3-D, the HUT server is in the game
+
+Notes, and the list of what to check in the game: [notes-core.md](hut/notes-core.md).
+
+- **`--nhllegacy.hut=true`** (off by default) starts a C++ server on its own thread, on 127.0.0.1
+  and free ports. The connect hook moves the game's three fixed ports to it, so no separate server
+  has to run and no port can be taken.
+- **The replies that aren't HUT's** (redirector, Util, login, OSDK) match the Python server byte for
+  byte on the recorded sessions: 154 checks, 0 differences. Commands nobody answers get an error
+  instead of an empty reply.
+- **Rosters:** the roster and tuner checks answer "current", and the roster check hands the loaded
+  roster to the catalog.
+- **Settings:** `hut_server` points the game at the Python server instead. `online`,
+  `online_server` and `online_keep_xuid` are gone, and the spike's tracing with them. `[net]` lines
+  need `net_log`.
+- **Decoder:** a message's own item count no longer decides how much memory is reserved for it.
+- **Checked:** the unit tests use real loopback sockets (split frames, a slow reader, a stop while
+  connected, restarts), and the whole game links. **Not yet run in the game.**
+
+## 2026-12-21: M7 W4-C and W4-D, tournaments and the auction house
+
+Notes: [notes-cups.md](hut/notes-cups.md).
+
+- **Tournaments:** eight single-player cups of 8 or 16 teams, from
+  `assets/hut/recipe/tournaments.toml`. The server keeps the bracket, plays the other games and pays
+  each win's prize once.
+- **Open question 6 is answered:** the game uses the `trnmnt*` commands, not the offline save blobs.
+- **The auction house** is simulated, as decided on 2026-12-21. The market is made from the roster
+  (`auction.toml`): bids, buy now, a watch list, and the player's own listings, which sell by the
+  clock. `enabled = false` turns it off: bids are paid back and listed cards stay the player's.
+- **Shared:** a card's CDST is 1 unless something sets it, the only value the trade pile shows.
+- **Still to connect:** the match, deck and card commands have to call this code. The list is in the
+  notes.
+- **Checked:** 39 new host tests, whole cups and 1,500 random trades among them. **Not yet run in
+  the game.**
+
+## 2026-12-21: M7 W2-B, a HUT match plays to its end and pays
+
+Notes, and every command the match sends: [slice.md](hut/slice.md).
+
+- **Run b4** (60 fps, the Python server): a HUT team against the CPU, from PLAY GAME > SINGLE PLAYER
+  to the final goal. Lost 0-1 in overtime, 150 coins, balance 1,000 to 1,150. This was the go/no-go
+  for the content waves.
+- **What it took:** the opponent's squad in slot order (18 skaters, then 2 goalies), its id from 1
+  to 127, and getConfig's 144 numbers, which the game works the coins out from. With none of them
+  every match pays 0.
+- **changePlayers sends whole cards of zeros** after a match. Merging them wiped 27 cards; only
+  injuries, fatigue, training and stats are kept now.
+- **Seen wrong, fixed in the Python server, not seen again yet:** both teams wore Anaheim's jersey,
+  and the player's team had no name on the scoreboard.
+- **Not seen yet:** the reward screen, the new balance in HUT's menu, both after a restart, and a
+  match at 120 fps.
+- `hut-run.ps1` can run a build with the server inside (`-Internal`, `-GameCheckout`). Not run yet.

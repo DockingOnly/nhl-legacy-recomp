@@ -26,6 +26,7 @@
 #include "generated/default/nhllegacy_init.h"
 #include "nhllegacy_autoplay.h"
 #include "nhllegacy_crash.h"
+#include "nhllegacy_hut.h"
 #include "nhllegacy_settings.h"
 
 namespace nhllegacy {
@@ -160,6 +161,9 @@ class NhllegacyApp : public dock::rex13::App {
     // The boot art that holds the game's pixels, from the disc, when it's missing: on a thread
     // of its own; the boot-art folder's first read waits for it.
     nhllegacy::StartBootArtBuild(title);
+    // HUT's server listens before the game's first instruction: the first connect comes half a
+    // second in.
+    nhllegacy::StartHutServer();
     nhllegacy::InstallShaderFixes();
     nhllegacy::InstallHudSqueeze();
     nhllegacy::InstallPromptTextures();
@@ -192,6 +196,8 @@ class NhllegacyApp : public dock::rex13::App {
     nhllegacy::StopFrameTime();
     nhllegacy::StopAutoplay();
     App::OnStop();
+    // The guest threads are stopped, so nothing connects any more.
+    nhllegacy::StopHutServer();
   }
 
   // The game's overlays go first, then Dock UI's panel and toasts (App::OnShutdown), before the
