@@ -8,6 +8,45 @@ take, and in what order.
 **Done when** (unchanged): a player opens HUT, plays a match, gets the reward, and finds their
 cards and coins still there after a restart, with no separate server to run.
 
+## Where it stands (paused 2026-12-22)
+
+All the code is written and on `m7` (local, not pushed). What's left is seeing it work in the game.
+
+**Seen in the game**
+- On the Python server: a whole match at 60 fps, 150 coins paid, and 1,150 coins on the menu after a
+  restart. A match at 120 fps held 120 (p99 about 9.1 ms) through the shootout.
+- On the server inside the game, no Python: HUT opens for a new player with 2,000 coins, a squad, a
+  club logo and both jerseys. No firewall prompt. The store works: a Pond Pack bought for 500 and
+  opened, its six cards placed, 1,521 coins on every screen after. The collection and team page work.
+
+**Never run in the game**
+- **HUT on the newest code.** The menu gate's first run refused HUT's own login and crashed. Both causes
+  are fixed (310840a), and that build hasn't been run. If the gate still gets in the way, leave
+  `src/nhllegacy_online_gate.cpp` out of `CMakeLists.txt`: only the other online items need it.
+- A restart on the built-in server, and a match on it. The reward screen, on either server.
+- The six fixes from the review (LOG, 2026-12-22), cups, the auction house, `ask_name = true`.
+
+**Known bug, not fixed:** the collection's team bonus reads "1,000 Reward Pack(s)", since that field counts
+packs and we send coins. The fix is worked out in [hut/slice.md](hut/slice.md), "Where this stopped".
+
+**What's left, in order**
+1. Run C4 (the command is in [hut/slice.md](hut/slice.md), "Where this stopped"): the log should say
+   `[net] gate: HUT's login goes on`, and C2's cards and 1,521 coins should still be there. Then the
+   team bonus fix.
+2. A match with no server but the game's own, at 60 and at 120 fps, with the reward screen, the coins
+   and the record, and a restart after each.
+3. One cup (Frozen Pond) and the auction house: a search, a buy now, a card listed.
+4. The online sweep: `pwsh -NoProfile -Command "& .\scripts\modes.ps1 -Prefix online -SignIn"`, then the
+   list in [hut/notes-gate.md](hut/notes-gate.md). HUT with its save held open by another program.
+5. The live checks at the end of the notes in `docs/hut/` (core, replies, store, cups), and the dip to
+   53-90 fps in the first intermission at 120.
+6. HUT in the smoke tests: an entry in `tests/smoke.json` with `"saves": true` and
+   `--nhllegacy.hut=true`, a saves folder, reference shots.
+7. The done-when on a release kit's full build, at 60 and 120 fps, and with the 2026-27 roster.
+8. Close out: ROADMAP, 1.0-PLAN, README's status, the LOG, the live roadmap.
+
+**The user's calls at the end:** the prices and payouts, and whether HUT is on by default (it's off).
+
 ## Where it starts
 
 - **On `main`:**
