@@ -23,7 +23,7 @@
           "ignore": [
             [624, 200, 376, 216, "featured match: teams and date change between days"],
             [880, 0, 400, 200, "a light glint on the arena rig: in a different place each day, steady within one"],
-            [736, 536, 544, 104, "featured text: its words and page count (1/2, 1/1) change between days"],
+            [720, 520, 560, 120, "news panel: its words and page count change, and it slides away between messages"],
             [208, 628, 752, 56, "EATRAX: the song title, a random track (long ones reach x 940)"],
             [92, 226, 60, 60, "the game's busy spinner left of the EA logo: shows while it still works on the saves (2026-12-12, after the mode runs rewrote the profile), gone by the Play menu"]
           ]
@@ -33,7 +33,7 @@
           "ignore": [
             [624, 200, 376, 216, "featured match: teams and date change between days"],
             [880, 0, 400, 200, "a light glint on the arena rig: in a different place each day, steady within one"],
-            [736, 536, 544, 104, "featured text: its words and page count change between days"],
+            [720, 520, 560, 120, "news panel: its words and page count change, and it slides away between messages"],
             [208, 628, 752, 56, "EATRAX: a long song title can still be scrolling out"]
           ]
         }
@@ -60,7 +60,6 @@
       "name": "hut",
       "route": "scripts/routes/smoke-hut.txt",
       "saves": true,
-      "flags": ["--nhllegacy.hut=true"],
       "_why": "The saves: a new team with five Anaheim cards put in, so that the last shot shows cards, and the daily reward off",
       "shots": {
         "1-hut-menu": {

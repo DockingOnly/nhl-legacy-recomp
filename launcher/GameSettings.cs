@@ -44,7 +44,7 @@ static class GameSettings
         ["hid.vibration"] = "true",
         ["hid.mnk_mode"] = "false",
         ["nhllegacy.mods"] = "true",
-        ["nhllegacy.hut"] = "false",
+        ["nhllegacy.hut"] = "true",
     };
 
     static SettingChoice On(string key) => new("On", (key, "true"));

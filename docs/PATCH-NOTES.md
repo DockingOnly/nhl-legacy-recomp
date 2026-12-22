@@ -7,6 +7,31 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Release 0.7.0 (2026-12-22)
+
+Hockey Ultimate Team, on by default. A 0.6.1 launcher offers it as an update and rebuilds the game
+from its kit. Made by `make-release.ps1` from `main`.
+
+### New
+- **Hockey Ultimate Team** (verified at 60 and 120 fps, on the disc's roster and the 2026-27 one).
+  A server inside the game answers for EA's: matches and cups against the computer, packs, the
+  collection and a simulated auction house. Progress is saved in `hut` in the saves folder. The
+  switch is Settings > Ultimate Team in the launcher and F1; an install that never had the setting
+  gets it on. See [hut/slice.md](hut/slice.md) and LOG, 2026-12-22.
+- **Other online modes** say "must be signed in" and give the menu back (verified).
+
+### Fixed
+- **Training's player list could hang for up to 36 s** (verified), with HUT on or off. The render loop
+  kept taking back a lock the main thread was waiting for. `sub_82FEC188` in `src/nhllegacy_hooks.cpp`
+  now lets the waiting thread have it. See LOG, 2026-12-22.
+
+### Open
+- **tester:** a won match or cup, a second cup round, a bid, a listing that sells. Host tests cover
+  their replies; none has been seen in the game.
+- **tester:** a PC whose firewall has never seen the game. The server listens on 127.0.0.1 only, so
+  Windows shouldn't ask.
+- Prices and payouts wait for testers' word.
+
 ## Release 0.6.1 (2026-12-21)
 
 The first release published on GitHub (the repository went public the same day), so a 0.6.0

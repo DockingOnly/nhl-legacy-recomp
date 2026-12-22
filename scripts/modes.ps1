@@ -7,9 +7,9 @@
 # before every route, passed as --app.user_root), because every mode run saves a new file and the
 # main menu takes longer to appear the more there are: 14 more in a day moved it past the smoke
 # test's main-menu shot (2026-12-13). -KeepSaves runs on the real saves.
-# -SignIn (with -Prefix online): the same items with Hockey Ultimate Team on, so the game is signed
-# in to LIVE and to the server inside it. The routes wait -MenuWait seconds at the main menu, where
-# the game signs in, and the summary lists what each item asked the server that we don't serve.
+# -SignIn (with -Prefix online): the same items with the network logged. The routes wait -MenuWait
+# seconds at the main menu, where the game signs in to the server inside it, and the summary lists
+# what each item asked that server that we don't serve.
 #   pwsh -NoProfile -Command "& .\scripts\modes.ps1 [-Prefix mode|online] [-Modes nhl94,season] [-Out <file>] [-KeepSaves] [-SignIn] [-Alongside]"
 param(
     [string]$Prefix = 'mode',
@@ -51,7 +51,7 @@ foreach ($m in $Modes) {
     $result = 'done'
     try {
         $routeExtra = @($Extra)
-        if ($SignIn) { $routeExtra += '--nhllegacy.hut=true', '--nhllegacy.net_log=true' }
+        if ($SignIn) { $routeExtra += '--nhllegacy.net_log=true' }
         if (-not $KeepSaves -and (Test-Path $saves)) {
             # /MIR makes the copy match the real folder, dropping the last route's new saves.
             robocopy $saves $scratch /MIR /NFL /NDL /NJH /NJS /NP | Out-Null

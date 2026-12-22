@@ -5048,3 +5048,34 @@ other online item gets the game's own "must be signed in" message. Not run in th
   another date is worth a look.
 - **Not seen:** a won match or cup, a second cup round, a bid, a listing that sells, `ask_name = true`. Their
   replies have host tests (234 pass).
+
+## 2026-12-22: HUT on by default, and release 0.7.0
+
+- **Decided by the user:** HUT is on by default from 0.7.0. Prices and payouts stay as they are until
+  testers have played it.
+- **With HUT on, the main menu took 20 s longer to open**, behind "connecting to the EA servers". After the
+  sign-in the game asks LIVE for the account (`XAccountGetUserInfo`, `sub_830D84D8`) and polls for its
+  country for up to 20,000 ms (`sub_82E6DF78`). The SDK failed the request, and an empty answer reads as
+  no country. `src/nhllegacy_online.cpp` now answers with the console's own country and language, and the
+  menu opens about 1 s later than with HUT off (`captures\*hd-fixed`, `*hd-connect-false`).
+- **A new player's first start** shows the same screens with HUT on and off (`*hd-new-on`, `*hd-new-off`).
+- **All 11 offline modes reach play with HUT on** (`*hd-mode-*`, `*hd-ab-*`). NHL 94, Battle for the Cup and
+  Training stopped at "Press START" the first time: with three copies running the load was slower and the
+  route pressed A. They reach play with Start pressed again.
+- **Smoke: boot, match, match-direct and hut pass.** With HUT on, the menus' news panel has one message from
+  our server and slides away between repeats; with it off, EA's messages follow each other and it stays up.
+  The boot test's ignore box now covers the whole panel.
+- **HUT opens again after the whole game stood still for a minute** (`*hd-pause`): the game drops its
+  connection, signs back in when HUT is picked, and has the same team and coins.
+- **Fixed: Training's player list could hang for 9 to 36 s** after Free Skate was picked, with the menu's
+  background still moving. It isn't from HUT: 7 of 15 runs with HUT on and 3 of 7 with it off. The slow
+  Training loads of 2026-12-17 were probably the same.
+  - In every dump of a hang the main thread waits in `sub_82FECBB8` for the lock at `0x83BFEAA0`, and the
+    lock's owner is the render thread. Its loop (`sub_83612350`) holds that lock for the whole drawn frame,
+    our pacing wait in `HoldForGpu` included, and takes it back right after leaving it.
+  - The console hands a released lock to the thread waiting for it. The SDK's `RtlLeaveCriticalSection` only
+    marks it free and wakes that thread, so the render loop took it back first, frame after frame.
+  - `sub_82FEC188` (the loop's leave) in `src/nhllegacy_hooks.cpp` now yields until the waiting thread has
+    the lock. The list was up within 6 s in all 12 runs (`*hd-fix-*`).
+- **Smoke on the final build:** boot, match, match-direct and hut pass (`captures\20261222-140939-smoke.md`,
+  `-141917-smoke.md`).

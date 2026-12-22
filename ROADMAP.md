@@ -1439,7 +1439,8 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
   60 fps, and one on the 2026-27 roster at 120 fps.
   - **Not seen in the game:** a won match or cup, a second cup round, a bid, a listing that sells. Host
     tests cover those replies.
-  - **The user's calls, for 1.0:** the prices and payouts, and whether HUT is on by default (it's off).
+  - **Decided 2026-12-22 (the user):** HUT is on by default from 0.7.0. The prices and payouts stay as
+    they are until testers have played with them.
 
 ## Track: EA's dev tools in testing (planned 2026-12-20)
 

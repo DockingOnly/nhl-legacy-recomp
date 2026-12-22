@@ -4,11 +4,10 @@ A native PC port of **NHL Legacy** (Xbox 360, EA Sports), built by statically re
 game's PowerPC code to C++ with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). No
 emulator runs while you play.
 
-> **Status: 0.6.1 is out.** M1-M7 are done, the last being Hockey Ultimate Team, which comes with
-> the next release. Full games play correctly on D3D12 at 60, 120
-> or 144 fps with even pacing, up to 3x render resolution, with a PC settings menu (F1),
-> achievements (F7), button prompts that follow the pad, ultrawide, save import from the Xbox 360,
-> a mods folder and 2026-27 rosters. The 1.0 release is next.
+> **Status: 0.7.0 is out, with Hockey Ultimate Team.** M1-M7 are done. Full games play correctly on
+> D3D12 at 60, 120 or 144 fps with even pacing, up to 3x render resolution, with a PC settings menu
+> (F1), achievements (F7), button prompts that follow the pad, ultrawide, save import from the
+> Xbox 360, a mods folder and 2026-27 rosters. The 1.0 release is next.
 > The plan to 1.0 is in [ROADMAP.md](ROADMAP.md), where things stand is on the
 > [live roadmap](https://claude.ai/artifact/HViG4ZSAYKhyfonuhZ47FW), and progress is in
 > [docs/LOG.md](docs/LOG.md).
@@ -49,10 +48,10 @@ The launcher's Check for updates button fetches new releases. The zip holds no g
 
 ### Hockey Ultimate Team
 
-HUT works in this repo and comes with the next release; 0.6.1 doesn't have it. EA's servers are gone, so the game
-answers itself: a small server inside it, reachable only from your own PC, and no internet needed.
+HUT is in 0.7.0 and later, and it's on from the start. EA's servers are gone, so the game answers
+itself: a small server inside it, reachable only from your own PC, and no internet needed.
 
-- **Turn it on** in the launcher's Settings (Ultimate Team), or with F1 in the game and a restart.
+- **To turn it off,** use the launcher's Settings (Ultimate Team), or F1 in the game and a restart.
 - **What's in it:** matches and cups against the computer, packs bought with coins you earn, your
   collection, and an auction house whose other buyers and sellers are simulated.
 - **What isn't:** head-to-head, online seasons and friends. The game's other online modes show its own
