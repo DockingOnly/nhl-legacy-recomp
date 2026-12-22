@@ -1,20 +1,16 @@
 # Notes: keeping the other online items off EA's servers
 
-With HUT on the player is signed in, so the menus' other online items no longer stop at "You must be signed in to Xbox Live and the EA servers..." (`OSDK_SIGNIN_REQUIRED`). `src/nhllegacy_online_gate.cpp` gives them that popup back. This is option B of inside-design.md section 6. From the recompiled code and the menus' scripts; its first run (`hut-in-c3`, 2026-12-22) refused HUT's own login and crashed; both causes are fixed in the code, and **the fixes haven't run yet**. Marks: H read in the code, M a reading of it, L a guess.
+With HUT on the player is signed in, so the menus' other online items no longer stop at "You must be signed in to Xbox Live and the EA servers..." (`OSDK_SIGNIN_REQUIRED`). `src/nhllegacy_online_gate.cpp` gives them that popup back. This is option B of inside-design.md section 6. From the recompiled code and the menus' scripts; its first run (`hut-in-c3`, 2026-12-22) refused HUT's own login and crashed. Both causes are fixed, and the fixes ran the same day (below). Marks: H read in the code, M a reading of it, L a guess.
 
-## A live run must check
+## What the runs showed (2026-12-22, `[net] gate:` lines with `--nhllegacy.net_log=true`)
 
-Run with `--nhllegacy.net_log=true` and read the `[net] gate:` lines. Most important first.
+- Every gated item in the table showed the popup, OK gave the menu back, and the log named the item. News, FAQ, Terms and the online settings weren't found in any menu.
+- HUT opens from the main menu, and opens again after a refused item.
+- Offer Code Entry gives both lines: `told that nobody is signed in`, then `login refused`.
+- My Highlights opens (an empty list), and so does the Media Hub, with no gate line. Redeem Coins opens; its redeem choice enters HUT with `HUT's login goes on`.
+- The item in a line is the main menu's last traced pick. EA SPORTS Arena and Redeem Coins trace none, so their lines name the item before.
 
-1. PLAY > HUT opens, and so does FEATURED > HUT: `HUT's login goes on (last main menu item TXT_HUT)`. If it says `login refused` instead, the trace hook doesn't see the pick, and HUT is locked out.
-2. One gated item (Online Versus Play): the popup shows, OK returns to the menu, the menu takes input. The line is `login refused`.
-3. HUT opens again right after that, with no new sign-in at the server.
-4. HUT when it asks to reset the rosters first: it asks for a second login (trace `enterCardsModeRosterReset()`).
-5. Every other route in the table. EASHL and Download Rosters ask the online pass check first, which could show something else.
-6. Offer Code Entry: two lines, `told that nobody is signed in`, then `login refused`.
-7. My Highlights and the rest of the Media Hub open as before, with no gate line.
-8. Redeem Coins opens. Its redeem choice enters HUT, with a `HUT's login goes on` line.
-9. HUT off: no gate line, and the popups as before.
+Not run: HUT asking to reset the rosters first (trace `enterCardsModeRosterReset()`, a second login); HUT from the FEATURED panel; HUT off.
 
 ## The check
 
@@ -58,6 +54,7 @@ The script's side of a failure (popup, OK, back to the menu) has no native call 
 | Item | Script id | With HUT on | |
 |---|---|---|---|
 | Online Versus Play, Shootout, Team Play | `OnlineVersusPlay`, `OnlineShootout`, `OnlineTeamPlay` | gated | H |
+| EA SPORTS Arena | not traced | gated (seen) | |
 | My Leagues, Search Leagues, Create New League | `TXT_MUD_MY_DYNASTIES`, `TXT_MUD_DYNASTY_SEARCH`, `TXT_MUD_CREATION` | gated | H |
 | EA Sports Hockey League | `EA_SPORTS_HOCKEY_LEAGUE` | gated, after the lead profile, pro and online pass checks | H |
 | Player Hub, Leaderboards, Lobby | `OSDK_AP_VIEW_HUB`, `Leaderboards`, `OSDK_LOBBY` | gated | H |
