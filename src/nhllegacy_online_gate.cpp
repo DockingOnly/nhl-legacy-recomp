@@ -11,7 +11,8 @@
 // Every online item, HUT too, asks for a login first, through one native: StartLogin. It is only
 // told the controller, not the item. But the menu script traces what it does, in the retail game
 // too, and the trace's text says which item was picked. So:
-//   1. sub_825AEF38 (the trace's print callback) notes a pick, and whether it enters HUT;
+//   1. sub_825AEF38 (the trace's print callback) notes a pick, and whether it enters HUT. The game
+//      replaces it with an empty function while starting; sub_82486E28 (the trace) puts it back;
 //   2. sub_83273F90 (StartLogin) lets HUT's login through, and answers any other with the failure
 //      event the game raises itself when nobody is signed in;
 //   3. sub_83269A98 (IsAnyPassivelyLoggedIntoEA) says no to Offer Code Entry, once a pick: that
@@ -38,6 +39,8 @@ namespace {
 using nhllegacy::HutOn;
 
 constexpr u32 kTraceFormat = 0x8232FA64;        // "AptTrace: %s", the format of a script's trace
+constexpr u32 kTracePrinter = 0x83D95460;       // the script engine's print callback for a trace
+constexpr u32 kPrintTrace = 0x825AEF38;         // the callback hooked below
 constexpr u32 kEventLoginFailure = 0x82181238;  // "EVENT_LOGIN_FAILURE"
 
 // What the game's own failure (sub_832C10B8) sends when nobody is signed in: the reason, '0' for a
@@ -107,9 +110,13 @@ void NoteTrace(std::string_view text) {
 }
 
 // Queues the login failure for the script, as the game's own does: sub_832972F0(adaptor, event,
-// text, -1) copies both texts, and the script gets them later. The text goes on the guest stack, in
-// a frame below the caller's (back chain at 0, like a stwu).
-void RaiseNotSignedIn(PPCContext& ctx, u8* base, u32 adaptor) {
+// text, -1) copies both texts, and the script gets them later. Its first argument is not the login
+// adaptor but the object the adaptor holds at +4 (its vtable's +0x14, sub_82E68648, returns that,
+// and sub_832C10B8 passes it on). The text goes on the guest stack, in a frame below the caller's
+// (back chain at 0, like a stwu).
+void RaiseNotSignedIn(PPCContext& ctx, u8* base, u32 login_adaptor) {
+  const u32 adaptor = login_adaptor ? REX_LOAD_U32(login_adaptor + 4) : 0;
+  if (!adaptor) return;
   constexpr u32 kFrame = 0x100, kText = 0x80;
   const u32 sp = ctx.r1.u32;
   const u32 frame = sp - kFrame;
@@ -129,11 +136,19 @@ void RaiseNotSignedIn(PPCContext& ctx, u8* base, u32 adaptor) {
 
 }  // namespace
 
-// The script engine's print callback (format, text). The retail game calls it for every trace and
-// then prints nothing.
+// A script's trace: makes the text, then calls the print callback. sub_825AE8C8 sets the callback to
+// sub_825AEF38, but sub_829862B0 replaces it with an empty function (833FBEA0) during startup.
+REX_HOOK_RAW(sub_82486E28) {
+  if (HutOn()) REX_STORE_U32(kTracePrinter, kPrintTrace);
+  __imp__sub_82486E28(ctx, base);
+}
+
+// The print callback (format, text). A trace is only read here: like the empty function, it prints
+// nothing.
 REX_HOOK_RAW(sub_825AEF38) {
   if (HutOn() && ctx.r3.u32 == kTraceFormat && ctx.r4.u32) {
     NoteTrace(ReadTrace(base, ctx.r4.u32).view());
+    return;
   }
   __imp__sub_825AEF38(ctx, base);
 }

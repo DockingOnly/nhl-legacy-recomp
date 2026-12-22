@@ -1,6 +1,6 @@
 # Notes: keeping the other online items off EA's servers
 
-With HUT on the player is signed in, so the menus' other online items no longer stop at "You must be signed in to Xbox Live and the EA servers..." (`OSDK_SIGNIN_REQUIRED`). `src/nhllegacy_online_gate.cpp` gives them that popup back. This is option B of inside-design.md section 6. From the recompiled code and the menus' scripts; **nothing here has run yet**. Marks: H read in the code, M a reading of it, L a guess.
+With HUT on the player is signed in, so the menus' other online items no longer stop at "You must be signed in to Xbox Live and the EA servers..." (`OSDK_SIGNIN_REQUIRED`). `src/nhllegacy_online_gate.cpp` gives them that popup back. This is option B of inside-design.md section 6. From the recompiled code and the menus' scripts; its first run (`hut-in-c3`, 2026-12-22) refused HUT's own login and crashed; both causes are fixed in the code, and **the fixes haven't run yet**. Marks: H read in the code, M a reading of it, L a guess.
 
 ## A live run must check
 
@@ -29,10 +29,11 @@ Every item below ends in the script function `gLoginMenuAction` > `Login.execute
 | With no LIVE sign-in the login fails with `OSDK_SIGNIN_REQUIRED` | `82E82B80` | H |
 | The failure's callback sends `EVENT_LOGIN_FAILURE` with "reason, 0 or 1, message" | `832C10B8` | H |
 | Raising an event: copies both texts to one pending place, sent later | `832972F0`, `83276298` | H |
+| Its first argument is the object the login adaptor holds at +4 (vtable +0x14, `82E68648`), not the adaptor. With the adaptor it crashed on a null read in `83276298` (`hut-in-c3`) | `832C10B8` | H |
 
 ## Which item was picked
 
-The script traces its steps, and the retail game still makes every text: opcode 0x26's handler `82486E28` calls the print callback `825AEF38` with "AptTrace: %s" and the text. The callback then prints nothing. (H)
+The script traces its steps, and the retail game still makes every text: opcode 0x26's handler `82486E28` calls the print callback in `83D95460` with "AptTrace: %s" and the text. `825AE8C8` sets that to `825AEF38`, but `829862B0` replaces it with an empty function (`833FBEA0`) at startup, so in the retail game nothing reads the text. The hook on `82486E28` puts `825AEF38` back. (H; that this is why `hut-in-c3` saw no pick: M)
 
 | Trace | Means |
 |---|---|
@@ -45,7 +46,8 @@ From HUT's trace to StartLogin the script runs straight through: HUT passes "no 
 
 ## The hooks (only with HUT on; else the original runs at once)
 
-- `825AEF38`: reads the trace, then runs the original.
+- `82486E28`: sets the print callback to `825AEF38`, then runs the original.
+- `825AEF38`: reads the trace and returns, like the empty function.
 - `83273F90`: HUT's login runs the original. Any other gets `EVENT_LOGIN_FAILURE` with `CANCELLED|0|OSDK_SIGNIN_REQUIRED`, as from the game. The connection component is never called, so the sign-in and Blaze stay (H). The reason is CANCELLED because PLATFORM and CONNECT also call the native `NotifyLoginFailed` (`832F4B80`), whose effect wasn't read; the popup is the same (H).
 - `83269A98` (`IsAnyPassivelyLoggedIntoEA`): says no once after Offer Code Entry was picked.
 
