@@ -50,7 +50,7 @@ TEST(replies_login_waits_for_a_save_that_cannot_be_read) {
   Replies f(false);
   f.Player() = PlayerSave{};
   f.save.ready = false;
-  CHECK(f.Send(0x65).error != 0);
+  CHECK_EQ(f.Send(0x65).error >> 16, kErrBusy >> 16);  // any error the game has no name for lets it in
   CHECK_EQ(f.Player().created, i64{0});  // no new team in its place
   CHECK(f.Player().cards.empty() && f.Player().squads.empty());
   CHECK_EQ(f.save.commits, 0);

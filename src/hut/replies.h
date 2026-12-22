@@ -27,6 +27,7 @@ inline constexpr u32 kErrUnassignedFull = 0x00200864;
 inline constexpr u32 kErrDeleteLastSquad = 0x00280864;
 inline constexpr u32 kErrInvalidParam = 0x005A0864;
 inline constexpr u32 kErrEmptyResult = 0x005B0864;
+inline constexpr u32 kErrBusy = 0x00630864;
 
 // The client's arrays for these piles (sub_82FA0CB0); it drops what is over.
 inline constexpr int kMaxUnassigned = 40;

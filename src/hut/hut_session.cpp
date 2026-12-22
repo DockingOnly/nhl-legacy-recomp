@@ -90,8 +90,9 @@ Fields TeamInfo(const HutContext& ctx, const PlayerSave& player) {
 }
 
 Reply Login(HutContext& ctx, Session& session) {
-  // The one time an error is right: it ends the visit, and the next one tries the save again.
-  if (!Refresh(ctx, session)) return Reply::Error(kErrComponentNotFound);
+  // The one time an error is right: it ends the visit, and the next one tries the save again. It has
+  // to be one the game has a name for (0x82F95520): it takes any other for a login that worked.
+  if (!Refresh(ctx, session)) return Reply::Error(kErrBusy);
   const PlayerSave& player = ctx.Player(session);
   Fields reply = {
       tdf::S("ABBR", ""),
