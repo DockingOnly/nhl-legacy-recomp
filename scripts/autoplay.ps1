@@ -58,6 +58,8 @@ param(
     # Run the game on only the first N logical processors (12 is a 6-core CPU with SMT), to see
     # how it does on a smaller CPU than this one. 0 = all.
     [int]$Cpus = 0,
+    # Start even though another nhllegacy.exe is running (with -Background, on its own saves).
+    [switch]$Alongside,
     # Where captures\ and game\extracted are (a worktree has neither).
     [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
@@ -91,14 +93,16 @@ $Buttons = [ordered]@{
     rleft  = @('rstick_left', 'Numpad4', 0x64); rright = @('rstick_right', 'Numpad6', 0x66); rs = @('rstick_press', 'Tab', 0x09)
 }
 
-# Never run alongside another copy of the game (another test may be using the machine). A copy
+# Don't run alongside another copy of the game unless told to (another test may be using the machine). A copy
 # that was just killed can take a while to go (seen: over 20 s), so give it a minute first.
 # A process that has exited but that something still holds a handle to (seen after a RenderDoc
 # run) still lists; it isn't running, so it doesn't count.
 function Get-RunningGame { @(Get-Process -Name nhllegacy -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }) }
-$other = Get-RunningGame
-if ($other) { $other | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue }
-if (Get-RunningGame) { throw 'nhllegacy.exe is already running; not starting a second copy.' }
+if (-not $Alongside) {
+    $other = Get-RunningGame
+    if ($other) { $other | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue }
+    if (Get-RunningGame) { throw 'nhllegacy.exe is already running; not starting a second copy (-Alongside allows one).' }
+}
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'

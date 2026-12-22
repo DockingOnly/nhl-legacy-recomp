@@ -10,7 +10,7 @@
 # -SignIn (with -Prefix online): the same items with Hockey Ultimate Team on, so the game is signed
 # in to LIVE and to the server inside it. The routes wait -MenuWait seconds at the main menu, where
 # the game signs in, and the summary lists what each item asked the server that we don't serve.
-#   pwsh -NoProfile -Command "& .\scripts\modes.ps1 [-Prefix mode|online] [-Modes nhl94,season] [-Out <file>] [-KeepSaves] [-SignIn]"
+#   pwsh -NoProfile -Command "& .\scripts\modes.ps1 [-Prefix mode|online] [-Modes nhl94,season] [-Out <file>] [-KeepSaves] [-SignIn] [-Alongside]"
 param(
     [string]$Prefix = 'mode',
     [string[]]$Modes = @(),
@@ -18,6 +18,8 @@ param(
     [string[]]$Extra = @(),
     [switch]$KeepSaves,
     [switch]$SignIn,
+    # Start even though another nhllegacy.exe is running.
+    [switch]$Alongside,
     [int]$MenuWait = 45
 )
 $ErrorActionPreference = 'Stop'
@@ -56,7 +58,7 @@ foreach ($m in $Modes) {
             if ($LASTEXITCODE -ge 8) { throw "copying the saves failed (robocopy $LASTEXITCODE)" }
             $routeExtra += "--app.user_root=$($scratch -replace '\\', '/')"
         }
-        $a = @{ Background = $true; Label = "$Prefix-$m"; StepsFile = (Get-Route "$Prefix-$m") }
+        $a = @{ Background = $true; Alongside = $Alongside; Label = "$Prefix-$m"; StepsFile = (Get-Route "$Prefix-$m") }
         if ($routeExtra) { $a.Extra = $routeExtra }
         & (Join-Path $root 'scripts\autoplay.ps1') @a | Out-Null
     } catch { $result = "FAIL: $($_.Exception.Message -replace '\|', '/')" }
