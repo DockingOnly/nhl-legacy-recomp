@@ -21,6 +21,10 @@ set(NHLLEGACY_HOST_SOURCES src/nhllegacy_artbuild.cpp src/nhllegacy_aspect.cpp s
     src/nhllegacy_promptbuild.cpp src/nhllegacy_motion.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_shaders.cpp src/nhllegacy_tweaks.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
 
+# The local HUT server (src/hut): plain C++, no SDK headers. src/nhllegacy_hut.cpp joins it to the game.
+file(GLOB NHLLEGACY_HUT_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/hut/*.cpp")
+list(APPEND NHLLEGACY_HOST_SOURCES ${NHLLEGACY_HUT_SOURCES})
+
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(nhllegacy_common OBJECT ${NHLLEGACY_HOST_SOURCES})
 rexglue_setup_host_library(nhllegacy_common)
@@ -80,6 +84,14 @@ if (WIN32)
   set(NHLLEGACY_SHADER_LIST "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/454109EC.shaders")
   string(APPEND NHLLEGACY_BOOT_ART_RC "NHLLEGACY_SHADER_LIST RCDATA \"${NHLLEGACY_SHADER_LIST}\"\n")
   list(APPEND NHLLEGACY_BOOT_ART "${NHLLEGACY_SHADER_LIST}")
+  # HUT's economy (assets/hut/recipe/*.toml, src/hut/recipe.h): our own numbers, NHLLEGACY_HUT_<NAME>.
+  file(GLOB NHLLEGACY_HUT_RECIPE CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/hut/recipe/*.toml")
+  foreach (recipe IN LISTS NHLLEGACY_HUT_RECIPE)
+    get_filename_component(recipe_name "${recipe}" NAME_WE)
+    string(TOUPPER "${recipe_name}" recipe_name)
+    string(APPEND NHLLEGACY_BOOT_ART_RC "NHLLEGACY_HUT_${recipe_name} RCDATA \"${recipe}\"\n")
+    list(APPEND NHLLEGACY_BOOT_ART "${recipe}")
+  endforeach ()
   file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc" CONTENT
        "${NHLLEGACY_BOOT_ART_RC}" @ONLY)
   target_sources(nhllegacy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc")
@@ -108,16 +120,7 @@ if (WIN32)
   target_link_libraries(nhllegacy-import PRIVATE shell32 ole32)
 endif ()
 
-# The local HUT server's host-only tests (tests/hut): the TDF codec and Blaze framing in src/hut,
-# plain C++ with no SDK. The golden sessions in tests/hut/golden come from tests/hut/make_golden.py.
+# The local HUT server's host-only tests (tests/hut, which also builds on its own).
 #   cmake --build out/build --target hut-tests --config Release && ctest --test-dir out/build -C Release
 enable_testing()
-add_executable(hut-tests
-  tests/hut/main.cpp tests/hut/check.cpp tests/hut/unit_tdf.cpp tests/hut/unit_blaze.cpp
-  tests/hut/golden.cpp src/hut/tdf.cpp src/hut/blaze.cpp)
-target_include_directories(hut-tests PRIVATE src/hut tests/hut)
-if (WIN32)
-  target_link_libraries(hut-tests PRIVATE ws2_32)
-endif ()
-add_test(NAME hut-unit COMMAND hut-tests)
-add_test(NAME hut-golden COMMAND hut-tests --golden ${CMAKE_CURRENT_SOURCE_DIR}/tests/hut/golden)
+add_subdirectory(tests/hut)
