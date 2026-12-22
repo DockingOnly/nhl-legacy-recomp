@@ -15,6 +15,7 @@
 
 #include "hut_tournaments.h"
 #include "replies.h"
+#include "store_packs.h"
 
 namespace nhllegacy::hut {
 
@@ -270,25 +271,29 @@ Reply ChangePlayerInjury(HutContext& ctx, Session& session, const Fields& reques
   return {};
 }
 
-// The collection reward: every player the roster has on the team, once.
-i64 TeamReward(HutContext& ctx, PlayerSave& player, i64 team) {
-  if (!ctx.catalog || !ctx.catalog->Team(static_cast<int>(team))) return 0;
-  Fields& state = player.sections["collection"];
-  std::vector<i64> paid = IntsOf(state, "PAID");
-  if (std::find(paid.begin(), paid.end(), team) != paid.end()) return 0;
-  bool any = false;
-  for (const CatalogCard& c : ctx.catalog->cards) {
-    if (c.team != team) continue;
-    any = true;
-    if (std::none_of(player.cards.begin(), player.cards.end(), [&](const Card& own) {
-          return own.available && own.IsPlayer() && own.dbid == c.dbid && !Unplaced(own) && own.deck != kDeckEscrow;
-        }))
-      return 0;
+// The reward for every player of a team: a pack among the new cards, once. The game ignores the reply
+// and asks at each opening of the league's page while ULCK is 0, so a pack that has no room now comes
+// at a later one. sections["collection"]: PAID the teams, WHEN the time of each.
+void TeamReward(HutContext& ctx, const Session& session, PlayerSave& player, i64 team) {
+  const TeamCollection collected = CollectedOf(ctx, player, team);
+  if (!collected.Complete() || collected.paid) return;
+  const i64 id = ctx.recipe.Int("rewards.collection.team_pack", 103);
+  const std::vector<PackType> packs = LoadPacks(ctx.recipe);
+  const auto pack = std::find_if(packs.begin(), packs.end(), [&](const PackType& p) { return p.id == id; });
+  const std::string why = pack == packs.end() ? "the store has no pack " + std::to_string(id) : DealPack(ctx, player, *pack);
+  if (!why.empty()) {
+    ctx.Log(LogLevel::kWarning, "HUT: the pack for collecting team " + std::to_string(team) + " waits: " + why);
+    return;
   }
-  if (!any) return 0;
+  Fields& state = player.sections["collection"];
+  std::vector<i64> paid = IntsOf(state, "PAID"), when = IntsOf(state, "WHEN");
   paid.push_back(team);
+  when.resize(paid.size(), player.created);
+  when.back() = std::max<i64>(ctx.now(), 1);
   SetField(state, tdf::Ints("PAID", paid));
-  return std::max<i64>(ctx.recipe.Int("rewards.collection.team", 1000), 0);
+  SetField(state, tdf::Ints("WHEN", when));
+  ctx.Commit(session);
+  ctx.Log(LogLevel::kInfo, "HUT: team " + std::to_string(team) + " collected: pack \"" + pack->name + "\"");
 }
 
 // A scenario's reward: once for each difficulty it was played at.
@@ -323,7 +328,7 @@ Reply SetSpecialReward(HutContext& ctx, Session& session, const Fields& request)
       break;
     }
     case 0x800:
-      coins = TeamReward(ctx, player, parameter);
+      TeamReward(ctx, session, player, parameter);
       break;
     case 0x1000:  // PARM 1 only asks whether there is something to claim
       give = parameter == 0;

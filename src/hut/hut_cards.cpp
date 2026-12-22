@@ -527,24 +527,15 @@ Reply StickerBookStats2(HutContext& ctx, Session& session, const Fields& request
       break;
     case 4: {  // one league's teams, and how much of each there is to collect
       const i64 league = tdf::Int(request, "VALU");
-      const auto collection = player.sections.find("collection");
       if (!ctx.catalog) break;
       for (const CatalogTeam& t : ctx.catalog->teams) {
         if (t.league != league || teams.size() == 32) continue;
-        std::set<i32> people;  // two cards of one player fill one place
-        for (const Card& c : player.cards)
-          if (Collected(c) && c.IsPlayer() && c.team == t.index) people.insert(c.dbid);
-        row(4, t.index, 1, static_cast<i64>(people.size()));
+        const TeamCollection team = CollectedOf(ctx, player, t.index);
+        row(4, t.index, 1, team.have);
         for (const int type : {40, 45}) row(4, t.index, type, count(type, -1, t.index));
-        const auto total = std::count_if(ctx.catalog->cards.begin(), ctx.catalog->cards.end(),
-                                         [&](const CatalogCard& c) { return c.team == t.index; });
-        bool paid = false;
-        if (collection != player.sections.end()) {
-          const auto done = IntsOf(collection->second, "PAID");
-          paid = std::find(done.begin(), done.end(), t.index) != done.end();
-        }
-        teams.push_back({tdf::I("RWRD", ctx.recipe.Int("rewards.collection.team", 1000)), tdf::I("TCTJ", 0),
-                         tdf::I("TCTL", 0), tdf::I("TCTP", total), tdf::I("TEAM", t.index), tdf::I("ULCK", paid)});
+        // RWRD counts packs. With it, and ULCK 0, the game asks for the reward when the counts are equal.
+        teams.push_back({tdf::I("RWRD", team.total > 0 ? 1 : 0), tdf::I("TCTJ", 0), tdf::I("TCTL", 0),
+                         tdf::I("TCTP", team.total), tdf::I("TEAM", t.index), tdf::I("ULCK", team.paid)});
       }
       break;
     }
@@ -554,6 +545,25 @@ Reply StickerBookStats2(HutContext& ctx, Session& session, const Fields& request
 }
 
 }  // namespace
+
+TeamCollection CollectedOf(const HutContext& ctx, const PlayerSave& player, i64 team) {
+  TeamCollection out;
+  if (!ctx.catalog || !ctx.catalog->Team(static_cast<int>(team))) return out;
+  for (const CatalogCard& c : ctx.catalog->cards) {
+    if (c.team != team) continue;
+    ++out.total;
+    out.have += std::any_of(player.cards.begin(), player.cards.end(), [&](const Card& own) {
+      return Collected(own) && own.IsPlayer() && own.dbid == c.dbid;
+    });
+  }
+  if (const auto state = player.sections.find("collection"); state != player.sections.end()) {
+    const std::vector<i64> paid = IntsOf(state->second, "PAID"), when = IntsOf(state->second, "WHEN");
+    const auto k = static_cast<std::size_t>(std::find(paid.begin(), paid.end(), team) - paid.begin());
+    // The first saves have no times.
+    if (k < paid.size()) out.paid = k < when.size() ? when[k] : player.created;
+  }
+  return out;
+}
 
 void RegisterHutCards(Dispatcher& d, HutContext& ctx) {
   const auto add = [&](u16 command, const char* name, Reply (*handler)(HutContext&, Session&, const Fields&)) {

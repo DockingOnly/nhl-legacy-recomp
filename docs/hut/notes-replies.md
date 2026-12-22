@@ -42,6 +42,8 @@ At the face-off: `matchRegisterStart` and `playGame` STAT 1, in either order. At
 - `applyCard` by the used card's SUB: 201 and 202 contracts (STAT 1-3 by the target's level), 51-62 training, 71-78 positions, 79 and 80 letters, 81 team, 82 training length, 83 number, 211-214 healing, 241 coins. 219-222 (fitness, morale) are refused: no meaning found. All targets or none.
 - `stickerBookSearch`: CTYP is the kind of card, LEV 10 any level, STAT 255 only cards in use, -1 any for the rest. The roster has no nationalities, so NAT over 0 finds nobody.
 - `stickerBookStats2`: the collection's pages (CONT 1-5). The row numbers are a reading (M); a wrong one drops the rows after it. `collection.counts = false` sends none.
+- **A team's reward** (`82FBF510`, H). TTLS's RWRD is a number of packs, and 0 shows no bonus. ULCK is when it was paid, in unix seconds. With RWRD over 0, ULCK 0 and all three counts equal to TCTP, TCTJ and TCTL (0 of 0 too), the page sends `SetSpecialReward` 0x800, PARM the team, and shows nothing of the reply. It sends one at a time, so a second whole team waits for the next opening.
+- So the server puts the pack (`collection.team_pack`) in the unassigned pile, raises VUNA and stores the time. With no room for all of it nothing is paid, ULCK stays 0, and the game asks again when the league's page is next opened. The cards show at the next `deckInfo`, which HUT's menu sends each time.
 
 ## Squads
 
@@ -55,13 +57,13 @@ At the face-off: `matchRegisterStart` and `playGame` STAT 1, in either order. At
 
 - **About 400 coins for an average match on Pro**, which is what the store's prices assume. An idle loss pays the finish, 220.
 - **Contracts, careers, injuries and tired goalies are off.** Packs hold only players, so nothing could renew a contract or heal anyone, and the team would only get worse. The code for all four is there (`[upkeep]`).
-- A whole team collected 1,000 coins, once; a scenario 100 for each difficulty; the other modes 1,000 at most at once.
+- A whole team collected: a Big Club Pack, once; a scenario 100 for each difficulty; the other modes 1,000 at most at once.
 
 ## Not known, for a live run
 
 1. The coins of a match that was really played, against 400.
 2. A squad with a gap, and the stand-in for a missing player.
-3. The collection's pages with our counts.
+3. A whole team: the bonus line, the pack among the new items after the menu, and the date once ULCK is sent.
 4. The record on the team's page, from GEN's STAT.
 5. login's TRBS 1 ("last year's team is dealt with"): hut.py doesn't send it.
 6. SquadSearch with no opponents (no roster loaded): does the screen let go?

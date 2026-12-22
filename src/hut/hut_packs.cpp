@@ -118,29 +118,11 @@ Reply CreatePack(HutContext& ctx, Session& session, const Fields& request) {
     ctx.Log(LogLevel::kInfo, "HUT: pack \"" + pack->name + "\" not sold: " + why);
     return Reply::Error(kErrPackLimitReached);
   };
-  if (!ctx.catalog) return refuse("no card catalog yet");
   if (player.credits < pack->price)
     return refuse(std::to_string(player.credits) + " coins of " + std::to_string(pack->price));
-  const auto unassigned = std::count_if(player.cards.begin(), player.cards.end(), [](const Card& c) {
-    return c.available && (c.deck == kDeckUnassigned || c.deck == kDeckNone);
-  });
-  if (unassigned + pack->cards > kUnassignedMax)
-    return refuse(std::to_string(unassigned) + " cards still wait for a place");
-  // The client would build a squad from every card it holds, and crash past 28 (store_packs.h).
-  if (!player.FindSquad(player.active_squad)) return refuse("the player has no active squad");
-  const std::vector<const CatalogCard*> drawn = DrawPack(*ctx.catalog, *pack, ctx.random);
-  if (static_cast<int>(drawn.size()) < pack->cards) return refuse("the catalog has too few players");
-
-  player.credits -= pack->price;
   const std::size_t first = player.cards.size();
-  for (const CatalogCard* from : drawn) {
-    Card card = MakeCard(*from, ctx.recipe, ctx.now());
-    card.deck = kDeckUnassigned;
-    if (!card.owners) card.owners = 1;
-    player.AddCard(std::move(card));
-  }
-  ++player.version_general;
-  ++player.version_unassigned;
+  if (const std::string why = DealPack(ctx, player, *pack); !why.empty()) return refuse(why);
+  player.credits -= pack->price;
   ctx.Commit(session);
 
   std::vector<const Card*> cards;
@@ -158,6 +140,28 @@ Reply CreatePack(HutContext& ctx, Session& session, const Fields& request) {
 }
 
 }  // namespace
+
+std::string DealPack(HutContext& ctx, PlayerSave& player, const PackType& pack) {
+  if (!ctx.catalog) return "no card catalog yet";
+  const auto unassigned = std::count_if(player.cards.begin(), player.cards.end(), [](const Card& c) {
+    return c.available && (c.deck == kDeckUnassigned || c.deck == kDeckNone);
+  });
+  if (unassigned + pack.cards > kUnassignedMax) return std::to_string(unassigned) + " cards still wait for a place";
+  // The client would build a squad from every card it holds, and crash past 28 (store_packs.h).
+  if (!player.FindSquad(player.active_squad)) return "the player has no active squad";
+  const std::vector<const CatalogCard*> drawn = DrawPack(*ctx.catalog, pack, ctx.random);
+  if (static_cast<int>(drawn.size()) < pack.cards) return "the catalog has too few players";
+
+  for (const CatalogCard* from : drawn) {
+    Card card = MakeCard(*from, ctx.recipe, ctx.now());
+    card.deck = kDeckUnassigned;
+    if (!card.owners) card.owners = 1;
+    player.AddCard(std::move(card));
+  }
+  ++player.version_general;
+  ++player.version_unassigned;
+  return "";
+}
 
 void RegisterHutPacks(Dispatcher& d, HutContext& ctx) {
   d.Add(kCardHouse, 0x191, "card house createPack",

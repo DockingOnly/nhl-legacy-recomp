@@ -74,6 +74,16 @@ std::vector<const Fields*> StructsOf(const Fields& request, tdf::Tag tag);
 // Replaces the member with that tag, or adds it.
 void SetField(Fields& fields, Field field);
 
+// --- the collection (hut_cards.cpp) ----------------------------------------------------------------
+
+// How much of a team is collected, for the collection's page and its reward.
+struct TeamCollection {
+  i64 have = 0, total = 0;  // of the players the catalog has on the team; 0 of 0 for a team without cards
+  i64 paid = 0;             // when the reward was paid, 0 while it wasn't
+  bool Complete() const { return total > 0 && have == total; }
+};
+TeamCollection CollectedOf(const HutContext& ctx, const PlayerSave& player, i64 team);
+
 // --- squads (hut_squads.cpp) -----------------------------------------------------------------------
 
 // Makes sure the player's active squad exists: with cards and no squad the client builds one itself

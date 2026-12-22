@@ -15,6 +15,9 @@
 
 namespace nhllegacy::hut {
 
+struct HutContext;
+struct PlayerSave;
+
 // The client's pile of unassigned cards is 40 entries, and it drops the rest without a word
 // (sub_82FA0CB0). deckInfo's UCDL fills the same pile.
 inline constexpr int kUnassignedMax = 40;
@@ -49,6 +52,10 @@ std::vector<PackType> LoadPacks(const Recipe& recipe, std::vector<std::string>* 
 // only when the catalog has too few. When a tier has nobody left, the nearest one is used.
 std::vector<const CatalogCard*> DrawPack(const Catalog& catalog, const PackType& pack,
                                          std::mt19937_64& random);
+
+// Draws the pack and adds its cards to the player's new ones; the caller commits. "", or why it can't
+// be done now: then the save is as it was. In hut_packs.cpp.
+std::string DealPack(HutContext& ctx, PlayerSave& player, const PackType& pack);
 
 // A new player's cards, enough to dress a full squad with one spare at each position (26). Empty
 // when the catalog can't fill it.

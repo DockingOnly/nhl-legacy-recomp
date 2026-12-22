@@ -1,4 +1,4 @@
-# HUT's rewards: what a match pays, what it wears down, and the other gifts of coins. Our own
+# HUT's rewards: what a match pays, what it wears down, and the other rewards. Our own
 # numbers. The reasoning: docs/hut/notes-replies.md. A line taken out gets the same number from
 # the code (src/hut/hut_session.cpp, hut_rewards.cpp).
 
@@ -88,7 +88,7 @@ goalie_rating_lost = 1  # for each start after that
 # --- Other rewards ---------------------------------------------------------------------------------
 
 [collection]
-team = 1000             # for having every player of a team
+team_pack = 103         # for having every player of a team: a pack of store.toml, by its id
 counts = true           # the collection's own counts; false leaves its pages without any
 consumables_shown = 50
 

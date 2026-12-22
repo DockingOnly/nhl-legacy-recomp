@@ -199,13 +199,6 @@ TEST(replies_special_rewards) {
   CHECK_EQ(reward(0x200, 5000), i64{1000});
   CHECK_EQ(reward(0x400, -1), i64{0});
   CHECK_EQ(f.Player().credits, i64{2300});
-  // A whole team, once.
-  CHECK_EQ(reward(0x800, 1), i64{1000});
-  CHECK_EQ(reward(0x800, 1), i64{0});
-  const auto lost = std::find_if(f.Player().cards.begin(), f.Player().cards.end(), [](const Card& c) { return c.team == 0; });
-  f.Player().cards.erase(lost);
-  CHECK_EQ(reward(0x800, 0), i64{0});
-  CHECK_EQ(reward(0x800, 55), i64{0});
   // A scenario: asked for, claimed, and claimed again with one more difficulty.
   const Fields played = {tdf::I("SMID", 4), tdf::Ints("SMRA", {1, -1, 0, -1})};
   const i64 before = f.Player().credits;
@@ -215,6 +208,114 @@ TEST(replies_special_rewards) {
   CHECK_EQ(reward(0x1000, 0, {played}), i64{0});
   CHECK_EQ(reward(0x1000, 0, {{tdf::I("SMID", 4), tdf::Ints("SMRA", {1, 1, 0, -1})}}), i64{100});
   CHECK_EQ(f.Player().credits, before + 300);
+}
+
+// A whole team pays a pack, not coins.
+struct TeamPage : Replies {
+  explicit TeamPage(bool with_cards = true) : Replies(with_cards) {
+    auto teams = std::make_shared<Catalog>(*ctx.catalog);
+    teams->teams.push_back({2, "Test Team C", "TTC", 0});  // nobody plays there
+    ctx.catalog = teams;
+    EnsureActiveSquad(ctx, Player());
+  }
+  const Fields& Team(i64 team) {
+    for (const Fields* t : StructsOf(Send(0x320, {tdf::I("CONT", 4), tdf::I("VALU", 0)}).fields, "TTLS"))
+      if (Num(*t, "TEAM") == team) return *t;
+    static const Fields none;
+    return none;
+  }
+  i64 Have(i64 team) {
+    for (const Fields* r : StructsOf(Send(0x320, {tdf::I("CONT", 4), tdf::I("VALU", 0)}).fields, "STAT"))
+      if (Num(*r, "CTVL") == team && Num(*r, "TYPE") == 1) return Num(*r, "VALU");
+    return -1;
+  }
+  void Claim(i64 team) {
+    const Reply& r = Send(0x19A, {tdf::I("PARM", team), tdf::I("RWRD", 0x800)});
+    CHECK_EQ(r.error, 0u);
+    CHECK_EQ(Num(r.fields, "COIN"), i64{0});
+    CHECK_EQ(Player().credits, i64{1000});
+  }
+  std::size_t New() { return StructsOf(Send(0x12D).fields, "UCDL").size(); }
+};
+
+TEST(replies_a_whole_team_pays_a_pack_once) {
+  TeamPage f;
+  CHECK_EQ(f.Have(1), i64{30});
+  CHECK_EQ(Num(f.Team(1), "TCTP"), i64{30});
+  CHECK_EQ(Num(f.Team(1), "RWRD"), i64{1});
+  CHECK_EQ(Num(f.Team(1), "ULCK"), i64{0});
+  const i64 version = f.Player().version_unassigned;
+  const int commits = f.save.commits;
+  f.now += 60;
+  f.Claim(1);
+  CHECK_EQ(f.save.commits, commits + 1);
+  CHECK_EQ(f.Player().version_unassigned, version + 1);
+  CHECK_EQ(f.New(), std::size_t{8});  // the Big Club Pack
+  CHECK_EQ(Num(f.Team(1), "ULCK"), kNow + 60);
+  CHECK_EQ(Num(f.Team(0), "ULCK"), i64{0});
+
+  f.now += 60;
+  f.Claim(1);
+  TeamPage again(false);  // a new server, and the same save
+  again.Player() = f.Player();
+  again.now = f.now;
+  again.Claim(1);
+  CHECK_EQ(again.New(), std::size_t{8});
+  CHECK_EQ(Num(again.Team(1), "ULCK"), kNow + 60);
+  again.Claim(0);  // the other team has its own
+  CHECK_EQ(again.New(), std::size_t{16});
+  CHECK_EQ(Num(again.Team(0), "ULCK"), kNow + 120);
+  CHECK_EQ(Num(again.Team(1), "ULCK"), kNow + 60);
+}
+
+TEST(replies_a_team_not_collected_pays_nothing) {
+  TeamPage f;
+  Card& away = *std::find_if(f.Player().cards.begin(), f.Player().cards.end(), [](const Card& c) { return c.team == 0; });
+  for (const int deck : {kDeckUnassigned, kDeckEscrow}) {  // not in the collection yet, or no longer
+    away.deck = deck;
+    CHECK_EQ(f.Have(0), i64{29});
+    f.Claim(0);
+  }
+  away.deck = kDeckStickerBook;
+  away.dbid = 9999;  // someone else in the team's sweater doesn't fill the place
+  CHECK_EQ(f.Have(0), i64{29});
+  f.Claim(0);
+  CHECK_EQ(Num(f.Team(0), "ULCK"), i64{0});
+  // A team without cards, whose 0 of 0 looks complete to the game, and one that isn't there.
+  CHECK_EQ(Num(f.Team(2), "TCTP"), i64{0});
+  CHECK_EQ(Num(f.Team(2), "RWRD"), i64{0});
+  f.Claim(2);
+  f.Claim(55);
+  CHECK_EQ(Num(f.Team(2), "ULCK"), i64{0});
+  CHECK_EQ(f.New(), std::size_t{0});
+  CHECK_EQ(f.Player().cards.size(), std::size_t{60});
+}
+
+TEST(replies_a_team_pack_waits_for_room) {
+  TeamPage f;
+  for (int k = 0; k < 33; ++k) f.Player().AddCard(MakeCard(f.ctx.catalog->cards[k], {}, 0)).deck = kDeckUnassigned;
+  const i64 version = f.Player().version_unassigned;
+  f.Claim(1);  // 33 and 8
+  CHECK_EQ(f.New(), std::size_t{33});
+  CHECK_EQ(f.Player().version_unassigned, version);
+  CHECK_EQ(Num(f.Team(1), "ULCK"), i64{0});  // so the game asks again
+  f.Send(0x193, {tdf::I("CID", f.Player().cards.back().cid)});
+  f.Player().credits = 1000;
+  f.Claim(1);
+  CHECK_EQ(f.New(), std::size_t{40});
+  CHECK_EQ(Num(f.Team(1), "ULCK"), kNow);
+}
+
+TEST(replies_a_team_paid_before_the_times_were_kept) {
+  TeamPage f;
+  f.Player().created = kNow - 500;
+  f.Player().sections["collection"] = {tdf::Ints("PAID", {1})};
+  f.Claim(1);
+  CHECK_EQ(f.New(), std::size_t{0});
+  f.Claim(0);
+  CHECK_EQ(f.New(), std::size_t{8});
+  CHECK_EQ(Num(f.Team(1), "ULCK"), kNow - 500);
+  CHECK_EQ(Num(f.Team(0), "ULCK"), kNow);
 }
 
 TEST(replies_a_whole_visit) {
