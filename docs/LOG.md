@@ -4932,3 +4932,14 @@ Notes, and every command the match sends: [slice.md](hut/slice.md).
 - **Not seen yet:** the reward screen, the new balance in HUT's menu, both after a restart, and a
   match at 120 fps.
 - `hut-run.ps1` can run a build with the server inside (`-Internal`, `-GameCheckout`). Not run yet.
+
+## 2026-12-21: M7, HUT teams get their own jerseys
+
+- Both teams wore Anaheim's jersey in a HUT match because the server sent no jersey numbers. The
+  catalog now reads each team's home and away jersey from the loaded roster (`stockteamjerseys`).
+  A roster without that table still works, with jersey 0.
+- The player's team gets a club: `club_team` in `assets/hut/recipe/store.toml`, or any NHL team.
+  Its logo and two jerseys are made from the loaded roster each time (`src/hut/club_items.*`), and
+  the save keeps only the team. Older saves get a club at the next login.
+- All 30 NHL clubs have two numbers in the disc roster and in 2026-27. Host tests pass (171).
+  **Not yet seen in the game**, and the club's items still have to be connected to SquadLoadActive.

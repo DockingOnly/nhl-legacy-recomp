@@ -95,6 +95,47 @@ TEST(roster_from_a_file) {
   CHECK_EQ(s.lines, lines);
 }
 
+TEST(roster_team_jerseys) {
+  using Pair = std::pair<int, int>;
+  const auto of = [](const RosterSnapshot& roster, int index) {
+    for (const RosterTeam& t : roster.teams)
+      if (t.index == index) return Pair(t.jersey_home, t.jersey_away);
+    return Pair(-1, -1);
+  };
+  FakeRoster fake;
+  const auto roster = fake.Snapshot();
+  CHECK(of(*roster, 0) == Pair(4, 5));  // not the row that isn't the default, nor the deleted one
+  CHECK(of(*roster, 1) == Pair(9, 10));
+  CHECK(of(*roster, 40) == Pair(2, 0));  // by the index, not the row
+  CHECK(of(*roster, 41) == Pair(0, 0));
+
+  // Gone, or without a field we read: no jerseys, and all the rest as it was.
+  RosterSnapshot bare = *roster;
+  for (RosterTeam& t : bare.teams) t.jersey_home = t.jersey_away = 0;
+  FakeRoster gone, less;
+  gone.jersey.name = "gone";
+  less.jersey.number[3].first = "gone";
+  CHECK(*gone.Snapshot() == bare);
+  CHECK(*less.Snapshot() == bare);
+
+  // The same in the game's memory, whatever is wrong with it.
+  const auto odd = [&](const char* what, auto change) {
+    FakeRoster in;
+    FakeGuest guest = PutInGuest(in);
+    change(guest);
+    std::string why;
+    const auto read = ReadGuestRoster(guest, "v1", why);
+    CHECK_MSG(read && *read == bare, what);
+    CHECK_EQ(why, std::string());
+  };
+  constexpr u32 kJersey = 0x40080000;
+  odd("rows that are gone", [](FakeGuest& g) { g.Set32(kJersey + 56, 0x70000000); });
+  odd("more rows than fit", [](FakeGuest& g) { g.Set32(kJersey + 76, 0xFFFF0000); });
+  odd("no records", [](FakeGuest& g) { g.Set32(kJersey + 12, 0); });
+  odd("a field elsewhere", [](FakeGuest& g) { g.Set32(kJersey + 84 + 4, 0xFFFFFFF8); });
+  odd("no rows", [](FakeGuest& g) { g.Set32(kJersey + 76, 0); });
+}
+
 TEST(roster_ratings_by_name) {
   CHECK_EQ(RatingId(false, "overall"), 0);
   CHECK_EQ(RatingId(false, "wristshotpower"), 25);
