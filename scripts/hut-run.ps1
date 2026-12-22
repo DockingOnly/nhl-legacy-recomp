@@ -50,8 +50,10 @@ $online = if (-not $new) { '--nhllegacy.online=true', '--nhllegacy.online_keep_x
           elseif ($Internal) { '--nhllegacy.hut=true', '--nhllegacy.hut_server=internal', '--nhllegacy.net_log=true' }
           else { '--nhllegacy.hut=true', '--nhllegacy.hut_server=127.0.0.1' }
 $gameArgs = @("--app.user_root=$Saves", '--nhllegacy.mods=false') + $online + "--nhllegacy.frame_rate=$Fps" + $Extra
+# This checkout's autoplay, with <Repo> for the captures and the game files.
+$autoplay = Join-Path $PSScriptRoot 'autoplay.ps1'
 function Start-Route {
-    & (Join-Path $Repo 'scripts\autoplay.ps1') -Background -Visible:$Visible -GameExe $exe -StepsFile $route -Label $Label -Extra $gameArgs 2>&1 |
+    & $autoplay -Root $Repo -Background -Visible:$Visible -GameExe $exe -StepsFile $route -Label $Label -Extra $gameArgs 2>&1 |
         Select-Object -Last 8
 }
 $here = Split-Path -Parent $PSScriptRoot

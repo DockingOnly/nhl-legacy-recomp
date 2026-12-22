@@ -18,6 +18,8 @@
     hold <button> <seconds>   hold a pad button
     shot <name>               save <capture dir>\<name>.png
     shots <name> <n> <secs>   save n screenshots, one every <secs> seconds (<name>-01.png ...)
+    follow <seconds>          with -Background: run the steps added to <capture dir>\live.txt while
+                              the game runs, until an "end" line or that long
     record <name> <secs> [fps] record the window to <name>.mp4 with ffmpeg (default 60 fps) in the
                               background; the next steps run while it records
 
@@ -55,10 +57,11 @@ param(
     [switch]$AutoGameRoot,
     # Run the game on only the first N logical processors (12 is a 6-core CPU with SMT), to see
     # how it does on a smaller CPU than this one. 0 = all.
-    [int]$Cpus = 0
+    [int]$Cpus = 0,
+    # Where captures\ and game\extracted are (a worktree has neither).
+    [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
 # SDK 0.13 layout: out\build\<configure preset>\<Config>\nhllegacy.exe
 $config = @{ debug = 'Debug'; release = 'Release'; relwithdebinfo = 'RelWithDebInfo' }[($Preset -split '-')[-1]]
 $exe = Join-Path $Root ("out\build\{0}\{1}\nhllegacy.exe" -f ($Preset -replace '-[^-]+$', ''), $config)
@@ -295,6 +298,7 @@ function Step-Seconds([string]$s) {
         'wait' { [double]$w[1] }
         'press' { 0.6 * $(if ($w.Count -gt 2) { [int]$w[2] } else { 1 }) }
         'hold' { [double]$w[2] }
+        'follow' { [double]$w[1] }
         'shots' { [int]$w[2] * ([double]$w[3] + 0.2) }
         default { 0.2 }
     }
