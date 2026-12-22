@@ -5005,3 +5005,15 @@ Six defects, each fixed with a host test (230 pass):
 
 Also merged: the menu gate (`src/nhllegacy_online_gate.cpp`, `docs/hut/notes-gate.md`). With HUT on, every
 other online item gets the game's own "must be signed in" message. Not run in the game yet.
+
+## 2026-12-22: M7, HUT's store works on the built-in server; the menu gate's first run crashed
+
+- `captures\*hut-in-c2`: a Pond Pack bought and opened, its six cards placed, 2,000 - 500 + 21 = 1,521 coins
+  on every screen. The collection and team page work. The server stopped in 17 ms on quit.
+- `captures\*hut-in-c3`, the first run with the gate for the other online items: it refused HUT's own login,
+  then crashed. The game swaps the script's print callback for an empty function at startup, so the gate
+  never saw the menu's pick, and it raised the failure on the wrong object. Both are fixed in 310840a,
+  which compiles and hasn't run.
+- Still open: the restart check, a match on the built-in server, the reward screen. The collection's team
+  bonus shows coins as "1,000 Reward Pack(s)"; the fix is worked out in docs/hut/slice.md, not written.
+- Paused here. What's left, in order: docs/M7-PLAN.md, "Where it stands".
