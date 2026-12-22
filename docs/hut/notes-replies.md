@@ -29,7 +29,7 @@ A match's coins = finish + round(max(0, the other lines) x difficulty x the oppo
 At the face-off: `matchRegisterStart` and `playGame` STAT 1, in either order. At the end, within 5 ms (live): `playedGameReward`, `playGame` STAT 2, `matchRegisterFinish`, `changePlayers`.
 
 - `playGame` has no match id: STAT 1 and 2 belong to the newest match. **One payment for each match**, whichever of the two ends comes first. The reply's CRED is the balance at both, since the game shows what it gets (H).
-- PGMR: 0 no result, 1 won, 2 quit, 3 lost, 4 lost in overtime, 5 won a cup (4 live). `matchRegisterFinish` STAT: 1 quit (a loss), 2 played, 3 doesn't count.
+- PGMR: 0 no result, 1 won, 2 lost, 3 won and with it a cup, 4 lost in overtime, 5 lost and out of the cup (4 live). `matchRegisterFinish` STAT: 1 quit (a loss), 2 played, 3 doesn't count.
 - The record is GEN's STAT in deckInfo (15 places): 0-2 packs bought, 3 games, 4 cups, 5 and 6 the win and loss streak, 7 when the team was made, 8-10 won, lost, lost in overtime, 11 and 12 tournaments and playoffs, 13 and 14 cards bought and sold (M). login's DRRW, DRRL and DRRO are something else: how others did with a downloaded copy of the squad, so they aren't sent.
 - `changePlayers`: only INJT, INJG, TRDR and STAT are kept. **MORL isn't**: `82FD0688` writes "he played" (1 or 0) and `82F98048` copies it to the request, while a card's MORL is its training places. STAT[3] is plus-minus for a skater and can be under 0. Totals that go down are a stale copy and are left alone.
 - A card's career left is FTNS less STAT[0], the games played. With careers off, FTNS goes up with the games, so what is left stays.
@@ -39,7 +39,7 @@ At the face-off: `matchRegisterStart` and `playGame` STAT 1, in either order. At
 - `moveCard`, `assignCards`: decks are CDTP's values. The game has room for 40 unassigned and 30 in the trade pile; more is refused (errors 32 and 15).
 - The game empties its unassigned list only when VUNA changes and the trade pile only when VESC does (`82FB01B0`), so whoever changes a pile must raise its version.
 - `activateCard` ATYP and `assignCards` CSTT: 100 the badge, 101 and 102 the kits, 103 the puck, 104 the arena. One of each at a time (M).
-- `applyCard` by the used card's SUB: 201 contracts (STAT 1-3 by the target's level), 51-62 training, 71-76 positions, 79 and 80 letters, 81 team, 82 training length, 83 number, 211-214 healing, 241 coins. 219-222 (fitness, morale) are refused: no meaning found. All targets or none.
+- `applyCard` by the used card's SUB: 201 and 202 contracts (STAT 1-3 by the target's level), 51-62 training, 71-78 positions, 79 and 80 letters, 81 team, 82 training length, 83 number, 211-214 healing, 241 coins. 219-222 (fitness, morale) are refused: no meaning found. All targets or none.
 - `stickerBookSearch`: CTYP is the kind of card, LEV 10 any level, STAT 255 only cards in use, -1 any for the rest. The roster has no nationalities, so NAT over 0 finds nobody.
 - `stickerBookStats2`: the collection's pages (CONT 1-5). The row numbers are a reading (M); a wrong one drops the rows after it. `collection.counts = false` sends none.
 
