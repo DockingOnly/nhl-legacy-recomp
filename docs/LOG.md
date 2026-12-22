@@ -5103,13 +5103,25 @@ bursts no vblank was over 2 ms off in either.
 
 - **Fixed: the vblank thread waited its turn.** The SDK's vsync thread ran at normal priority. The vblank hook
   (`sub_827F0C58`) now makes it time critical. That ends the long gaps, not the uneven frames.
-- **Open: this PC's Windows clock slows down under load.** What is left are steps of 6.2 to 6.7 ms and twice
-  that, the pattern of the two spells. A test program without the game sees the same: the system clock ticks
-  every 1.0 ms with the PC idle and every 6.7 ms with every core busy, and a 2 ms high-resolution timer then wakes
-  4.7 ms late (median) on every core, even for a time critical thread. An event still wakes a
-  thread in 0.005 ms, so it is the timers and not the scheduling.
-- **Suspected, not tested:** Windows starts here with `USEPLATFORMTICK` and `DISABLEDYNAMICTICK`, which are not
-  defaults. Taking them out needs an administrator and a restart. Then run `out\vsync-test\clock-check.exe`
-  under `load.exe`, and `ab.ps1` again.
-- Not fixed in the game: every timed wait has the same delay (the vsync thread, the GPU wait's 250 us sleep), so
-  only spinning a core would get around it.
+- **The rest was this PC's Windows clock, which slowed down under load.** What was left were steps of 6.2 to
+  6.7 ms and twice that, the pattern of the two spells. A test program without the game saw the same: a clock tick
+  every 1.0 ms or less with the PC idle, every 6.7 ms with every core busy, and a 2 ms high-resolution timer then
+  woke 4.7 ms late (median) on every core, even for a time critical thread. An event still woke a thread in
+  0.005 ms, so it was the timers and not the scheduling. Every timed wait in the game had the same delay.
+- **Gone after a change to Windows, not the game.** The boot options `useplatformtick` and `disabledynamictick`,
+  which are not defaults, were removed and the PC restarted. The clock now ticks every 0.5 ms with 0 to 16 busy
+  threads. Both went at once and with a restart, so which of the three did it was not separated.
+
+The match again with the clock right (`*vsync-old-clock`, 0.7.0; `*vsync-new-clock`, fixed), nothing else running:
+
+| Load | Build | Vblanks over 2 ms off | Longest gap | Frames in 4 s, each burst |
+|---|---|---|---|---|
+| below normal priority | 0.7.0 | 1.7 to 3.8% | 16 to 39 ms | 475, 477, 479 |
+| below normal priority | fixed | 0% | 10 ms | 480, 480, 476 |
+| normal priority | 0.7.0 | 88 to 93% | 40 to 71 ms | 127, 136, 139 |
+| normal priority | fixed | 0 to 0.2% | 10 ms | 482, 480, **233** |
+
+- **Open: the last burst fell to 58 fps** with the vblanks even. The game's own threads and the GPU command
+  thread waited for a core there (swap to done 12.3 ms at the median, 6.3 to 6.6 in the other two): 16 threads that
+  never sleep, at the game's own priority. One burst in three, not repeated. The runs keep the game's window at
+  the back, where Windows gives it shorter turns than the window in front, so what a player sees is not tested.
