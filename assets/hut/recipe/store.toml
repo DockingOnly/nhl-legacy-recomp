@@ -78,8 +78,8 @@ silver = 5
 max_rating = 80
 falloff = 0.90
 abbreviation = "HUT"
-# true: the game asks for the team's name on the first visit. Not tried in the game yet; with false
-# the team is called after the gamertag.
+# Keep it false: the team is called after the gamertag. With true the game asks for a name, but its
+# Xbox Live name check fails here and the player can't leave that screen (docs/hut/notes-store.md).
 ask_name = false
 
 # Paid by itself on the first visit of a day. A missed day starts again at the first number, and

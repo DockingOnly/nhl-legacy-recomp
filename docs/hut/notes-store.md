@@ -79,7 +79,19 @@ starter pack". The dev server sent LOGU back empty, so the flag never held and c
 every entry. It still gets an empty pack if it comes. **It must never get an error**: the game sets
 no handler for one, and waits for good.
 
-**Asking for a name** (`new_player.ask_name = true`; off until it has been tried in the game). Login
+The flag's whole life (*high*, every use of its address was looked at): gamerGetInfo for the player's
+own id copies the record, LOGU with it, over the live one (`sub_82FA2AA8`, event 20).
+`CheckStarterPack` tests the flag and sets it, gamerSetInfo sends it. A login with CP 1 and HUT's
+start put all 99 back to '0'.
+
+**Asking for a name** (`new_player.ask_name = true`). **Leave it off: it can't work yet** (*high*, from
+the code; not run). The game has Xbox Live check the typed name and short name (`sub_82FB7BB8`, then
+XStringVerify, a message to app 0xFC that our SDK doesn't have). When the check fails the game drops
+the name and refuses gamerSetInfo by itself, as profanity (0x001F0864), so the player can't leave the
+screen. No server reply can change that. It needs `sub_82FB7BB8` to return 1, or XStringVerify in the
+SDK. Changing the name anywhere else in HUT meets the same check.
+
+With that fixed, this is what should happen. Login
 still succeeds, but gamerGetInfo answers error 0x00010864 while the team has no name. Then the game
 shows its naming screen (*high*: the front end's script), sends gamerSetInfo, and goes on with
 deckInfo, createPack (PTYP 1, answered empty) and gamerSetInfo again with the flag set. The name is
@@ -145,6 +157,7 @@ To tune:
 1. A new player's entry goes straight to the hub, with no createPack, and the second entry too.
 2. Buying a Pond Pack: the cards show, they can be sent to the club, and the coins go down.
 3. The packs show with name, text, price and art. Which ASID and ARTD look right for each?
-4. `ask_name = true`: the naming screen comes, and leads to the hub.
+4. `ask_name = true`, only once the name check is fixed (above): the naming screen comes, and leads
+   to the hub.
 5. A purchase refused with PACK_LIMIT_REACHED leaves the store usable.
 6. The daily popup: which currency it names, and whether COND counts as read here.
