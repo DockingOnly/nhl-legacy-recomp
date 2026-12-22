@@ -9,7 +9,7 @@
   <Repo>\captures\hut-slice\<Label>-server.log, every packet to <Label>-rec\session.jsonl
   there (tools\hut_check.py reads it), the run's captures to <Repo>\captures\<stamp>-<Label>.
   HUT's saves file is -HutSaves (deck.json beside it gives the deck, scripts\roster\hut-deck.py).
-  Refuses to start while a nhllegacy.exe is running.
+  Refuses to start while a nhllegacy.exe is running, unless -Alongside is given.
 
   -Internal uses the server inside the game instead: no Python, no ports to check, and HUT's save is
   in <Saves>\hut (-HutSaves is not used). It needs a build with --nhllegacy.hut; -GameCheckout names
@@ -34,10 +34,12 @@ param(
     [string]$HutSaves = 'E:\Dev\nhl legacy recomp\out\hut-slice\hut.json',
     [string]$RosterVersion = '23qADY3Cn22f3NiZCO3xmIvN44D9H82v7P3A2M8Jd316lge51S1Tv3',
     [int]$Fps = 60,
+    # Start even though another nhllegacy.exe is running. It must be on other saves.
+    [switch]$Alongside,
     [string[]]$Extra = @()
 )
 $ErrorActionPreference = 'Stop'
-if (Get-Process nhllegacy -ErrorAction SilentlyContinue) { throw 'nhllegacy.exe is already running' }
+if (-not $Alongside -and (Get-Process nhllegacy -ErrorAction SilentlyContinue)) { throw 'nhllegacy.exe is already running' }
 $exe = Join-Path (Resolve-Path $GameCheckout).Path 'out\build\win-amd64\RelWithDebInfo\nhllegacy.exe'
 if (-not (Test-Path $exe)) { throw "no build: $exe" }
 # Builds before m7's core lane have online + online_keep_xuid; later ones have hut + hut_server.
@@ -53,7 +55,7 @@ $gameArgs = @("--app.user_root=$Saves", '--nhllegacy.mods=false') + $online + "-
 # This checkout's autoplay, with <Repo> for the captures and the game files.
 $autoplay = Join-Path $PSScriptRoot 'autoplay.ps1'
 function Start-Route {
-    & $autoplay -Root $Repo -Background -Visible:$Visible -GameExe $exe -StepsFile $route -Label $Label -Extra $gameArgs 2>&1 |
+    & $autoplay -Root $Repo -Background -Visible:$Visible -Alongside:$Alongside -GameExe $exe -StepsFile $route -Label $Label -Extra $gameArgs 2>&1 |
         Select-Object -Last 8
 }
 $here = Split-Path -Parent $PSScriptRoot

@@ -58,7 +58,9 @@ reading of the code that one more step could still change; **L** (low) is a gues
   connection module (`'cnnc'`) to drop the connection (code `0x40060000`). That ends the online
   session. (M: what the user sees then isn't traced);
 - for any other error, calls the requester's callback with it. Where an adapter handles it, it
-  sends a `EVENT_CARDS_..._FAILURE` or `Cards...Fail` event to the front end. (M)
+  sends a `EVENT_CARDS_..._FAILURE` or `Cards...Fail` event to the front end (M), with the error's
+  name from `0x82F95520`. An error without a name there is sent as `NO_INFO`, the same text as a
+  success, and the login script goes by the text alone (H).
 
 The component's own errors (from its getErrorName, `0x82FCE680`) include `NO_PLAYER_INFO`,
 `NOT_ENOUGH_CREDITS`, `NO_CARD_EXISTS`, `UNASSIGNED_FULL`, `PACK_LIMIT_REACHED`,

@@ -44,7 +44,9 @@ param(
     # Extra game flags for every launch, e.g. '--gpu.d3d12.render_target_path=rov'.
     [string[]]$Extra = @(),
     # Seconds between launches, so the last process and the GPU driver have time to let go.
-    [int]$Gap = 5
+    [int]$Gap = 5,
+    # Start even though another nhllegacy.exe is running.
+    [switch]$Alongside
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -87,7 +89,7 @@ function Invoke-Route($t, [string]$label) {
         # A test's own flags (tests\smoke.json "flags") come after -Extra's.
         $flags = @($Extra) + $saves + @($t.flags | Where-Object { $_ })
         & (Join-Path $PSScriptRoot 'autoplay.ps1') -StepsFile (Join-Path $Root $t.route) -Label $label `
-            -Background -Extra $flags | Out-Host
+            -Background -Alongside:$Alongside -Extra $flags | Out-Host
     } catch { $err = $_.Exception.Message; Write-Warning "$label failed: $err" }
     finally {
         if ($moved) {
