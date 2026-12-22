@@ -4,7 +4,7 @@ With HUT on the player is signed in, so the menus' other online items no longer 
 
 ## A live run must check
 
-Run with `--nhllegacy.net_log=true` and read the `[net] gate:` lines. Most important first.
+Run with `--nhllegacy.net_log=true` and read the `[net] gate:` lines. Most important first. 1-3 passed in `hut-in-c4` (2026-12-22), and My Leagues is refused the same way; 4-9 haven't been run here.
 
 1. PLAY > HUT opens, and so does FEATURED > HUT: `HUT's login goes on (last main menu item TXT_HUT)`. If it says `login refused` instead, the trace hook doesn't see the pick, and HUT is locked out.
 2. One gated item (Online Versus Play): the popup shows, OK returns to the menu, the menu takes input. The line is `login refused`.

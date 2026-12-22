@@ -7,8 +7,7 @@ logs stay in `out\` and `captures\`.
 
 Status, 2026-12-21: **W2-A is done** (merged into m7). **W2-B: a HUT match against the CPU starts,
 plays to its end and pays** (run b4, 60 fps: lost 0-1 in overtime, 150 coins, balance 1,000 to
-1,150). Not seen yet: the reward screen, the balance on HUT's menu afterwards, both after a restart,
-and a match at 120 fps.
+1,150). The reward screen, the restart and 120 fps followed on 2026-12-22 ("Where this stands").
 
 ## The deck (W2-A)
 
@@ -232,38 +231,41 @@ scoreboard, and the player's logo and both jerseys on HUT's menu (My Team Gear).
 
 `scripts/roster/hut-deck.py` writes the opponent's jerseys and the player's `team` into deck.json.
 
-## Where this stopped (2026-12-22)
+## Where this stands (2026-12-22)
 
-Paused on request. **On the built-in server the store works; the restart isn't proven, and no match has
-been played on it.**
+**On the server inside the game, a player opens HUT, plays a match, is paid, and finds the same coins,
+record and cards after a restart.** Three launches, no code change, all three left through EXIT GAME:
 
-| Run | Build | Result |
+| Run | What | Result |
 |---|---|---|
-| `hut-in-c1` | m7-core at ec0c152 | HUT opens on an empty save (2,000 coins). The store crashed; fixed in 20fb310 |
-| `hut-in-c2` | m7-slice at 20fb310 | Store, pack, collection and team page work; clean quit, server stopped in 17 ms |
-| `hut-in-c3` | m7-slice at 69ce17a | The restart check. Never got into HUT: the new gate refused HUT's login, then crashed |
+| `hut-in-c4`, 60 fps | c2's save after a restart; the gate; a match; the auction house; the cups | all as below |
+| `hut-in-c5`, 120 fps | restart, then a match with the frame log | restart the same; match held 120 fps |
+| `hut-in-c6`, 60 fps | restart; Old Barn again; the listing's end | the same |
 
-**Seen in c2.** Four packs with names, texts and prices. A Pond Pack took 500 coins and gave 6 cards: roster,
-trade pile, quick sell (21) and collection each took theirs. 1,521 coins on every screen after. The
-collection's leagues, teams and counts. Two left wings swapped on the team page (L. Kveton to line 1).
-No error, and the only commands not served were clubs 0xA28 and 0x640 and user sessions 0xC.
+- **Entry.** `HUT's login goes on`, from FEATURED and from PLAY. 1,521 coins, plus 100 for the day; 26 on
+  the roster, 1 in the trade pile, L. Kveton on line 1, no tutorial in the store.
+- **Matches, all lost.** 0-1 to Calgary (220 coins), 0-3 to Buffalo in the cup (244), 0-2 to Anaheim at
+  120 fps (220). GAME AWARDS was seen after each, and its total is what the balance gained.
+- **Coins:** 1,521, 1,621 (day 2), 1,841 (match), 1,741 (bought a card), 1,491 (cup fee), 1,735 (cup
+  match), 1,955 (match). Record 0-3-0. Both restarts left the save's contents identical.
+- **Cups.** Old Barn took its 250 once; after a restart it is still underway, and going in again is free.
+  Frozen Pond is free; the loss gave "You have been eliminated", and it is no longer underway. Bronze Blades
+  refused our squad.
+- **Auction house.** A search, a buy now for 100 (the card is in the collection's deck in the save), and a
+  listing at 50 for an hour. It outlived two restarts, ran out unsold and went back to Available Items.
+- **120 fps.** From the opening face-off to the end no 5 s report fell under 118, intermissions included.
+  The loading and pre-game scenes ran at 97 to 115. Nothing was compiling.
 
-**Not seen:** any of that after a restart; a reward screen, or coins and record after a match, on
-either server; a match on the built-in server; cup; auction; the online sweep; the held-save check.
+**Oddities.** The cup list shows the old balance after a fee until HUT's menu is opened (the eligibility reply
+has no balance). The game says a sale is charged a small fee; we take none. The auction assistant's prices
+are N/A. "Upcoming Tournament" says "Coming Soon!", as we send none. Not served, with no effect seen: clubs
+0xA28 and 0x640, user sessions 0xC, census data 0x2, rooms 0xB and 0x96.
 
-**Next run.** Build this branch's tip first (it compiles, and has not run). It carries the gate's two
-fixes (notes-gate.md), so look for `[net] gate: HUT's login goes on` in the log:
+**Not seen:** a won match or cup, a second cup round, a bid, a listing that sells.
 
-```
-.\scripts\hut-run.ps1 -Internal -GameCheckout <this worktree> -Saves 'E:\Dev\nhl legacy recomp\out\hut-in-saves' -Route scripts\routes\hut-live.txt -Label hut-in-c4
-```
-
-The route ends in `follow`: add steps to `live.txt` in the capture folder, and `end` to stop. The
-saves folder holds c2's state, and c3 didn't change it. After the restart there should be: 1,521 coins,
-26 on the roster, 1 in the trade pile, L. Kveton on line 1, and no tutorial in the store. The save is
-version 1; this build reads it and writes version 2, which older builds can't read, so copy the folder
-first if an older build has to use it again. Then the full match at 60 and 120 fps, as in
-`hut-slice-match.txt`, with `follow` for its end.
+**Driving a match.** Never hold the stick and press A blindly: at the period's end the intermission menu opens,
+the stick moves its cursor to GAME MANUAL (EXIT is the next line) and A opens it. c4 lost five minutes there.
+A alone is safe (RESUME GAME is picked), or check the scoreboard in a shot before each input.
 
 **Half done: the collection's team reward.** The page says "Team Collected Bonus: 1,000 Reward
 Pack(s)", because `TTLS.RWRD` counts packs and we send coins. From the code (not run):

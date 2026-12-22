@@ -29,7 +29,7 @@ A match's coins = finish + round(max(0, the other lines) x difficulty x the oppo
 At the face-off: `matchRegisterStart` and `playGame` STAT 1, in either order. At the end, within 5 ms (live): `playedGameReward`, `playGame` STAT 2, `matchRegisterFinish`, `changePlayers`.
 
 - `playGame` has no match id: STAT 1 and 2 belong to the newest match. **One payment for each match**, whichever of the two ends comes first. The reply's CRED is the balance at both, since the game shows what it gets (H).
-- PGMR: 0 no result, 1 won, 2 lost, 3 won and with it a cup, 4 lost in overtime, 5 lost and out of the cup (4 live). `matchRegisterFinish` STAT: 1 quit (a loss), 2 played, 3 doesn't count.
+- PGMR: 0 no result, 1 won, 2 lost, 3 won and with it a cup, 4 lost in overtime, 5 lost and out of the cup (4 live; a first-round loss sent 2, `hut-in-c4`). `matchRegisterFinish` STAT: 1 quit (a loss), 2 played, 3 doesn't count.
 - The record is GEN's STAT in deckInfo (15 places): 0-2 packs bought, 3 games, 4 cups, 5 and 6 the win and loss streak, 7 when the team was made, 8-10 won, lost, lost in overtime, 11 and 12 tournaments and playoffs, 13 and 14 cards bought and sold (M). login's DRRW, DRRL and DRRO are something else: how others did with a downloaded copy of the squad, so they aren't sent.
 - `changePlayers`: only INJT, INJG, TRDR and STAT are kept. **MORL isn't**: `82FD0688` writes "he played" (1 or 0) and `82F98048` copies it to the request, while a card's MORL is its training places. STAT[3] is plus-minus for a skater and can be under 0. Totals that go down are a stale copy and are left alone.
 - A card's career left is FTNS less STAT[0], the games played. With careers off, FTNS goes up with the games, so what is left stays.
