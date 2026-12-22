@@ -4842,3 +4842,20 @@ Notes, and the list of what to check in the game: [notes-core.md](hut/notes-core
 - **Decoder:** a message's own item count no longer decides how much memory is reserved for it.
 - **Checked:** the unit tests use real loopback sockets (split frames, a slow reader, a stop while
   connected, restarts), and the whole game links. **Not yet run in the game.**
+
+## 2026-12-21: M7 W4-C and W4-D, tournaments and the auction house
+
+Notes: [notes-cups.md](hut/notes-cups.md).
+
+- **Tournaments:** eight single-player cups of 8 or 16 teams, from
+  `assets/hut/recipe/tournaments.toml`. The server keeps the bracket, plays the other games and pays
+  each win's prize once.
+- **Open question 6 is answered:** the game uses the `trnmnt*` commands, not the offline save blobs.
+- **The auction house** is simulated, as decided on 2026-12-21. The market is made from the roster
+  (`auction.toml`): bids, buy now, a watch list, and the player's own listings, which sell by the
+  clock. `enabled = false` turns it off: bids are paid back and listed cards stay the player's.
+- **Shared:** a card's CDST is 1 unless something sets it, the only value the trade pile shows.
+- **Still to connect:** the match, deck and card commands have to call this code. The list is in the
+  notes.
+- **Checked:** 39 new host tests, whole cups and 1,500 random trades among them. **Not yet run in
+  the game.**

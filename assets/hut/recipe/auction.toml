@@ -1,0 +1,40 @@
+# Hockey Ultimate Team's auction house. There are no other players: the market is made up on this PC
+# from the game's roster, and so are the buyers. These are this project's own numbers: change them as
+# you like. A missing line falls back to the same value in the code (src/hut/hut_auction.cpp). What a
+# card is worth is in cards.toml, under [market].
+
+# false: the screens open on an empty market, bids in progress are paid back, and cards that were up
+# for sale stay in the trade pile.
+enabled = true
+
+# Prices are whole steps, up to the most. A bid can go over the last one by at most bid_most.
+price_step = 50
+price_most = 1000000
+bid_most = 10000
+
+[market]
+# Cards that come up for sale in a day, and for how long each (24 hours at most).
+listings_a_day = 1500
+hours_least = 1
+hours_most = 24
+# How many are bronze, silver and gold, as shares.
+tiers = [0.25, 0.35, 0.40]
+# Buy-now prices, from and to, times what the card is worth.
+buy_now = [0.90, 1.60]
+# The share with no buy-now price.
+bids_only = 0.15
+# The first bid, as a part of the buy-now price.
+start_least = 0.50
+start_most = 0.90
+# How high the other bidders go, from and to, times what the card is worth.
+bids = [0.70, 1.05]
+
+[selling]
+# How many buyers look at a card the player lists: so many for each hour it is up, at least one, up
+# to buyers_most (0: nobody ever buys). Each would pay up to somewhere in buyer_pays, times what the
+# card is worth.
+buyers_an_hour = 0.5
+buyers_most = 12
+buyer_pays = [0.60, 1.05]
+# What a card that isn't a player is worth, times its quick-sell value.
+other_cards = 8.0
