@@ -51,6 +51,9 @@ struct CatalogTeam {
 struct CatalogOpponent {
   int team = 0;  // exhibitionteams.index
   std::string name, abbreviation;
+  // The team's own jerseys: stockteamjerseys.jerseyindex of its default rows with locstring 0 and
+  // 1. Both 0 = not read from the roster yet.
+  int jersey_home = 0, jersey_away = 0;
   std::vector<int> cards;  // indexes into Catalog::cards
   Squad squad;             // id 1-127 (a signed 8 bits in the game), unique in the catalog
 };
