@@ -1097,7 +1097,13 @@ REX_HOOK_RAW(sub_827EDAB0) {
   nhllegacy::FrameTimeOnRingWait(start);
 }
 
+// The vblank interrupt, on the SDK's vsync thread. That thread is the game's 120-a-second clock and
+// starts at normal priority, so with every core busy it waited its turn like any other: vblanks up
+// to 67 ms apart, then several at once (2026-12-22). An interrupt comes before any thread.
 REX_HOOK_RAW(sub_827F0C58) {
+  thread_local const bool raised =
+      SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+  (void)raised;
   nhllegacy::FrameTimeOnVblank();
   nhllegacy::VblankLockOnGuestVblank();
   g_swap_device.store(ctx.r3.u32, std::memory_order_relaxed);

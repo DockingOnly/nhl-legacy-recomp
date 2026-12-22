@@ -5082,10 +5082,34 @@ other online item gets the game's own "must be signed in" message. Not run in th
 - **The release kit** (made from `f9cd179`, zip 78.6 MB) builds the game. On that build, HUT opens with no
   setting passed (`*kit07-hut`) and all 11 modes run (`*kit07-<mode>`): nine to play on the ice, Create a Pro
   and Live the Life to the first match's shift simulation, where their routes end.
-- **A match at 120 fps on that build** (`*kit07-120`, `match-direct`, nothing else running): 24,000 frames in
+- **A match at 120 fps on that build** (`*kit07-120`, `match-direct`, no other game running): 24,000 frames in
   200 s, exactly 120 a second, median 8.33 ms, p99 9.36 ms, max 16.2 ms.
-  - **Open, and older than the lock fix:** twice, for about a second (232 s and 389 s), frames came at 6 to 7 ms
-    and 12 to 14 ms in turn, still 120 a second. The guest vblank itself is uneven there: half of them come
-    within 0.1 ms of the main thread reading the pad, where they are normally 6 ms after it, so the vblank
-    seems to wait for that thread. `lat-120-a0.csv` (2026-12-15) has the same pattern for 5 s at 361 s.
+  - Twice, for about a second, frames came at 6 to 7 ms and 12 to 14 ms in turn. See the next entry.
 - **Testers' list:** "Test me" in the README: what we have never seen (a win, a cup round, a bid, a sale) first.
+
+## 2026-12-22: uneven frames at 120 fps while the PC is busy
+
+The two uneven seconds in `*kit07-120` fall in the code generation of another session's two builds, which
+keeps every core busy. Reproduced with 4 s bursts of load on all 16 threads, 4 s apart, in a match at 120 fps
+(`*vsync-old`, the 0.7.0 kit; `*vsync-new`, the same with the fix below). Three bursts of each kind; between
+bursts no vblank was over 2 ms off in either.
+
+| Load | Build | Vblanks over 2 ms off | Longest gap | Frames in 4 s (480 is 120 fps) |
+|---|---|---|---|---|
+| below normal priority | 0.7.0 | 43 to 63% | 29 to 67 ms | 350 to 446 |
+| below normal priority | fixed | 23 to 89% | 13 to 14 ms | 476 to 480 |
+| normal priority | 0.7.0 | 96 to 99% | 54 to 64 ms | 78 to 91 |
+| normal priority | fixed | 23 to 85% | 14 to 15 ms | 176 to 189 |
+
+- **Fixed: the vblank thread waited its turn.** The SDK's vsync thread ran at normal priority. The vblank hook
+  (`sub_827F0C58`) now makes it time critical. That ends the long gaps, not the uneven frames.
+- **Open: this PC's Windows clock slows down under load.** What is left are steps of 6.2 to 6.7 ms and twice
+  that, the pattern of the two spells. A test program without the game sees the same: the system clock ticks
+  every 1.0 ms with the PC idle and every 6.7 ms with every core busy, and a 2 ms high-resolution timer then wakes
+  4.7 ms late (median) on every core, even for a time critical thread. An event still wakes a
+  thread in 0.005 ms, so it is the timers and not the scheduling.
+- **Suspected, not tested:** Windows starts here with `USEPLATFORMTICK` and `DISABLEDYNAMICTICK`, which are not
+  defaults. Taking them out needs an administrator and a restart. Then run `out\vsync-test\clock-check.exe`
+  under `load.exe`, and `ab.ps1` again.
+- Not fixed in the game: every timed wait has the same delay (the vsync thread, the GPU wait's 250 us sleep), so
+  only spinning a core would get around it.
