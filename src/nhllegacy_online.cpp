@@ -59,6 +59,7 @@ constexpr u32 kTitleServerNameOffset = 24;    // the name filter in the enumerat
 constexpr u16 kServicePort = 42127;
 
 constexpr u32 kErrorSuccess = 0, kErrorNoMoreFiles = 0x12, kErrorIoPending = 0x3E5;
+constexpr u32 kErrorNotLoggedOn = 0x4DD;
 constexpr u32 kErrorInsufficientBuffer = 0x7A;
 
 using nhllegacy::HutOn;
@@ -208,6 +209,35 @@ REX_HOOK_RAW(__imp__XamUserCheckPrivilege) {
   if (!HutOn()) return original(ctx, base);
   if (ctx.r5.u32) StoreBE32(base + ctx.r5.u32, 1);
   ctx.r3.u64 = 0;
+}
+
+// XAccountGetUserInfo(user, size, XUSER_INFO* info, XOVERLAPPED*). After the sign-in EA asks LIVE
+// for the account and waits for its country. With no answer that wait is 20 s, behind the
+// "connecting to the EA servers" box, before the main menu opens.
+REX_HOOK_RAW(sub_830D84D8) {
+  if (!HutOn()) return __imp__sub_830D84D8(ctx, base);
+  static ::PPCFunc* const get_config = Kernel("ExGetXConfigSetting");
+  constexpr u32 kConfigUser = 3, kConfigCountry = 0x0E;
+  constexpr u8 kAge = 21;  // EA makes a birth year of it: an adult's
+  const u32 user = ctx.r3.u32, info = ctx.r5.u32, overlapped = ctx.r6.u32;
+  const u32 result = user == 0 ? kErrorSuccess : kErrorNotLoggedOn;
+  if (user == 0) {
+    // { 9 x (u16 length, char16* text): names, address, mail; u16 language; u8 country;
+    //   u8 offers from Microsoft, u8 from partners; u8 age }, packed. The texts stay null.
+    const u16 language = u16(CallGuest(__imp__sub_82899CF8, ctx, base, {}));  // XGetLanguage
+    std::memset(base + info, 0, 60);
+    StoreBE16(base + info + 54, language);
+    CallGuest(get_config, ctx, base, {kConfigUser, kConfigCountry, info + 56, 1, 0});
+    base[info + 59] = kAge;
+    NET_LOG("XAccountGetUserInfo -> language {}, country {}", language, base[info + 56]);
+  }
+  if (overlapped) {
+    StoreBE32(base + overlapped, result);
+    StoreBE32(base + overlapped + 4, 0);
+    StoreBE32(base + overlapped + 24, result);  // dwExtendedError
+    SignalEvent(ctx, base, LoadBE32(base + overlapped + 12));
+  }
+  ctx.r3.u64 = overlapped ? kErrorIoPending : result;
 }
 
 // sub_82FB7BB8(check, text) -> 1 when the text may be a name. The game has LIVE check a typed team

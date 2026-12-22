@@ -17,8 +17,8 @@ restart, on the server inside the game. The runs are in [LOG.md](LOG.md) ("M7 cl
 **Not seen in the game:** a won match or cup, a second cup round, a bid, a listing that sells, and
 `ask_name = true`. The host tests cover their replies.
 
-**The user's calls:** the prices and payouts (`assets/hut/recipe`), and whether HUT is on by default
-(it's off).
+**Decided 2026-12-22 (the user):** HUT is on by default from 0.7.0. The prices and payouts
+(`assets/hut/recipe`) stay as they are until testers have played with them.
 
 ## Where it starts
 

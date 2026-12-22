@@ -466,7 +466,7 @@
     {"id": "d.art", "question": "The launcher's logo art: built in C++ inside the game (recommended, about a week), or the Python builder frozen into an exe with OpenCV and ffmpeg (about 100 MB, two or three days)?", "status": "decided", "date": "2026-12-20", "answer": "Built in C++ inside the game, on first start."},
     {"id": "d.hut", "question": "Hockey Ultimate Team: in 1.0, or after it?", "status": "decided", "date": "2026-12-20", "answer": "In 1.0, as M7, after the launcher (M6); the repo goes public after both."},
     {"id": "d.auction", "question": "HUT's auction house in 1.0: a simulated market, or switched off?", "status": "decided", "date": "2026-12-21", "answer": "Simulated (the user), with a switch that turns it off if it can't be made to work right."},
-    {"id": "d.hutdefault", "question": "HUT in 1.0: on by default, and are the prices and payouts right?", "status": "open", "open": "It's off by default today. A match lost without playing pays about 220 coins, and the cheapest pack costs 500."}
+    {"id": "d.hutdefault", "question": "HUT in 1.0: on by default, and are the prices and payouts right?", "status": "decided", "date": "2026-12-22", "answer": "On by default from 0.7.0 (the user).", "open": "Prices and payouts, once testers have played with them. A match lost without playing pays about 220 coins, and the cheapest pack costs 500."}
   ],
   "risks": [
     {"risk": "The tiled 2×MSAA scene can't be made right on the host render-target path", "plan": "Fall back to the exact path where needed and make it faster"},

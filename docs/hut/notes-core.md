@@ -14,7 +14,7 @@ W3-B and W3-D, core lane, 2026-12-21; in the game since 2026-12-22 (below). The 
 
 | Setting | Default | What it does |
 |---|---|---|
-| `nhllegacy.hut` | false | The LIVE sign-in and the server. Off: every hook passes through |
+| `nhllegacy.hut` | true | The LIVE sign-in and the server. Off: every hook passes through |
 | `nhllegacy.hut_server` | `internal` | Or the IPv4 address of a PC running `server/nhl_server.py`; ports aren't moved then |
 | `nhllegacy.net_log` | false | The `[net]` lines, and one line per request to the server |
 

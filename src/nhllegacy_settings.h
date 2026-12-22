@@ -198,7 +198,7 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, audio_log, false,
               "Log the audio mix every 5 s: open streams, queued frames, underruns (periods a "
               "stream had nothing queued, heard as gaps or crackle) and latency");
-  REX_SETTING(bool, hut, false,
+  REX_SETTING(bool, hut, true,
               "Hockey Ultimate Team: player 1 is signed in to a LIVE that is only this PC, and a "
               "small server inside the game answers for EA's; progress is saved in the user "
               "folder's hut folder and nothing reaches EA");

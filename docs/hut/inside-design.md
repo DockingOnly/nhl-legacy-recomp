@@ -360,7 +360,7 @@ Also on the list for wave 5, beyond the M2 routes: Offer Code Entry and EA Sport
 
 | Setting | Default | What |
 |---|---|---|
-| `nhllegacy.hut` | the user's call in wave 5 | The player's switch. On: the LIVE layer, the profile's own XUID, and the server inside the game. |
+| `nhllegacy.hut` | on (the user, 2026-12-22) | The player's switch. On: the LIVE layer, the profile's own XUID, and the server inside the game. |
 | `nhllegacy.hut_server` | `internal` | Developer: `internal`, or an IPv4 address for the Python server (no listeners, no port remap, fixed ports). Replaces `online_server`. |
 | `nhllegacy.net_log` | off | Kept: every lookup, connect, request summary, and the call counts. |
 | `online`, `online_keep_xuid` | | Go. `online` becomes what `hut` turns on. The online-style XUID spins forever after Start, so keeping the profile's XUID is no longer a choice. |
