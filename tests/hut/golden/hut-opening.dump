@@ -3,7 +3,7 @@ BSDK string '3.19.09.0'
 BTIM string 'Oct 1 2015 00:00:00'
 CLNT string 'NHL16'
 CLTP int 0
-CPLT string 'Xenon'
+CPLT int 1
 CSKU string '73051'
 CVER string '1.00'
 DSDK string 'false'
@@ -474,10 +474,10 @@ MSGS list of 1 structs
     TITL string 'NHL Legacy'
     TYPE int 0
 == seq 81
-CLNT string 'NHL16'
+CLNT int 0
 CP int 0
-LANG string 'en'
-PERS int 1000001
+LANG int 0
+PERS string 'TestUser'
 PUR int 0
 UID int 1000001
 == seq 82
@@ -494,16 +494,19 @@ UID int 1000001
 ACTV int 0
 SQDS list of 0 structs
 == seq 85
-CLNT string 'NHL16'
+CLNT int 0
 TUID int 1000001
 UID int 1000001
 == seq 86
 CONS int 0
+INFO struct
+  NAME string 'Ultimate Team'
+  TMAB string 'HUT'
 UID int 1000001
 == seq 87
 ACID int 0
 AHSD int 0
-PERS int 1000001
+PERS string ''
 UID int 1000001
 VER struct
   VESC int 0
@@ -519,7 +522,7 @@ VER struct
   VGEN int 1
   VUNA int 1
 == seq 89
-CLNT string 'NHL16'
+CLNT int 0
 DCID int 0
 ENT int 0
 FVTM int 0
@@ -535,28 +538,28 @@ VER struct
   VGEN int 2
   VUNA int 1
 == seq 91
-CLNT string 'NHL16'
+CLNT int 0
 INFO struct
   FORM int 0
-  LINE int 0
-  LOGU int 0
+  LINE string ',$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0'
+  LOGU string ''
   NAME string 'My Team'
   PLYQ int 0
   PLYW int 0
   PWON int 0
-  QTAC int 0
+  QTAC string ',0,0,0,0,0'
   SPBT int 0
   STKT int 0
   TMAB string 'MYT'
-  TOUR int 0
+  TOUR string ',0,0,0'
   TPPL int 0
-  TROP int 0
+  TROP string ',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0'
   TWON int 0
 UID int 1000001
 == seq 92
 
 == seq 93
-CLNT string 'NHL16'
+CLNT int 0
 UID int 1000001
 == seq 94
 CFGL list [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 1, 30, 6, 2, 50, 2, 25, 2, 25, 5, 40, 5, 40, 3, 60, -20, 6, -2, 25, -4, 20, -4, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 7, 9, 11, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -642,7 +645,7 @@ TUID int 1000001
 == seq 107
 ACID int 0
 AHSD int 0
-PERS int 1000001
+PERS string ''
 UID int 1000001
 VER struct
   VESC int 0
@@ -658,7 +661,7 @@ VER struct
   VGEN int 2
   VUNA int 1
 == seq 109
-CLNT string 'NHL16'
+CLNT int 0
 UID int 1000001
 == seq 110
 CFGL list [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 1, 30, 6, 2, 50, 2, 25, 2, 25, 5, 40, 5, 40, 3, 60, -20, 6, -2, 25, -4, 20, -4, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 7, 9, 11, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -713,7 +716,7 @@ ZONE int 0
 == seq 117
 ACID int 0
 AHSD int 0
-PERS int 1000001
+PERS string ''
 UID int 1000001
 VER struct
   VESC int 0

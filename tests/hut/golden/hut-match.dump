@@ -1,0 +1,4128 @@
+== seq 1
+BSDK string '3.19.09.0'
+BTIM string 'Oct 1 2015 00:00:00'
+CLNT string 'NHL16'
+CLTP int 0
+CPLT int 1
+CSKU string '73051'
+CVER string '1.00'
+DSDK string 'false'
+ENV string 'prod'
+FPID union member 1
+  VALU struct
+    GTAG string 'TestUser'
+    XUID int 2533274790395905
+LOC int 1701730906
+NAME string 'nhl-2016-xbl2'
+PLAT string 'Xenon'
+PROF string 'xbox360Secure_v3'
+== seq 2
+ADDR union member 0
+  VALU struct
+    HOST string '127.0.0.1'
+    IP int 2130706433
+    PORT int 10041
+SECU int 0
+XDNS int 0
+== seq 3
+CDAT struct
+  IITO int 0
+  LANG int 1701729619
+  SVCN string 'nhl-2016-xbl2'
+  TYPE int 0
+CINF struct
+  BSDK string '3.19.09.0'
+  BTIM string 'Oct 1 2015 00:00:00'
+  CLNT string 'NHL16'
+  CPFT int 0
+  CSKU string '73051'
+  CVER string '1.00'
+  DSDK string 'false'
+  ENV string 'prod'
+  HWID string ''
+  LOC int 1701730906
+  MAC string ''
+FCCR struct
+  CFID string 'BlazeSDK'
+== seq 4
+ASRC string '303107'
+CIDS list [1, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 20, 21, 24, 25, 27, 28, 2069, 2070, 2148, 2189, 2249, 2250, 2251, 2252, 2257, 2268, 2270, 2271, 30722]
+CONF struct
+  CONF map []
+INST string 'nhl-2016-xbl2'
+NASP string 'cem_ea_id'
+PILD string ''
+PLAT string 'xbl2'
+QOSS struct
+  BWPS struct
+    PSA string ''
+    PSP int 0
+    SNA string ''
+  LNP int 10
+  LTPS map []
+  SVID int 1161889797
+RSRC string '303107'
+SVER string 'Blaze 3.19.09 (NHL Legacy local)'
+== seq 5
+
+== seq 6
+STIM int 1767225600
+== seq 7
+CFID string 'OSDK_CORE'
+== seq 8
+CONF map []
+== seq 9
+CFID string 'OSDK_CLIENT'
+== seq 10
+CONF map []
+== seq 11
+CFID string 'OSDK_NUCLEUS'
+== seq 12
+CONF map []
+== seq 13
+CFID string 'OSDK_WEBOFFER'
+== seq 14
+CONF map []
+== seq 15
+CFID string 'OSDK_XMS_ABUSE_REPORTING'
+== seq 16
+CONF map []
+== seq 17
+CFID string 'OSDK_SOCIAL_NETWORKS'
+== seq 18
+CONF map []
+== seq 19
+CFID string 'OSDK_TOLLBOOTH'
+== seq 20
+CONF map []
+== seq 21
+CFID string 'NHL_CUSTOM'
+== seq 22
+CONF map []
+== seq 23
+CFID string 'OSDK_CUSTOM_DATA'
+== seq 24
+CONF map [('OSDK_CUSTOMDATAFILE_CRC_1', '16906773452154923379'), ('OSDK_CUSTOMDATAFILE_CRC_4', '2011949121255525806')]
+== seq 25
+CFID string 'OSDK_TICKER'
+== seq 26
+CONF map []
+== seq 27
+CFID string 'OSDK_ABUSE_REPORTING'
+== seq 28
+CONF map []
+== seq 29
+CFID string 'OSDK_SPONSORED_EVENT'
+== seq 30
+CONF map []
+== seq 31
+CFID string 'OSDK_ARENA'
+== seq 32
+CONF map []
+== seq 33
+CFID string 'OSDK_ROSTER'
+== seq 34
+CONF map [('CRC', '34MbVi3Cn22f0H2Y7K2fSUql4BtuKH2v7P3A2uNP5t48SYOI1S1Tv3')]
+== seq 35
+ADDR union member 0
+  VALU struct
+    XDDR blob 08090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f2021222324252627
+    XUID int 2533274790395905
+NQOS struct
+  DBPS int 0
+  NATT int 2
+  UBPS int 0
+== seq 36
+
+== seq 37
+GTAG string 'TestUser'
+PASS string ''
+XUID int 2533274790395905
+== seq 38
+AGUP int 0
+ANON int 0
+NTOS int 0
+SESS struct
+  BUID int 1000001
+  FRST int 0
+  KEY string 'local-session'
+  LLOG int 1767225600
+  MAIL string ''
+  PDTL struct
+    DSNM string 'TestUser'
+    LAST int 1767225600
+    PID int 1000001
+    STAS int 1
+    XREF int 2533274790395905
+  UID int 1000001
+SPAM int 0
+UNDR int 0
+== seq 39
+ALOC int 1701729619
+BUID int 1000001
+DSNM string 'TestUser'
+FRST int 0
+KEY string 'local-session'
+LAST int 1767225600
+LLOG int 1767225600
+MAIL string ''
+PID int 1000001
+UID int 1000001
+XREF int 2533274790395905
+== seq 40
+EDAT struct
+  ADDR union (unset)
+  BPS string 'nhl-legacy'
+  CMAP map []
+  CTY string ''
+  CVAR int list []
+  DMAP map []
+  HWFG int 0
+  PSLM list [10]
+  QDAT struct
+    DBPS int 0
+    NATT int 0
+    UBPS int 0
+  UATT int 0
+  ULST list []
+FLGS int 3
+USER struct
+  AID int 1000001
+  ALOC int 1701729619
+  EXBB blob 
+  EXID int 2533274790395905
+  ID int 1000001
+  NAME string 'TestUser'
+  ORIG int 2533274790395905
+== seq 41
+FLGS int 3
+ID int 1000001
+== seq 42
+DATA struct
+  ADDR union (unset)
+  BPS string 'nhl-legacy'
+  CMAP map []
+  CTY string ''
+  CVAR int list []
+  DMAP map []
+  HWFG int 0
+  PSLM list [10]
+  QDAT struct
+    DBPS int 0
+    NATT int 0
+    UBPS int 0
+  UATT int 0
+  ULST list []
+USID int 1000001
+== seq 43
+
+== seq 44
+PSS struct
+  ADRS string ''
+  CSIG blob 
+  OIDS list []
+  PJID string ''
+  PORT int 0
+  RPRT int 0
+  TIID int 0
+TELE struct
+  ADRS string ''
+  ANON int 0
+  DISA string ''
+  FILT string ''
+  LOC int 1701729619
+  NOOK string ''
+  PORT int 0
+  SDLY int 0
+  SESS string ''
+  SKEY string ''
+  SPCT int 0
+TICK struct
+  ADRS string ''
+  PORT int 0
+  SKEY string ''
+UROP struct
+  TMOP int 0
+== seq 45
+CMAC string ''
+SNAM string 'nhl-2016-xbl2'
+== seq 46
+
+== seq 47
+KEY string 'FirstTimeFlag'
+UID int 1000001
+== seq 48
+DATA string '0'
+KEY string 'FirstTimeFlag'
+== seq 49
+HWFG int 0
+== seq 50
+
+== seq 51
+
+== seq 52
+
+== seq 53
+UPDT int 1
+== seq 54
+
+== seq 55
+FLAG int 0
+MGID int 0
+PIDX int 0
+PSIZ int 50
+SMSK int 0
+SORT int 0
+SRCE object id (30722, 1, 1000001)
+STAT int 0
+TARG object id (30722, 1, 1000001)
+TYPE int 0
+== seq 56
+
+== seq 57
+
+== seq 58
+
+== seq 59
+ALST list of 3 structs
+  [0]
+    BOID int 0
+    FLGS int 0
+    LID struct
+      LNM string 'friendList'
+      TYPE int 1
+    LMS int 0
+    PRID int 0
+  [1]
+    BOID int 0
+    FLGS int 0
+    LID struct
+      LNM string 'recentPlayers'
+      TYPE int 1
+    LMS int 0
+    PRID int 0
+  [2]
+    BOID int 0
+    FLGS int 0
+    LID struct
+      LNM string 'blockList'
+      TYPE int 1
+    LMS int 0
+    PRID int 0
+MXRC int 100
+OFRC int 0
+== seq 60
+
+== seq 61
+
+== seq 62
+LSIN list of 5 structs
+  [0]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_TKfilter'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [1]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_TKfriend'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [2]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_TKsport'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [3]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_SPAMEA'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+  [4]
+    DEF int 0
+    HLAB string ''
+    ID string 'O_SPAMPART'
+    LABL string ''
+    LOCF int 0
+    MPVL map []
+    TOGG int 0
+LSST list of 0 structs
+== seq 63
+
+== seq 64
+LGRP list of 6 structs
+  [0]
+    ID string 'O_SG_TCKR'
+    LSET list ['O_TKfilter', 'O_TKfriend', 'O_TKsport']
+    LVWS list of 0 structs
+  [1]
+    ID string 'O_SG_USER'
+    LSET list ['O_SPAMEA', 'O_SPAMPART']
+    LVWS list of 1 structs
+      [0]
+        ID string 'UACCT'
+        LVDS list of 2 structs
+          [0]
+            DEFS string '0'
+            HLAB string ''
+            ID string 'O_SPAMEA'
+            TOGG int 0
+            VAL string '0'
+          [1]
+            DEFS string '0'
+            HLAB string ''
+            ID string 'O_SPAMPART'
+            TOGG int 0
+            VAL string '0'
+  [2]
+    ID string 'O_SG_LCKR'
+    LSET list []
+    LVWS list of 0 structs
+  [3]
+    ID string 'O_SG_NRAD'
+    LSET list []
+    LVWS list of 0 structs
+  [4]
+    ID string 'O_SG_QMSG'
+    LSET list []
+    LVWS list of 0 structs
+  [5]
+    ID string 'O_SG_SYSS'
+    LSET list []
+    LVWS list of 0 structs
+== seq 65
+
+== seq 66
+SMAP map [('FirstTimeFlag', '0')]
+== seq 67
+
+== seq 68
+
+== seq 69
+
+== seq 70
+
+== seq 71
+
+== seq 72
+
+== seq 73
+DOLO int 0
+LOC int 1701730906
+USRF int 0
+== seq 74
+
+== seq 75
+EXCL int 0
+LCAL string 'en'
+MODE string 'MAINMENU'
+TITL string 'NHL'
+TOKN string ''
+== seq 76
+ENUM int 0
+MSGS list of 1 structs
+  [0]
+    DATA string ''
+    FMAT int 0
+    HINT string ''
+    IMGS list []
+    MUID int 1
+    TEXT list of 1 structs
+      [0]
+        DATA string 'Playing on a local server.'
+        DURN int 10
+    TITL string 'NHL Legacy'
+    TYPE int 0
+== seq 77
+
+== seq 78
+CDRD int 10
+CERD int 60
+CMDI int 10
+CMMC int 1
+CMRI int 600
+== seq 79
+EXCL int 0
+LCAL string 'en'
+MODE string 'HUT_GAMEHUB'
+TITL string 'NHL'
+TOKN string ''
+== seq 80
+ENUM int 0
+MSGS list of 1 structs
+  [0]
+    DATA string ''
+    FMAT int 0
+    HINT string ''
+    IMGS list []
+    MUID int 1
+    TEXT list of 1 structs
+      [0]
+        DATA string 'Playing on a local server.'
+        DURN int 10
+    TITL string 'NHL Legacy'
+    TYPE int 0
+== seq 81
+CLNT int 0
+CP int 0
+LANG int 0
+PERS string 'TestUser'
+PUR int 0
+UID int 1000001
+== seq 82
+ABBR string ''
+BNUS int 0
+CONS int 0
+NAME string 'TestUser'
+RWRD int 0
+TNOW int 1767225600
+UID int 1000001
+== seq 83
+UID int 1000001
+== seq 84
+ACTV int 1
+SQDS list of 1 structs
+  [0]
+    CHEM int 0
+    FORM int 0
+    RTNG int 74
+    SQID int 1
+    SQNM string ''
+== seq 85
+CLNT int 0
+TUID int 1000001
+UID int 1000001
+== seq 86
+CONS int 0
+INFO struct
+  NAME string 'Ultimate Team'
+  TMAB string 'HUT'
+UID int 1000001
+== seq 87
+ACID int 0
+AHSD int 0
+PERS string ''
+UID int 1000001
+VER struct
+  VESC int 0
+  VGEN int 0
+  VUNA int 0
+== seq 88
+GEN struct
+  CRED int 1000
+UCDL list of 0 structs
+UID int 1000001
+VER struct
+  VESC int 1
+  VGEN int 1
+  VUNA int 1
+== seq 89
+CLNT int 0
+DCID int 0
+ENT int 0
+FVTM int 0
+PROM int 0
+PTYP int 90001
+UID int 1000001
+== seq 90
+CDAT list of 0 structs
+NUM int 0
+PKTY int 90001
+VER struct
+  VESC int 1
+  VGEN int 2
+  VUNA int 1
+== seq 91
+CLNT int 0
+INFO struct
+  FORM int 0
+  LINE string ',$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0'
+  LOGU string ''
+  NAME string 'My Team'
+  PLYQ int 0
+  PLYW int 0
+  PWON int 0
+  QTAC string ',0,0,0,0,0'
+  SPBT int 0
+  STKT int 0
+  TMAB string 'MYT'
+  TOUR string ',0,0,0'
+  TPPL int 0
+  TROP string ',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0'
+  TWON int 0
+UID int 1000001
+== seq 92
+
+== seq 93
+CLNT int 0
+UID int 1000001
+== seq 94
+CFGL list [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 1, 30, 6, 2, 50, 2, 25, 2, 25, 5, 40, 5, 40, 3, 60, -20, 6, -2, 25, -4, 20, -4, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 7, 9, 11, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+== seq 95
+UID int 1000001
+== seq 96
+DISC int 0
+MFI int 0
+MST int 0
+OID int 1000001
+REL int 100
+UID int 1000001
+== seq 97
+UID int 1000001
+== seq 98
+
+== seq 99
+AHSD int 0
+BASE int 0
+COLL int 0
+COUN int 0
+CTCY int 0
+CTYP int 0
+FORM int 0
+LEAG int 0
+LEV int 0
+NAT int 0
+NUMR int 100
+POS int 0
+STAT int 0
+STRT int 0
+TEAM int 0
+UID int 1000001
+== seq 100
+SRES list of 6 structs
+  [0]
+    ATTR list [87, 87, 87, 87, 87]
+    CDTP int 7
+    CID int 1
+    DBID int 900001
+    FTNS int 500
+    GRAD int 3
+    JERS int 1
+    POSI int 0
+    PTID int 0
+    RTNG int 87
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First1', 'Last1']
+    SUB int 0
+    TMID int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 20
+  [1]
+    ATTR list [86, 86, 86, 86, 86]
+    CDTP int 7
+    CID int 2
+    DBID int 900002
+    FTNS int 500
+    GRAD int 3
+    JERS int 2
+    POSI int 0
+    PTID int 0
+    RTNG int 86
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First2', 'Last2']
+    SUB int 0
+    TMID int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 20
+  [2]
+    ATTR list [85, 85, 85, 85, 85]
+    CDTP int 7
+    CID int 3
+    DBID int 900003
+    FTNS int 500
+    GRAD int 3
+    JERS int 3
+    POSI int 0
+    PTID int 0
+    RTNG int 85
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First3', 'Last3']
+    SUB int 0
+    TMID int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 20
+  [3]
+    ATTR list [84, 84, 84, 84, 84]
+    CDTP int 7
+    CID int 4
+    DBID int 900004
+    FTNS int 500
+    GRAD int 3
+    JERS int 4
+    POSI int 0
+    PTID int 0
+    RTNG int 84
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First4', 'Last4']
+    SUB int 0
+    TMID int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 20
+  [4]
+    ATTR list [83, 83, 83, 83, 83]
+    CDTP int 7
+    CID int 5
+    DBID int 900005
+    FTNS int 500
+    GRAD int 3
+    JERS int 5
+    POSI int 0
+    PTID int 0
+    RTNG int 83
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First5', 'Last5']
+    SUB int 0
+    TMID int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 20
+  [5]
+    ATTR list [82, 82, 82, 82, 82]
+    CDTP int 7
+    CID int 6
+    DBID int 900006
+    FTNS int 500
+    GRAD int 3
+    JERS int 6
+    POSI int 0
+    PTID int 0
+    RTNG int 82
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First6', 'Last6']
+    SUB int 0
+    TMID int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 20
+== seq 101
+CHEM int 0
+COPY int 0
+FORM int 0
+LINE list [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+MNGR int -1
+NAME string 'Squad 1'
+PLRS list [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+PTNT int 0
+RDEF int 0
+RGK int 0
+ROFF int 0
+RTNG int 0
+SLRY int 0
+SQID int 0
+UID int 1000001
+== seq 102
+SQID int 2
+== seq 103
+UID int 1000001
+== seq 104
+ACTV int 1
+SQDS list of 2 structs
+  [0]
+    CHEM int 0
+    FORM int 0
+    RTNG int 74
+    SQID int 1
+    SQNM string ''
+  [1]
+    CHEM int 0
+    FORM int 0
+    RTNG int 0
+    SQID int 2
+    SQNM string 'Squad 1'
+== seq 105
+TUID int 1000001
+UID int 1000001
+== seq 106
+ACTV list of 3 structs
+  [0]
+    CDST int 100
+    CDTP int 4
+    CID int 800000001
+    DBID int 11470849
+    GRAD int 1
+    STAT list [0, 0, 0, 1, 0]
+    SUB int 13
+    TMID int 0
+    UID int 1000001
+  [1]
+    CDST int 101
+    CDTP int 4
+    CID int 800000002
+    DBID int 11470850
+    GRAD int 1
+    STAT list [4, 0, 0, 2, 0]
+    SUB int 11
+    TMID int 0
+    UID int 1000001
+  [2]
+    CDST int 102
+    CDTP int 4
+    CID int 800000003
+    DBID int 11470851
+    GRAD int 1
+    STAT list [5, 0, 0, 3, 0]
+    SUB int 11
+    TMID int 0
+    UID int 1000001
+SQAD struct
+  CHEM int 0
+  FORM int 0
+  LINE list [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 0, 1, 2, 12, 13, 3, 4, 5, 14, 15, 1, 2, 12, 13, 4, 5, 14, 15, 1, 2, 12, 13, 4, 5, 14, 15, 1, 12, 13, 4, 14, 15, 18, 19, 0, 1, 0, 1, 2, 12, 13]
+  NAME string ''
+  PLRS list of 27 structs
+    [0]
+      ATTR list [81, 81, 81, 81, 81]
+      CDTP int 7
+      CID int 7
+      DBID int 900007
+      FTNS int 500
+      GRAD int 3
+      JERS int 7
+      POSI int 1
+      PTID int 0
+      RTNG int 81
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First7', 'Last7']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [1]
+      ATTR list [87, 87, 87, 87, 87]
+      CDTP int 7
+      CID int 1
+      DBID int 900001
+      FTNS int 500
+      GRAD int 3
+      JERS int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 87
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First1', 'Last1']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [2]
+      ATTR list [75, 75, 75, 75, 75]
+      CDTP int 7
+      CID int 13
+      DBID int 900013
+      FTNS int 500
+      GRAD int 3
+      JERS int 13
+      POSI int 2
+      PTID int 0
+      RTNG int 75
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First13', 'Last13']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [3]
+      ATTR list [80, 80, 80, 80, 80]
+      CDTP int 7
+      CID int 8
+      DBID int 900008
+      FTNS int 500
+      GRAD int 3
+      JERS int 8
+      POSI int 1
+      PTID int 0
+      RTNG int 80
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First8', 'Last8']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [4]
+      ATTR list [86, 86, 86, 86, 86]
+      CDTP int 7
+      CID int 2
+      DBID int 900002
+      FTNS int 500
+      GRAD int 3
+      JERS int 2
+      POSI int 0
+      PTID int 0
+      RTNG int 86
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First2', 'Last2']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [5]
+      ATTR list [74, 74, 74, 74, 74]
+      CDTP int 7
+      CID int 14
+      DBID int 900014
+      FTNS int 500
+      GRAD int 2
+      JERS int 14
+      POSI int 2
+      PTID int 0
+      RTNG int 74
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First14', 'Last14']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [6]
+      ATTR list [79, 79, 79, 79, 79]
+      CDTP int 7
+      CID int 9
+      DBID int 900009
+      FTNS int 500
+      GRAD int 3
+      JERS int 9
+      POSI int 1
+      PTID int 0
+      RTNG int 79
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First9', 'Last9']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [7]
+      ATTR list [85, 85, 85, 85, 85]
+      CDTP int 7
+      CID int 3
+      DBID int 900003
+      FTNS int 500
+      GRAD int 3
+      JERS int 3
+      POSI int 0
+      PTID int 0
+      RTNG int 85
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First3', 'Last3']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [8]
+      ATTR list [73, 73, 73, 73, 73]
+      CDTP int 7
+      CID int 15
+      DBID int 900015
+      FTNS int 500
+      GRAD int 2
+      JERS int 15
+      POSI int 2
+      PTID int 0
+      RTNG int 73
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First15', 'Last15']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [9]
+      ATTR list [78, 78, 78, 78, 78]
+      CDTP int 7
+      CID int 10
+      DBID int 900010
+      FTNS int 500
+      GRAD int 3
+      JERS int 10
+      POSI int 1
+      PTID int 0
+      RTNG int 78
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First10', 'Last10']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [10]
+      ATTR list [84, 84, 84, 84, 84]
+      CDTP int 7
+      CID int 4
+      DBID int 900004
+      FTNS int 500
+      GRAD int 3
+      JERS int 4
+      POSI int 0
+      PTID int 0
+      RTNG int 84
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First4', 'Last4']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [11]
+      ATTR list [72, 72, 72, 72, 72]
+      CDTP int 7
+      CID int 16
+      DBID int 900016
+      FTNS int 500
+      GRAD int 2
+      JERS int 16
+      POSI int 2
+      PTID int 0
+      RTNG int 72
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First16', 'Last16']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [12]
+      ATTR list [69, 69, 69, 69, 69]
+      CDTP int 7
+      CID int 19
+      DBID int 900019
+      FTNS int 500
+      GRAD int 2
+      JERS int 19
+      POSI int 3
+      PTID int 0
+      RTNG int 69
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First19', 'Last19']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [13]
+      ATTR list [65, 65, 65, 65, 65]
+      CDTP int 7
+      CID int 23
+      DBID int 900023
+      FTNS int 500
+      GRAD int 2
+      JERS int 23
+      POSI int 4
+      PTID int 0
+      RTNG int 65
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First23', 'Last23']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [14]
+      ATTR list [68, 68, 68, 68, 68]
+      CDTP int 7
+      CID int 20
+      DBID int 900020
+      FTNS int 500
+      GRAD int 2
+      JERS int 20
+      POSI int 3
+      PTID int 0
+      RTNG int 68
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First20', 'Last20']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [15]
+      ATTR list [64, 64, 64, 64, 64]
+      CDTP int 7
+      CID int 24
+      DBID int 900024
+      FTNS int 500
+      GRAD int 1
+      JERS int 24
+      POSI int 4
+      PTID int 0
+      RTNG int 64
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First24', 'Last24']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [16]
+      ATTR list [67, 67, 67, 67, 67]
+      CDTP int 7
+      CID int 21
+      DBID int 900021
+      FTNS int 500
+      GRAD int 2
+      JERS int 21
+      POSI int 3
+      PTID int 0
+      RTNG int 67
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First21', 'Last21']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [17]
+      ATTR list [63, 63, 63, 63, 63]
+      CDTP int 7
+      CID int 25
+      DBID int 900025
+      FTNS int 500
+      GRAD int 1
+      JERS int 25
+      POSI int 4
+      PTID int 0
+      RTNG int 63
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First25', 'Last25']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [18]
+      ATTR list [61, 61, 61, 61, 61]
+      CDTP int 7
+      CID int 27
+      DBID int 900027
+      FTNS int 500
+      GRAD int 1
+      JERS int 27
+      POSI int 5
+      PTID int 0
+      RTNG int 61
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First27', 'Last27']
+      SUB int 5
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [19]
+      ATTR list [60, 60, 60, 60, 60]
+      CDTP int 7
+      CID int 28
+      DBID int 900028
+      FTNS int 500
+      GRAD int 1
+      JERS int 28
+      POSI int 5
+      PTID int 0
+      RTNG int 60
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First28', 'Last28']
+      SUB int 5
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [20]
+      ATTR list [83, 83, 83, 83, 83]
+      CDTP int 7
+      CID int 5
+      DBID int 900005
+      FTNS int 500
+      GRAD int 3
+      JERS int 5
+      POSI int 0
+      PTID int 0
+      RTNG int 83
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First5', 'Last5']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [21]
+      ATTR list [82, 82, 82, 82, 82]
+      CDTP int 7
+      CID int 6
+      DBID int 900006
+      FTNS int 500
+      GRAD int 3
+      JERS int 6
+      POSI int 0
+      PTID int 0
+      RTNG int 82
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First6', 'Last6']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [22]
+      ATTR list [77, 77, 77, 77, 77]
+      CDTP int 7
+      CID int 11
+      DBID int 900011
+      FTNS int 500
+      GRAD int 3
+      JERS int 11
+      POSI int 1
+      PTID int 0
+      RTNG int 77
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First11', 'Last11']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [23]
+      ATTR list [76, 76, 76, 76, 76]
+      CDTP int 7
+      CID int 12
+      DBID int 900012
+      FTNS int 500
+      GRAD int 3
+      JERS int 12
+      POSI int 1
+      PTID int 0
+      RTNG int 76
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First12', 'Last12']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [24]
+      ATTR list [71, 71, 71, 71, 71]
+      CDTP int 7
+      CID int 17
+      DBID int 900017
+      FTNS int 500
+      GRAD int 2
+      JERS int 17
+      POSI int 2
+      PTID int 0
+      RTNG int 71
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First17', 'Last17']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [25]
+      ATTR list [70, 70, 70, 70, 70]
+      CDTP int 7
+      CID int 18
+      DBID int 900018
+      FTNS int 500
+      GRAD int 2
+      JERS int 18
+      POSI int 2
+      PTID int 0
+      RTNG int 70
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First18', 'Last18']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [26]
+      ATTR list [66, 66, 66, 66, 66]
+      CDTP int 7
+      CID int 22
+      DBID int 900022
+      FTNS int 500
+      GRAD int 2
+      JERS int 22
+      POSI int 3
+      PTID int 0
+      RTNG int 66
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First22', 'Last22']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+  RDEF int 66
+  RGK int 60
+  ROFF int 80
+  RTNG int 74
+  SQID int 1
+  UID int 1000001
+TUID int 1000001
+== seq 107
+ACID int 0
+AHSD int 0
+PERS string ''
+UID int 1000001
+VER struct
+  VESC int 0
+  VGEN int 0
+  VUNA int 0
+== seq 108
+GEN struct
+  CRED int 1000
+UCDL list of 0 structs
+UID int 1000001
+VER struct
+  VESC int 1
+  VGEN int 2
+  VUNA int 1
+== seq 109
+CLNT int 0
+UID int 1000001
+== seq 110
+CFGL list [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150, 1, 30, 6, 2, 50, 2, 25, 2, 25, 5, 40, 5, 40, 3, 60, -20, 6, -2, 25, -4, 20, -4, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 7, 9, 11, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+== seq 111
+TUID int 1000001
+UID int 1000001
+== seq 112
+ACTV list of 3 structs
+  [0]
+    CDST int 100
+    CDTP int 4
+    CID int 800000001
+    DBID int 11470849
+    GRAD int 1
+    STAT list [0, 0, 0, 1, 0]
+    SUB int 13
+    TMID int 0
+    UID int 1000001
+  [1]
+    CDST int 101
+    CDTP int 4
+    CID int 800000002
+    DBID int 11470850
+    GRAD int 1
+    STAT list [4, 0, 0, 2, 0]
+    SUB int 11
+    TMID int 0
+    UID int 1000001
+  [2]
+    CDST int 102
+    CDTP int 4
+    CID int 800000003
+    DBID int 11470851
+    GRAD int 1
+    STAT list [5, 0, 0, 3, 0]
+    SUB int 11
+    TMID int 0
+    UID int 1000001
+SQAD struct
+  CHEM int 0
+  FORM int 0
+  LINE list [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 0, 1, 2, 12, 13, 3, 4, 5, 14, 15, 1, 2, 12, 13, 4, 5, 14, 15, 1, 2, 12, 13, 4, 5, 14, 15, 1, 12, 13, 4, 14, 15, 18, 19, 0, 1, 0, 1, 2, 12, 13]
+  NAME string ''
+  PLRS list of 27 structs
+    [0]
+      ATTR list [81, 81, 81, 81, 81]
+      CDTP int 7
+      CID int 7
+      DBID int 900007
+      FTNS int 500
+      GRAD int 3
+      JERS int 7
+      POSI int 1
+      PTID int 0
+      RTNG int 81
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First7', 'Last7']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [1]
+      ATTR list [87, 87, 87, 87, 87]
+      CDTP int 7
+      CID int 1
+      DBID int 900001
+      FTNS int 500
+      GRAD int 3
+      JERS int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 87
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First1', 'Last1']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [2]
+      ATTR list [75, 75, 75, 75, 75]
+      CDTP int 7
+      CID int 13
+      DBID int 900013
+      FTNS int 500
+      GRAD int 3
+      JERS int 13
+      POSI int 2
+      PTID int 0
+      RTNG int 75
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First13', 'Last13']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [3]
+      ATTR list [80, 80, 80, 80, 80]
+      CDTP int 7
+      CID int 8
+      DBID int 900008
+      FTNS int 500
+      GRAD int 3
+      JERS int 8
+      POSI int 1
+      PTID int 0
+      RTNG int 80
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First8', 'Last8']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [4]
+      ATTR list [86, 86, 86, 86, 86]
+      CDTP int 7
+      CID int 2
+      DBID int 900002
+      FTNS int 500
+      GRAD int 3
+      JERS int 2
+      POSI int 0
+      PTID int 0
+      RTNG int 86
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First2', 'Last2']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [5]
+      ATTR list [74, 74, 74, 74, 74]
+      CDTP int 7
+      CID int 14
+      DBID int 900014
+      FTNS int 500
+      GRAD int 2
+      JERS int 14
+      POSI int 2
+      PTID int 0
+      RTNG int 74
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First14', 'Last14']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [6]
+      ATTR list [79, 79, 79, 79, 79]
+      CDTP int 7
+      CID int 9
+      DBID int 900009
+      FTNS int 500
+      GRAD int 3
+      JERS int 9
+      POSI int 1
+      PTID int 0
+      RTNG int 79
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First9', 'Last9']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [7]
+      ATTR list [85, 85, 85, 85, 85]
+      CDTP int 7
+      CID int 3
+      DBID int 900003
+      FTNS int 500
+      GRAD int 3
+      JERS int 3
+      POSI int 0
+      PTID int 0
+      RTNG int 85
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First3', 'Last3']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [8]
+      ATTR list [73, 73, 73, 73, 73]
+      CDTP int 7
+      CID int 15
+      DBID int 900015
+      FTNS int 500
+      GRAD int 2
+      JERS int 15
+      POSI int 2
+      PTID int 0
+      RTNG int 73
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First15', 'Last15']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [9]
+      ATTR list [78, 78, 78, 78, 78]
+      CDTP int 7
+      CID int 10
+      DBID int 900010
+      FTNS int 500
+      GRAD int 3
+      JERS int 10
+      POSI int 1
+      PTID int 0
+      RTNG int 78
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First10', 'Last10']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [10]
+      ATTR list [84, 84, 84, 84, 84]
+      CDTP int 7
+      CID int 4
+      DBID int 900004
+      FTNS int 500
+      GRAD int 3
+      JERS int 4
+      POSI int 0
+      PTID int 0
+      RTNG int 84
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First4', 'Last4']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [11]
+      ATTR list [72, 72, 72, 72, 72]
+      CDTP int 7
+      CID int 16
+      DBID int 900016
+      FTNS int 500
+      GRAD int 2
+      JERS int 16
+      POSI int 2
+      PTID int 0
+      RTNG int 72
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First16', 'Last16']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [12]
+      ATTR list [69, 69, 69, 69, 69]
+      CDTP int 7
+      CID int 19
+      DBID int 900019
+      FTNS int 500
+      GRAD int 2
+      JERS int 19
+      POSI int 3
+      PTID int 0
+      RTNG int 69
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First19', 'Last19']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [13]
+      ATTR list [65, 65, 65, 65, 65]
+      CDTP int 7
+      CID int 23
+      DBID int 900023
+      FTNS int 500
+      GRAD int 2
+      JERS int 23
+      POSI int 4
+      PTID int 0
+      RTNG int 65
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First23', 'Last23']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [14]
+      ATTR list [68, 68, 68, 68, 68]
+      CDTP int 7
+      CID int 20
+      DBID int 900020
+      FTNS int 500
+      GRAD int 2
+      JERS int 20
+      POSI int 3
+      PTID int 0
+      RTNG int 68
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First20', 'Last20']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [15]
+      ATTR list [64, 64, 64, 64, 64]
+      CDTP int 7
+      CID int 24
+      DBID int 900024
+      FTNS int 500
+      GRAD int 1
+      JERS int 24
+      POSI int 4
+      PTID int 0
+      RTNG int 64
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First24', 'Last24']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [16]
+      ATTR list [67, 67, 67, 67, 67]
+      CDTP int 7
+      CID int 21
+      DBID int 900021
+      FTNS int 500
+      GRAD int 2
+      JERS int 21
+      POSI int 3
+      PTID int 0
+      RTNG int 67
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First21', 'Last21']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [17]
+      ATTR list [63, 63, 63, 63, 63]
+      CDTP int 7
+      CID int 25
+      DBID int 900025
+      FTNS int 500
+      GRAD int 1
+      JERS int 25
+      POSI int 4
+      PTID int 0
+      RTNG int 63
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First25', 'Last25']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [18]
+      ATTR list [61, 61, 61, 61, 61]
+      CDTP int 7
+      CID int 27
+      DBID int 900027
+      FTNS int 500
+      GRAD int 1
+      JERS int 27
+      POSI int 5
+      PTID int 0
+      RTNG int 61
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First27', 'Last27']
+      SUB int 5
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [19]
+      ATTR list [60, 60, 60, 60, 60]
+      CDTP int 7
+      CID int 28
+      DBID int 900028
+      FTNS int 500
+      GRAD int 1
+      JERS int 28
+      POSI int 5
+      PTID int 0
+      RTNG int 60
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First28', 'Last28']
+      SUB int 5
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [20]
+      ATTR list [83, 83, 83, 83, 83]
+      CDTP int 7
+      CID int 5
+      DBID int 900005
+      FTNS int 500
+      GRAD int 3
+      JERS int 5
+      POSI int 0
+      PTID int 0
+      RTNG int 83
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First5', 'Last5']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [21]
+      ATTR list [82, 82, 82, 82, 82]
+      CDTP int 7
+      CID int 6
+      DBID int 900006
+      FTNS int 500
+      GRAD int 3
+      JERS int 6
+      POSI int 0
+      PTID int 0
+      RTNG int 82
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First6', 'Last6']
+      SUB int 0
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [22]
+      ATTR list [77, 77, 77, 77, 77]
+      CDTP int 7
+      CID int 11
+      DBID int 900011
+      FTNS int 500
+      GRAD int 3
+      JERS int 11
+      POSI int 1
+      PTID int 0
+      RTNG int 77
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First11', 'Last11']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [23]
+      ATTR list [76, 76, 76, 76, 76]
+      CDTP int 7
+      CID int 12
+      DBID int 900012
+      FTNS int 500
+      GRAD int 3
+      JERS int 12
+      POSI int 1
+      PTID int 0
+      RTNG int 76
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First12', 'Last12']
+      SUB int 1
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [24]
+      ATTR list [71, 71, 71, 71, 71]
+      CDTP int 7
+      CID int 17
+      DBID int 900017
+      FTNS int 500
+      GRAD int 2
+      JERS int 17
+      POSI int 2
+      PTID int 0
+      RTNG int 71
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First17', 'Last17']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [25]
+      ATTR list [70, 70, 70, 70, 70]
+      CDTP int 7
+      CID int 18
+      DBID int 900018
+      FTNS int 500
+      GRAD int 2
+      JERS int 18
+      POSI int 2
+      PTID int 0
+      RTNG int 70
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First18', 'Last18']
+      SUB int 2
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [26]
+      ATTR list [66, 66, 66, 66, 66]
+      CDTP int 7
+      CID int 22
+      DBID int 900022
+      FTNS int 500
+      GRAD int 2
+      JERS int 22
+      POSI int 3
+      PTID int 0
+      RTNG int 66
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First22', 'Last22']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+  RDEF int 66
+  RGK int 60
+  ROFF int 80
+  RTNG int 74
+  SQID int 1
+  UID int 1000001
+TUID int 1000001
+== seq 113
+NUMT int 10
+UID int 1000001
+== seq 114
+
+== seq 115
+CAT int 0
+CTYP int 0
+FORM int 0
+IRET int 0
+LEAG int 0
+LEV int 0
+MACR int 0
+MAXB int 0
+MICR int 0
+MINB int 0
+MYTR int 0
+NAT int 0
+NOAC int 0
+NUMR int 25
+PLRT int 0
+POS int 0
+RTNG int 0
+STRT int 0
+STYL int 0
+TEAM int 0
+UID int 1000001
+ZONE int 0
+== seq 116
+
+== seq 117
+ACID int 0
+AHSD int 0
+PERS string ''
+UID int 1000001
+VER struct
+  VESC int 0
+  VGEN int 0
+  VUNA int 0
+== seq 118
+GEN struct
+  CRED int 1000
+UCDL list of 0 structs
+UID int 1000001
+VER struct
+  VESC int 1
+  VGEN int 2
+  VUNA int 1
+== seq 119
+NUM int 25
+SRT int 0
+ST int 0
+UID int 1000001
+== seq 120
+
+== seq 121
+UID int 1000001
+== seq 122
+DISC int 0
+MFI int 0
+MST int 0
+OID int 1000001
+REL int 100
+UID int 1000001
+== seq 123
+CLNT int 0
+MAXN int 3
+NAME string ''
+TOR int 80
+UID int 1000001
+== seq 124
+RTLT list of 1 structs
+  [0]
+    LOGO int 1
+    OID int 1000002
+    RDEF int 70
+    RGK int 70
+    ROFF int 70
+    RTNG int 70
+    SQID int 101
+    TABR string 'TTB'
+    TMNM string 'Test Team B'
+    TOPT int 0
+== seq 125
+SQID int 101
+UID int 1000002
+== seq 126
+CHEM int 0
+FORM int 0
+JEAA int 3
+JEHA int 2
+JERA int 1
+JERH int 1
+LINE list [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 18, 19, -1, -1, -1, -1, -1, -1, -1]
+LOGO int 1
+NAME string 'Test Team B'
+PLRS list of 20 structs
+  [0]
+    ATTR list [48, 48, 48, 48, 48]
+    CID int 900001
+    DBID int 900040
+    FTNS int 500
+    GRAD int 2
+    JERS int 40
+    POSI int 1
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First40', 'Last40']
+    SUB int 1
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [1]
+    ATTR list [47, 47, 47, 47, 47]
+    CID int 900002
+    DBID int 900041
+    FTNS int 500
+    GRAD int 2
+    JERS int 41
+    POSI int 0
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First41', 'Last41']
+    SUB int 0
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [2]
+    ATTR list [46, 46, 46, 46, 46]
+    CID int 900003
+    DBID int 900042
+    FTNS int 500
+    GRAD int 2
+    JERS int 42
+    POSI int 2
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First42', 'Last42']
+    SUB int 2
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [3]
+    ATTR list [45, 45, 45, 45, 45]
+    CID int 900004
+    DBID int 900043
+    FTNS int 500
+    GRAD int 2
+    JERS int 43
+    POSI int 1
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First43', 'Last43']
+    SUB int 1
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [4]
+    ATTR list [44, 44, 44, 44, 44]
+    CID int 900005
+    DBID int 900044
+    FTNS int 500
+    GRAD int 2
+    JERS int 44
+    POSI int 0
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First44', 'Last44']
+    SUB int 0
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [5]
+    ATTR list [43, 43, 43, 43, 43]
+    CID int 900006
+    DBID int 900045
+    FTNS int 500
+    GRAD int 2
+    JERS int 45
+    POSI int 2
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First45', 'Last45']
+    SUB int 2
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [6]
+    ATTR list [42, 42, 42, 42, 42]
+    CID int 900007
+    DBID int 900046
+    FTNS int 500
+    GRAD int 2
+    JERS int 46
+    POSI int 1
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First46', 'Last46']
+    SUB int 1
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [7]
+    ATTR list [41, 41, 41, 41, 41]
+    CID int 900008
+    DBID int 900047
+    FTNS int 500
+    GRAD int 2
+    JERS int 47
+    POSI int 0
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First47', 'Last47']
+    SUB int 0
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [8]
+    ATTR list [40, 40, 40, 40, 40]
+    CID int 900009
+    DBID int 900048
+    FTNS int 500
+    GRAD int 2
+    JERS int 48
+    POSI int 2
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First48', 'Last48']
+    SUB int 2
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [9]
+    ATTR list [39, 39, 39, 39, 39]
+    CID int 900010
+    DBID int 900049
+    FTNS int 500
+    GRAD int 2
+    JERS int 49
+    POSI int 1
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First49', 'Last49']
+    SUB int 1
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [10]
+    ATTR list [38, 38, 38, 38, 38]
+    CID int 900011
+    DBID int 900050
+    FTNS int 500
+    GRAD int 2
+    JERS int 50
+    POSI int 0
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First50', 'Last50']
+    SUB int 0
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [11]
+    ATTR list [37, 37, 37, 37, 37]
+    CID int 900012
+    DBID int 900051
+    FTNS int 500
+    GRAD int 2
+    JERS int 51
+    POSI int 2
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First51', 'Last51']
+    SUB int 2
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [12]
+    ATTR list [36, 36, 36, 36, 36]
+    CID int 900013
+    DBID int 900052
+    FTNS int 500
+    GRAD int 2
+    JERS int 52
+    POSI int 3
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First52', 'Last52']
+    SUB int 3
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [13]
+    ATTR list [35, 35, 35, 35, 35]
+    CID int 900014
+    DBID int 900053
+    FTNS int 500
+    GRAD int 2
+    JERS int 53
+    POSI int 4
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First53', 'Last53']
+    SUB int 4
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [14]
+    ATTR list [34, 34, 34, 34, 34]
+    CID int 900015
+    DBID int 900054
+    FTNS int 500
+    GRAD int 2
+    JERS int 54
+    POSI int 3
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First54', 'Last54']
+    SUB int 3
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [15]
+    ATTR list [33, 33, 33, 33, 33]
+    CID int 900016
+    DBID int 900055
+    FTNS int 500
+    GRAD int 2
+    JERS int 55
+    POSI int 4
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First55', 'Last55']
+    SUB int 4
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [16]
+    ATTR list [32, 32, 32, 32, 32]
+    CID int 900017
+    DBID int 900056
+    FTNS int 500
+    GRAD int 2
+    JERS int 56
+    POSI int 3
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First56', 'Last56']
+    SUB int 3
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [17]
+    ATTR list [31, 31, 31, 31, 31]
+    CID int 900018
+    DBID int 900057
+    FTNS int 500
+    GRAD int 2
+    JERS int 57
+    POSI int 4
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First57', 'Last57']
+    SUB int 4
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [18]
+    ATTR list [30, 30, 30, 30, 30]
+    CID int 900019
+    DBID int 900058
+    FTNS int 500
+    GRAD int 2
+    JERS int 58
+    POSI int 5
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First58', 'Last58']
+    SUB int 5
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+  [19]
+    ATTR list [29, 29, 29, 29, 29]
+    CID int 900020
+    DBID int 900059
+    FTNS int 500
+    GRAD int 2
+    JERS int 59
+    POSI int 5
+    PTID int 1
+    RTNG int 70
+    STAT list [0, 0, 0, 0, 0]
+    STRD list ['First59', 'Last59']
+    SUB int 5
+    TMID int 1
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000002
+    USRE int 20
+RTNG int 70
+SQID int 101
+TMAB string 'TTB'
+UID int 1000002
+== seq 127
+IDEN int 1000001
+== seq 128
+
+== seq 129
+CLNT int 0
+GMID int 1
+ONL int 0
+TID int 0
+UID int 1000001
+== seq 130
+ID int 1
+== seq 131
+ACID list [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+CLNT int 0
+CRED int 0
+DISC int 0
+OT int 0
+PGMR int 0
+QUIT int 0
+SCAW int 0
+SCHO int 0
+STAT int 1
+TID int 0
+TTYP int 0
+UID int 1000001
+== seq 132
+BNUS int 0
+CRED int 1000
+TRPH int 0
+VER struct
+  VESC int 1
+  VGEN int 2
+  VUNA int 1
+== seq 133
+CLNT int 0
+OID int 1000002
+RES int 1
+SKIL int 1
+UID int 1000001
+== seq 134
+
+== seq 135
+CLNT int 0
+CRED int 321
+DISC int 0
+OT int 0
+PGMR int 1
+QUIT int 0
+SCAW int 0
+SCHO int 0
+STAT int 2
+STGY list [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+TID int 0
+TTYP int 0
+UID int 1000001
+== seq 136
+BNUS int 0
+CRED int 1321
+TRPH int 0
+VER struct
+  VESC int 1
+  VGEN int 3
+  VUNA int 1
+== seq 137
+CLNT int 0
+DISC int 0
+ID int 1
+OT int 0
+OTAB string ''
+OTID int -1
+OTNM string ''
+QTSF int 0
+QUIT int 0
+SCAW int 3
+SCHO int 2
+STAT int 2
+TRID int 0
+UID int 1000001
+UWNG int 1
+UWNT int 0
+== seq 138
+NUM int 0
+== seq 139
+CARD list of 20 structs
+  [0]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 1
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [1]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 2
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [2]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 3
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [3]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 4
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [4]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 5
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [5]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 6
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [6]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 7
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [7]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 8
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [8]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 9
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [9]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 10
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [10]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 11
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [11]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 12
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [12]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 13
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [13]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 14
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [14]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 15
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [15]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 16
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [16]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 17
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [17]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 18
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [18]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 19
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+  [19]
+    ARTI int 0
+    CAID int 0
+    CDST int 0
+    CDTP int 0
+    CID int 20
+    CTCY int 0
+    DBID int 0
+    FORM int 0
+    FREE int 0
+    FTNS int 50
+    GRAD int 0
+    HAND int 0
+    INJG int 0
+    INJT int 0
+    JERO int 0
+    JERS int 0
+    MORL int 1
+    OWNR int 0
+    POSI int 0
+    PRIC int 0
+    PTID int 0
+    RARE int 0
+    RTNG int 0
+    SCAP int 0
+    STAT list [1, 0, 0, -1, 0]
+    STYL int 0
+    SUB int 0
+    TIME int 0
+    TMID int 0
+    TRDR int 0
+    TRUD int 0
+    UID int 0
+    USRE int 0
+UID int 1000001
+== seq 140
+PLRS list of 20 structs
+  [0]
+    ATTR list [87, 87, 87, 87, 87]
+    CDTP int 7
+    CID int 1
+    DBID int 900001
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 1
+    MORL int 1
+    POSI int 0
+    PTID int 0
+    RTNG int 87
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First1', 'Last1']
+    SUB int 0
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [1]
+    ATTR list [86, 86, 86, 86, 86]
+    CDTP int 7
+    CID int 2
+    DBID int 900002
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 2
+    MORL int 1
+    POSI int 0
+    PTID int 0
+    RTNG int 86
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First2', 'Last2']
+    SUB int 0
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [2]
+    ATTR list [85, 85, 85, 85, 85]
+    CDTP int 7
+    CID int 3
+    DBID int 900003
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 3
+    MORL int 1
+    POSI int 0
+    PTID int 0
+    RTNG int 85
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First3', 'Last3']
+    SUB int 0
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [3]
+    ATTR list [84, 84, 84, 84, 84]
+    CDTP int 7
+    CID int 4
+    DBID int 900004
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 4
+    MORL int 1
+    POSI int 0
+    PTID int 0
+    RTNG int 84
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First4', 'Last4']
+    SUB int 0
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [4]
+    ATTR list [83, 83, 83, 83, 83]
+    CDTP int 7
+    CID int 5
+    DBID int 900005
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 5
+    MORL int 1
+    POSI int 0
+    PTID int 0
+    RTNG int 83
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First5', 'Last5']
+    SUB int 0
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [5]
+    ATTR list [82, 82, 82, 82, 82]
+    CDTP int 7
+    CID int 6
+    DBID int 900006
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 6
+    MORL int 1
+    POSI int 0
+    PTID int 0
+    RTNG int 82
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First6', 'Last6']
+    SUB int 0
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [6]
+    ATTR list [81, 81, 81, 81, 81]
+    CDTP int 7
+    CID int 7
+    DBID int 900007
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 7
+    MORL int 1
+    POSI int 1
+    PTID int 0
+    RTNG int 81
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First7', 'Last7']
+    SUB int 1
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [7]
+    ATTR list [80, 80, 80, 80, 80]
+    CDTP int 7
+    CID int 8
+    DBID int 900008
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 8
+    MORL int 1
+    POSI int 1
+    PTID int 0
+    RTNG int 80
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First8', 'Last8']
+    SUB int 1
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [8]
+    ATTR list [79, 79, 79, 79, 79]
+    CDTP int 7
+    CID int 9
+    DBID int 900009
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 9
+    MORL int 1
+    POSI int 1
+    PTID int 0
+    RTNG int 79
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First9', 'Last9']
+    SUB int 1
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [9]
+    ATTR list [78, 78, 78, 78, 78]
+    CDTP int 7
+    CID int 10
+    DBID int 900010
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 10
+    MORL int 1
+    POSI int 1
+    PTID int 0
+    RTNG int 78
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First10', 'Last10']
+    SUB int 1
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [10]
+    ATTR list [77, 77, 77, 77, 77]
+    CDTP int 7
+    CID int 11
+    DBID int 900011
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 11
+    MORL int 1
+    POSI int 1
+    PTID int 0
+    RTNG int 77
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First11', 'Last11']
+    SUB int 1
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [11]
+    ATTR list [76, 76, 76, 76, 76]
+    CDTP int 7
+    CID int 12
+    DBID int 900012
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 12
+    MORL int 1
+    POSI int 1
+    PTID int 0
+    RTNG int 76
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First12', 'Last12']
+    SUB int 1
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [12]
+    ATTR list [75, 75, 75, 75, 75]
+    CDTP int 7
+    CID int 13
+    DBID int 900013
+    FTNS int 500
+    GRAD int 3
+    INJG int 0
+    INJT int 0
+    JERS int 13
+    MORL int 1
+    POSI int 2
+    PTID int 0
+    RTNG int 75
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First13', 'Last13']
+    SUB int 2
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [13]
+    ATTR list [74, 74, 74, 74, 74]
+    CDTP int 7
+    CID int 14
+    DBID int 900014
+    FTNS int 500
+    GRAD int 2
+    INJG int 0
+    INJT int 0
+    JERS int 14
+    MORL int 1
+    POSI int 2
+    PTID int 0
+    RTNG int 74
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First14', 'Last14']
+    SUB int 2
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [14]
+    ATTR list [73, 73, 73, 73, 73]
+    CDTP int 7
+    CID int 15
+    DBID int 900015
+    FTNS int 500
+    GRAD int 2
+    INJG int 0
+    INJT int 0
+    JERS int 15
+    MORL int 1
+    POSI int 2
+    PTID int 0
+    RTNG int 73
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First15', 'Last15']
+    SUB int 2
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [15]
+    ATTR list [72, 72, 72, 72, 72]
+    CDTP int 7
+    CID int 16
+    DBID int 900016
+    FTNS int 500
+    GRAD int 2
+    INJG int 0
+    INJT int 0
+    JERS int 16
+    MORL int 1
+    POSI int 2
+    PTID int 0
+    RTNG int 72
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First16', 'Last16']
+    SUB int 2
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [16]
+    ATTR list [71, 71, 71, 71, 71]
+    CDTP int 7
+    CID int 17
+    DBID int 900017
+    FTNS int 500
+    GRAD int 2
+    INJG int 0
+    INJT int 0
+    JERS int 17
+    MORL int 1
+    POSI int 2
+    PTID int 0
+    RTNG int 71
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First17', 'Last17']
+    SUB int 2
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [17]
+    ATTR list [70, 70, 70, 70, 70]
+    CDTP int 7
+    CID int 18
+    DBID int 900018
+    FTNS int 500
+    GRAD int 2
+    INJG int 0
+    INJT int 0
+    JERS int 18
+    MORL int 1
+    POSI int 2
+    PTID int 0
+    RTNG int 70
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First18', 'Last18']
+    SUB int 2
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [18]
+    ATTR list [69, 69, 69, 69, 69]
+    CDTP int 7
+    CID int 19
+    DBID int 900019
+    FTNS int 500
+    GRAD int 2
+    INJG int 0
+    INJT int 0
+    JERS int 19
+    MORL int 1
+    POSI int 3
+    PTID int 0
+    RTNG int 69
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First19', 'Last19']
+    SUB int 3
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+  [19]
+    ATTR list [68, 68, 68, 68, 68]
+    CDTP int 7
+    CID int 20
+    DBID int 900020
+    FTNS int 500
+    GRAD int 2
+    INJG int 0
+    INJT int 0
+    JERS int 20
+    MORL int 1
+    POSI int 3
+    PTID int 0
+    RTNG int 68
+    STAT list [1, 0, 0, -1, 0]
+    STRD list ['First20', 'Last20']
+    SUB int 3
+    TMID int 0
+    TRDR int 0
+    TRNG list [0, 0, 0, 0, 0]
+    UID int 1000001
+    USRE int 19
+VAL int 0
+== seq 141
+UID int 1000001
+== seq 142
+DISC int 0
+MFI int 0
+MST int 0
+OID int 1000001
+REL int 100
+UID int 1000001
+== seq 143
+ACID int 0
+AHSD int 0
+PERS string ''
+UID int 1000001
+VER struct
+  VESC int 0
+  VGEN int 0
+  VUNA int 0
+== seq 144
+GEN struct
+  CRED int 1321
+UCDL list of 0 structs
+UID int 1000001
+VER struct
+  VESC int 1
+  VGEN int 3
+  VUNA int 1
+== seq 145
+TUID int 1000001
+UID int 1000001
+== seq 146
+ACTV list of 3 structs
+  [0]
+    CDST int 100
+    CDTP int 4
+    CID int 800000001
+    DBID int 11470849
+    GRAD int 1
+    STAT list [0, 0, 0, 1, 0]
+    SUB int 13
+    TMID int 0
+    UID int 1000001
+  [1]
+    CDST int 101
+    CDTP int 4
+    CID int 800000002
+    DBID int 11470850
+    GRAD int 1
+    STAT list [4, 0, 0, 2, 0]
+    SUB int 11
+    TMID int 0
+    UID int 1000001
+  [2]
+    CDST int 102
+    CDTP int 4
+    CID int 800000003
+    DBID int 11470851
+    GRAD int 1
+    STAT list [5, 0, 0, 3, 0]
+    SUB int 11
+    TMID int 0
+    UID int 1000001
+SQAD struct
+  CHEM int 0
+  FORM int 0
+  LINE list [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 0, 1, 2, 12, 13, 3, 4, 5, 14, 15, 1, 2, 12, 13, 4, 5, 14, 15, 1, 2, 12, 13, 4, 5, 14, 15, 1, 12, 13, 4, 14, 15, 18, 19, 0, 1, 0, 1, 2, 12, 13]
+  NAME string ''
+  PLRS list of 27 structs
+    [0]
+      ATTR list [81, 81, 81, 81, 81]
+      CDTP int 7
+      CID int 7
+      DBID int 900007
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 7
+      MORL int 1
+      POSI int 1
+      PTID int 0
+      RTNG int 81
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First7', 'Last7']
+      SUB int 1
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [1]
+      ATTR list [87, 87, 87, 87, 87]
+      CDTP int 7
+      CID int 1
+      DBID int 900001
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 1
+      MORL int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 87
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First1', 'Last1']
+      SUB int 0
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [2]
+      ATTR list [75, 75, 75, 75, 75]
+      CDTP int 7
+      CID int 13
+      DBID int 900013
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 13
+      MORL int 1
+      POSI int 2
+      PTID int 0
+      RTNG int 75
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First13', 'Last13']
+      SUB int 2
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [3]
+      ATTR list [80, 80, 80, 80, 80]
+      CDTP int 7
+      CID int 8
+      DBID int 900008
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 8
+      MORL int 1
+      POSI int 1
+      PTID int 0
+      RTNG int 80
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First8', 'Last8']
+      SUB int 1
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [4]
+      ATTR list [86, 86, 86, 86, 86]
+      CDTP int 7
+      CID int 2
+      DBID int 900002
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 2
+      MORL int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 86
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First2', 'Last2']
+      SUB int 0
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [5]
+      ATTR list [74, 74, 74, 74, 74]
+      CDTP int 7
+      CID int 14
+      DBID int 900014
+      FTNS int 500
+      GRAD int 2
+      INJG int 0
+      INJT int 0
+      JERS int 14
+      MORL int 1
+      POSI int 2
+      PTID int 0
+      RTNG int 74
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First14', 'Last14']
+      SUB int 2
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [6]
+      ATTR list [79, 79, 79, 79, 79]
+      CDTP int 7
+      CID int 9
+      DBID int 900009
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 9
+      MORL int 1
+      POSI int 1
+      PTID int 0
+      RTNG int 79
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First9', 'Last9']
+      SUB int 1
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [7]
+      ATTR list [85, 85, 85, 85, 85]
+      CDTP int 7
+      CID int 3
+      DBID int 900003
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 3
+      MORL int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 85
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First3', 'Last3']
+      SUB int 0
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [8]
+      ATTR list [73, 73, 73, 73, 73]
+      CDTP int 7
+      CID int 15
+      DBID int 900015
+      FTNS int 500
+      GRAD int 2
+      INJG int 0
+      INJT int 0
+      JERS int 15
+      MORL int 1
+      POSI int 2
+      PTID int 0
+      RTNG int 73
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First15', 'Last15']
+      SUB int 2
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [9]
+      ATTR list [78, 78, 78, 78, 78]
+      CDTP int 7
+      CID int 10
+      DBID int 900010
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 10
+      MORL int 1
+      POSI int 1
+      PTID int 0
+      RTNG int 78
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First10', 'Last10']
+      SUB int 1
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [10]
+      ATTR list [84, 84, 84, 84, 84]
+      CDTP int 7
+      CID int 4
+      DBID int 900004
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 4
+      MORL int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 84
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First4', 'Last4']
+      SUB int 0
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [11]
+      ATTR list [72, 72, 72, 72, 72]
+      CDTP int 7
+      CID int 16
+      DBID int 900016
+      FTNS int 500
+      GRAD int 2
+      INJG int 0
+      INJT int 0
+      JERS int 16
+      MORL int 1
+      POSI int 2
+      PTID int 0
+      RTNG int 72
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First16', 'Last16']
+      SUB int 2
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [12]
+      ATTR list [69, 69, 69, 69, 69]
+      CDTP int 7
+      CID int 19
+      DBID int 900019
+      FTNS int 500
+      GRAD int 2
+      INJG int 0
+      INJT int 0
+      JERS int 19
+      MORL int 1
+      POSI int 3
+      PTID int 0
+      RTNG int 69
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First19', 'Last19']
+      SUB int 3
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [13]
+      ATTR list [65, 65, 65, 65, 65]
+      CDTP int 7
+      CID int 23
+      DBID int 900023
+      FTNS int 500
+      GRAD int 2
+      JERS int 23
+      POSI int 4
+      PTID int 0
+      RTNG int 65
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First23', 'Last23']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [14]
+      ATTR list [68, 68, 68, 68, 68]
+      CDTP int 7
+      CID int 20
+      DBID int 900020
+      FTNS int 500
+      GRAD int 2
+      INJG int 0
+      INJT int 0
+      JERS int 20
+      MORL int 1
+      POSI int 3
+      PTID int 0
+      RTNG int 68
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First20', 'Last20']
+      SUB int 3
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [15]
+      ATTR list [64, 64, 64, 64, 64]
+      CDTP int 7
+      CID int 24
+      DBID int 900024
+      FTNS int 500
+      GRAD int 1
+      JERS int 24
+      POSI int 4
+      PTID int 0
+      RTNG int 64
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First24', 'Last24']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [16]
+      ATTR list [67, 67, 67, 67, 67]
+      CDTP int 7
+      CID int 21
+      DBID int 900021
+      FTNS int 500
+      GRAD int 2
+      JERS int 21
+      POSI int 3
+      PTID int 0
+      RTNG int 67
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First21', 'Last21']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [17]
+      ATTR list [63, 63, 63, 63, 63]
+      CDTP int 7
+      CID int 25
+      DBID int 900025
+      FTNS int 500
+      GRAD int 1
+      JERS int 25
+      POSI int 4
+      PTID int 0
+      RTNG int 63
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First25', 'Last25']
+      SUB int 4
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [18]
+      ATTR list [61, 61, 61, 61, 61]
+      CDTP int 7
+      CID int 27
+      DBID int 900027
+      FTNS int 500
+      GRAD int 1
+      JERS int 27
+      POSI int 5
+      PTID int 0
+      RTNG int 61
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First27', 'Last27']
+      SUB int 5
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [19]
+      ATTR list [60, 60, 60, 60, 60]
+      CDTP int 7
+      CID int 28
+      DBID int 900028
+      FTNS int 500
+      GRAD int 1
+      JERS int 28
+      POSI int 5
+      PTID int 0
+      RTNG int 60
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First28', 'Last28']
+      SUB int 5
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+    [20]
+      ATTR list [83, 83, 83, 83, 83]
+      CDTP int 7
+      CID int 5
+      DBID int 900005
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 5
+      MORL int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 83
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First5', 'Last5']
+      SUB int 0
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [21]
+      ATTR list [82, 82, 82, 82, 82]
+      CDTP int 7
+      CID int 6
+      DBID int 900006
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 6
+      MORL int 1
+      POSI int 0
+      PTID int 0
+      RTNG int 82
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First6', 'Last6']
+      SUB int 0
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [22]
+      ATTR list [77, 77, 77, 77, 77]
+      CDTP int 7
+      CID int 11
+      DBID int 900011
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 11
+      MORL int 1
+      POSI int 1
+      PTID int 0
+      RTNG int 77
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First11', 'Last11']
+      SUB int 1
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [23]
+      ATTR list [76, 76, 76, 76, 76]
+      CDTP int 7
+      CID int 12
+      DBID int 900012
+      FTNS int 500
+      GRAD int 3
+      INJG int 0
+      INJT int 0
+      JERS int 12
+      MORL int 1
+      POSI int 1
+      PTID int 0
+      RTNG int 76
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First12', 'Last12']
+      SUB int 1
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [24]
+      ATTR list [71, 71, 71, 71, 71]
+      CDTP int 7
+      CID int 17
+      DBID int 900017
+      FTNS int 500
+      GRAD int 2
+      INJG int 0
+      INJT int 0
+      JERS int 17
+      MORL int 1
+      POSI int 2
+      PTID int 0
+      RTNG int 71
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First17', 'Last17']
+      SUB int 2
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [25]
+      ATTR list [70, 70, 70, 70, 70]
+      CDTP int 7
+      CID int 18
+      DBID int 900018
+      FTNS int 500
+      GRAD int 2
+      INJG int 0
+      INJT int 0
+      JERS int 18
+      MORL int 1
+      POSI int 2
+      PTID int 0
+      RTNG int 70
+      STAT list [1, 0, 0, -1, 0]
+      STRD list ['First18', 'Last18']
+      SUB int 2
+      TMID int 0
+      TRDR int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 19
+    [26]
+      ATTR list [66, 66, 66, 66, 66]
+      CDTP int 7
+      CID int 22
+      DBID int 900022
+      FTNS int 500
+      GRAD int 2
+      JERS int 22
+      POSI int 3
+      PTID int 0
+      RTNG int 66
+      STAT list [0, 0, 0, 0, 0]
+      STRD list ['First22', 'Last22']
+      SUB int 3
+      TMID int 0
+      TRNG list [0, 0, 0, 0, 0]
+      UID int 1000001
+      USRE int 20
+  RDEF int 66
+  RGK int 60
+  ROFF int 80
+  RTNG int 74
+  SQID int 1
+  UID int 1000001
+TUID int 1000001

@@ -11,13 +11,22 @@
   HUT's saves file is -HutSaves (deck.json beside it gives the deck, scripts\roster\hut-deck.py).
   Refuses to start while a nhllegacy.exe is running.
 
+  -Internal uses the server inside the game instead: no Python, no ports to check, and HUT's save is
+  in <Saves>\hut (-HutSaves is not used). It needs a build with --nhllegacy.hut; -GameCheckout names
+  the checkout to take it from. The captures and the game files stay in <Repo>.
+
 .EXAMPLE
   .\scripts\hut-run.ps1 -Route scripts\routes\hut-slice-collection.txt -Label hut-slice-collection
+.EXAMPLE
+  .\scripts\hut-run.ps1 -Internal -GameCheckout .claude\worktrees\m7-core -Route ... -Label hut-in-1
 #>
 param(
     [Parameter(Mandatory)][string]$Route,
     [Parameter(Mandatory)][string]$Label,
     [string]$Repo = 'E:\Dev\nhl legacy recomp',
+    # The checkout whose build is run (its out\build\win-amd64\RelWithDebInfo).
+    [string]$GameCheckout = $Repo,
+    [switch]$Internal,
     [string]$Saves = 'E:\Dev\nhl legacy recomp\out\hut-slice-saves',
     [string]$HutSaves = 'E:\Dev\nhl legacy recomp\out\hut-slice\hut.json',
     [string]$RosterVersion = '23qADY3Cn22f3NiZCO3xmIvN44D9H82v7P3A2M8Jd316lge51S1Tv3',
@@ -26,8 +35,29 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (Get-Process nhllegacy -ErrorAction SilentlyContinue) { throw 'nhllegacy.exe is already running' }
+$exe = Join-Path (Resolve-Path $GameCheckout).Path 'out\build\win-amd64\RelWithDebInfo\nhllegacy.exe'
+if (-not (Test-Path $exe)) { throw "no build: $exe" }
+# Builds before m7's core lane have online + online_keep_xuid; later ones have hut + hut_server.
+$text = [IO.File]::ReadAllText($exe, [Text.Encoding]::Latin1)
+$new = $text.Contains('hut_server')
+if (-not $new -and -not $text.Contains('online_keep_xuid')) { throw "no HUT settings in $exe" }
+$text = $null
+if ($Internal -and -not $new) { throw "-Internal needs a build with --nhllegacy.hut: $exe" }
+$online = if (-not $new) { '--nhllegacy.online=true', '--nhllegacy.online_keep_xuid=true' }
+          elseif ($Internal) { '--nhllegacy.hut=true', '--nhllegacy.hut_server=internal', '--nhllegacy.net_log=true' }
+          else { '--nhllegacy.hut=true', '--nhllegacy.hut_server=127.0.0.1' }
+$gameArgs = @("--app.user_root=$Saves", '--nhllegacy.mods=false') + $online + "--nhllegacy.frame_rate=$Fps" + $Extra
+function Start-Route {
+    & (Join-Path $Repo 'scripts\autoplay.ps1') -Background -GameExe $exe -StepsFile $route -Label $Label -Extra $gameArgs 2>&1 |
+        Select-Object -Last 8
+}
 $here = Split-Path -Parent $PSScriptRoot
 $route = (Resolve-Path $Route).Path
+if ($Internal) {
+    Write-Host "the server is in the game: HUT's save is in $Saves\hut, the log is the game's"
+    Start-Route
+    return
+}
 $logDir = Join-Path $Repo 'captures\hut-slice'
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $log = Join-Path $logDir "$Label-server.log"
@@ -66,10 +96,7 @@ try {
         }
         Start-Sleep -Milliseconds 300
     }
-    $gameArgs = @("--app.user_root=$Saves", '--nhllegacy.mods=false', '--nhllegacy.online=true',
-              '--nhllegacy.online_keep_xuid=true', "--nhllegacy.frame_rate=$Fps") + $Extra
-    & (Join-Path $Repo 'scripts\autoplay.ps1') -Background -StepsFile $route -Label $Label -Extra $gameArgs 2>&1 |
-        Select-Object -Last 8
+    Start-Route
 } finally {
     Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
 }

@@ -5,9 +5,10 @@ SINGLE PLAYER. This file covers what the dev server (`server/hut.py`) sends and 
 did with it. It names fields, functions and addresses only. The deck's text and the server
 logs stay in `out\` and `captures\`.
 
-Status, 2026-12-21: **W2-A is done** (merged into m7). **W2-B is open**: the error baseline is
-done, and the single-player flow reaches SELECT TEAMS with the deck's opponent, but no match has
-started yet.
+Status, 2026-12-21: **W2-A is done** (merged into m7). **W2-B: a HUT match against the CPU starts,
+plays to its end and pays** (run b4, 60 fps: lost 0-1 in overtime, 150 coins, balance 1,000 to
+1,150). Not seen yet: the reward screen, the balance on HUT's menu afterwards, both after a restart,
+and a match at 120 fps.
 
 ## The deck (W2-A)
 
@@ -103,45 +104,22 @@ Run b1 (`captures\20261221-125832-hut-slice-b1-seasons`), PLAY GAME > HUT ONLINE
 
 **The error is clean.**
 
-## Single player (W2-B, open)
+## Single player: the way to a match (W2-B)
 
-Run b2 (`captures\20261221-130247-hut-slice-b2-single`) went:
-
-1. PLAY GAME > SINGLE PLAYER opens the lines screen (a tutorial the first time).
+1. PLAY GAME > SINGLE PLAYER opens the lines screen (a tutorial the first time). The card on it
+   lists SKT, SHT, HND, CHK, DEF in that order (b3).
 2. Start gives "Your team is eligible to play in the game. Do you want to advance, or edit your
    lineup?". A is Advance.
-3. Advance sends **SquadSearch** (CLNT 0, MAXN 3, NAME '', TOR 95, UID). It went out at the
-   SELECT TEAMS screen.
-4. SELECT TEAMS shows:
-   - away: the player's squad, with OFF/DEF/GOA from its ratings;
-   - home: SquadSearch's result (TMNM, ROFF/RDEF/RGK).
-5. A on SELECT TEAMS, with the pad still in the middle, sent **SquadLoad** (UID = the opponent's
-   OID, SQID). The screen stayed put. In the NHL modes, the pad has to go to a side before A
-   starts the match.
-
-What the replies had to hold, so far:
-
-- **SquadSearch**: one RTLT result with OID, SQID, TMNM, TABR, RTNG, ROFF, RDEF, RGK. LOGO is 0,
-  so both sides show logo 0's art; the logo isn't mapped yet.
-- **SquadSearch's SQID came back cut to 8 bits.** The result said 9001 and SquadLoad asked for
-  41 (9001 & 0xFF), though the layout says int32. The opponent's SQID is now 201. This hasn't
-  been run yet. `squad_load` answers the opponent for any request that isn't the player's own
-  squad.
-
-One unexpected request: component **0x8D6** command 0x3 (IDEN = the user id) came between
-SquadSearch and SquadLoad. It isn't named in COMPONENTS. It got an empty reply, and nothing broke
-in that run.
-
-**Still open:**
-
-- Moving the pad to the away side (left) and pressing A. `scripts/routes/hut-slice-match.txt` is
-  written for this but hasn't run.
-- matchRegisterStart, playGame STAT 1 and 2, matchRegisterFinish, playedGameReward and
-  changePlayers. They're handled and round-trip offline, but the game hasn't sent them yet.
-- The CPU-opponent question. So far the opponent is the one SquadSearch/SquadLoad give, which is
-  the downloaded-squad path. Whether an NHL team can be the opponent without them isn't known.
-- The reward screen, the coins, and hut.json bringing them back after a restart.
-- The period length for a full match, at 60 and 120 fps.
+3. **SquadSearch** {CLNT 0, MAXN 3, NAME '', TOR 95, UID} goes out, and SELECT TEAMS shows the
+   player's squad (away) and the result (home: TMNM, ROFF, RDEF, RGK, LOGO). The pad starts on the
+   player's side.
+4. A sends **SquadLoad** {SQID, UID = the result's OID}, then SELECT JERSEYS opens; A again gives
+   STARTING LINEUPS, then GAME SETTINGS.
+5. HUT's game settings are skill level, game style and dynamic ratings, plus volume and visual pages.
+   **There is no period length.** A whole match took about 13 minutes with A pressed every 5 s.
+6. A starts the match (the commands below). The loading screen waits for START.
+7. After the last goal the post-game menu opens (INSTANT REPLAY, 3 STARS, BOX SCORE, ... EXIT). The
+   commands after the match have already gone out by then.
 
 ## What the code says about the opponent, the match and the coins (static, 2026-12-21)
 
@@ -185,6 +163,25 @@ coins = completion + round(max(0, the other bonuses) x multiplier) + appreciatio
 
 ### The match's commands
 
+**Live, b4, the whole match** (`captures\20261221-225950-hut-slice-b4-match`, server log
+`captures\hut-slice\hut-slice-b4-match-server.log`, 23:17:35), all within 5 ms at the final goal:
+
+| Sent | Members that hold something |
+|---|---|
+| playedGameReward | OID 1000002, RES 4 (the PGMR), SKIL 2 (Pro is 2 here), UID |
+| playGame STAT 2 | CRED 150 (the coins earned), PGMR 4 (overtime loss), STGY (60 zeros); no ACID |
+| matchRegisterFinish | ID (matchRegisterStart's), STAT 2, OT 1, SCHO 0 (the player's goals, though the player was away), SCAW 1, OTID -1, OTAB and OTNM empty, UWNG 0 |
+| changePlayers | 27 cards: the 20 dressed and the 7 reserves |
+
+150 is CFGL[27], the completion bonus: an idle team earned nothing else.
+
+**changePlayers sends whole cards of zeros. Never merge them.** Every CardData member is in the
+request, with 0 for DBID, RTNG, CDTP, USRE and the rest, and FTNS 50. Only CID, INJT, INJG, MORL, TRDR and
+STAT mean anything. Our server merged every member and wiped 27 cards (fixed; the `hut-match`
+golden sends the same zeros). For skaters STAT is games, goals, assists, plus-minus, penalty
+minutes (the last a reading); the goalie's was [1, 0, 3641, 1, 6]: 3641 is the match's seconds, 1
+the goals against. MORL came as 1 for all who played. The goalie also came back hurt: INJT 5, INJG 1.
+
 Live (b3): SquadLoad went out with SQID 101 and UID 1000002, SELECT JERSEYS, STARTING LINEUPS (both
 squads, the right players on the right lines) and GAME SETTINGS followed, and advancing sent, in
 one go: matchRegisterStart {CLNT 0, GMID 1, ONL 0, TID 0, UID}, playGame STAT 1 {ACID: the 20
@@ -213,12 +210,34 @@ GetMessages** {IDEN}, 4 UpdateFilters. It polls on a timer and has nothing to do
 An empty reply is no messages (live, b2). An error would do for 3 and 4 (a reading); for 2 the game
 would retry every 5 s, so empty replies are the better answer.
 
+## Names, logos and jerseys
+
+Before this, both teams wore Anaheim's jerseys and the player's name was blank on the scoreboard (b4).
+From the code, not yet seen live:
+
+- **The player's name** on the scoreboard is GamerInfo's NAME (13 characters at most) and TMAB (3) from
+  gamerGetInfo. The game saves them back as empty as it got them, so a blank gamerSetInfo must
+  not overwrite a name (`82F82FA8` reads them, `82FA2AA8` stores them).
+- **The opponent's jerseys** are in SquadLoad: JERH and JERA are the team (`exhibitionteams.index`),
+  JEHA and JEAA that team's home and away jersey (`stockteamjerseys.jerseyindex`). The game's own pick
+  for team N is the row with `teamid` N, `isdefault` 1 and `locstring` 0 (home) or 1 (away)
+  (`82F72000`, `82F72070`). **The numbers differ by team**, so look them up in the loaded roster:
+  the ROSTER save carries the table. LOGO is the team too (live, b3).
+- **The player's logo and jerseys** are cards in SquadLoadActive's ACTV: SUB 13 a logo (STAT[0] the team,
+  STAT[3] 1), SUB 11 a jersey (TMID the team, STAT[0] the jersey, STAT[3] 2 home or 3 away). With none
+  the game uses 0, Anaheim's. **Five cards at most:** the game copies the list into room for five
+  with no check (`82FC3C68`); the squad's players there ended HUT's entry on an error (a1).
+
+`scripts/roster/hut-deck.py` writes the opponent's jerseys and the player's `team` into deck.json.
+
 ## Runs
 
 - **W2-A: 9 runs (a1-a9).** a7 ran without a server: a browser's outgoing connection held port
   5077, the server died at bind, and the game ran offline. The owner didn't count it.
   `scripts/hut-run.ps1` now handles this: it waits for the server's "listening" line, keeps its
   stderr in `<log>.stderr`, and binds 127.0.0.1 when another program's connection holds a port.
-- **W2-B: 2 of 16 (b1, b2).**
+- **W2-B: 4 of 16 (b1-b4).** b3 stopped on the loading screen (it wants START, the route pressed A).
+  b4 played a whole match; its route then pressed A into Instant Replay, so it was stopped there.
+  b3 and b4 are recorded in `captures\hut-slice\<label>-rec`; `tools/hut_check.py` finds 0 errors in b4's.
 - During a9, another lane's game copy (`rdc-wc-arch2`) started 13 s after a9's and ran alongside
   it. a9's results look normal.

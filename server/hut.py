@@ -88,6 +88,11 @@ CONFIG = {
     125: 100,  # % chance the starting goalie plays (0: always the backup, a reading)
     127: 10,   # the most games a goalie stays tired
 }
+# The player's team until the game saves a name: GamerInfo's NAME (13 characters at most) and TMAB
+# (3). They name the player's side on the scoreboard, which was blank with both empty (run b4).
+TEAM_NAME, TEAM_ABBR = "Ultimate Team", "HUT"
+# The active items' cards (SquadLoadActive's ACTV) are numbered from here.
+ACTIVE_FIRST_CID = 800000001
 # A squad's LINE: 59 slots, each the PLRS index of its player (-1 empty), in the order of the
 # squad the game built itself at HUT's entry (slice run a1): four forward lines (LW, C, RW),
 # three pairs (LD, RD), two power-play units of five, two 4-on-5 power-play units, two 4-man and
@@ -297,11 +302,16 @@ class Hut:
 
     def gamer_get_info(self, request: list[Field]) -> list[Field]:
         """GamerGetInfoResponse: the GamerInfo the game saved last (empty for a new player)."""
-        info = self.user["gamer_info"]
-        reply = [i("UID", self.user_id), i("CONS", 0)]
-        if info:
-            reply.append(struct("INFO", gamer_info_fields(info)))
-        return ordered(reply)
+        return ordered([i("UID", self.user_id), i("CONS", 0),
+                        struct("INFO", gamer_info_fields(self.gamer_info()))])
+
+    def gamer_info(self) -> dict[str, Any]:
+        """The saved GamerInfo, with a name when the game has sent none: it saves NAME and TMAB
+        back as empty as it got them."""
+        info = dict(self.user["gamer_info"] or {})
+        info["NAME"] = info.get("NAME") or TEAM_NAME
+        info["TMAB"] = info.get("TMAB") or TEAM_ABBR
+        return info
 
     def gamer_set_info(self, request: list[Field]) -> list[Field]:
         info = field(request, "INFO")
@@ -318,9 +328,8 @@ class Hut:
         return [lst("CFGL", INT, values)]
 
     def get_hut_user_info(self, request: list[Field]) -> list[Field]:
-        info = self.user["gamer_info"] or {}
-        return ordered([i("UID", self.user_id), s("TMNM", info.get("NAME", "")),
-                        s("TMAB", info.get("TMAB", ""))])
+        info = self.gamer_info()
+        return ordered([i("UID", self.user_id), s("TMNM", info["NAME"]), s("TMAB", info["TMAB"])])
 
     def user_reliability_info(self, request: list[Field]) -> list[Field]:
         """UserReliabilityInfoResponse: a player who never quits."""
@@ -396,9 +405,10 @@ class Hut:
 
     def change_players(self, request: list[Field]) -> list[Field]:
         """ChangePlayersRequest: cards the game changed (CARD, CardData); kept by CID. After a
-        match it sends CID, INJT, INJG, MORL, TRDR, STAT and a constant FTNS of 50 that isn't
-        the card's (82FDC648, 82FC7EE0), so FTNS isn't kept. The reply's PLRS are the whole
-        cards: the game copies them over the squad's (82FB0B88)."""
+        match only CID, INJT, INJG, MORL, TRDR and STAT hold anything: every other member is in
+        the request too, as 0 (DBID, RTNG, CDTP, USRE...), and FTNS as a constant 50 (82FDC648,
+        82FC7EE0). So only CHANGED_TAGS are kept: run b4 wiped 27 cards with the rest. The
+        reply's PLRS are the whole cards: the game copies them over the squad's (82FB0B88)."""
         changed = field(request, "CARD", []) or []
         cards = {c["CID"]: c for c in self.user["cards"]}
         out = []
@@ -408,7 +418,7 @@ class Hut:
             if card is None:
                 log.warning("HUT: changePlayers for a card we don't have: %s", new.get("CID"))
                 continue
-            card.update({k: v for k, v in new.items() if k in CARD_TAGS and k not in ("UID", "FTNS")})
+            card.update({k: v for k, v in new.items() if k in CHANGED_TAGS})
             out.append(card)
         self.store.save()
         log.info("HUT: changePlayers, %d cards", len(changed))
@@ -461,10 +471,14 @@ class Hut:
         if opp is None:
             return [i("UID", OPPONENT_UID)]
         squad = opp["squad"]
+        team = squad["cards"][0].get("TMID", 0)
+        home, away = opp.get("jerseys", (0, 0))
         return ordered([i("UID", OPPONENT_UID), i("SQID", OPPONENT_SQUAD),
+                        # The jerseys: a team index and that team's stockteamjerseys.jerseyindex.
+                        i("JERH", team), i("JEHA", home), i("JERA", team), i("JEAA", away),
                         s("NAME", opp.get("name", "")), s("TMAB", opp.get("abbr", "")),
                         i("RTNG", squad["RTNG"]), i("CHEM", 0), i("FORM", 0),
-                        i("LOGO", squad["cards"][0].get("TMID", 0)),
+                        i("LOGO", team),
                         lst("LINE", INT, squad["LINE"]),
                         lst("PLRS", STRUCT, [card_fields(c, OPPONENT_UID)
                                              for c in squad["cards"]])])
@@ -571,10 +585,11 @@ class Hut:
         squad = self.squad(user["active_squad"])
         # ACTV isn't the squad's players: with them there, HUT's entry ended on "An Error has
         # occurred" as the game looked for a card background that doesn't exist (slice run a1).
-        # Guess: it is the active items (logo, jersey, arena, coach). None yet.
+        # It is the active items: the player's logo and jerseys (active_items).
         return ordered([i("TUID", field(request, "TUID", self.user_id) or self.user_id),
                         struct("SQAD", self.squad_fields(user["active_squad"])),
-                        lst("ACTV", STRUCT, [])])
+                        lst("ACTV", STRUCT, [card_fields(c, self.user_id)
+                                             for c in active_items(self.store.deck.get("team"))])])
 
     def squad(self, squad_id: int) -> dict[str, Any] | None:
         return next((q for q in self.user["squads"] if q["SQID"] == squad_id), None)
@@ -599,6 +614,23 @@ class Hut:
                         lst("PLRS", STRUCT, self.cards_out(self.squad_cards(q)))])
 
 
+def active_items(team: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The logo, home jersey and away jersey cards of deck.json's "team" (index, jerseys).
+
+    With none the game takes logo 0 and jersey 0, Anaheim's. SUB is the item (13 logo, 11
+    jersey), STAT[0] its number (the team's index; the team's stockteamjerseys.jerseyindex) and
+    STAT[3] its place (1 logo, 2 home, 3 away). Five at most: the game copies the list into room
+    for five without a check."""
+    if not team:
+        return []
+    home, away = team["jerseys"]
+    items = [(13, 100, team["index"], 1), (11, 101, home, 2), (11, 102, away, 3)]
+    return [{"CID": ACTIVE_FIRST_CID + n, "DBID": ACTIVE_FIRST_CID + n & 0xFFFFFF, "SUB": sub,
+             "CDST": cdst, "CDTP": 4, "GRAD": 1, "TMID": team["index"],
+             "STAT": [number, 0, 0, place, 0]}
+            for n, (sub, cdst, number, place) in enumerate(items)]
+
+
 def gamer_info_fields(info: dict[str, Any]) -> list[Field]:
     """GamerInfo back from JSON: strings and integers, as the game sent them."""
     out = []
@@ -614,6 +646,7 @@ CARD_INT_TAGS = ("ARTI CAID CDST CDTP CID CTCY DBID FORM FREE FTNS GRAD HAND INJ
 # 32-bit integers, STRD strings, AIAT AiBoostPair structs {ATID, ABVL}.
 CARD_LIST_TAGS = {"ATTR": INT, "STAT": INT, "TRNG": INT, "STRD": STRING, "AIAT": STRUCT}
 CARD_TAGS = set(CARD_INT_TAGS) | set(CARD_LIST_TAGS)
+CHANGED_TAGS = {"INJT", "INJG", "MORL", "TRDR", "STAT"}  # what changePlayers really brings
 
 
 # CDTP, the deck a card is in (enum table 0x8210C700): 1 squad, 5 escrow, 6 unassigned, 7 the
