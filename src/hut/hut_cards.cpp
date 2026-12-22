@@ -329,8 +329,10 @@ Reply ChangePlayers(HutContext& ctx, Session& session, const Fields& request) {
     if (!card || !card->IsPlayer() || std::find(out.begin(), out.end(), card) != out.end()) continue;
     const std::vector<i64> stats = IntsOf(*data, "STAT");
     const int games = card->stats[0];
-    for (std::size_t k = 0; k < stats.size() && k < card->stats.size(); ++k)
-      card->stats[k] = static_cast<int>(std::clamp<i64>(stats[k], 0, 1'000'000));
+    // Totals, games first, so they never go down; plus-minus can be under 0.
+    if (!stats.empty() && stats[0] >= games)
+      for (std::size_t k = 0; k < stats.size() && k < card->stats.size(); ++k)
+        card->stats[k] = static_cast<int>(std::clamp<i64>(stats[k], -1'000'000, 1'000'000));
     // The career left is FTNS less the games played.
     const int played = std::max(card->stats[0] - games, 0);
     if (!upkeep.career) card->career += played;
@@ -397,7 +399,7 @@ int LeagueOf(const HutContext& ctx, const Card& c) {
 Reply StickerBookSearch(HutContext& ctx, Session& session, const Fields& request) {
   const PlayerSave& player = ctx.Player(session);
   // The roster has no nationalities to go by, so such a search finds nobody, as the auction house's.
-  if (tdf::Int(request, "NAT", -1) >= 0 || tdf::Int(request, "COUN", -1) >= 0)
+  if (tdf::Int(request, "NAT", -1) > 0 || tdf::Int(request, "COUN", -1) > 0)
     return Fields{tdf::Structs("SRES", {})};
   const i64 kind = tdf::Int(request, "CTYP"), team = tdf::Int(request, "TEAM", -1), position = tdf::Int(request, "POS", -1),
             league = tdf::Int(request, "LEAG", -1), level = tdf::Int(request, "LEV", 10), state = tdf::Int(request, "STAT"),

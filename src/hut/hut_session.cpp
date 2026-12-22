@@ -75,14 +75,24 @@ void Refresh(HutContext& ctx, const Session& session) {
   if (changed) ctx.Commit(session);
 }
 
+// The saved GamerInfo, never without a name: NAME (13 characters) and TMAB (3) are the player's side
+// on the scoreboard, and the game saves them back as empty as it got them (slice.md, run b4).
+Fields TeamInfo(const HutContext& ctx, const PlayerSave& player) {
+  Fields info = player.gamer_info;
+  if (ctx.recipe.Bool("store.new_player.ask_name", false)) return info;
+  if (tdf::Str(info, "NAME").empty()) SetField(info, tdf::S("NAME", "Ultimate Team"));
+  if (tdf::Str(info, "TMAB").empty()) SetField(info, tdf::S("TMAB", "HUT"));
+  return info;
+}
+
 Reply Login(HutContext& ctx, Session& session) {
   Refresh(ctx, session);
   const PlayerSave& player = ctx.Player(session);
   Fields reply = {
-      tdf::S("ABBR", tdf::Str(player.gamer_info, "TMAB")),
+      tdf::S("ABBR", ""),
       tdf::I("BNUS", 0),  // anything else gives a free pack
       tdf::I("CONS", 0),
-      tdf::S("NAME", tdf::Str(player.gamer_info, "NAME")),
+      tdf::S("NAME", session.gamertag),
       tdf::I("RWRD", 0),
       tdf::I("TNOW", ctx.now()),
       tdf::I("TRBS", 1),  // last year's team has been dealt with: nothing to bring over
@@ -102,15 +112,21 @@ Reply GamerGetInfo(HutContext& ctx, Session& session) {
       ctx.recipe.Bool("store.new_player.ask_name", false))
     return Reply::Error(kErrNoPlayerInfo);
   Fields reply = {tdf::I("CONS", 0), tdf::I("UID", kUserId)};
-  if (!player.gamer_info.empty()) reply.push_back(tdf::Struct("INFO", player.gamer_info));
+  if (Fields info = TeamInfo(ctx, player); !info.empty()) reply.push_back(tdf::Struct("INFO", std::move(info)));
   return reply;
 }
 
 Reply GamerSetInfo(HutContext& ctx, Session& session, const Fields& request) {
   const Field* info = tdf::Find(request, "INFO");
   if (const Fields* fields = info ? info->value.Get<Fields>() : nullptr) {
-    // Word for word: LOGU above all, whose last flags say what the player has been given.
-    ctx.Player(session).gamer_info = *fields;
+    // Word for word: LOGU above all, whose last flags say what the player has been given. But no
+    // name isn't a new name.
+    Fields& saved = ctx.Player(session).gamer_info;
+    Fields info = *fields;
+    for (const tdf::Tag tag : {tdf::Tag("NAME"), tdf::Tag("TMAB")})
+      if (const std::string name = tdf::Str(saved, tag); !name.empty() && tdf::Str(info, tag).empty())
+        SetField(info, tdf::S(tag, name));
+    saved = std::move(info);
     ctx.Commit(session);
   }
   return {};
@@ -168,9 +184,9 @@ Reply DeckInfo(HutContext& ctx, Session& session) {
 }
 
 Reply UserInfo(HutContext& ctx, Session& session) {
-  const PlayerSave& player = ctx.Player(session);
-  return Fields{tdf::S("TMAB", tdf::Str(player.gamer_info, "TMAB")),
-                tdf::S("TMNM", tdf::Str(player.gamer_info, "NAME")), tdf::I("UID", kUserId)};
+  const Fields info = TeamInfo(ctx, ctx.Player(session));
+  return Fields{tdf::S("TMAB", tdf::Str(info, "TMAB")), tdf::S("TMNM", tdf::Str(info, "NAME")),
+                tdf::I("UID", kUserId)};
 }
 
 Reply Reliability(HutContext& ctx, Session& session) {
