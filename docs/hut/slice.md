@@ -267,15 +267,6 @@ are N/A. "Upcoming Tournament" says "Coming Soon!", as we send none. Not served,
 the stick moves its cursor to GAME MANUAL (EXIT is the next line) and A opens it. c4 lost five minutes there.
 A alone is safe (RESUME GAME is picked), or check the scoreboard in a shot before each input.
 
-**Half done: the collection's team reward.** The page says "Team Collected Bonus: 1,000 Reward
-Pack(s)", because `TTLS.RWRD` counts packs and we send coins. From the code (not run):
-- There is no coins text. RWRD 0 shows none.
-- `ULCK` is the time it was paid, in unix seconds; we send 0 or 1, which would show a 1970 date.
-- The game sends SetSpecialReward 0x800 for a team whose counts equal its totals, 0 of 0 too, and
-  ignores the reply. It sent one at every opening of the NHL page, likely for a team without cards.
-- So send RWRD as a pack count, 0 for a team without cards. On 0x800 put the pack's cards in the new
-  items, and store the time. `StickerBookStats2` and `TeamReward` should share one test for "complete".
-
 ## Runs
 
 - **b5, b6 (W2-B, 6 of 16 used).** b6, 120 fps on the Python server: 0-0 after overtime, then a shootout

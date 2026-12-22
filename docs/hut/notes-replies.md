@@ -59,13 +59,22 @@ At the face-off: `matchRegisterStart` and `playGame` STAT 1, in either order. At
 - **Contracts, careers, injuries and tired goalies are off.** Packs hold only players, so nothing could renew a contract or heal anyone, and the team would only get worse. The code for all four is there (`[upkeep]`).
 - A whole team collected: a Big Club Pack, once; a scenario 100 for each difficulty; the other modes 1,000 at most at once.
 
-## Not known, for a live run
+## Seen in the game, and not yet
 
-1. The coins of a match that was really played, against 400.
+Seen (2026-12-22):
+
+- **A whole team** (`hut-l2-team`, Anaheim 29/29): "Team Collected Bonus: 1 Reward Pack", then "Team
+  Completed: 22/12/2026", one Big Club Pack in the log, and 8 new items. Reopening the page paid nothing
+  more.
+- **The record** (GEN's STAT) in HUT's header: 0-3-0 (`hut-l2-team`), 0-1-0 after a restart
+  (`kit-m7-new2`).
+
+Not seen:
+
+1. The coins of a match that was really played, against 400. The idle losses paid 220, 244 (cup) and 220.
 2. A squad with a gap, and the stand-in for a missing player.
-3. A whole team: the bonus line, the pack among the new items after the menu, and the date once ULCK is sent.
-4. The record on the team's page, from GEN's STAT.
-5. login's TRBS 1 ("last year's team is dealt with"): hut.py doesn't send it.
-6. SquadSearch with no opponents (no roster loaded): does the screen let go?
-7. New squad, copy squad and deleting one, from the menu.
-8. With `[upkeep]` on: a contract of 0, and an injured player in the lines.
+3. The record on the Stats screens.
+4. login's TRBS 1 ("last year's team is dealt with"): hut.py doesn't send it.
+5. SquadSearch with no opponents (no roster loaded): does the screen let go?
+6. New squad, copy squad and deleting one, from the menu.
+7. With `[upkeep]` on: a contract of 0, and an injured player in the lines.

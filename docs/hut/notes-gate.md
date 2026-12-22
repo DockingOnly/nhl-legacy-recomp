@@ -10,7 +10,7 @@ With HUT on the player is signed in, so the menus' other online items no longer 
 - My Highlights opens (an empty list), and so does the Media Hub, with no gate line. Redeem Coins opens; its redeem choice enters HUT with `HUT's login goes on`.
 - The item in a line is the main menu's last traced pick. EA SPORTS Arena and Redeem Coins trace none, so their lines name the item before.
 
-Not run: HUT asking to reset the rosters first (trace `enterCardsModeRosterReset()`, a second login); HUT off.
+Not run: HUT asking to reset the rosters first (trace `enterCardsModeRosterReset()`, a second login). With HUT off there is no gate line (`hut-f-off`).
 
 ## The check
 

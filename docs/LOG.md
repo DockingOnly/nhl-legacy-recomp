@@ -5017,3 +5017,34 @@ other online item gets the game's own "must be signed in" message. Not run in th
 - Still open: the restart check, a match on the built-in server, the reward screen. The collection's team
   bonus shows coins as "1,000 Reward Pack(s)"; the fix is worked out in docs/hut/slice.md, not written.
 - Paused here. What's left, in order: docs/M7-PLAN.md, "Where it stands".
+
+## 2026-12-22: M7 closed, HUT works on the server inside the game
+
+- **The done-when, on the development build** (`captures\*hut-in-c4`, `c5`, `c6`): three matches, all lost,
+  each with its reward screen (220, 244 and 220 coins). Coins, record and cards were the same after two
+  restarts (1,955 coins, 0-3-0). The match at 120 fps held it: median 8.33 ms, p99 9.04 ms. b6's dips didn't
+  come back with nothing else running.
+- **On a release kit's own build, a new player** (`*kit-m7-new`, `*kit-m7-new2`, 60 fps, the disc's roster):
+  2,000 coins, a 0-4 loss, 220 coins paid, 2,220 and 0-1-0 after a restart. The kit builds in 102 to 149 s.
+- **On a kit rebuilt with the fixes below, at 120 fps, with the 2026-27 roster and team names** (`*kit-m7-2627`, `-restart`): a new
+  player, a 0-1 loss to San Jose, 220 coins, 2,220 and 0-1-0 after a restart, no update prompt. Every 5 s
+  period ran at 120 (228 of 228); in the match, median 8.33 ms, p99 9.00 ms.
+- **When things go wrong** (`*hut-f-*`): the window closed inside HUT quits in 0.4 s; a kill just after a
+  purchase keeps the purchase whole, coins and cards; with the server not started HUT says "The EA servers
+  are not available at this time" and the menu goes on; with HUT off there is no server and no gate line.
+- **Cups and the auction house:** the entry fee is taken once, a loss eliminates, a squad that doesn't
+  qualify is refused; a search, a buy now, and a listing that ran out and came back.
+- **The other online items** say "must be signed in" and give the menu back, and HUT opens again after
+  (docs/hut/notes-gate.md).
+- **Fixed: a HUT save another program held crashed the game.** The game has names for some errors and takes
+  any other for a login that worked, so HUT opened on an empty team. The server now answers BUSY: "The server
+  is temporarily unavailable", back to the menu, and the next visit opens the same team. The file was never
+  touched.
+- **Fixed: the team bonus** read "1,000 Reward Pack(s)". A full team now pays one Big Club Pack, once.
+- **A test fault, not the game's:** pressing A blindly with the stick held opened the game manual between
+  periods and stopped the run. The loop now looks at a shot first.
+- **Smoke:** a new `hut` test (HUT's menu to a team in MY COLLECTION, on its own saves). boot, match,
+  match-direct and hut pass on the merged build. The hut references are all from one day, so its first run on
+  another date is worth a look.
+- **Not seen:** a won match or cup, a second cup round, a bid, a listing that sells, `ask_name = true`. Their
+  replies have host tests (234 pass).

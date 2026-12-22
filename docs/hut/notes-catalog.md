@@ -77,7 +77,8 @@ question 5 in [carddata.md](carddata.md):
   (`xnYt`). They go on `RosterTeam`, `CatalogTeam` and `CatalogOpponent`.
 - **`teamid` is `exhibitionteams.index`**, a reading: `sub_82F72000`'s caller looks the jersey up with
   the same number it stores as the team. The rosters can't tell, since row and index are equal in
-  all of them.
+  all of them. In the game, Calgary's and Edmonton's came out right (`hut-in-c4`), and Florida's on
+  HUT's hub (`kit-m7-new`).
 - **`jerseyindex` counts within a team.** In the disc roster and the 2026-27 one all 30 clubs have
   two numbers, but only 7 different pairs between them, so a number means nothing without its team.
 - **The table is optional.** Missing or odd, every team has 0 and 0, the log says so, and the rest of

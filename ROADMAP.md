@@ -1415,30 +1415,31 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
       - the in-game server is designed;
       - a tour of every HUT screen. HUT ONLINE SEASONS crashes on empty replies, so
         components we don't serve get Blaze errors.
-- [ ] One HUT match played from a hand-made deck on the dev server (`server/hut.py`): the
-      go/no-go before the content (docs/M7-PLAN.md, wave 2). 2026-12-21: a match against the CPU
-      played to its end at 60 fps and paid 150 coins (docs/hut/slice.md). Left: the reward screen,
-      the balance after a restart, 120 fps.
-- [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
-      0x2C4) and the card search (0x322), then packs, the store, match rewards and
-      tournaments. The auction house simulated, with an off switch (the user, 2026-12-21);
-      friends and head-to-head empty.
-- [ ] Progress saved in a local file, which is the point of it.
-- [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
-      isn't on the disc, build it from the rosters. The game's own debug commands
-      (`debugCreateCards`, `debugCard`) and its debug card viewer may show how a card is
-      described (plan step 5).
-- [ ] The roster and tuner checks report "current" with HUT on, so edited or downloaded
-      rosters don't bring back the update prompt. The game builds its own version only after
-      the server's reply (W1-D), so no hook can pass it on in time. Until then,
-      `server/nhl_server.py --roster-version` takes the one from the game log.
-- [ ] Started from the game for the player (no separate server to run), with the spike's
+- [x] One HUT match played from a hand-made deck on the dev server (`server/hut.py`), the go/no-go
+      before the content: Go, 2026-12-21, 150 coins paid and kept after a restart
+      (docs/hut/slice.md).
+- [x] HUT's replies (`src/hut/`): login, squads, card search, packs, the store, match rewards, cups,
+      the collection, and an auction house with simulated buyers and sellers (off switch: the user,
+      2026-12-21). Friends and head-to-head are empty.
+- [x] Progress saved in `hut` in the saves folder, one game at a time, damaged files set aside and
+      never deleted (docs/hut/notes-save.md).
+- [x] The content the server held: cards, packs, odds, prices and rewards built from the loaded
+      roster and the recipe files in `assets/hut/recipe` (docs/hut/notes-store.md).
+- [x] The roster and tuner checks report "current" with HUT on, so edited rosters don't bring back
+      the update prompt.
+- [x] Started from the game for the player (no separate server to run), with the spike's
       diagnostic hooks removed. Decided 2026-12-20 (the user): a server inside the game, in
       C++, listening on loopback (the game's own connects already reach Winsock through the
       SDK). Set aside: answering through demo mode's local paths, since about 46 of HUT's
       request functions still go to the network there and its first pack stalls.
 - **Done when:** a player opens HUT, plays a match, gets the reward, and finds their cards and coins
   still there after a restart, with no separate server to run.
+
+  Met 2026-12-22 (LOG "M7 closed"), on a release kit's own build: a new player on the disc's roster at
+  60 fps, and one on the 2026-27 roster at 120 fps.
+  - **Not seen in the game:** a won match or cup, a second cup round, a bid, a listing that sells. Host
+    tests cover those replies.
+  - **The user's calls, for 1.0:** the prices and payouts, and whether HUT is on by default (it's off).
 
 ## Track: EA's dev tools in testing (planned 2026-12-20)
 

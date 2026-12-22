@@ -32,7 +32,7 @@ The game finds the highlighted cup by its place in the last list without checkin
 
 **Rules of ours.** The fee is taken at the first eligibility check, not on entering, since looking at the bracket is entering. A loss ends the run. A quit match is played again (`quit_ends_run` changes that): the game itself doesn't treat it as a loss, and has no way to abandon a cup. The prize is paid once for each win, whichever of the two reports comes first.
 
-**What ends online.** Seasons (Sports 0x815/0x816: it has left the hub before it asks, so it needs its clean end most), Play a Friend, the leaderboards and friend records (no match). Cups with TGT 1 are never sent, and playoffs are hidden by the game.
+**What ends online.** Seasons (Sports 0x815/0x816: it has left the hub before it asks, so it needs its clean end most; seen: "Error Loading Seasons Data", OK goes back, `hut-l2-team`), Play a Friend, the leaderboards and friend records (no match). Cups with TGT 1 are never sent, and playoffs are hidden by the game.
 
 ## The auction house
 

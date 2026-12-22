@@ -2,7 +2,8 @@
 
 Written 2026-12-20 for M7 ([M7-PLAN.md](../M7-PLAN.md), task W1-C). Static work only: the
 recompiled code, the guest image `out/guest-image.bin`, the disc's `db\nhlng.db` (read into
-`out\hut-w1c\`, never into the repo) and our roster scripts. Nothing here was run in the game.
+`out\hut-w1c\`, never into the repo) and our roster scripts. Nothing here was run in the game;
+way 1 since has (`hut-in-c4`, `kit-m7-new`: the roster is read at HUT's roster check).
 
 The question: how C++ in `nhllegacy.exe` lists every player and team, with what a card needs,
 from the roster the game is actually using.
@@ -287,7 +288,8 @@ overall) is wave 3's.
    use descriptor `+32`.
 4. **What the card's overall is,** and whether the HUT match reads the exhibition tables or its
    own copy of the card's ratings (W1-A).
-5. **What a card shows for a player with no photo** (the 2026-27 roster's new players).
+5. **What a card shows for a player with no photo** (the 2026-27 roster's new players). Seen: a silhouette
+   with his name (`hut-in-c2`, the lines screen).
 6. **The person check** for owned cards across roster changes, and what to do when the person
    is gone: a design call for wave 3.
 

@@ -1,8 +1,8 @@
 # Packs, the store and a new player (M7 W4-A, W4-F)
 
 Written 2026-12-21 by the store lane. Everything about the game here was read from its code (the
-recompiled C++ and the front end's scripts) and from the dump of run a5. **None of it has been run
-in the game yet.** *High*, *medium* and *guess* say how sure a reading is.
+recompiled C++ and the front end's scripts) and from the dump of run a5; what has since run in the
+game is at the end. *High*, *medium* and *guess* say how sure a reading is.
 
 Code: `src/hut/hut_packs.cpp`, `hut_newplayer.cpp`, `store_packs.*`. Numbers:
 `assets/hut/recipe/store.toml`. Tests: `tests/hut/unit_store*.cpp`.
@@ -165,11 +165,19 @@ To tune:
 - **The starting squad** is 1 gold of 80 at most, 5 silver and 20 bronze, untradeable and worth
   nothing at quick sell, so it can't be turned into coins.
 
-## To check in the game
+## Seen in the game, and not yet
 
-1. A new player's entry goes straight to the hub, with no createPack, and the second entry too.
-2. Buying a Pond Pack: the cards show, they can be sent to the club, and the coins go down.
-3. The packs show with name, text, price and art. Which ASID and ARTD look right for each?
-4. `ask_name = true`: the naming screen comes, takes a typed name, and leads to the hub.
-5. A purchase refused with PACK_LIMIT_REACHED leaves the store usable.
-6. The daily popup names Coins; on day 2 it ticked day 1 and paid 100 (live, `hut-in-c4`). Days 3 on aren't seen.
+Seen (2026-12-22):
+
+- **A new player** goes straight to the hub with no createPack, and on the second entry too
+  (`kit-m7-new`, `kit-m7-new2`).
+- **The packs** show with name, text, price and art (`hut-in-c2`).
+- **Buying a Pond Pack:** the six cards show; one went to the active roster, one to the trade pile, one
+  was quick-sold and three went to the collection. 2,000 - 500 + 21 = 1,521 coins (`hut-in-c2`).
+- **The daily popup** names Coins; on day 2 it had day 1 ticked and paid 100 (`hut-in-c4`).
+
+Not seen:
+
+1. `ask_name = true`: the naming screen comes, takes a typed name, and leads to the hub.
+2. A purchase refused with PACK_LIMIT_REACHED leaves the store usable.
+3. Daily rewards from day 3 on.

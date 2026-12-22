@@ -304,7 +304,8 @@ The 34 commands demo mode answers, and the reply members its builder writes
 ## Open questions
 
 1. Is every single-player HUT match against a downloaded squad? Does any path play a stock NHL
-   team? (Live lane: PLAY GAME, then watch for `SquadSearch`.)
+   team? Seen: SINGLE PLAYER sends `SquadSearch` and `SquadLoad` (`hut-in-c4`, `kit-m7-new`);
+   slice.md "The opponent" has the stock teams.
 2. What `SquadSearch`'s `TOR` and `MAXN` mean, and what the game does with an empty `RTLT`
    (`CardsOfflineTeamDownloadFail`, and then what).
 3. Does kickoff wait for `matchRegisterStart` and `playGame`'s replies? An error there may end

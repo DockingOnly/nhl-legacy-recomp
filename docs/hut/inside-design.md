@@ -13,11 +13,11 @@ in a host thread of `nhllegacy.exe`. This doc designs that.
 | Point | Choice | How sure |
 |---|---|---|
 | Transport | Winsock listeners on 127.0.0.1, one host thread, `WSAPoll` loop | High: the SDK maps the game's sockets 1:1 to Winsock |
-| Ports | 42124, 5077 and 8008 are the game's; Blaze's port is ours. Listen on free ports and move the game's `connect` to them in the hook we have | High for the mechanism; the remap needs one live run |
+| Ports | 42124, 5077 and 8008 are the game's; Blaze's port is ours. Listen on free ports and move the game's `connect` to them in the hook we have | High; the remap ran (`hut-in-c4`) |
 | Start | Bind and listen in `OnTitleLaunch`, before `title.Launch`, then start the thread | High: the first connect (5077) comes ~0.5 s after the title starts |
 | Stop | `NhllegacyApp::OnStop`, after `App::OnStop`; the join is bounded | High |
 | Versions | The hooks see the versions **after** the server has answered. Force the two checks to "current" in the hooks instead | High on the timing (logs); medium that nothing else reads them |
-| Other modes | Blaze error replies for every component we don't serve, as the baseline; a gate on the menu if those aren't clean | Low: never run with the LIVE layer on |
+| Other modes | Blaze error replies for every component we don't serve, as the baseline; a gate on the menu if those aren't clean | Run since: the gate ([notes-gate.md](notes-gate.md)) |
 | Tests | A host-only test exe (`hut-tests`) under ctest, replaying recorded sessions byte for byte | High |
 | Estimate | 8-12 working days for the server inside the game (codec included) | Medium |
 
@@ -107,7 +107,7 @@ Python server left running.
 - With the Python server (developer mode, see 7) there's no remap and the fixed ports are used.
 
 Risk: the game might compare the peer's port after connecting. Nothing in the traces calls
-`getpeername`. Low; one live run shows it.
+`getpeername`. It doesn't matter: the game connects and HUT opens on moved ports (`hut-in-c4`).
 
 ### When the game connects
 
@@ -322,7 +322,7 @@ This changes W3-D: it becomes "force the checks and publish the values", about h
   "must be signed in" message, and OK goes back to the main menu: GM Connected (3 items),
   Online Versus, EASHL, Online Team Play, Online Shootout, View Player Hub, Leaderboards,
   Lobby. 11 launches, no hang, no crash (LOG.md, 2026-12-10, `captures/online-20261210.md`).
-- **With it on**, none of them has been run. The Blaze login happens as the main menu loads,
+- **With it on**, they are gated now ([notes-gate.md](notes-gate.md)). The Blaze login happens as the main menu loads,
   so when a player picks EASHL the game is signed in to LIVE and to Blaze, and its requests
   reach us. Components it will likely want (a guess from the component list): game manager
   (0x4), clubs (0xB) and NHL clubs (0x88D), stats (0x7), sports seasons and cups (0x815,
@@ -480,17 +480,12 @@ days. The save (W3-C, ~1 day) and the forced checks (W3-D, ~0.5 day) are on top.
 
 ## What must be checked live
 
-1. The port remap: the game reaches the redirector, `digaprod` and the bug reporter on free
-   ports.
-2. With the server failing to start (ports refused): the game's message when HUT is picked, and
-   no hang.
-3. The forced roster and tuner checks: no prompt, with the disc roster and with the 2026-27
-   roster save, and HUT opens.
-4. One run without the app F4 answer.
-5. The other online modes with the LIVE layer on: each `scripts/routes/online-*.txt` route, the
-   requests each sends, then each with option A's errors. The privilege probe (option E).
-6. Exit with HUT open: the quit takes the usual ~2.5 s; then a title exit and "Restart"
-   (`OnTitleLaunch` a second time, the server already running).
-7. Frame times in HUT's menus at 60 and 120 fps (`frame_log`), with the server on its thread.
-8. A kill during a save: the next start reads the last good copy.
-9. No Windows Firewall prompt on the tester's clean PC.
+Seen since (2026-12-22, [notes-core.md](notes-core.md) "Live check" and [notes-gate.md](notes-gate.md)):
+the port remap, the roster and tuner checks, the other online items (gated), a match at 120 fps, a server
+that doesn't start, a quit inside HUT and a kill after a purchase.
+
+Not seen:
+
+1. One run without the app F4 answer.
+2. A title exit and "Restart".
+3. No Windows Firewall prompt on the tester's clean PC.
