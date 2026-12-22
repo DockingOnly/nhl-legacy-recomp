@@ -172,4 +172,4 @@ To tune:
 3. The packs show with name, text, price and art. Which ASID and ARTD look right for each?
 4. `ask_name = true`: the naming screen comes, takes a typed name, and leads to the hub.
 5. A purchase refused with PACK_LIMIT_REACHED leaves the store usable.
-6. The daily popup: which currency it names, and whether COND counts as read here.
+6. The daily popup names Coins; on day 2 it ticked day 1 and paid 100 (live, `hut-in-c4`). Days 3 on aren't seen.

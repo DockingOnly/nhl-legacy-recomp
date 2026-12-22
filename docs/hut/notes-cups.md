@@ -1,6 +1,6 @@
 # Notes: HUT's cups and the auction house
 
-From reading the recompiled code and the game's own menu scripts. **None of this has been checked in the running game yet.** Marks: H read in the code, M a reading of it, L a guess.
+From reading the recompiled code and the game's own menu scripts. Live (`hut-in-c4`, `hut-in-c6`): the lists, the bracket, a fee, a refused squad, a first-round loss; a search, a buy now, a listing that ran out. The rest hasn't been checked in the game. Marks: H read in the code, M a reading of it, L a guess.
 
 ## The cups
 
