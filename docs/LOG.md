@@ -5121,7 +5121,20 @@ The match again with the clock right (`*vsync-old-clock`, 0.7.0; `*vsync-new-clo
 | normal priority | 0.7.0 | 88 to 93% | 40 to 71 ms | 127, 136, 139 |
 | normal priority | fixed | 0 to 0.2% | 10 ms | 482, 480, **233** |
 
-- **Open: the last burst fell to 58 fps** with the vblanks even. The game's own threads and the GPU command
-  thread waited for a core there (swap to done 12.3 ms at the median, 6.3 to 6.6 in the other two): 16 threads that
-  never sleep, at the game's own priority. One burst in three, not repeated. The runs keep the game's window at
-  the back, where Windows gives it shorter turns than the window in front, so what a player sees is not tested.
+- **Open: the last burst fell to 58 fps** with the vblanks even, and was back at 120 the moment the load stopped.
+  Swap to done took 12.3 ms at the median, against 6.3 to 6.6 in the other two. The load began on a run of camera
+  cuts. Nothing else of note ran on the PC then. The cause isn't known.
+- **It didn't come back in the runs since**, all at 120 fps with the window at the back. "Fixed" is the vblank
+  thread's priority alone; "class" is 0.7.0 with the whole game at above normal priority; "both" is the two together.
+
+| Load, at normal priority | Fixed | Class | Both |
+|---|---|---|---|
+| six 4 s bursts, 16 threads: frames in the worst burst (480 is 120 fps) | 458 | 464 | 475 |
+| 45 s without a break, 16 threads | 119.8 fps | 119.8 fps | 119.8 fps |
+| 45 s without a break, 32 threads | 119.9 fps | 119.9 fps | 119.9 fps |
+
+- **The game's priority class stays at normal.** Raising it was tried for the dip and made no measurable difference.
+- **Each run's worst burst has a run of camera cuts in it**, with one late frame of 23 to 25 ms. With no load at that
+  scene it wasn't looked at.
+- **Not finished:** a run with 33 separate load starts (`out\vsync-test\ab.ps1`, label `hook-short`), in case the dip
+  comes from the start of a load.
