@@ -1410,7 +1410,8 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
       go/no-go before the content (docs/M7-PLAN.md, wave 2).
 - [ ] HUT's replies: `login` (a user ID, coins), `getConfig`, the squad load and save (0x2C5,
       0x2C4) and the card search (0x322), then packs, the store, match rewards and
-      tournaments. The auction house off or simulated; friends and head-to-head empty.
+      tournaments. The auction house simulated, with an off switch (the user, 2026-12-21);
+      friends and head-to-head empty.
 - [ ] Progress saved in a local file, which is the point of it.
 - [ ] The content the server held: the card catalog, pack contents and odds, rewards. If it
       isn't on the disc, build it from the rosters. The game's own debug commands
