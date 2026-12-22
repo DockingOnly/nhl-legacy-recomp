@@ -45,13 +45,14 @@ struct CatalogTeam {
   int league = 0;
 };
 
-// A CPU opponent: an NHL team's own lines as a squad. `cards` are the 20 dressed; the squad's
+// A CPU opponent: an NHL team's own lines as a squad. `cards` are the 20 dressed, the two goalies
+// last (the game goes by the place); the squad's
 // `players` are 1-based places in `cards` (hut_squads.cpp gives them real card ids).
 struct CatalogOpponent {
   int team = 0;  // exhibitionteams.index
   std::string name, abbreviation;
   std::vector<int> cards;  // indexes into Catalog::cards
-  Squad squad;             // id 1-255, unique in the catalog
+  Squad squad;             // id 1-127 (a signed 8 bits in the game), unique in the catalog
 };
 
 struct Catalog {

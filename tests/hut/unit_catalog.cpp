@@ -136,6 +136,23 @@ TEST(catalog_opponents_have_their_own_lines) {
   CHECK_EQ(o.squad.goalie, 76);  // 86 and 65
 }
 
+TEST(catalog_opponents_list_skaters_then_goalies) {
+  // Whatever the roster's order is: the game turns a team down otherwise.
+  FakeRoster fake;
+  std::reverse(fake.spot.rows.begin(), fake.spot.rows.end());
+  const auto catalog = BuildCatalog(*fake.Snapshot(), Recipe{});
+  CHECK_EQ(catalog->opponents.size(), std::size_t{2});
+  for (const CatalogOpponent& o : catalog->opponents) {
+    CHECK_EQ(o.cards.size(), std::size_t{kSquadDressed});
+    for (int k = 0; k < static_cast<int>(o.cards.size()); ++k)
+      CHECK_EQ(catalog->cards[o.cards[k]].position == kGoalie, k >= kSquadDressed - 2);
+    CHECK(o.squad.id >= 1 && o.squad.id <= 127);  // the game keeps a signed 8 bits of it
+  }
+  const CatalogOpponent& o = catalog->opponents[0];
+  CHECK_EQ(catalog->cards[o.cards[o.squad.lines[LineSlot("l1c")]]].dbid, 101);
+  CHECK_EQ(catalog->cards[o.cards[o.squad.lines[LineSlot("g1")]]].dbid, 118);
+}
+
 TEST(catalog_opponent_of_a_broken_roster) {
   // Nobody at the first line's centre: lines of our own, from everyone the club has.
   FakeRoster fake;

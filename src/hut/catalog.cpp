@@ -78,11 +78,23 @@ bool FillOpponent(CatalogOpponent& o, const std::vector<const RosterSpot*>& spot
     const CatalogCard* c = catalog.Find(game_id);
     return c ? static_cast<int>(c - catalog.cards.data()) : -1;
   };
+  // The game takes the first 18 for skaters and the last two for goalies, and turns the team down
+  // when they aren't (docs/hut/slice.md, run b2). BuildSquad's order is the same.
+  std::vector<const RosterSpot*> order;
+  for (const bool goalies : {false, true}) {
+    const std::size_t most = goalies ? kSquadDressed : kSquadDressed - 2;
+    for (const RosterSpot* s : spots) {
+      const int at = place(s->game_id);
+      if (s->dressed && at >= 0 && order.size() < most &&
+          (catalog.cards[at].position == kGoalie) == goalies)
+        order.push_back(s);
+    }
+    if (order.size() != most) order.clear();
+  }
   std::vector<Card> cards;
   Squad squad;
-  for (const RosterSpot* s : spots) {
+  for (const RosterSpot* s : order) {
     const int at = place(s->game_id);
-    if (!s->dressed || at < 0 || cards.size() == kSquadDressed) continue;
     o.cards.push_back(at);
     cards.push_back(MakeCard(catalog.cards[at], recipe, 0));
     for (int slot = 0; slot < kSquadLines; ++slot)
