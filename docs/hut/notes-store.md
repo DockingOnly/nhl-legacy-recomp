@@ -130,8 +130,22 @@ about **400 coins**: a guess, until the rewards are tuned and seen in the game.
 | Big Club Pack | 4,000 | 10 | The goal of a few evenings |
 | Marquee Pack | 9,000 | 22 | For when the squad is nearly all gold |
 
+What a pack's cards are worth, as a share of its price, on the two real rosters
+(`catalog_of_the_users_rosters` draws 1,500 of each and fails when a pack pays for itself):
+
+| Pack | Discarded | Sold at auction, at most | Has a player rated 90+ (disc / 2026-27) |
+|---|---|---|---|
+| Pond | 37% | 88% | 0% / 0% |
+| Farm Team | 33% | 84% | 0% / 2% |
+| Big Club | 27% | 83% | 2% / 15% |
+| Marquee | 23 to 27% | 67 to 90% | 5% / 59% |
+
+The first numbers failed this badly on 2026-12-21: sold at auction, a pack's cards were worth 5 to 30
+times its price, because the market gave a 95 about 87,000 coins. The chance of a **rare** card
+matters most: a rare gold is always among the best fifth of the golds.
+
 What a pack holds on average, over 20,000 draws of each (a made-up catalog with one rare player in
-five; the real share of rares comes from the catalog):
+five, before the rare chances went down):
 
 | Pack | Cards | Bronze | Silver | Gold | Rare |
 |---|---|---|---|---|---|
@@ -143,11 +157,11 @@ five; the real share of rares comes from the catalog):
 To tune:
 
 - **A match pays more or less than 400:** scale the prices by the same factor.
-- **Quick-sell** must keep a pack's cards worth clearly less than its price, or packs pay for
-  themselves. With these averages a pack returns 24 to 38% of its price at 20 coins for a bronze,
-  60 for a silver and 280 for a gold. `cards.toml` sets the values.
-- **Better cards are rarer** inside a tier: each point of rating makes a card a tenth less likely
-  (`falloff`), so a 90 comes about a fifth as often as a 75.
+- **Quick-sell and the market** (`cards.toml`) must keep a pack's cards worth less than its price, or
+  packs pay for themselves. A bronze is worth about 20 at quick-sell, a silver 50 to 65, a gold 140 to
+  1,400; at auction 45, 110 to 160, and 330 to 9,500.
+- **Better cards are rarer** inside a tier: each point of rating makes a card about a seventh less likely
+  (`falloff`), so a 90 comes about a tenth as often as a 75.
 - **The starting squad** is 1 gold of 80 at most, 5 silver and 20 bronze, untradeable and worth
   nothing at quick sell, so it can't be turned into coins.
 

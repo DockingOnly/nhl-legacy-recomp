@@ -14,17 +14,18 @@ rare_share = [0.10, 0.15, 0.20]
 # that, and the result is rounded to a multiple of `step`.
 
 [quick_sell]
-start = [15, 40, 150]
-growth = [1.05, 1.10, 1.12]
+start = [20, 50, 140]
+growth = [1.01, 1.03, 1.10]
 rare = 1.5
 step = 1
 
-# What the simulated auction house takes a card to be worth.
+# What the simulated auction house takes a card to be worth. Keep a pack's cards worth less than the
+# pack here, or buying packs to sell what is in them makes coins without end (notes-store.md).
 [market]
-start = [150, 400, 1000]
-growth = [1.05, 1.10, 1.25]
-rare = 2.0
-step = 50
+start = [45, 110, 330]
+growth = [1.01, 1.04, 1.15]
+rare = 1.25
+step = 10
 
 # The five numbers on a card, each the average of the ratings named. The rating itself is the
 # game's own overall.

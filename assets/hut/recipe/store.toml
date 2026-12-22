@@ -10,6 +10,8 @@ text = "Packs for coins."
 # odds:           bronze, silver, gold: each card's tier, as weights
 # guarantee:      at least this many cards of that tier or a better one
 # rare:           the chance that a card is one of its tier's rare ones
+#                 (a rare gold is always one of the best players there are, so this sets how
+#                 often a pack has a star)
 # rare_guarantee: at least this many are drawn as rare
 # falloff:        within a tier, each point of rating makes a card this much less likely (1 = even)
 # front, back:    the pack's art, 1-9 and 0-6
@@ -22,9 +24,9 @@ price = 500
 cards = 6
 odds = [82, 16, 2]
 guarantee = [0, 0, 0]
-rare = 0.04
+rare = 0.005
 rare_guarantee = 0
-falloff = 0.90
+falloff = 0.85
 front = 1
 back = 1
 
@@ -36,9 +38,9 @@ price = 1500
 cards = 8
 odds = [35, 55, 10]
 guarantee = [0, 4, 0]
-rare = 0.08
+rare = 0.015
 rare_guarantee = 0
-falloff = 0.90
+falloff = 0.85
 front = 2
 back = 2
 
@@ -50,23 +52,23 @@ price = 4000
 cards = 8
 odds = [10, 50, 40]
 guarantee = [0, 0, 3]
-rare = 0.15
+rare = 0.04
 rare_guarantee = 0
-falloff = 0.90
+falloff = 0.85
 front = 3
 back = 3
 
 [packs.marquee]
 id = 104
 name = "Marquee Pack"
-text = "10 players, at least 6 gold and 2 rare."
+text = "10 players, at least 6 gold and 1 rare."
 price = 9000
 cards = 10
 odds = [0, 30, 70]
 guarantee = [0, 0, 6]
-rare = 0.25
-rare_guarantee = 2
-falloff = 0.95
+rare = 0.02
+rare_guarantee = 1
+falloff = 0.85
 front = 4
 back = 3
 

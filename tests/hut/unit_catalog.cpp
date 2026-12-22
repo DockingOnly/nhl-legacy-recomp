@@ -89,13 +89,13 @@ TEST(catalog_every_field_of_a_card) {
   CHECK_EQ(c->last_name, std::string("Last101"));
   CHECK_EQ(c->birth_month, 6);
   CHECK_EQ(c->birth_day, 18);
-  CHECK_EQ(c->quick_sell, 86);       // 40 x 1.10^8
-  CHECK_EQ(c->market_price, 850);    // 400 x 1.10^8, by 50
+  CHECK_EQ(c->quick_sell, 63);       // 50 x 1.03^8
+  CHECK_EQ(c->market_price, 150);    // 110 x 1.04^8, by 10
 
   const Card card = MakeCard(*c, Recipe{}, 5);
   CHECK_EQ(card.sub, int{kCenter});
   CHECK_EQ(card.original_team, 0);
-  CHECK_EQ(card.price, 86);
+  CHECK_EQ(card.price, 63);
   CHECK_EQ(card.contract, 20);
   CHECK_EQ(card.birth_day, 18);
 }
@@ -197,7 +197,7 @@ TEST(catalog_rare_and_prices_from_the_recipe) {
   recipe.SetList("cards.quick_sell.growth", {"1", "1", "9"});
   CHECK_EQ(QuickSellPrice(99, true, recipe), 0xFFFF);  // PRIC's 16 bits
   recipe.SetList("cards.quick_sell.start", {"-5", "20"});  // not three: the default
-  CHECK_EQ(QuickSellPrice(50, false, Recipe{}), 15);
+  CHECK_EQ(QuickSellPrice(50, false, Recipe{}), 20);
   // Better is never cheaper.
   for (int rating = 37; rating <= 99; ++rating) {
     CHECK(QuickSellPrice(rating, false, Recipe{}) >= QuickSellPrice(rating - 1, false, Recipe{}));

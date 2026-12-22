@@ -28,11 +28,11 @@ struct PriceRule {
 };
 const PriceRule kQuickSell = {"cards.quick_sell.start",       "cards.quick_sell.growth",
                               "cards.quick_sell.rare",        "cards.quick_sell.step",
-                              {15, 40, 150},                  {1.05, 1.10, 1.12},
+                              {20, 50, 140},                  {1.01, 1.03, 1.10},
                               1.5,                            1};
 const PriceRule kMarket = {"cards.market.start", "cards.market.growth", "cards.market.rare",
-                           "cards.market.step",  {150, 400, 1000},      {1.05, 1.10, 1.25},
-                           2.0,                  50};
+                           "cards.market.step",  {45, 110, 330},        {1.01, 1.04, 1.15},
+                           1.25,                 10};
 
 int Price(const PriceRule& rule, int rating, bool rare, const Recipe& recipe, int most) {
   static constexpr int kFirstRating[] = {50, 65, 75};  // bronze under 50 is worth what 50 is

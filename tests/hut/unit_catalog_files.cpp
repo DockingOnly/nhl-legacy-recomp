@@ -8,11 +8,13 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <random>
 #include <set>
 
 #include "catalog.h"
 #include "check.h"
 #include "roster_tdb.h"
+#include "store_packs.h"
 
 #ifdef __clang__
 #pragma clang diagnostic push
@@ -224,6 +226,31 @@ void CheckPeople(const Catalog& from, const Catalog& to) {
   CHECK(matched > missing);
 }
 
+// A pack's cards are worth less than the pack, whether they are discarded or sold at the auction
+// house. A roster with more stars makes them worth more, so this is checked on both.
+void CheckPacks(const Catalog& catalog) {
+  std::mt19937_64 random(11);
+  constexpr int kPacks = 1500;
+  for (const PackType& pack : LoadPacks(Recipe{})) {
+    double quick = 0, market = 0;
+    int stars = 0;
+    for (int n = 0; n < kPacks; ++n) {
+      bool star = false;
+      for (const CatalogCard* c : DrawPack(catalog, pack, random)) {
+        quick += c->quick_sell, market += c->market_price;
+        star |= c->rating >= 90;
+      }
+      stars += star;
+    }
+    quick /= static_cast<double>(kPacks) * pack.price;
+    market /= static_cast<double>(kPacks) * pack.price;
+    std::printf("     %s: %s returns %.0f%% discarded, %.0f%% sold; %.1f%% of them have a player rated 90 or more\n",
+                catalog.roster_version.c_str(), pack.name.c_str(), quick * 100, market * 100, 100.0 * stars / kPacks);
+    CHECK_MSG(quick < 0.5, pack.name);
+    CHECK_MSG(market * 1.05 < 1.0, pack.name);  // the most a buyer pays, auction.toml
+  }
+}
+
 }  // namespace
 
 TEST(catalog_of_the_users_rosters) {
@@ -232,6 +259,8 @@ TEST(catalog_of_the_users_rosters) {
   if (disc) CheckWhole(*disc, *(disc_catalog = Timed(*disc)));
   const auto now = NewRoster();
   if (now) CheckWhole(*now, *(new_catalog = Timed(*now)));
+  for (const auto& catalog : {disc_catalog, new_catalog})
+    if (catalog) CheckPacks(*catalog);
   if (!disc_catalog || !new_catalog) return;
   CheckPeople(*disc_catalog, *new_catalog);
   CheckPeople(*new_catalog, *disc_catalog);

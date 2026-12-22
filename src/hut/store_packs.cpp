@@ -73,10 +73,10 @@ class Drawer {
 
 std::vector<PackType> BuiltIn() {
   std::vector<PackType> packs(4);
-  packs[0] = {101, "Pond Pack", "6 players, mostly bronze.", 500, 6, {82, 16, 2}, {0, 0, 0}, 0.04, 0, 0.90, 1, 1};
-  packs[1] = {102, "Farm Team Pack", "8 players, at least 4 silver or better.", 1500, 8, {35, 55, 10}, {0, 4, 0}, 0.08, 0, 0.90, 2, 2};
-  packs[2] = {103, "Big Club Pack", "8 players, at least 3 gold.", 4000, 8, {10, 50, 40}, {0, 0, 3}, 0.15, 0, 0.90, 3, 3};
-  packs[3] = {104, "Marquee Pack", "10 players, at least 6 gold and 2 rare.", 9000, 10, {0, 30, 70}, {0, 0, 6}, 0.25, 2, 0.95, 4, 3};
+  packs[0] = {101, "Pond Pack", "6 players, mostly bronze.", 500, 6, {82, 16, 2}, {0, 0, 0}, 0.005, 0, 0.85, 1, 1};
+  packs[1] = {102, "Farm Team Pack", "8 players, at least 4 silver or better.", 1500, 8, {35, 55, 10}, {0, 4, 0}, 0.015, 0, 0.85, 2, 2};
+  packs[2] = {103, "Big Club Pack", "8 players, at least 3 gold.", 4000, 8, {10, 50, 40}, {0, 0, 3}, 0.04, 0, 0.85, 3, 3};
+  packs[3] = {104, "Marquee Pack", "10 players, at least 6 gold and 1 rare.", 9000, 10, {0, 30, 70}, {0, 0, 6}, 0.02, 1, 0.85, 4, 3};
   return packs;
 }
 // The recipe's names for them.

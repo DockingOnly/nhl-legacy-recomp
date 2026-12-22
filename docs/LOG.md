@@ -4957,3 +4957,14 @@ Notes, and every command the match sends: [slice.md](hut/slice.md).
 - One bug found by the tests: the game's first squad save left every skater's place empty.
 - hut-tests: 224 pass. The replay of the CardHouse commands differs from hut.py in 23 of 108 checks,
   all intended (`docs/hut/notes-replies.md` has the meanings). **Not yet seen in the game.**
+
+## 2026-12-21: M7, HUT packs no longer pay for themselves
+
+- With the first numbers a pack's cards could be sold at the auction house for 5 to 30 times the
+  pack's price, so coins would have meant nothing after the first Pond Pack. Found by drawing packs
+  from the disc's roster and the 2026-27 one with the real ratings.
+- The market and quick-sell prices are lower and grow more slowly with the rating, and packs hold
+  fewer rare cards (`assets/hut/recipe/cards.toml`, `store.toml`). A pack now returns 23 to 37% of
+  its price at quick-sell and at most about 95% at auction, on both rosters.
+- `catalog_of_the_users_rosters` checks it on both rosters (224 host tests pass). The table is in
+  `docs/hut/notes-store.md`.
