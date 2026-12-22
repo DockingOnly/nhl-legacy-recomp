@@ -1384,9 +1384,8 @@ the user folder. The spike (2026-12-14, Go; [docs/HUT-SPIKE.md](docs/HUT-SPIKE.m
 NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (2026-12-20):
 [docs/M7-PLAN.md](docs/M7-PLAN.md).
 
-- [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.online`,
-      `--nhllegacy.online_keep_xuid`), EA's redirector and the Blaze 3.19 login on
-      `server/nhl_server.py`.
+- [x] Xbox LIVE sign-in faked with the profile's own XUID (`--nhllegacy.hut` now), EA's
+      redirector and the Blaze 3.19 login on `server/nhl_server.py`.
 - [x] The OSDK setup the menus need (settings groups, a main-menu message, the roster and
       tuner versions): no crash, and picking HUT shows "Loading Hockey Ultimate Team…".
 - [x] Every Blaze message layout (`tools/blaze_tdf.py`, 161 of them HUT's) and most HUT

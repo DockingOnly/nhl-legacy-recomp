@@ -1,4 +1,4 @@
-# HUT spike (2026-12-14): with --nhllegacy.online the EA sign-in runs as the main menu loads
+# HUT spike (2026-12-14): with --nhllegacy.hut=true the EA sign-in runs as the main menu loads
 # ("User is connecting to the EA Servers..."). Wait it out, then FEATURED > HOCKEY ULTIMATE TEAM
 # (PLAY, COMMUNITY, CUSTOMIZE, EXIT GAME, then HUT: four presses. EXIT GAME moved to the main
 # menu on 2026-12-14 in 4afbdd9, on another branch than the spike, which pressed three times).
