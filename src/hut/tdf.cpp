@@ -13,6 +13,8 @@ namespace nhllegacy::hut::tdf {
 namespace {
 
 constexpr u8 kStructType = static_cast<u8>(Type::Struct);
+// The most items memory is reserved for up front: a count comes from the message, unchecked.
+constexpr std::size_t kReserveMax = 1024;
 
 // --- decoding --------------------------------------------------------------------------------
 
@@ -129,7 +131,7 @@ class Reader {
         if (!Byte(list.element) || !Count(n)) return false;
         Nest nest(*this);
         if (!nest.ok) return false;
-        list.items.reserve(n);
+        list.items.reserve(std::min(n, kReserveMax));
         const bool unions = list.element == kStructType && IsUnionList(tag);
         for (std::size_t i = 0; i < n; ++i) {
           Value item;
@@ -145,7 +147,7 @@ class Reader {
         if (!Byte(map.key) || !Byte(map.value) || !Count(n)) return false;
         Nest nest(*this);
         if (!nest.ok) return false;
-        map.items.reserve(n * 2);
+        map.items.reserve(std::min(n, kReserveMax) * 2);
         for (std::size_t i = 0; i < n; ++i) {
           Value k, v;
           if (!ReadValue(map.key, Tag{}, k) || !ReadValue(map.value, Tag{}, v)) return false;

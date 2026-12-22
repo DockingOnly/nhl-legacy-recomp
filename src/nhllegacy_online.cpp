@@ -1,11 +1,15 @@
 // nhllegacy - ReXGlue Recompiled Project
 //
-// Xbox LIVE emulation for the HUT spike (--nhllegacy.online, 2026-12-14).
+// A LIVE that is only this PC, for Hockey Ultimate Team (--nhllegacy.hut).
 //
-// Hockey Ultimate Team keeps everything on EA's Blaze server (component CardHouse), and the menu
-// asks for a LIVE sign-in first. With --nhllegacy.online the overrides below present player 1 as
-// signed in to LIVE with a working network, and send every EA lookup to online_server, where
-// server/nhl_server.py logs and answers. Nothing reaches EA.
+// HUT keeps everything on EA's Blaze server (component CardHouse), and the menu asks for a LIVE
+// sign-in first. With HUT on the overrides below present player 1 as signed in to LIVE with a
+// working network, and send every EA lookup to the local server: the one inside the game
+// (src/hut, nhllegacy_hut.cpp), or server/nhl_server.py (--nhllegacy.hut_server). Nothing reaches
+// EA. With HUT off every one of them is the SDK's own.
+//
+// The profile keeps its own XUID: the saves are tied to it, and with an online-style one
+// (0x0009...) the game spins forever after Start.
 //
 // Ported from DockingOnly/nbajam-recomp's src/nbajam_net.cpp (MIT; itself from 3on3NHL-recomp
 // and startupandhold's 3on3ArcadeRecomp, MIT), its sign-in, XNet and lookup parts only, to SDK
@@ -14,27 +18,27 @@
 // the same kind. SDK 0.13 keeps its enumerator objects to itself, so the title server
 // enumerator lives here, with its own handles.
 //
-// Every lookup, enumerator and outgoing connection is logged with "[net]".
+// --nhllegacy.net_log logs every lookup, enumerator and outgoing connection with "[net]".
 
 #include "generated/default/nhllegacy_funcs.h"
 
 #include <algorithm>
 #include <array>
-#include <charconv>
-#include <atomic>
-#include <chrono>
-#include <map>
+#include <cstdlib>
 #include <cstring>
 #include <format>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
 
 #include <rex/kernel/export.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/hook.h>
 
+#include "nhllegacy_hut.h"
 #include "nhllegacy_settings.h"
 
 namespace {
@@ -43,7 +47,7 @@ constexpr u32 kSignedInToLive = 2;
 constexpr u32 kEthernetLinkActive100Full = 0x01 | 0x02 | 0x08;
 constexpr u32 kXnAddrStatusOnline = 0x08 | 0x20 | 0x40 | 0x80;  // DHCP, gateway, DNS, online
 constexpr u32 kConnectStatusConnected = 2;
-constexpr u64 kOnlineXuid = 0x0009000000000000ull | 0x4E484C31ull;  // online XUIDs: 0x0009...
+constexpr u64 kMachineId = 0xFA00000000000000ull | 0x4E484C31ull;  // Xbox machine IDs start with FA
 constexpr u32 kTitleId = 0x454109EC;
 constexpr u16 kVdpPort = 1000;
 
@@ -57,67 +61,23 @@ constexpr u16 kServicePort = 42127;
 constexpr u32 kErrorSuccess = 0, kErrorNoMoreFiles = 0x12, kErrorIoPending = 0x3E5;
 constexpr u32 kErrorInsufficientBuffer = 0x7A;
 
-bool Online() {
-  static const bool on = nhllegacy::GetSettings().online.Get();
-  return on;
-}
-
-bool KeepXuid() {
-  static const bool on = nhllegacy::GetSettings().online_keep_xuid.Get();
-  return on;
-}
+using nhllegacy::HutOn;
+using nhllegacy::HutServerIp;
 
 bool NetLog() {
-  static const bool on = Online() || nhllegacy::GetSettings().net_log.Get();
+  static const bool on = nhllegacy::GetSettings().net_log.Get();
   return on;
-}
-
-// Calls per hooked import, logged every 5 s while online (what the game polls while it waits).
-void CountCall(const char* name) {
-  if (!Online()) return;
-  static std::mutex mutex;
-  static std::map<std::string, u64> counts;
-  static auto last = std::chrono::steady_clock::now();
-  std::lock_guard lock(mutex);
-  ++counts[name];
-  const auto now = std::chrono::steady_clock::now();
-  if (now - last < std::chrono::seconds(5)) return;
-  last = now;
-  std::string line;
-  for (const auto& [n, c] : counts) line += std::format(" {}={}", n, c);
-  REXLOG_INFO("[net] calls in 5 s:{}", line);
-  counts.clear();
-}
-
-// online_server as a host-order IPv4 address (127.0.0.1 when it doesn't parse).
-u32 ServerIp() {
-  static const u32 ip = [] {
-    const std::string text = nhllegacy::GetSettings().online_server.Get();
-    u32 value = 0;
-    int parts = 0;
-    const char* p = text.data();
-    const char* end = text.data() + text.size();
-    while (parts < 4 && p < end) {
-      u32 octet = 0;
-      auto [next, ec] = std::from_chars(p, end, octet);
-      if (ec != std::errc() || octet > 255) break;
-      value = (value << 8) | octet;
-      ++parts;
-      p = next;
-      if (p < end && *p == '.') ++p;
-    }
-    if (parts != 4 || p != end) {
-      REXLOG_WARN("[net] online_server '{}' isn't an IPv4 address; using 127.0.0.1", text);
-      return 0x7F000001u;
-    }
-    return value;
-  }();
-  return ip;
 }
 
 std::string FormatIp(u32 ip) {
   return std::format("{}.{}.{}.{}", ip >> 24, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255);
 }
+
+// A "[net]" line, with --nhllegacy.net_log only.
+#define NET_LOG(...)                                 \
+  do {                                               \
+    if (NetLog()) REXLOG_INFO("[net] " __VA_ARGS__); \
+  } while (0)
 
 void StoreBE16(u8* p, u16 v) {
   p[0] = u8(v >> 8);
@@ -200,6 +160,9 @@ std::mutex g_enum_mutex;
 std::unordered_map<u32, TitleServerEnum> g_enums;
 u32 g_next_enum = 0xF7E00000;
 
+std::mutex g_notices_mutex;
+std::unordered_map<u32, u32> g_notices_sent;  // listener -> LIVE notices delivered, a bit each
+
 std::string GuestString(u8* base, u32 address, size_t max) {
   if (!address) return {};
   const char* text = reinterpret_cast<const char*>(base + address);
@@ -208,101 +171,93 @@ std::string GuestString(u8* base, u32 address, size_t max) {
 
 }  // namespace
 
+// The next title's handles and guest pages are its own: a listener with an old one's handle must
+// get its notices too.
+void nhllegacy::ResetLiveSignIn() {
+  {
+    std::lock_guard lock(g_enum_mutex);
+    g_enums.clear();
+  }
+  std::lock_guard lock(g_notices_mutex);
+  g_notices_sent.clear();
+}
+
 // ---------------------------------------------------------------------------------------------
-// Profile: player 1 signed in to LIVE with an online XUID.
+// Profile: player 1 signed in to LIVE.
 // ---------------------------------------------------------------------------------------------
 
 REX_HOOK_RAW(__imp__XamUserGetSigninState) {
-  CountCall("XamUserGetSigninState");
   static ::PPCFunc* const original = Xam("XamUserGetSigninState", &__imp__XamUserGetSigninState);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   ctx.r3.u64 = ctx.r3.u32 == 0 ? kSignedInToLive : 0;
 }
 
 // (user_index, flags, X_USER_SIGNIN_INFO* info)
 REX_HOOK_RAW(__imp__XamUserGetSigninInfo) {
-  CountCall("XamUserGetSigninInfo");
   static ::PPCFunc* const original = Xam("XamUserGetSigninInfo", &__imp__XamUserGetSigninInfo);
   const u32 user = ctx.r3.u32, info = ctx.r5.u32;
   original(ctx, base);
-  if (Online() && user == 0 && info && ctx.r3.u32 == 0) {
-    if (!KeepXuid()) StoreBE64(base + info, kOnlineXuid);
+  if (HutOn() && user == 0 && info && ctx.r3.u32 == 0) {
     StoreBE32(base + info + 12, kSignedInToLive);
   }
 }
 
-// (user_index, type_mask, XUID* out)
-REX_HOOK_RAW(__imp__XamUserGetXUID) {
-  CountCall("XamUserGetXUID");
-  static ::PPCFunc* const original = Xam("XamUserGetXUID", &__imp__XamUserGetXUID);
-  if (!Online() || KeepXuid() || ctx.r3.u32 != 0 || !ctx.r5.u32) return original(ctx, base);
-  StoreBE64(base + ctx.r5.u32, kOnlineXuid);
-  ctx.r3.u64 = 0;
-}
-
 // (user_index, privilege, BOOL* out)
 REX_HOOK_RAW(__imp__XamUserCheckPrivilege) {
-  CountCall("XamUserCheckPrivilege");
   static ::PPCFunc* const original = Xam("XamUserCheckPrivilege", &__imp__XamUserCheckPrivilege);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   if (ctx.r5.u32) StoreBE32(base + ctx.r5.u32, 1);
   ctx.r3.u64 = 0;
 }
 
 // ---------------------------------------------------------------------------------------------
-// XNet: a link, an online address, and every server lookup answered with online_server.
+// XNet: a link, an online address, and every server lookup answered with the local server.
 // ---------------------------------------------------------------------------------------------
 
 REX_HOOK_RAW(__imp__NetDll_XNetGetEthernetLinkStatus) {
-  CountCall("NetDll_XNetGetEthernetLinkStatus");
   static ::PPCFunc* const original =
       Xam("NetDll_XNetGetEthernetLinkStatus", &__imp__NetDll_XNetGetEthernetLinkStatus);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   ctx.r3.u64 = kEthernetLinkActive100Full;
 }
 
 // (caller, XNADDR* out)
 REX_HOOK_RAW(__imp__NetDll_XNetGetTitleXnAddr) {
-  CountCall("NetDll_XNetGetTitleXnAddr");
   static ::PPCFunc* const original =
       Xam("NetDll_XNetGetTitleXnAddr", &__imp__NetDll_XNetGetTitleXnAddr);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   if (ctx.r4.u32) FillXnAddr(base + ctx.r4.u32, 0x7F000001u);
   ctx.r3.u64 = kXnAddrStatusOnline;
 }
 
 // (caller, IN_ADDR server, DWORD service_id, IN_ADDR* out)
 REX_HOOK_RAW(__imp__NetDll_XNetServerToInAddr) {
-  CountCall("NetDll_XNetServerToInAddr");
   static ::PPCFunc* const original =
       Xam("NetDll_XNetServerToInAddr", &__imp__NetDll_XNetServerToInAddr);
-  if (!Online()) return original(ctx, base);
-  REXLOG_INFO("[net] XNetServerToInAddr({}, service {:08X})", FormatIp(ctx.r4.u32), ctx.r5.u32);
+  if (!HutOn()) return original(ctx, base);
+  NET_LOG("XNetServerToInAddr({}, service {:08X})", FormatIp(ctx.r4.u32), ctx.r5.u32);
   if (ctx.r6.u32) StoreBE32(base + ctx.r6.u32, ctx.r4.u32);
   ctx.r3.u64 = 0;
 }
 
 REX_HOOK_RAW(__imp__NetDll_XNetConnect) {
-  CountCall("NetDll_XNetConnect");
   static ::PPCFunc* const original = Xam("NetDll_XNetConnect", &__imp__NetDll_XNetConnect);
-  if (!Online()) return original(ctx, base);
-  REXLOG_INFO("[net] XNetConnect({})", FormatIp(ctx.r4.u32));
+  if (!HutOn()) return original(ctx, base);
+  NET_LOG("XNetConnect({})", FormatIp(ctx.r4.u32));
   ctx.r3.u64 = 0;
 }
 
 REX_HOOK_RAW(__imp__NetDll_XNetGetConnectStatus) {
-  CountCall("NetDll_XNetGetConnectStatus");
   static ::PPCFunc* const original =
       Xam("NetDll_XNetGetConnectStatus", &__imp__NetDll_XNetGetConnectStatus);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   ctx.r3.u64 = kConnectStatusConnected;
 }
 
 // (caller, XNKID* out, XNKEY* out): random keys; there is no XNet crypto to use them.
 REX_HOOK_RAW(__imp__NetDll_XNetCreateKey) {
-  CountCall("NetDll_XNetCreateKey");
   static ::PPCFunc* const original = Xam("NetDll_XNetCreateKey", &__imp__NetDll_XNetCreateKey);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   static std::mutex mutex;
   static u64 state = 0x9E3779B97F4A7C15ull;
   std::lock_guard lock(mutex);
@@ -320,44 +275,39 @@ REX_HOOK_RAW(__imp__NetDll_XNetCreateKey) {
 }
 
 REX_HOOK_RAW(__imp__NetDll_XNetRegisterKey) {
-  CountCall("NetDll_XNetRegisterKey");
   static ::PPCFunc* const original =
       Xam("NetDll_XNetRegisterKey", &__imp__NetDll_XNetRegisterKey);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   ctx.r3.u64 = 0;
 }
 
 REX_HOOK_RAW(__imp__NetDll_XNetUnregisterKey) {
-  CountCall("NetDll_XNetUnregisterKey");
   static ::PPCFunc* const original =
       Xam("NetDll_XNetUnregisterKey", &__imp__NetDll_XNetUnregisterKey);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   ctx.r3.u64 = 0;
 }
 
 REX_HOOK_RAW(__imp__XNetLogonGetTitleID) {
-  CountCall("XNetLogonGetTitleID");
   static ::PPCFunc* const original = Xam("XNetLogonGetTitleID", &__imp__XNetLogonGetTitleID);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   ctx.r3.u64 = kTitleId;
 }
 
-// (ULONGLONG* machine_id): Xbox machine IDs start with FA.
+// (ULONGLONG* machine_id)
 REX_HOOK_RAW(__imp__XNetLogonGetMachineID) {
-  CountCall("XNetLogonGetMachineID");
   static ::PPCFunc* const original = Xam("XNetLogonGetMachineID", &__imp__XNetLogonGetMachineID);
-  if (!Online()) return original(ctx, base);
-  if (ctx.r3.u32) StoreBE64(base + ctx.r3.u32, 0xFA00000000000000ull | (kOnlineXuid & 0xFFFFFFFF));
+  if (!HutOn()) return original(ctx, base);
+  if (ctx.r3.u32) StoreBE64(base + ctx.r3.u32, kMachineId);
   ctx.r3.u64 = 0;
 }
 
 // (caller, const char* host, WSAEVENT, XNDNS** out). The SDK's allocates an XNDNS that failed;
-// this fills it with online_server, then signals the event.
+// this fills it with the local server, then signals the event.
 REX_HOOK_RAW(__imp__NetDll_XNetDnsLookup) {
-  CountCall("NetDll_XNetDnsLookup");
   static ::PPCFunc* const original = Xam("NetDll_XNetDnsLookup", &__imp__NetDll_XNetDnsLookup);
-  if (!Online()) {
-    if (NetLog()) REXLOG_INFO("[net] XNetDnsLookup('{}')", GuestString(base, ctx.r4.u32, 256));
+  if (!HutOn()) {
+    NET_LOG("XNetDnsLookup('{}')", GuestString(base, ctx.r4.u32, 256));
     return original(ctx, base);
   }
   const std::string host = GuestString(base, ctx.r4.u32, 256);
@@ -370,24 +320,29 @@ REX_HOOK_RAW(__imp__NetDll_XNetDnsLookup) {
       // XNDNS { INT iStatus; UINT cina; IN_ADDR aina[8]; }
       StoreBE32(base + dns, 0);
       StoreBE32(base + dns + 4, 1);
-      StoreBE32(base + dns + 8, ServerIp());
+      StoreBE32(base + dns + 8, HutServerIp());
     }
   }
-  REXLOG_INFO("[net] XNetDnsLookup('{}') -> {}", host, FormatIp(ServerIp()));
+  NET_LOG("XNetDnsLookup('{}') -> {}", host, FormatIp(HutServerIp()));
   SignalEvent(ctx, base, event);
   ctx.r3.u64 = 0;
 }
 
-// (caller, socket, const sockaddr* name, namelen): logged, then the SDK's.
+// (caller, socket, const sockaddr* name, namelen). The game's own ports are the local server's
+// free ones for the length of the call; the caller gets its address back as it was.
 REX_HOOK_RAW(__imp__NetDll_connect) {
-  CountCall("NetDll_connect");
   static ::PPCFunc* const original = Xam("NetDll_connect", &__imp__NetDll_connect);
   const u32 socket = ctx.r4.u32, name = ctx.r5.u32;
+  u8* const sa = name ? base + name : nullptr;  // sockaddr_in: family, port, address
+  const u16 port = sa ? u16((sa[2] << 8) | sa[3]) : u16(0);
+  const u32 ip = sa ? LoadBE32(sa + 4) : 0;
+  const u16 moved = HutOn() && ip == HutServerIp() ? nhllegacy::HutPort(port) : u16(0);
+  if (moved) StoreBE16(sa + 2, moved);
   original(ctx, base);
-  if (NetLog() && name) {
-    const u8* sa = base + name;
-    REXLOG_INFO("[net] connect(socket {:X}, {}:{}) = {:X}", socket, FormatIp(LoadBE32(sa + 4)),
-                (sa[2] << 8) | sa[3], ctx.r3.u32);
+  if (moved) StoreBE16(sa + 2, port);
+  if (sa) {
+    NET_LOG("connect(socket {:X}, {}:{}{}) = {:X}", socket, FormatIp(ip), port,
+            moved ? std::format(" -> {}", moved) : "", ctx.r3.u32);
   }
 }
 
@@ -398,42 +353,43 @@ REX_HOOK_RAW(__imp__NetDll_connect) {
 
 // (app, message, arg1, arg2)
 REX_HOOK_RAW(__imp__XMsgInProcessCall) {
-  CountCall("XMsgInProcessCall");
   static ::PPCFunc* const original = Xam("XMsgInProcessCall", &__imp__XMsgInProcessCall);
   const u32 app = ctx.r3.u32, message = ctx.r4.u32;
   // App F4, which the runtime doesn't have, after the HUT sign-in (message 50001F with a
   // 40-byte request). The runtime answers 0x80070490 (not found) and the game reads a null
   // result; one of its callers takes E_NOTIMPL as an answer, so that is what it gets.
-  if (Online() && app == 0xF4) {
-    static std::atomic<int> logged{0};
-    if (logged++ < 5) {
-      REXLOG_INFO("[net] XMsgInProcessCall(app F4, message {:X}, {:X}, {:X}) -> E_NOTIMPL",
-                  message, ctx.r5.u32, ctx.r6.u32);
-    }
+  // To go after one live run without it: in the spike it changed nothing, but every run since had
+  // it. NHLLEGACY_HUT_NO_F4=1 in the environment makes that run (docs/hut/notes-core.md).
+  static const bool answer_f4 = [] {
+    size_t size = 0;  // 0: not set
+    return getenv_s(&size, nullptr, 0, "NHLLEGACY_HUT_NO_F4") != 0 || size == 0;
+  }();
+  if (HutOn() && app == 0xF4 && answer_f4) {
+    NET_LOG("XMsgInProcessCall(app F4, message {:X}, {:X}, {:X}) -> E_NOTIMPL", message,
+            ctx.r5.u32, ctx.r6.u32);
     ctx.r3.u64 = 0x80004001;
     return;
   }
-  if (!Online() || app != kXLiveBaseApp || message != kGetServiceInfo) {
+  if (!HutOn() || app != kXLiveBaseApp || message != kGetServiceInfo) {
     original(ctx, base);
-    if (Online()) {
+    if (NetLog()) {
       static std::mutex mutex;
-      static std::unordered_map<u64, bool> seen;
+      static std::unordered_set<u64> seen;
       std::lock_guard lock(mutex);
-      if (!seen[(u64(app) << 32) | message]) {
-        seen[(u64(app) << 32) | message] = true;
-        REXLOG_INFO("[net] XMsgInProcessCall(app {:X}, message {:X}) = {:X} (first call)", app,
-                    message, ctx.r3.u32);
+      if (seen.insert((u64(app) << 32) | message).second) {
+        NET_LOG("XMsgInProcessCall(app {:X}, message {:X}) = {:X} (first call)", app, message,
+                ctx.r3.u32);
       }
     }
     return;
   }
   const u32 service = ctx.r5.u32, info = ctx.r6.u32;
-  REXLOG_INFO("[net] XOnlineGetServiceInfo(service {:08X}) -> {}:{}", service,
-              FormatIp(ServerIp()), kServicePort);
+  NET_LOG("XOnlineGetServiceInfo(service {:08X}) -> {}:{}", service, FormatIp(HutServerIp()),
+          kServicePort);
   if (info) {
     // XONLINE_SERVICE_INFO { DWORD dwServiceID; IN_ADDR serviceIP; WORD wServicePort; WORD r; }
     StoreBE32(base + info, service);
-    StoreBE32(base + info + 4, ServerIp());
+    StoreBE32(base + info + 4, HutServerIp());
     StoreBE16(base + info + 8, kServicePort);
     StoreBE16(base + info + 10, 0);
   }
@@ -442,16 +398,12 @@ REX_HOOK_RAW(__imp__XMsgInProcessCall) {
 
 // (user, app, open message, close message, private size, items, flags, HANDLE* out)
 REX_HOOK_RAW(__imp__XamCreateEnumeratorHandle) {
-  CountCall("XamCreateEnumeratorHandle");
   static ::PPCFunc* const original =
       Xam("XamCreateEnumeratorHandle", &__imp__XamCreateEnumeratorHandle);
   const u32 app = ctx.r4.u32, open = ctx.r5.u32, extra = ctx.r7.u32, out = ctx.r10.u32;
-  if (!Online() || app != kXLiveBaseApp || open != kTitleServerOpen || !out || extra > 4096) {
+  if (!HutOn() || app != kXLiveBaseApp || open != kTitleServerOpen || !out || extra > 4096) {
     original(ctx, base);
-    if (Online()) {
-      REXLOG_INFO("[net] XamCreateEnumeratorHandle(app {:X}, message {:X}) = {:X}", app, open,
-                  ctx.r3.u32);
-    }
+    NET_LOG("XamCreateEnumeratorHandle(app {:X}, message {:X}) = {:X}", app, open, ctx.r3.u32);
     return;
   }
   const u32 page = GuestPage(ctx, base);
@@ -466,14 +418,13 @@ REX_HOOK_RAW(__imp__XamCreateEnumeratorHandle) {
     g_enums[handle] = {page, false};
   }
   StoreBE32(base + out, handle);
-  REXLOG_INFO("[net] title server enumerator {:X} (private data {} bytes, {} items)", handle,
-              extra, ctx.r8.u32);
+  NET_LOG("title server enumerator {:X} (private data {} bytes, {} items)", handle, extra,
+          ctx.r8.u32);
   ctx.r3.u64 = 0;
 }
 
 // (handle, void** out)
 REX_HOOK_RAW(__imp__XamGetPrivateEnumStructureFromHandle) {
-  CountCall("XamGetPrivateEnumStructureFromHandle");
   static ::PPCFunc* const original = Xam("XamGetPrivateEnumStructureFromHandle",
                                          &__imp__XamGetPrivateEnumStructureFromHandle);
   {
@@ -481,8 +432,7 @@ REX_HOOK_RAW(__imp__XamGetPrivateEnumStructureFromHandle) {
     const auto it = g_enums.find(ctx.r3.u32);
     if (it != g_enums.end()) {
       if (ctx.r4.u32) StoreBE32(base + ctx.r4.u32, it->second.private_data);
-      REXLOG_INFO("[net] enumerator {:X}: private data at {:08X}", ctx.r3.u32,
-                  it->second.private_data);
+      NET_LOG("enumerator {:X}: private data at {:08X}", ctx.r3.u32, it->second.private_data);
       ctx.r3.u64 = 0;
       return;
     }
@@ -492,7 +442,6 @@ REX_HOOK_RAW(__imp__XamGetPrivateEnumStructureFromHandle) {
 
 // (handle, flags, buffer, buffer size, DWORD* items out, XOVERLAPPED*)
 REX_HOOK_RAW(__imp__XamEnumerate) {
-  CountCall("XamEnumerate");
   static ::PPCFunc* const original = Xam("XamEnumerate", &__imp__XamEnumerate);
   u32 private_data = 0;
   bool first = false;
@@ -506,12 +455,6 @@ REX_HOOK_RAW(__imp__XamEnumerate) {
   }
   const u32 buffer = ctx.r5.u32, size = ctx.r6.u32, items_out = ctx.r7.u32;
   const u32 overlapped = ctx.r8.u32;
-  if (first) {
-    std::string hex;
-    for (u32 k = 0; k < 48; ++k) hex += std::format("{:02X}", base[private_data + k]);
-    REXLOG_INFO("[net] XamEnumerate({:X}, buffer size {}): private data {}", ctx.r3.u32, size,
-                hex);
-  }
   u32 result = kErrorNoMoreFiles, count = 0;
   if (first && (!buffer || size < kTitleServerInfoSize)) {
     result = kErrorInsufficientBuffer;
@@ -520,13 +463,13 @@ REX_HOOK_RAW(__imp__XamEnumerate) {
     // server, ours, under the name the game asked for.
     u8* item = base + buffer;
     std::memset(item, 0, kTitleServerInfoSize);
-    StoreBE32(item, ServerIp());
+    StoreBE32(item, HutServerIp());
     // NHL Legacy's private data has the name 24 bytes in (gos-core, digaprod); NBA Jam's at 0.
     const std::string filter = GuestString(base, private_data + kTitleServerNameOffset, 199);
     std::memcpy(item + 8, filter.data(), filter.size());
     result = kErrorSuccess;
     count = 1;
-    REXLOG_INFO("[net] title servers '{}' -> {}", filter, FormatIp(ServerIp()));
+    NET_LOG("title servers '{}' -> {}", filter, FormatIp(HutServerIp()));
   }
   if (items_out) StoreBE32(base + items_out, count);
   if (overlapped) {
@@ -541,126 +484,79 @@ REX_HOOK_RAW(__imp__XamEnumerate) {
 }
 
 REX_HOOK_RAW(__imp__NtClose) {
-  CountCall("NtClose");
-  static ::PPCFunc* const original = [] {
-    for (const rex::kernel::ExportEntry& e :
-         rex::kernel::GetExports(rex::kernel::ExportModule::kXboxkrnl)) {
-      if (e.name == "NtClose" && e.fn != &__imp__NtClose) return e.fn;
-    }
-    REXLOG_CRITICAL("nhllegacy: the SDK's NtClose isn't in the kernel export table");
-    std::abort();
-  }();
+  static ::PPCFunc* const original =
+      Export(rex::kernel::ExportModule::kXboxkrnl, "NtClose", &__imp__NtClose);
   if ((ctx.r3.u32 & 0xFFF00000u) == 0xF7E00000u) {
-    std::lock_guard lock(g_enum_mutex);
-    if (g_enums.erase(ctx.r3.u32)) {
+    bool ours = false;
+    u32 page = 0;
+    {
+      std::lock_guard lock(g_enum_mutex);
+      if (const auto it = g_enums.find(ctx.r3.u32); it != g_enums.end()) {
+        ours = true;
+        page = it->second.private_data;
+        g_enums.erase(it);
+      }
+    }
+    if (ours) {
+      static ::PPCFunc* const free = Kernel("MmFreePhysicalMemory");
+      if (page) CallGuest(free, ctx, base, {0, page});  // (type, address)
       ctx.r3.u64 = 0;
       return;
     }
   }
+  if (HutOn()) {
+    // The handle may be a notification listener's, and another one's next.
+    std::lock_guard lock(g_notices_mutex);
+    g_notices_sent.erase(ctx.r3.u32);
+  }
   original(ctx, base);
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tracing: the first calls of the LIVE imports the game uses, with arguments and result, to
-// find what the game waits on once signed in (it shows a spinner after Start).
+// The notices and the connection's quality.
 // ---------------------------------------------------------------------------------------------
 
-namespace {
-
-bool TraceThis(const char* name, u32 a, u32 b) {
-  static std::mutex mutex;
-  static std::unordered_map<std::string, int> seen;
-  std::lock_guard lock(mutex);
-  return seen[std::format("{} {:X} {:X}", name, a, b)]++ < 3;
-}
-
-}  // namespace
-
-// Logs the first three calls per (first two arguments), then runs the SDK's.
-#define NHL_TRACE(name)                                                                       \
-  REX_HOOK_RAW(__imp__##name) {                                                               \
-    CountCall(#name);                                                                         \
-    static ::PPCFunc* const original = Xam(#name, &__imp__##name);                            \
-    const u32 a[6] = {ctx.r3.u32, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32, ctx.r7.u32, ctx.r8.u32}; \
-    original(ctx, base);                                                                      \
-    if (Online() && TraceThis(#name, a[0], a[1])) {                                           \
-      REXLOG_INFO("[net] " #name "({:X}, {:X}, {:X}, {:X}, {:X}, {:X}) = {:X}", a[0], a[1],    \
-                  a[2], a[3], a[4], a[5], ctx.r3.u32);                                        \
-    }                                                                                         \
-  }
-
-NHL_TRACE(XMsgStartIORequest)
-NHL_TRACE(XMsgStartIORequestEx)
-NHL_TRACE(XMsgCancelIORequest)
-NHL_TRACE(XamShowSigninUI)
-NHL_TRACE(XamShowMessageBoxUIEx)
-NHL_TRACE(XamUserReadProfileSettings)
-NHL_TRACE(XamUserGetMembershipTierFromXUID)
-NHL_TRACE(XamUserGetOnlineCountryFromXUID)
-NHL_TRACE(XamUserAreUsersFriends)
-NHL_TRACE(XamSessionCreateHandle)
-NHL_TRACE(XamContentGetLicenseMask)
-NHL_TRACE(NetDll_XnpLogonGetStatus)
-NHL_TRACE(NetDll_XNetQosLookup)
-NHL_TRACE(NetDll_XNetQosListen)
-NHL_TRACE(NetDll_XNetGetOpt)
-NHL_TRACE(NetDll_WSARecv)
-NHL_TRACE(NetDll_recv)
-NHL_TRACE(NetDll_send)
-NHL_TRACE(NetDll_select)
-NHL_TRACE(NetDll_socket)
-NHL_TRACE(NetDll_bind)
-NHL_TRACE(NetDll_sendto)
-NHL_TRACE(NetDll_recvfrom)
-NHL_TRACE(NetDll_WSARecvFrom)
-NHL_TRACE(NetDll_ioctlsocket)
-NHL_TRACE(NetDll_setsockopt)
-NHL_TRACE(NetDll_XNetStartup)
-NHL_TRACE(NetDll_WSAStartup)
-NHL_TRACE(XamSessionRefObjByHandle)
-NHL_TRACE(XamUserGetName)
-NHL_TRACE(XamUserGetDeviceContext)
-
-// (listener, match id, DWORD* id out, ULONG_PTR* param out). Online, each listener also gets
+// (listener, match id, DWORD* id out, ULONG_PTR* param out). With HUT on, each listener also gets
 // the two notices a console sends on a LIVE sign-in, once, when its queue is empty: the link is
 // up (XN_LIVE_LINK_STATE_CHANGED, 1) and the connection is made (XN_LIVE_CONNECTIONCHANGED,
-// XONLINE_S_LOGON_CONNECTION_ESTABLISHED). After Start the game polls notifications ~50,000
-// times a second, waiting for something the SDK never sends.
+// XONLINE_S_LOGON_CONNECTION_ESTABLISHED), which the SDK never sends. The game polls this ~50,000
+// times a second while it waits.
 REX_HOOK_RAW(__imp__XNotifyGetNext) {
-  CountCall("XNotifyGetNext");
   static ::PPCFunc* const original = Xam("XNotifyGetNext", &__imp__XNotifyGetNext);
   const u32 listener = ctx.r3.u32, match = ctx.r4.u32;
   const u32 id_ptr = ctx.r5.u32, param_ptr = ctx.r6.u32;
   original(ctx, base);
-  if (!Online() || !id_ptr) return;
+  if (!HutOn() || !id_ptr) return;
   if (ctx.r3.u32) {
-    REXLOG_INFO("[net] XNotifyGetNext({:X}) delivered {:08X} param {:08X}", listener,
-                LoadBE32(base + id_ptr), param_ptr ? LoadBE32(base + param_ptr) : 0);
+    NET_LOG("XNotifyGetNext({:X}) delivered {:08X} param {:08X}", listener, LoadBE32(base + id_ptr),
+            param_ptr ? LoadBE32(base + param_ptr) : 0);
     return;
   }
   static constexpr std::array<std::pair<u32, u32>, 2> kLive = {
       {{0x02000003, 1}, {0x02000001, 0x001510F0}}};
-  static std::mutex mutex;
-  static std::unordered_map<u32, size_t> sent;  // listener -> notices delivered
-  std::lock_guard lock(mutex);
-  size_t& next = sent[listener];
-  while (next < kLive.size() && match && match != kLive[next].first) ++next;
-  if (next >= kLive.size()) return;
-  const auto [id, param] = kLive[next++];
+  std::lock_guard lock(g_notices_mutex);
+  u32& sent = g_notices_sent[listener];
+  size_t next = 0;
+  while (next < kLive.size() &&
+         ((sent >> next & 1) || (match && match != kLive[next].first))) {
+    ++next;
+  }
+  if (next == kLive.size()) return;
+  sent |= 1u << next;
+  const auto [id, param] = kLive[next];
   StoreBE32(base + id_ptr, id);
   if (param_ptr) StoreBE32(base + param_ptr, param);
   ctx.r3.u64 = 1;
-  REXLOG_INFO("[net] XNotifyGetNext({:X}, match {:X}): sent LIVE notice {:08X} param {:08X}",
-              listener, match, id, param);
+  NET_LOG("XNotifyGetNext({:X}, match {:X}): sent LIVE notice {:08X} param {:08X}",
+          listener, match, id, param);
 }
 
 // (caller, flags, WSAEVENT, XNQOS** out). The SDK's reports no services; this reports one,
 // reached with a good connection, as NBA Jam's does (DirtySDK reads the bandwidth from it).
 REX_HOOK_RAW(__imp__NetDll_XNetQosServiceLookup) {
-  CountCall("NetDll_XNetQosServiceLookup");
   static ::PPCFunc* const original =
       Xam("NetDll_XNetQosServiceLookup", &__imp__NetDll_XNetQosServiceLookup);
-  if (!Online()) return original(ctx, base);
+  if (!HutOn()) return original(ctx, base);
   const u32 event = ctx.r5.u32, out = ctx.r6.u32;
   ctx.r5.u64 = 0;
   original(ctx, base);
@@ -680,93 +576,70 @@ REX_HOOK_RAW(__imp__NetDll_XNetQosServiceLookup) {
     StoreBE32(q + 24, 10'000'000);
     StoreBE32(q + 28, 50'000'000);
   }
-  REXLOG_INFO("[net] XNetQosServiceLookup(flags {:X}) -> one service", ctx.r4.u32);
+  NET_LOG("XNetQosServiceLookup(flags {:X}) -> one service", ctx.r4.u32);
   SignalEvent(ctx, base, event);
   ctx.r3.u64 = 0;
 }
 
-// Spike diagnostics: the online front end's rule objects (sub_82EEF4E0) are allocated through
-// sub_82E621E0(r3 = size, r8 = heap) and the heap's slot 24; online, after the HUT sign-in, that
-// write lands at a null-based address. Logs the heap and its vtable for the first calls.
-REX_HOOK_RAW(sub_82E621E0) {
-  if (Online()) {
-    static std::atomic<int> logged{0};
-    const u32 heap = ctx.r8.u32;
-    const u32 vtable = heap >= 0x10000 ? LoadBE32(base + heap) : 0;
-    if (vtable != 0x8216754C && logged++ < 40) {
-      REXLOG_INFO("[net] alloc size {} heap {:08X} vtable {:08X} slot24 {:08X} lr {:08X}",
-                  ctx.r3.u32, heap, vtable, vtable ? LoadBE32(base + vtable + 24) : 0,
-                  ctx.lr);
-    }
-  }
-  __imp__sub_82E621E0(ctx, base);
-}
+// ---------------------------------------------------------------------------------------------
+// The two "is there something newer" checks OSDK makes when HUT opens. They compare the game's own
+// files with what the server named before it could know them (docs/hut/inside-design.md, point 5),
+// so with HUT on both say "current", and what they found goes to the server.
+// ---------------------------------------------------------------------------------------------
 
-// Spike diagnostics: OSDK_ROSTER's ROSTER_URL / ROSTER_VER / ROSTER_CSUM go to the roster
-// manager (*0x83BFB968, its slot 16) after this reads them; log that function.
-REX_HOOK_RAW(sub_82F23D80) {
-  if (Online()) {
-    const u32 manager = LoadBE32(base + 0x83BFB968);
-    const u32 vtable = manager ? LoadBE32(base + manager) : 0;
-    REXLOG_INFO("[net] roster check: manager {:08X} vtable {:08X} slot0 {:08X} slot16 {:08X}",
-                manager, vtable, vtable ? LoadBE32(base + vtable) : 0,
-                vtable ? LoadBE32(base + vtable + 16) : 0);
-    // Slot 0 returns manager + 636, whose slot 16 gets (url, version, checksum).
-    const u32 sub = manager ? manager + 636 : 0;
-    const u32 sub_vtable = sub ? LoadBE32(base + sub) : 0;
-    REXLOG_INFO("[net] roster check: sub {:08X} vtable {:08X} slot16 {:08X}", sub, sub_vtable,
-                sub_vtable ? LoadBE32(base + sub_vtable + 16) : 0);
-  }
-  __imp__sub_82F23D80(ctx, base);
-}
+namespace {
 
-// sub_82A08100(r3 = roster database, r4 = buffer, r5 = size): the local roster's version
-// string, which sub_831E74F8 compares with OSDK_ROSTER's ROSTER_VER.
+// Where sub_82A08100 leaves the version while the roster check below runs on this thread.
+thread_local std::string* t_roster_version = nullptr;
+
+}  // namespace
+
+// sub_82A08100(r3 = unused, r4 = buffer, r5 = size): the loaded roster's version string, made from
+// its tables. Roster Management makes one too, of a roster it only looks at, so the one that
+// counts is the check's.
 REX_HOOK_RAW(sub_82A08100) {
   const u32 buffer = ctx.r4.u32;
   __imp__sub_82A08100(ctx, base);
-  if (Online() && buffer) {
-    REXLOG_INFO("[net] local roster version '{}'", GuestString(base, buffer, 64));
-  }
+  if (!HutOn() || !buffer) return;
+  std::string version = GuestString(base, buffer, 64);
+  NET_LOG("local roster version '{}'", version);
+  if (t_roster_version) *t_roster_version = std::move(version);
 }
 
-// sub_831E74F8(this, url, version, checksum) -> 1 if the roster is current: the version equals
-// the local one, the byte at 0x83BEF7B0 + 29 is set, or this's slot 28 says so.
+// sub_831E74F8(this, url, version, checksum) -> 1 if the roster is current. HUT calls it on the
+// main thread each time it opens, which is where the roster can be read
+// (docs/hut/roster-source.md).
 REX_HOOK_RAW(sub_831E74F8) {
-  const u32 url = ctx.r4.u32, version = ctx.r5.u32, checksum = ctx.r6.u32;
+  if (!HutOn()) return __imp__sub_831E74F8(ctx, base);
+  std::string version;
+  t_roster_version = &version;
   __imp__sub_831E74F8(ctx, base);
-  if (Online()) {
-    REXLOG_INFO("[net] roster current = {} (url '{}', version '{}', checksum '{}', "
-                "flag {})",
-                ctx.r3.u32, url ? GuestString(base, url, 80) : "", 
-                version ? GuestString(base, version, 80) : "",
-                checksum ? GuestString(base, checksum, 80) : "",
-                base[0x83BEF7B0 + 29]);
-  }
+  t_roster_version = nullptr;
+  NET_LOG("roster check: the game says {}, answered 1 (current)", ctx.r3.u32);
+  nhllegacy::PublishHutRoster(base, version);
+  ctx.r3.u64 = 1;
 }
 
-// sub_831443E8(r3, config, file) -> 1 if OSDK_CUSTOMDATAFILE_CRC_<file slot> differs from the
-// file's own CRC (file's slot 8, 64-bit; its slot 36 is the slot number). Logs both.
+// sub_831443E8(r3, config, file) -> 1 if OSDK_CUSTOMDATAFILE_CRC_<slot> isn't the tuner file's own
+// CRC (the file's vtable +8, 64-bit; +36 is its slot), which offers a new tuner set.
 REX_HOOK_RAW(sub_831443E8) {
+  if (!HutOn()) return __imp__sub_831443E8(ctx, base);
   const u32 file = ctx.r5.u32;
   const PPCContext saved = ctx;
   __imp__sub_831443E8(ctx, base);
-  if (Online() && file) {
-    const u32 result = ctx.r3.u32;
-    PPCContext call = saved;
-    const u32 vtable = LoadBE32(base + file);
-    call.r3.u64 = file;
-    {
-      PPCContext& ctx = call;
-      REX_CALL_INDIRECT_FUNC(LoadBE32(base + vtable + 36));
-    }
-    const u32 slot = call.r3.u32;
-    call.r3.u64 = file;
-    {
-      PPCContext& ctx = call;
-      REX_CALL_INDIRECT_FUNC(LoadBE32(base + vtable + 8));
-    }
-    REXLOG_INFO("[net] tuner file slot {}: local CRC {} (update needed = {})", slot,
-                call.r3.u64, result);
-  }
+  const u32 result = ctx.r3.u32;
+  ctx.r3.u64 = 0;
+  if (!file) return;
+  PPCContext call = saved;
+  const u32 vtable = LoadBE32(base + file);
+  const auto ask = [&](u32 method) {
+    PPCContext& ctx = call;
+    ctx.r3.u64 = file;
+    REX_CALL_INDIRECT_FUNC(LoadBE32(base + vtable + method));
+    return ctx.r3.u64;
+  };
+  const u32 slot = u32(ask(36));
+  const u64 crc = ask(8);
+  nhllegacy::HutGameInfo().SetTunerCrc(int(slot), crc);
+  NET_LOG("tuner file slot {}: CRC {}, the game says {}, answered 0 (current)", slot, crc, result);
 }

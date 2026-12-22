@@ -4822,3 +4822,22 @@ Notes: [notes-store.md](hut/notes-store.md).
   in the game.
 - **Checked:** 21 new host tests; 100 pass with the save and catalog lanes merged. **Not yet run in
   the game.**
+
+## 2026-12-21: M7 W3-B and W3-D, the HUT server is in the game
+
+Notes, and the list of what to check in the game: [notes-core.md](hut/notes-core.md).
+
+- **`--nhllegacy.hut=true`** (off by default) starts a C++ server on its own thread, on 127.0.0.1
+  and free ports. The connect hook moves the game's three fixed ports to it, so no separate server
+  has to run and no port can be taken.
+- **The replies that aren't HUT's** (redirector, Util, login, OSDK) match the Python server byte for
+  byte on the recorded sessions: 154 checks, 0 differences. Commands nobody answers get an error
+  instead of an empty reply.
+- **Rosters:** the roster and tuner checks answer "current", and the roster check hands the loaded
+  roster to the catalog.
+- **Settings:** `hut_server` points the game at the Python server instead. `online`,
+  `online_server` and `online_keep_xuid` are gone, and the spike's tracing with them. `[net]` lines
+  need `net_log`.
+- **Decoder:** a message's own item count no longer decides how much memory is reserved for it.
+- **Checked:** the unit tests use real loopback sockets (split frames, a slow reader, a stop while
+  connected, restarts), and the whole game links. **Not yet run in the game.**
