@@ -41,7 +41,6 @@ constexpr ComponentEntry kComponents[] = {
     {kCardHouse, "card house"},
     {kNhlClubs, "NHL clubs"},
     {kDynamicMessaging, "OSDK dynamic messaging"},
-    {kTicker, "OSDK ticker"},
     {kOsdkWebOfferSurvey, "OSDK web offer survey"},
     {kOsdkArena, "OSDK arena"},
     {kOsdkSeasonalPlay, "OSDK seasonal play"},
