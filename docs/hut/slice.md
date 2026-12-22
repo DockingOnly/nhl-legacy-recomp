@@ -232,8 +232,52 @@ scoreboard, and the player's logo and both jerseys on HUT's menu (My Team Gear).
 
 `scripts/roster/hut-deck.py` writes the opponent's jerseys and the player's `team` into deck.json.
 
+## Where this stopped (2026-12-22)
+
+Paused on request. **On the built-in server the store works; the restart isn't proven, and no match has
+been played on it.**
+
+| Run | Build | Result |
+|---|---|---|
+| `hut-in-c1` | m7-core at ec0c152 | HUT opens on an empty save (2,000 coins). The store crashed; fixed in 20fb310 |
+| `hut-in-c2` | m7-slice at 20fb310 | Store, pack, collection and team page work; clean quit, server stopped in 17 ms |
+| `hut-in-c3` | m7-slice at 69ce17a | The restart check. Never got into HUT: the new gate refused HUT's login, then crashed |
+
+**Seen in c2.** Four packs with names, texts and prices. A Pond Pack took 500 coins and gave 6 cards: roster,
+trade pile, quick sell (21) and collection each took theirs. 1,521 coins on every screen after. The
+collection's leagues, teams and counts. Two left wings swapped on the team page (L. Kveton to line 1).
+No error, and the only commands not served were clubs 0xA28 and 0x640 and user sessions 0xC.
+
+**Not seen:** any of that after a restart; a reward screen, or coins and record after a match, on
+either server; a match on the built-in server; cup; auction; the online sweep; the held-save check.
+
+**Next run.** Build this branch's tip first (it compiles, and has not run). It carries the gate's two
+fixes (notes-gate.md), so look for `[net] gate: HUT's login goes on` in the log:
+
+```
+.\scripts\hut-run.ps1 -Internal -GameCheckout <this worktree> -Saves 'E:\Dev\nhl legacy recomp\out\hut-in-saves' -Route scripts\routes\hut-live.txt -Label hut-in-c4
+```
+
+The route ends in `follow`: add steps to `live.txt` in the capture folder, and `end` to stop. The
+saves folder holds c2's state, and c3 didn't change it. After the restart there should be: 1,521 coins,
+26 on the roster, 1 in the trade pile, L. Kveton on line 1, and no tutorial in the store. The save is
+version 1; this build reads it and writes version 2, which older builds can't read, so copy the folder
+first if an older build has to use it again. Then the full match at 60 and 120 fps, as in
+`hut-slice-match.txt`, with `follow` for its end.
+
+**Half done: the collection's team reward.** The page says "Team Collected Bonus: 1,000 Reward
+Pack(s)", because `TTLS.RWRD` counts packs and we send coins. From the code (not run):
+- There is no coins text. RWRD 0 shows none.
+- `ULCK` is the time it was paid, in unix seconds; we send 0 or 1, which would show a 1970 date.
+- The game sends SetSpecialReward 0x800 for a team whose counts equal its totals, 0 of 0 too, and
+  ignores the reply. It sent one at every opening of the NHL page, likely for a team without cards.
+- So send RWRD as a pack count, 0 for a team without cards. On 0x800 put the pack's cards in the new
+  items, and store the time. `StickerBookStats2` and `TeamReward` should share one test for "complete".
+
 ## Runs
 
+- **b5, b6 (W2-B, 6 of 16 used).** b6, 120 fps on the Python server: 0-0 after overtime, then a shootout
+  that outlasted the route, so no reward screen. Its hub showed b4's 1,150 coins after the restart.
 - **W2-A: 9 runs (a1-a9).** a7 ran without a server: a browser's outgoing connection held port
   5077, the server died at bind, and the game ran offline. The owner didn't count it.
   `scripts/hut-run.ps1` now handles this: it waits for the server's "listening" line, keeps its
