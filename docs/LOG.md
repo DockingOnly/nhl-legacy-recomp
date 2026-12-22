@@ -4725,3 +4725,44 @@ the type field and the length's high 16 bits at header bytes 12-13; the limit is
 error; Python reads up to 69 bits), and the C++ side reads and writes floats and lists in lists
 (Python's encoder can't). Everything else the vectors and goldens check matches, down to the error
 messages.
+
+## 2026-12-21: M7 wave 2, the slice
+
+Details: `docs/hut/slice.md`.
+
+**W2-A, the hand-made deck: done** (8c693a0, merged into m7).
+- `scripts/roster/hut-deck.py` makes `deck.json`. It holds 30 cards from the active roster and a
+  20-card opponent, and it lives under `out\` only.
+- HUT's entry reaches the menu with the cards (a6, a9).
+- MY COLLECTION shows them with names, ratings, positions and attributes (a6).
+- MY TEAM's lines screen shows four full lines (a9).
+
+Three things had to be right:
+- **GRAD (card level).** With GRAD 0 the game asks for a card background that doesn't exist.
+- **The cards placed (CDTP 7) before the first deckInfo.** As UCDL cards, entry ended on "An
+  Error has occurred". As a 30-card starter pack, the game crashed in `sub_82FB0720`.
+- **A starting squad built by the server in the game's own SquadSave layout.** The game's own
+  build from the sticker book had no defencemen and empty lines.
+
+**W2-B, the CPU match: open.**
+- **Error baseline, done.** Sports Seasons and Cups get ERR_COMPONENT_NOT_FOUND (0x4002, a
+  framework error). HUT ONLINE SEASONS shows "Error Loading Seasons Data", and OK goes back to
+  PLAY GAME. No crash (b1).
+- **Single player (b2).** It reaches SELECT TEAMS against SquadSearch's opponent, and the
+  SquadLoad that follows is answered.
+- **Not done yet:**
+  - The pad has to go to a side before A starts the match. `hut-slice-match.txt` does that but
+    hasn't run.
+  - No match, reward, coins or restart check yet, at 60 or 120 fps.
+- **Fixed after b2, not yet run:** SquadSearch's SQID came back cut to 8 bits (9001 -> 41), so
+  the opponent's SQID is now 201.
+- **Unexpected request:** component 0x8D6 command 3 (IDEN), given an empty reply. Nothing broke.
+
+**Runs:** W2-A 9 (a7 without a server: a browser held port 5077; the owner didn't count it).
+W2-B 2 of 16.
+
+**Tooling:** `scripts/hut-run.ps1` now:
+- refuses to start if a server is already listening;
+- waits for the server's "listening" line;
+- keeps its stderr;
+- binds 127.0.0.1 when another program's connection holds a port.
