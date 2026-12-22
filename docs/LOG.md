@@ -4766,3 +4766,20 @@ W2-B 2 of 16.
 - waits for the server's "listening" line;
 - keeps its stderr;
 - binds 127.0.0.1 when another program's connection holds a port.
+
+## 2026-12-21: M7 W3-C, HUT's save file
+
+HUT progress is one file per player in `<user folder>\hut` ([notes-save.md](hut/notes-save.md)).
+
+- **The file:** a version, a checksum and a TDF body. It's written to a temp file, then renamed,
+  and the last good copy is kept as `.bak`. Damaged files are set aside, never deleted, and a
+  newer version's file is left alone.
+- **Checked:** 60 random kills a run always left a save that loads. A 1,000-card save (231 KB)
+  takes about 9 ms to write.
+- **The Python server's `hut.json`** is brought over once, for a player with no save yet, if it's
+  in the hut folder.
+- **Launcher:** an Ultimate Team switch (`nhllegacy.hut`, off by default) and a Reset HUT button,
+  which renames the save aside. Problem reports get only the saves' sizes and versions. Updates
+  keep `user\` and `hut\`.
+- **Not yet run in the game.** A new member of `PlayerSave`, `Card` or `Squad` needs a line in
+  `save_format.cpp` and a higher `kSaveVersion`, or it isn't saved.

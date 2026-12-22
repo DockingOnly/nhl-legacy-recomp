@@ -1016,7 +1016,15 @@ public partial class MainWindow : Window, IBuildReporter
     {
         CrashNotice.Visibility = Visibility.Collapsed;
         string zip;
-        try { zip = await Task.Run(() => ProblemReport.Create(_kit)); }
+        try
+        {
+            zip = await Task.Run(() =>
+            {
+                string path = ProblemReport.Create(_kit);
+                HutSave.AddToReport(path, NhlPaths.HutDir);
+                return path;
+            });
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             await ShowDialogAsync("", "Couldn't save the report", ex.Message, "OK", null);
@@ -1025,12 +1033,41 @@ public partial class MainWindow : Window, IBuildReporter
         Shell("explorer.exe", "/select," + zip);
         await ShowDialogAsync("", "Problem report saved",
             $"{IOPath.GetFileName(zip)} is in the reports folder, open in File Explorer now. It holds the game's latest logs, " +
-            "its newest crash report, your settings file and your PC's Windows version, processor, memory and graphics card.\n\n" +
+            "its newest crash report, your settings file, your PC's Windows version, processor, memory and graphics card, " +
+            "and the sizes of any Ultimate Team save files (not what's in them).\n\n" +
             "Logs can show folder paths with your Windows user name. " +
             "Attach the zip to a bug report and say what you were doing when it went wrong.",
             "Done", null, Project.NewIssueUrl != null ? "Open a new issue on GitHub" : null, Project.NewIssueUrl);
     }
 
+
+    async void ResetHut_Requested(object? sender, EventArgs e)
+    {
+        if (await GameStillRunning()) return;
+        var answer = ShowDialogAsync("\uE777", "Reset Ultimate Team?",
+            "Your team, cards and coins start over, for every player profile on this PC. " +
+            "The old save isn't deleted: it's kept aside in the save folder under a new name.",
+            "Reset HUT", "Cancel");
+        DialogSecondary.Focus();  // Enter cancels
+        if (!await answer || await GameStillRunning()) return;
+        try
+        {
+            HutSave.Reset(NhlPaths.HutDir, DateTime.Now);
+            SettingsPage.ShowResetHut("Ultimate Team was reset. The old save is kept aside.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SettingsPage.ShowResetHut();
+            await ShowDialogAsync("\uE7BA", "Couldn't reset Ultimate Team", ex.Message, "OK", null);
+        }
+
+        async Task<bool> GameStillRunning()
+        {
+            if (!NhlPaths.GameRunning()) return false;
+            await ShowDialogAsync("\uE7BA", "Close the game first", "Ultimate Team can't be reset while the game is running.", "OK", null);
+            return true;
+        }
+    }
 
     static void OpenUrl(string url)
     {

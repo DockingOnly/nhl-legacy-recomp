@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-21",
-  "commit": "23b6c14",
+  "commit": "c2ac0f2",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -228,7 +228,7 @@
         {"id": "m7.slice", "text": "One HUT match played from a hand-made deck on the dev server: the go/no-go before the content", "status": "doing", "note": "Wave 2 of docs/M7-PLAN.md, on the Python server; the C++ server and the catalog wait on it."},
         {"id": "m7.replies", "text": "HUT's replies: login, config, squads, card search, packs, the store, match rewards, tournaments; a simulated auction house", "status": "todo", "w": 2, "note": "docs/hut/commands.md: 93 commands, 75 sent by the game, 22 needed for the done-when. Components we don't serve get a Blaze error, never an empty reply."},
         {"id": "m7.catalog", "text": "The card catalog, pack contents and odds, and rewards, built from the rosters", "status": "todo", "w": 2, "note": "Cards are roster players (game_id), built from the loaded roster in guest memory (docs/hut/roster-source.md). Cards whose player isn't in the active roster stay in the save (the user, 2026-12-20)."},
-        {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "todo", "w": 0.5},
+        {"id": "m7.save", "text": "Progress saved in a file in the user folder", "status": "doing", "w": 0.5},
         {"id": "m7.versions", "text": "The roster and tuner checks report \"current\" with HUT on, so edited rosters don't prompt", "status": "todo", "w": 0.5, "note": "The game builds its own version only after the server's reply (docs/hut/inside-design.md), so the hooks force the checks instead of passing versions."},
         {"id": "m7.inside", "text": "The server started by the game (no separate server to run), the spike's diagnostic hooks removed", "status": "todo", "w": 1.5, "note": "Decided 2026-12-20 (the user): in the game, in C++, on loopback; the game's connect already reaches Winsock through the SDK. Set aside: answering HUT through demo mode's 34 local paths, which leaves about 46 commands going to the network, and its first pack stalls."}
       ],
