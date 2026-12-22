@@ -196,6 +196,13 @@ std::vector<dock::SdkSetting> GameRows() {
                     [] { ApplyPromptSetting(); }}}});
   rows.back().after = "Right stick dead zone";
 
+  s = "Ultimate Team";
+  rows.push_back({s, "Ultimate Team",
+                  "Hockey Ultimate Team, single player. Works offline: your team is saved on this "
+                  "PC.",
+                  {Off("nhllegacy.hut"), On("nhllegacy.hut")},
+                  true});  // read once (nhllegacy_hut.cpp: HutOn)
+
   s = "Diagnostics";
   rows.push_back({s, "Frame timing in the log",
                   "Every 5 s the log records the frame rate and how evenly frames reached the "
