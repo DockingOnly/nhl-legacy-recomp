@@ -17,6 +17,8 @@
 //   hold, shot, shots; not record), and `winshot <name>`: the window with its overlays. It starts when the title launches. Each step goes to
 //   steps.log with the seconds since launch; the last line is "done" or "failed: <reason>".
 //   Shots are written as .bmp, which autoplay.ps1 turns into .png after the run.
+//   `follow <seconds>` then takes its steps from live.txt in the same folder, as lines are added to
+//   it, until an `end` line or that long: for a match of unknown length, or a screen not seen yet.
 
 #include "generated/default/nhllegacy_pch.h"
 #include "nhllegacy_autoplay.h"
@@ -584,6 +586,8 @@ class Route {
         return rex::Ok();
     } else if (op == "hold") {
       if (w.size() == 3 && Number(w[2], n) && ApplyButton(w[1], true, scratch)) return rex::Ok();
+    } else if (op == "follow") {
+      if (w.size() == 2 && Number(w[1], n)) return rex::Ok();
     } else if (op == "shot" || op == "winshot") {
       if (w.size() == 2) return rex::Ok();
     } else if (op == "shots") {
@@ -696,6 +700,39 @@ class Route {
     return rex::Ok();
   }
 
+  // Runs the lines of live.txt as they are written. A line counts once its newline is there. A bad
+  // one is logged and skipped, so a typing mistake doesn't end the run.
+  rex::Result<void> Follow(std::stop_token& stop, double seconds) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+    std::streamoff at = 0;
+    while (!stop.stop_requested() && std::chrono::steady_clock::now() < end) {
+      std::string line;
+      if (std::ifstream in(dir_ / "live.txt", std::ios::binary); in && in.seekg(at)) {
+        if (!std::getline(in, line) || in.eof()) {
+          line.clear();
+        } else {
+          at = in.tellg();
+        }
+      }
+      const Words w = Split(line);
+      if (w.empty()) {
+        Sleep(stop, 0.1);
+        continue;
+      }
+      if (w[0].starts_with("#")) continue;
+      if (w[0] == "end") return rex::Ok();
+      if (auto ok = w[0] == "follow" ? Bad("follow inside follow") : Check(w); !ok) {
+        Log(std::format("warning: skipped '{}': {}", line, ok.error().message));
+        continue;
+      }
+      Log(line);
+      if (auto done = RunStep(stop, line); !done) {
+        Log(std::format("warning: '{}': {}", line, done.error().message));
+      }
+    }
+    return rex::Ok();
+  }
+
   rex::Result<void> RunStep(std::stop_token& stop, const std::string& line) {
     const Words w = Split(line);
     const std::string& op = w[0];
@@ -711,6 +748,9 @@ class Route {
     } else if (op == "hold") {
       Number(w[2], n);
       Press(stop, w[1], n, 0);
+    } else if (op == "follow") {
+      Number(w[1], n);
+      return Follow(stop, n);
     } else if (op == "shot") {
       return Shot(w[1]);
     } else if (op == "winshot") {
