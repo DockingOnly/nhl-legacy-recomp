@@ -3,7 +3,8 @@
 // Each session starts from an empty save (1000 coins) with the goldens' clock (1767225600) and Blaze port
 // 10041, as nhl_server.py --replay does. The frames the dispatcher makes must be the recording's,
 // byte for byte; a difference prints both as Dump trees. Naming components (hex, "864") checks only
-// those, and prints how many packets the others would have had wrong.
+// those, and prints how many packets the others would have had wrong. A minus ("-864") leaves the
+// component out instead: "--replay DIR -864" checks everything but HUT.
 
 #include <algorithm>
 #include <cstdio>
@@ -52,6 +53,8 @@ std::string Tree(const blaze::Bytes& bytes) {
 }  // namespace
 
 int RunReplay(const std::string& directory, const std::set<int>& only) {
+  const bool names_wanted = std::any_of(only.begin(), only.end(), [](int c) { return c > 0; });
+  const auto wanted = [&](int c) { return !only.contains(-c) && (!names_wanted || only.contains(c)); };
   std::vector<fs::path> files;
   for (const auto& e : fs::directory_iterator(directory))
     if (e.path().extension() == ".jsonl") files.push_back(e.path());
@@ -79,7 +82,7 @@ int RunReplay(const std::string& directory, const std::set<int>& only) {
       const std::vector<blaze::Bytes> made = f.d.Handle(sessions[std::stoi(Get(lines[n], "conn"))], *request);
       ++requests;
       const int component = request->header.component;
-      if (!only.empty() && !only.contains(component)) {
+      if (!wanted(component)) {
         if (made != expected) ++skipped[component];
         continue;
       }
