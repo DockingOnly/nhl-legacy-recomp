@@ -47,6 +47,20 @@ You need:
 
 The launcher's Check for updates button fetches new releases. The zip holds no game files.
 
+### Hockey Ultimate Team
+
+HUT is in testing on the way to 1.0 and isn't in a release yet. EA's servers are gone, so the game
+answers itself: a small server inside it, reachable only from your own PC, and no internet needed.
+
+- **Turn it on** in the launcher's Settings (Ultimate Team), or with F1 in the game and a restart.
+- **What's in it:** matches and cups against the computer, packs bought with coins you earn, your
+  collection, and an auction house whose other buyers and sellers are simulated.
+- **What isn't:** head-to-head, online seasons and friends. The game's other online modes show its own
+  "must be signed in" message.
+- **Your team is saved on your PC,** in `hut` in the saves folder. "Reset HUT" in the launcher starts
+  over and keeps the old save.
+- **How it pays** is in data files you can change: [docs/hut/notes-store.md](docs/hut/notes-store.md).
+
 ## Getting started (developers)
 
 Requirements:

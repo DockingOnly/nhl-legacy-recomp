@@ -23,6 +23,13 @@ Where things go
 The launcher's Settings and Mods pages change both before the game starts. In the game, F1 opens
 its settings menu.
 
+Hockey Ultimate Team
+Single player, against the computer, with no internet needed. It's off until you turn it on: the
+launcher's Settings, Ultimate Team, or F1 in the game (then restart it). Your team, cards and coins
+are saved on this PC, in hut\ in the saves folder. The auction house is simulated: the other
+buyers and sellers aren't real people. The game's other online modes stay closed.
+"Reset HUT" in the launcher starts you over and keeps the old save beside the new one.
+
 More: the repository's README (https://github.com/DockingOnly/nhl-legacy-recomp) and the
 Releases page (https://github.com/DockingOnly/nhl-legacy-recomp/releases). Updates arrive through
 the launcher: press Check for updates.
