@@ -161,7 +161,7 @@ std::unordered_map<u32, TitleServerEnum> g_enums;
 u32 g_next_enum = 0xF7E00000;
 
 std::mutex g_notices_mutex;
-std::unordered_map<u32, size_t> g_notices_sent;  // listener -> LIVE notices delivered
+std::unordered_map<u32, u32> g_notices_sent;  // listener -> LIVE notices delivered, a bit each
 
 std::string GuestString(u8* base, u32 address, size_t max) {
   if (!address) return {};
@@ -487,11 +487,27 @@ REX_HOOK_RAW(__imp__NtClose) {
   static ::PPCFunc* const original =
       Export(rex::kernel::ExportModule::kXboxkrnl, "NtClose", &__imp__NtClose);
   if ((ctx.r3.u32 & 0xFFF00000u) == 0xF7E00000u) {
-    std::lock_guard lock(g_enum_mutex);
-    if (g_enums.erase(ctx.r3.u32)) {
+    bool ours = false;
+    u32 page = 0;
+    {
+      std::lock_guard lock(g_enum_mutex);
+      if (const auto it = g_enums.find(ctx.r3.u32); it != g_enums.end()) {
+        ours = true;
+        page = it->second.private_data;
+        g_enums.erase(it);
+      }
+    }
+    if (ours) {
+      static ::PPCFunc* const free = Kernel("MmFreePhysicalMemory");
+      if (page) CallGuest(free, ctx, base, {0, page});  // (type, address)
       ctx.r3.u64 = 0;
       return;
     }
+  }
+  if (HutOn()) {
+    // The handle may be a notification listener's, and another one's next.
+    std::lock_guard lock(g_notices_mutex);
+    g_notices_sent.erase(ctx.r3.u32);
   }
   original(ctx, base);
 }
@@ -519,10 +535,15 @@ REX_HOOK_RAW(__imp__XNotifyGetNext) {
   static constexpr std::array<std::pair<u32, u32>, 2> kLive = {
       {{0x02000003, 1}, {0x02000001, 0x001510F0}}};
   std::lock_guard lock(g_notices_mutex);
-  size_t& next = g_notices_sent[listener];
-  while (next < kLive.size() && match && match != kLive[next].first) ++next;
-  if (next >= kLive.size()) return;
-  const auto [id, param] = kLive[next++];
+  u32& sent = g_notices_sent[listener];
+  size_t next = 0;
+  while (next < kLive.size() &&
+         ((sent >> next & 1) || (match && match != kLive[next].first))) {
+    ++next;
+  }
+  if (next == kLive.size()) return;
+  sent |= 1u << next;
+  const auto [id, param] = kLive[next];
   StoreBE32(base + id_ptr, id);
   if (param_ptr) StoreBE32(base + param_ptr, param);
   ctx.r3.u64 = 1;

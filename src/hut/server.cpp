@@ -41,6 +41,8 @@ constexpr std::size_t kReadSize = 64 * 1024;
 constexpr std::size_t kMaxConnections = 64;           // the game opens four
 constexpr std::size_t kMaxHttpHeader = 64 * 1024;
 constexpr std::chrono::seconds kHttpLimit{5};         // a whole HTTP exchange, the close included
+constexpr std::chrono::seconds kCloseLimit{5};        // the rest of the replies, after the game's end
+constexpr int kFramesARound = 16;                     // of one connection, before the others' turn
 
 constexpr std::string_view kHttpOk =
     "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
@@ -131,6 +133,8 @@ struct Connection {
   std::size_t sent = 0;  // of `out`
   bool answered = false;  // HTTP: the reply is in `out`; what else arrives is thrown away
   bool half_closed = false;  // HTTP: all of it is sent and our side is closed
+  bool more = false;     // Blaze: the reader may hold another frame; the next round starts there
+  bool closing = false;  // the game sends no more: drop it once all its replies are out
   steady_clock::time_point deadline = steady_clock::time_point::max();
   bool dead = false;
 
@@ -147,22 +151,25 @@ struct Server::State {
   PortMap ports;
 
   std::atomic<bool> stop{false};
-  std::atomic<bool> abandoned{false};  // Stop gave up: the log may be gone
+  // Stop gave up on the thread: it logs no more. Shared with the copies of the log handed out.
+  std::shared_ptr<std::atomic<bool>> abandoned = std::make_shared<std::atomic<bool>>(false);
   std::mutex mutex;
   std::condition_variable ended_cv;
   bool ended = false;  // under `mutex`
   std::thread thread;  // only Start and Stop touch it
 
   void Log(LogLevel level, std::string_view text) const {
-    if (options.log && !abandoned.load()) options.log(level, text);
+    if (options.log) options.log(level, text);
   }
   void Verbose(std::string_view text) const {
     if (options.log_requests) Log(LogLevel::kInfo, text);
   }
 
   void Run();
-  void Accept(const Listener& listener, std::vector<std::unique_ptr<Connection>>& connections);
+  // False when Windows can't make another socket now: the listener stays ready, so wait a little.
+  bool Accept(const Listener& listener, std::vector<std::unique_ptr<Connection>>& connections);
   void Read(Connection& c, Dispatcher& dispatcher);
+  void Frames(Connection& c, Dispatcher& dispatcher);
   void Take(Connection& c, std::span<const u8> data, Dispatcher& dispatcher);
   void TakeHttp(Connection& c, std::string_view data);
   void Queue(Connection& c, std::span<const u8> data);
@@ -170,6 +177,7 @@ struct Server::State {
   void Drop(Connection& c, LogLevel level, std::string_view why);
 
   u32 next_connection = 1;
+  bool said_full = false, said_accept = false;  // once each
 };
 
 void Server::State::Drop(Connection& c, LogLevel level, std::string_view why) {
@@ -180,15 +188,25 @@ void Server::State::Drop(Connection& c, LogLevel level, std::string_view why) {
   }
 }
 
-void Server::State::Accept(const Listener& listener, std::vector<std::unique_ptr<Connection>>& connections) {
+bool Server::State::Accept(const Listener& listener, std::vector<std::unique_ptr<Connection>>& connections) {
   for (;;) {
     sockaddr_in peer{};
     int size = sizeof peer;
     Socket s(accept(listener.socket.get(), reinterpret_cast<sockaddr*>(&peer), &size));
-    if (!s) return;
+    if (!s) {
+      const int error = WSAGetLastError();
+      if (error == WSAEWOULDBLOCK) return true;
+      if (error == WSAECONNRESET) continue;  // gone before we got to it
+      if (!std::exchange(said_accept, true)) {
+        Log(LogLevel::kError, std::format("hut: accept failed (Windows error {})", error));
+      }
+      return false;
+    }
     if (peer.sin_family != AF_INET || (ntohl(peer.sin_addr.s_addr) >> 24) != 127) continue;
     if (connections.size() >= kMaxConnections) {
-      Log(LogLevel::kWarning, "hut: too many connections; the new one is refused");
+      if (!std::exchange(said_full, true)) {
+        Log(LogLevel::kWarning, std::format("hut: {} connections already; more are refused", connections.size()));
+      }
       continue;
     }
     if (!SetNonBlocking(s.get())) continue;
@@ -203,6 +221,7 @@ void Server::State::Accept(const Listener& listener, std::vector<std::unique_ptr
     c->socket = std::move(s);
     c->port = listener.port;
     c->session.connection = next_connection++;
+    c->deadline = steady_clock::now() + options.silent_limit;
     Verbose(std::format("hut: connection {} from port {} to {}{}", c->session.connection, ntohs(peer.sin_port),
                         listener.port,
                         listener.game_port ? std::format(" (the game's {})", listener.game_port) : " (Blaze)"));
@@ -215,7 +234,12 @@ void Server::State::Read(Connection& c, Dispatcher& dispatcher) {
   std::array<u8, kReadSize> buffer;
   const int n = recv(c.socket.get(), reinterpret_cast<char*>(buffer.data()), static_cast<int>(buffer.size()), 0);
   if (n > 0) return Take(c, std::span(buffer.data(), static_cast<std::size_t>(n)), dispatcher);
-  if (n == 0) return Drop(c, LogLevel::kInfo, "the game closed it");
+  if (n == 0) {
+    if (c.unsent() == 0) return Drop(c, LogLevel::kInfo, "the game closed it");
+    c.closing = true;  // it may still read what is on its way
+    c.deadline = steady_clock::now() + kCloseLimit;
+    return;
+  }
   const int error = WSAGetLastError();
   if (error != WSAEWOULDBLOCK) Drop(c, LogLevel::kInfo, std::format("Windows error {}", error));
 }
@@ -234,6 +258,7 @@ void Server::State::Take(Connection& c, std::span<const u8> data, Dispatcher& di
       return Drop(c, LogLevel::kWarning, "it speaks TLS or HTTP, not Blaze");
     }
     c.kind = Connection::Kind::kBlaze;
+    c.deadline = steady_clock::time_point::max();
     return Take(c, std::span(reinterpret_cast<const u8*>(first.data()), first.size()), dispatcher);
   }
   if (c.kind == Connection::Kind::kHttp) {
@@ -241,7 +266,16 @@ void Server::State::Take(Connection& c, std::span<const u8> data, Dispatcher& di
   }
 
   c.reader.Feed(data);
-  while (!c.dead) {
+  Frames(c, dispatcher);
+}
+
+void Server::State::Frames(Connection& c, Dispatcher& dispatcher) {
+  c.more = false;
+  for (int handled = 0; !c.dead && !stop.load(); ++handled) {
+    if (handled == kFramesARound) {
+      c.more = true;
+      return;
+    }
     const auto frame = c.reader.Next();
     if (!frame) break;
     if (options.log_requests) {
@@ -298,6 +332,7 @@ void Server::State::Write(Connection& c) {
       shutdown(c.socket.get(), SD_SEND);  // the client sees the end; Read waits for its own
       c.half_closed = true;
     }
+    if (c.closing) Drop(c, LogLevel::kInfo, "the game closed it");
   } else if (c.sent >= (1u << 20)) {
     c.out.erase(c.out.begin(), c.out.begin() + static_cast<std::ptrdiff_t>(c.sent));
     c.sent = 0;
@@ -324,11 +359,16 @@ void Server::State::Run() {
   std::vector<WSAPOLLFD> polled;
   while (!stop.load()) {
     polled.clear();
+    int wait = kPollMs;
     for (const Listener& l : listeners) polled.push_back({l.socket.get(), POLLRDNORM, 0});
     for (const auto& c : connections) {
-      polled.push_back({c->socket.get(), static_cast<SHORT>(POLLRDNORM | (c->unsent() ? POLLWRNORM : 0)), 0});
+      if (c->more) wait = 0;
+      // A closing one always reports its hang-up, which would keep the loop spinning: leave it out
+      // (Windows skips INVALID_SOCKET) and try its send once a round.
+      const SOCKET s = c->closing ? INVALID_SOCKET : c->socket.get();
+      polled.push_back({s, static_cast<SHORT>(POLLRDNORM | (c->unsent() ? POLLWRNORM : 0)), 0});
     }
-    if (WSAPoll(polled.data(), static_cast<ULONG>(polled.size()), kPollMs) == SOCKET_ERROR) {
+    if (WSAPoll(polled.data(), static_cast<ULONG>(polled.size()), wait) == SOCKET_ERROR) {
       Log(LogLevel::kError, std::format("hut: WSAPoll failed (Windows error {}); the server stops", WSAGetLastError()));
       return;
     }
@@ -338,17 +378,29 @@ void Server::State::Run() {
       Connection& c = *connections[k];
       const SHORT events = polled[listeners.size() + k].revents;
       try {
-        if (events & POLLWRNORM) Write(c);
-        // An error or a hang-up shows in recv, after what came before it.
-        if (!c.dead && (events & (POLLRDNORM | POLLERR | POLLHUP | POLLNVAL))) Read(c, dispatcher);
+        if (c.closing || (events & POLLWRNORM)) Write(c);
+        // What it already sent goes first. An error or a hang-up shows in recv, after what came
+        // before it.
+        if (c.more && !c.dead) Frames(c, dispatcher);
+        else if (!c.dead && !c.closing && (events & (POLLRDNORM | POLLERR | POLLHUP | POLLNVAL))) Read(c, dispatcher);
       } catch (const std::exception& e) {
         Drop(c, LogLevel::kError, e.what());
       }
-      if (now >= c.deadline) Drop(c, LogLevel::kInfo, "the HTTP exchange took too long");
+      if (now >= c.deadline) {
+        Drop(c, LogLevel::kInfo, c.closing                                 ? "the game didn't read the rest"
+                                 : c.kind == Connection::Kind::kUnknown ? "it said nothing"
+                                                                        : "the HTTP exchange took too long");
+      }
     }
-    for (std::size_t k = 0; k < listeners.size(); ++k) {
-      if (polled[k].revents) Accept(listeners[k], connections);
+    bool accepting = true;
+    try {
+      for (std::size_t k = 0; k < listeners.size(); ++k) {
+        if (polled[k].revents) accepting &= Accept(listeners[k], connections);
+      }
+    } catch (const std::exception&) {  // no memory for one more connection
+      accepting = false;
     }
+    if (!accepting) std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
     std::erase_if(connections, [](const auto& c) { return c->dead; });
   }
 }
@@ -356,11 +408,12 @@ void Server::State::Run() {
 void Server::ThreadMain(std::shared_ptr<State> state) {
   SetThreadDescription(GetCurrentThread(), L"nhllegacy hut server");
   try {
-    state->Run();
-  } catch (const std::exception& e) {
-    state->Log(LogLevel::kError, std::format("hut: the server stopped: {}", e.what()));
-  } catch (...) {
-    state->Log(LogLevel::kError, "hut: the server stopped: an unknown exception");
+    try {
+      state->Run();
+    } catch (const std::exception& e) {
+      state->Log(LogLevel::kError, std::format("hut: the server stopped: {}", e.what()));
+    }
+  } catch (...) {  // nothing leaves the thread: that would end the game
   }
   state->listeners.clear();  // refuse connects from here, instead of leaving them unanswered
   {
@@ -372,20 +425,19 @@ void Server::ThreadMain(std::shared_ptr<State> state) {
 
 tdf::Expected<PortMap> Server::Start(ServerOptions options) {
   using Result = tdf::Expected<PortMap>;
-  if (state_) {
-    bool ended;
-    {
-      std::lock_guard lock(state_->mutex);
-      ended = state_->ended;
-    }
-    if (!ended) return state_->ports;
-    Stop();  // its thread gave up by itself (the log says why)
-  }
+  if (running()) return state_->ports;
+  Stop();  // clears up after a thread that ended by itself
   if (!options.game) return Result::Fail("no GameInfo");
   if (!options.now) options.now = [] { return static_cast<i64>(std::time(nullptr)); };
 
   auto state = std::make_shared<State>();
   if (!state->winsock.ok) return Result::Fail("Winsock didn't start");
+  if (options.log) {
+    // Everyone gets this one: the save, the handlers and the dispatcher keep copies.
+    options.log = [log = std::move(options.log), gone = state->abandoned](LogLevel level, std::string_view text) {
+      if (!gone->load()) log(level, text);
+    };
+  }
   state->options = std::move(options);
   const PortMap& wanted = state->options.ports;
   const struct {
@@ -423,6 +475,12 @@ tdf::Expected<PortMap> Server::Start(ServerOptions options) {
   return state_->ports;
 }
 
+bool Server::running() const {
+  if (!state_) return false;
+  std::lock_guard lock(state_->mutex);
+  return !state_->ended;
+}
+
 bool Server::Stop(std::chrono::milliseconds limit) {
   if (!state_) return true;
   const std::shared_ptr<State> state = std::exchange(state_, nullptr);
@@ -437,7 +495,7 @@ bool Server::Stop(std::chrono::milliseconds limit) {
     return true;
   }
   state->Log(LogLevel::kError, std::format("hut: the server's thread didn't stop in {} ms; left behind", limit.count()));
-  state->abandoned.store(true);
+  state->abandoned->store(true);
   state->thread.detach();
   return false;
 }

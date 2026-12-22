@@ -201,6 +201,7 @@ void StartHutServer() {
   options.recipe = ReadRecipe(folder / "recipe");
   options.log = LogLine;
   options.log_requests = GetSettings().net_log.Get();
+  g_ports = {};
   const auto ports = Server().Start(std::move(options));
   if (!ports) {
     // The game's connects are refused, and it says itself that EA's servers can't be reached.
@@ -218,9 +219,9 @@ void StartHutServer() {
 }
 
 void StopHutServer() {
-  if (!Server().running()) return;
+  const bool was_running = Server().running();
   const auto from = std::chrono::steady_clock::now();
-  if (Server().Stop()) REXLOG_INFO("hut: server stopped in {:.0f} ms", MsSince(from));
+  if (Server().Stop() && was_running) REXLOG_INFO("hut: server stopped in {:.0f} ms", MsSince(from));
 }
 
 }  // namespace nhllegacy

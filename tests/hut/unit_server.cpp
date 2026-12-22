@@ -9,6 +9,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -26,6 +27,13 @@ using std::chrono::steady_clock;
 namespace {
 
 constexpr u16 kBig = 0x7;  // a test command of Util's: a reply of SIZE bytes
+
+// Text whose every part is its own place's, so a lost or doubled byte shows.
+std::string Pattern(std::size_t size) {
+  std::string s(size, 0);
+  for (std::size_t k = 0; k < size; ++k) s[k] = static_cast<char>('!' + (k * 7 + k / 91) % 91);
+  return s;
+}
 
 struct TestServer {
   WSADATA wsa{};
@@ -109,6 +117,13 @@ class Client {
       if (text) text->append(buffer, static_cast<std::size_t>(n));
     return n == 0 || WSAGetLastError() == WSAECONNRESET || WSAGetLastError() == WSAECONNABORTED;
   }
+  // The end of what this side sends, or a reset.
+  void SendEnd() { shutdown(s_, SD_SEND); }
+  void Reset() {
+    const linger now{1, 0};
+    setsockopt(s_, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&now), sizeof now);
+    Close();
+  }
   bool connected = false;
 
  private:
@@ -127,10 +142,11 @@ blaze::Bytes Request(u16 component, u16 command, u16 id, const Fields& fields = 
 // Util 7: a reply with SIZE bytes of text. Util 1: how long to sleep (MS) before the reply.
 void TestHandlers(Dispatcher& d, HutContext&) {
   d.Add(blaze::kUtil, kBig, "big", [](Session&, const Fields& r) -> Reply {
-    return Fields{tdf::S("DATA", std::string(static_cast<std::size_t>(tdf::Int(r, "SIZE")), 'x'))};
+    return Fields{tdf::S("DATA", Pattern(static_cast<std::size_t>(tdf::Int(r, "SIZE"))))};
   });
   d.Add(blaze::kUtil, 0x1, "slow", [](Session&, const Fields& r) -> Reply {
     std::this_thread::sleep_for(std::chrono::milliseconds(tdf::Int(r, "MS")));
+    if (tdf::Int(r, "FAIL")) throw std::runtime_error("told to");  // the dispatcher logs it
     return Fields{};
   });
 }
@@ -372,14 +388,116 @@ TEST(server_stop_gives_up_on_a_stuck_handler) {
   o.open_save = [&] { return std::make_unique<Store>(closed); };
   if (!t.Start(std::move(o))) return;
   Client c(t.ports.blaze);
-  c.Send(Request(blaze::kUtil, 0x1, 1, {tdf::I("MS", 600)}));
+  c.Send(Request(blaze::kUtil, 0x1, 1, {tdf::I("MS", 600), tdf::I("FAIL", 1)}));
   std::this_thread::sleep_for(100ms);
   const auto from = steady_clock::now();
   CHECK(!t.server.Stop(100ms));
   CHECK(Ms(from) < 400);
   CHECK(t.Logged("left behind"));
-  // The thread ends by itself, with what it uses still there.
+  std::size_t lines;
+  {
+    std::lock_guard lock(t.mutex);
+    lines = t.log.size();
+  }
+  // The thread ends by itself, with what it uses still there, and logs no more.
   for (int k = 0; k < 100 && !closed; ++k) std::this_thread::sleep_for(20ms);
   CHECK(closed.load());
   std::this_thread::sleep_for(50ms);
+  std::lock_guard lock(t.mutex);
+  CHECK_EQ(t.log.size(), lines);
+}
+
+TEST(server_sends_a_long_reply_whole_to_a_slow_reader) {
+  // Also when the reader has already closed its own side.
+  for (const bool half_closed : {false, true}) {
+    TestServer t;
+    ServerOptions o = t.Options();
+    o.register_handlers = TestHandlers;
+    o.send_buffer = 4096;
+    if (!t.Start(std::move(o))) return;
+    Client c(t.ports.blaze, 4096);
+    for (u16 id = 1; id <= 2; ++id) c.Send(Request(blaze::kUtil, kBig, id, {tdf::I("SIZE", 3000000 + id)}));
+    if (half_closed) c.SendEnd();
+    std::this_thread::sleep_for(200ms);
+    for (int id = 1; id <= 2; ++id) {
+      const auto f = c.Next();
+      CHECK(f && f->header.id == id);
+      if (f) CHECK(tdf::Str(*tdf::Decode(f->body), "DATA") == Pattern(static_cast<std::size_t>(3000000 + id)));
+    }
+    if (half_closed) CHECK(c.ReadToEnd());
+  }
+}
+
+TEST(server_starts_again_when_its_thread_ended) {
+  TestServer t;
+  ServerOptions o = t.Options();
+  o.open_save = []() -> std::unique_ptr<SaveStore> { throw std::runtime_error("no save"); };
+  if (!t.Start(std::move(o))) return;
+  for (int k = 0; k < 100 && t.server.running(); ++k) std::this_thread::sleep_for(10ms);
+  CHECK(!t.server.running());
+  CHECK(t.Logged("no save"));
+  CHECK(!Client(t.ports.blaze).connected);
+  if (!t.Start(t.Options())) return;
+  CHECK(t.server.running());
+  Client c(t.ports.blaze);
+  c.Send(Request(blaze::kUtil, 0x2, 1));
+  CHECK(c.Next().has_value());
+}
+
+TEST(server_outlives_a_reset_client) {
+  TestServer t;
+  ServerOptions o = t.Options();
+  o.log_requests = true;  // the closes too
+  if (!t.Start(std::move(o))) return;
+  Client gone(t.ports.blaze), other(t.ports.blaze);
+  gone.Send(Request(blaze::kUtil, 0x2, 1));
+  CHECK(gone.Next().has_value());
+  gone.Reset();
+  std::this_thread::sleep_for(50ms);
+  CHECK(t.Logged("10054"));  // dropped, not polled again and again
+  other.Send(Request(blaze::kUtil, 0x2, 1));
+  CHECK(other.Next().has_value());
+}
+
+TEST(server_shares_its_time_and_stops_with_requests_waiting) {
+  TestServer t;
+  ServerOptions o = t.Options();
+  o.register_handlers = TestHandlers;
+  if (!t.Start(std::move(o))) return;
+  Client busy(t.ports.blaze), other(t.ports.blaze);
+  blaze::Bytes many;
+  for (u16 id = 1; id <= 200; ++id) {
+    const auto one = Request(blaze::kUtil, 0x1, id, {tdf::I("MS", 10)});
+    many.insert(many.end(), one.begin(), one.end());
+  }
+  busy.Send(many);
+  std::this_thread::sleep_for(20ms);
+  auto from = steady_clock::now();
+  other.Send(Request(blaze::kUtil, kBig, 1, {tdf::I("SIZE", 5)}));
+  CHECK(other.Next().has_value());
+  CHECK_MSG(Ms(from) < 1000, "the other connection waited " + std::to_string(Ms(from)) + " ms");
+  // Frames held over from a round are answered without new bytes.
+  // The 33rd is the first of the third round.
+  for (int id = 1; id <= 33; ++id) {
+    const auto f = busy.Next();
+    CHECK(f && f->header.id == id);
+  }
+  from = steady_clock::now();
+  CHECK(t.server.Stop());
+  // The other 15 of the round would take 150 ms or more.
+  CHECK_MSG(Ms(from) < 100, "Stop took " + std::to_string(Ms(from)) + " ms");
+}
+
+TEST(server_drops_a_connection_that_says_nothing) {
+  TestServer t;
+  ServerOptions o = t.Options();
+  o.silent_limit = 200ms;
+  if (!t.Start(std::move(o))) return;
+  Client silent(t.ports.blaze), good(t.ports.blaze);
+  good.Send(Request(blaze::kUtil, 0x2, 1));
+  CHECK(good.Next().has_value());
+  CHECK(silent.ReadToEnd());
+  std::this_thread::sleep_for(200ms);
+  good.Send(Request(blaze::kUtil, 0x2, 2));  // a Blaze connection may be quiet
+  CHECK(good.Next().has_value());
 }

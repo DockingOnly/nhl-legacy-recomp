@@ -61,7 +61,9 @@ struct ServerOptions {
   std::filesystem::path save_folder;
   std::vector<RecipeText> recipe;
   Clock now;     // empty: the PC's clock
-  LogFn log;     // called on the server's thread, and on the caller's in Start and Stop
+  // Called on the server's thread, and on the caller's in Start and Stop. Must outlive the thread
+  // too; nothing is logged after Stop gave up on it, but for a line being written just then.
+  LogFn log;
   u64 seed = 0;  // 0: a random one
   bool log_requests = false;  // a line for every connection, request and reply
 
@@ -70,6 +72,7 @@ struct ServerOptions {
   std::function<void(Dispatcher&, HutContext&)> register_handlers;  // instead of RegisterAll
   std::size_t max_unsent = 8u << 20;  // a connection with more waiting to be sent is dropped
   int send_buffer = 0;  // SO_SNDBUF of a connection; 0: Windows' choice
+  std::chrono::milliseconds silent_limit{60000};  // a connection that never says what it is
 };
 
 class Server {
@@ -81,8 +84,9 @@ class Server {
 
   // Binds and listens on the calling thread, then starts the server's thread, so a connect made
   // right after this returns is answered. Running already: does nothing and returns the ports it
-  // has. An error (a port is taken, no thread) leaves nothing running. Start and Stop are for one
-  // thread, the UI's in the game.
+  // has. A server whose thread ended by itself (the log says why) starts again. An error (a port
+  // is taken, no thread) leaves nothing running. Start and Stop are for one thread, the UI's in
+  // the game.
   tdf::Expected<PortMap> Start(ServerOptions options);
 
   // Stops the thread and closes every socket. Takes one poll period (50 ms) and the request in
@@ -90,7 +94,8 @@ class Server {
   // Returns whether the thread ended. Does nothing when not running.
   bool Stop(std::chrono::milliseconds limit = std::chrono::milliseconds(3000));
 
-  bool running() const { return state_ != nullptr; }
+  // Its thread is there to answer.
+  bool running() const;
 
  private:
   struct State;  // shared with the thread, so it outlives this object if Stop gave up
