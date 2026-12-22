@@ -4968,3 +4968,10 @@ Notes, and every command the match sends: [slice.md](hut/slice.md).
   its price at quick-sell and at most about 95% at auction, on both rosters.
 - `catalog_of_the_users_rosters` checks it on both rosters (224 host tests pass). The table is in
   `docs/hut/notes-store.md`.
+
+## 2026-12-21: M7, the build kit configures again
+
+- `CMakeLists.txt` always added `tests/hut`, which a release's build kit doesn't hold, so the
+  launcher's first build step would have failed on every player's PC ("not an existing directory").
+  The tests are now added only when they're there. Checked by configuring an assembled kit with and
+  without the change. The kit's full build is still to be run.

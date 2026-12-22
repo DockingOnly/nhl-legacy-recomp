@@ -125,5 +125,8 @@ endif ()
 
 # The local HUT server's host-only tests (tests/hut, which also builds on its own).
 #   cmake --build out/build --target hut-tests --config Release && ctest --test-dir out/build -C Release
-enable_testing()
-add_subdirectory(tests/hut)
+# A release's build kit doesn't hold them (scripts/make-release.ps1).
+if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/hut/CMakeLists.txt")
+  enable_testing()
+  add_subdirectory(tests/hut)
+endif ()
