@@ -4805,3 +4805,20 @@ Notes: [notes-catalog.md](hut/notes-catalog.md).
 - **To look at when tuning:** 75 NHL players come out at 95 or more on 2026-27, against 1 on the
   disc. That comes from our roster's ratings.
 - `make-release.ps1` now copies `assets/hut`, so a release builds with the recipe files.
+
+## 2026-12-21: M7 W4-A and W4-F, packs, the store and a new player
+
+Notes: [notes-store.md](hut/notes-store.md).
+
+- **The store** sells four packs for coins, drawn by the odds and guarantees in
+  `assets/hut/recipe/store.toml`. There's a daily reward, and starting over works.
+- **A new player** gets 26 cards, a full squad, a team name and 2,000 coins before HUT opens.
+- **Why run a5 crashed:** with no active squad the client builds one on a stack array that holds 28
+  cards (`sub_82FDB688`), and got 30. So the squad exists before any card goes out, and packs stay
+  within the 40-card pile.
+- **createPack came at every entry** because the Python server sent LOGU back empty. It holds the
+  "had the starter pack" flag.
+- **The team's name** is the gamertag for now. Asking for one is written, but off until it's tried
+  in the game.
+- **Checked:** 21 new host tests; 100 pass with the save and catalog lanes merged. **Not yet run in
+  the game.**
