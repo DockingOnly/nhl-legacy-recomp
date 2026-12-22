@@ -1,5 +1,5 @@
-// nhllegacy - the local HUT server: EA's OSDK layer: its settings (0x8C9) and the dynamic messages
-// (0x8CA) the online screens show.
+// nhllegacy - the local HUT server: EA's OSDK layer: its settings (0x8C9), the dynamic messages
+// (0x8CA) the online screens show and the news ticker (0x8D6).
 
 #include <string>
 #include <utility>
@@ -69,6 +69,12 @@ void RegisterOsdk(Dispatcher& d, HutContext&) {
   d.Add(blaze::kDynamicMessaging, 0x2, "getConfig", [](Session&, const Fields&) -> Reply {
     return Fields{I("CDRD", 10), I("CERD", 60), I("CMDI", 10), I("CMMC", 1), I("CMRI", 600)};
   });
+  // The ticker asks on a timer. An empty reply is no news (run b2); after an error the game would
+  // register again every 5 seconds.
+  for (const auto& [command, name] : {std::pair<u16, const char*>{2, "ticker register"},
+                                      {3, "ticker getMessages"}, {4, "ticker updateFilters"}}) {
+    d.Add(blaze::kTicker, command, name, [](Session&, const Fields&) { return Reply(); });
+  }
 }
 
 }  // namespace nhllegacy::hut

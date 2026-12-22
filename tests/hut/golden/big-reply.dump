@@ -1,7 +1,7 @@
 == seq 1
 ACID int 0
 AHSD int 0
-PERS int 1000001
+PERS string ''
 UID int 1000001
 VER struct
   VESC int 0

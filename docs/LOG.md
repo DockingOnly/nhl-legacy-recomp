@@ -4859,3 +4859,21 @@ Notes: [notes-cups.md](hut/notes-cups.md).
   notes.
 - **Checked:** 39 new host tests, whole cups and 1,500 random trades among them. **Not yet run in
   the game.**
+
+## 2026-12-21: M7 W2-B, a HUT match plays to its end and pays
+
+Notes, and every command the match sends: [slice.md](hut/slice.md).
+
+- **Run b4** (60 fps, the Python server): a HUT team against the CPU, from PLAY GAME > SINGLE PLAYER
+  to the final goal. Lost 0-1 in overtime, 150 coins, balance 1,000 to 1,150. This was the go/no-go
+  for the content waves.
+- **What it took:** the opponent's squad in slot order (18 skaters, then 2 goalies), its id from 1
+  to 127, and getConfig's 144 numbers, which the game works the coins out from. With none of them
+  every match pays 0.
+- **changePlayers sends whole cards of zeros** after a match. Merging them wiped 27 cards; only
+  injuries, fatigue, training and stats are kept now.
+- **Seen wrong, fixed in the Python server, not seen again yet:** both teams wore Anaheim's jersey,
+  and the player's team had no name on the scoreboard.
+- **Not seen yet:** the reward screen, the new balance in HUT's menu, both after a restart, and a
+  match at 120 fps.
+- `hut-run.ps1` can run a build with the server inside (`-Internal`, `-GameCheckout`). Not run yet.
