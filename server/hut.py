@@ -72,9 +72,22 @@ SQUAD_PLAYERS, SQUAD_LINES = 20, 59  # SquadSave's PLRS and LINE lengths (run 30
 NO_CARD = -1
 # The opponent squad (deck.json's): a user id and squad id of its own, and card ids far from
 # the player's.
-# The opponent's SQID stays under 256: SquadSearch answered 9001 and the game asked
-# SquadLoad for 41 (9001 & 0xFF; slice run b2).
-OPPONENT_UID, OPPONENT_SQUAD, OPPONENT_FIRST_CID = 1000002, 201, 900001
+# The opponent's SQID must be 1-127: the game cuts it to a signed 8 bits when it sends
+# SquadLoad (extsb at 82FA31E0 and 82F9730C; run b2 got 9001 back as 41).
+OPPONENT_UID, OPPONENT_SQUAD, OPPONENT_FIRST_CID = 1000002, 101, 900001
+# getConfig's CFGL: 144 numbers the game works its coin rewards out with. With none, every
+# reward is 0. These are our own numbers for the ones whose use is known (docs/hut/slice.md);
+# the rest stay 0. A `config.json` beside the saves ({"cfgl": {"27": 100, ...}}) overrides them.
+CONFIG_VALUES = 144
+CONFIG = {
+    # bonus i: coins each at 27+2i, the most that count at 28+2i
+    27: 150, 28: 1, 29: 30, 30: 6, 31: 2, 32: 50, 33: 2, 34: 25, 35: 2, 36: 25, 37: 5, 38: 40,
+    39: 5, 40: 40, 41: 3, 42: 60, 43: -20, 44: 6, 45: -2, 46: 25, 47: -4, 48: 20, 49: -4, 50: 20,
+    # the difficulty multipliers in tenths, Amateur to Legendary
+    82: 5, 83: 7, 84: 9, 85: 11, 86: 13,
+    125: 100,  # % chance the starting goalie plays (0: always the backup, a reading)
+    127: 10,   # the most games a goalie stays tired
+}
 # A squad's LINE: 59 slots, each the PLRS index of its player (-1 empty), in the order of the
 # squad the game built itself at HUT's entry (slice run a1): four forward lines (LW, C, RW),
 # three pairs (LD, RD), two power-play units of five, two 4-on-5 power-play units, two 4-man and
@@ -143,6 +156,13 @@ class Store:
                      len(self.deck.get("cards", [])),
                      len(self.deck.get("opponent", {}).get("cards", [])))
 
+        self.config: dict[int, int] = {}
+        config = path.parent / "config.json"
+        if config.exists():
+            cfgl = json.loads(config.read_text(encoding="utf-8"))["cfgl"]
+            self.config = {int(k): int(v) for k, v in cfgl.items()}
+            log.info("HUT config: %s (%d values)", config, len(self.config))
+
     def user(self, xuid: int) -> dict[str, Any]:
         users = self.data["users"]
         key = xuid_key(xuid)
@@ -195,7 +215,11 @@ class Store:
             return None
         if "squad" not in opp:
             cards = []
-            for n, card in enumerate(opp["cards"]):
+            # PLRS entry n is dressed slot n: 18 skaters, then the 2 goalies. With a skater at
+            # 18 or 19 SELECT TEAMS says the team "does not have a valid roster" (run b2).
+            skaters = [c for c in opp["cards"] if c["POSI"] != 5][:18]
+            goalies = [c for c in opp["cards"] if c["POSI"] == 5][:2]
+            for n, card in enumerate(skaters + goalies):
                 card = dict(card)
                 card["CID"] = OPPONENT_FIRST_CID + n
                 cards.append(card)
@@ -287,8 +311,11 @@ class Hut:
         return []
 
     def get_config(self, request: list[Field]) -> list[Field]:
-        """GetConfigResponse: CFGL is a list of 64-bit integers whose meaning isn't known yet."""
-        return []
+        """GetConfigResponse: CFGL, 144 64-bit integers (CONFIG above)."""
+        values = [0] * CONFIG_VALUES
+        for index, value in {**CONFIG, **self.store.config}.items():
+            values[index] = value
+        return [lst("CFGL", INT, values)]
 
     def get_hut_user_info(self, request: list[Field]) -> list[Field]:
         info = self.user["gamer_info"] or {}
@@ -368,19 +395,24 @@ class Hut:
         return [lst("STAT", STRUCT, []), lst("TTLS", STRUCT, [])]
 
     def change_players(self, request: list[Field]) -> list[Field]:
-        """ChangePlayersRequest: cards the game changed (CARD, CardData); kept by CID."""
+        """ChangePlayersRequest: cards the game changed (CARD, CardData); kept by CID. After a
+        match it sends CID, INJT, INJG, MORL, TRDR, STAT and a constant FTNS of 50 that isn't
+        the card's (82FDC648, 82FC7EE0), so FTNS isn't kept. The reply's PLRS are the whole
+        cards: the game copies them over the squad's (82FB0B88)."""
         changed = field(request, "CARD", []) or []
         cards = {c["CID"]: c for c in self.user["cards"]}
+        out = []
         for fields in changed:
             new = fields_to_json(fields)
             card = cards.get(new.get("CID"))
             if card is None:
                 log.warning("HUT: changePlayers for a card we don't have: %s", new.get("CID"))
                 continue
-            card.update({k: v for k, v in new.items() if k in CARD_TAGS and k not in ("UID",)})
+            card.update({k: v for k, v in new.items() if k in CARD_TAGS and k not in ("UID", "FTNS")})
+            out.append(card)
         self.store.save()
         log.info("HUT: changePlayers, %d cards", len(changed))
-        return [i("VAL", 0)]
+        return ordered([i("VAL", 0), lst("PLRS", STRUCT, self.cards_out(out))])
 
     def assign_cards(self, request: list[Field]) -> list[Field]:
         """AssignCardsRequest: LIST of {CID, DTYP (the deck, CDTP's values), DPOS, CSTT}.
@@ -418,7 +450,8 @@ class Hut:
         result = ordered([i("OID", OPPONENT_UID), i("SQID", OPPONENT_SQUAD),
                           s("TMNM", opp.get("name", "")), s("TABR", opp.get("abbr", "")),
                           i("RTNG", squad["RTNG"]), i("ROFF", mean((0, 1, 2))),
-                          i("RDEF", mean((3, 4))), i("RGK", mean((5,))), i("LOGO", 0),
+                          i("RDEF", mean((3, 4))), i("RGK", mean((5,))),
+                          i("LOGO", cards[0].get("TMID", 0)),
                           i("TOPT", 0)])
         return [lst("RTLT", STRUCT, [result])]
 
@@ -431,6 +464,7 @@ class Hut:
         return ordered([i("UID", OPPONENT_UID), i("SQID", OPPONENT_SQUAD),
                         s("NAME", opp.get("name", "")), s("TMAB", opp.get("abbr", "")),
                         i("RTNG", squad["RTNG"]), i("CHEM", 0), i("FORM", 0),
+                        i("LOGO", squad["cards"][0].get("TMID", 0)),
                         lst("LINE", INT, squad["LINE"]),
                         lst("PLRS", STRUCT, [card_fields(c, OPPONENT_UID)
                                              for c in squad["cards"]])])
@@ -471,7 +505,14 @@ class Hut:
             self.bump("VGEN")
             log.info("HUT: playGame result %s, %d coins earned, balance %d", game.get("PGMR"),
                      earned, user["credits"])
+            # The game never sends the contracts back, so the server takes a game off each
+            # card that dressed (kickoff's ACID).
+            dressed = set(user.pop("dressed", []))
+            for card in user["cards"]:
+                if card["CID"] in dressed:
+                    card["USRE"] = max(0, int(card.get("USRE", 0)) - 1)
         else:
+            user["dressed"] = list(game.get("ACID") or [])
             log.info("HUT: playGame STAT %s", stat)
         user.setdefault("games", []).append({"time": now(), **{k: v for k, v in game.items()
                                                                if k != "ACID"}})

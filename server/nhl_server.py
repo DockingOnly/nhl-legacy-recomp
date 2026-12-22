@@ -124,7 +124,12 @@ CLIENT_CONFIG: dict[str, dict[str, str]] = {
                          "OSDK_CUSTOMDATAFILE_CRC_4": "2011949121255525806"},
 }
 
+# Named, but not in COMPONENTS (preAuth's CIDS lists those): the news ticker (82F29C00). The game
+# polls its GetMessages {IDEN: the user} on a timer; an empty reply is no messages.
+OTHER_COMPONENTS = {0x8D6: "OSDK ticker 2"}
+
 COMMANDS = {
+    (0x8D6, 0x2): "Register", (0x8D6, 0x3): "GetMessages", (0x8D6, 0x4): "UpdateFilters",
     # CardHouse (HUT), from its getCommandName (tools/blaze_commands.py 82FCDF90).
     **{(CARD_HOUSE, command): name for command, name in hut.COMMANDS.items()},
     (REDIRECTOR, 0x1): "getServerInstance",
@@ -149,7 +154,8 @@ log = logging.getLogger("nhl")
 
 
 def component_name(component: int) -> str:
-    return COMPONENTS.get(component, f"component {component:#x}")
+    return (COMPONENTS.get(component) or OTHER_COMPONENTS.get(component)
+            or f"component {component:#x}")
 
 
 def describe(packet: tdf.Packet) -> str:

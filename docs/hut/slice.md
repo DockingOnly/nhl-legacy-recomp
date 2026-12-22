@@ -143,6 +143,76 @@ in that run.
 - The reward screen, the coins, and hut.json bringing them back after a restart.
 - The period length for a full match, at 60 and 120 fps.
 
+## What the code says about the opponent, the match and the coins (static, 2026-12-21)
+
+Read from the recompiled code and the front end's movies. "Live" marks what a run has shown too.
+
+### The opponent
+
+- **SQID must be 1-127.** The game sends it back cut to a *signed* 8 bits (`82FA31E0`,
+  `82F9730C`; live, b2). OID isn't cut.
+- **PLRS entry n is dressed slot n: 0-17 skaters, 18-19 goalies, exactly 20 cards.** The download
+  fails when one of the first 20 has CID 0 or DBID 0, or when card 18 or 19 isn't a goalie. SELECT
+  TEAMS then says "This team does not have a valid roster" (live, b2: the goalie was entry 9).
+  There's no bound check on PLRS: about 31 cards fit before other data is overwritten.
+- **SquadLoad's UID must be the opponent's.** With the player's own id the squad is stored as the
+  player's.
+- **SquadSearch:** TOR is the player's squad rating, MAXN is always 3, NAME always empty. The game
+  keeps up to 20 results but has team ids for 10 (0x222E0 + n). They show as a league of their own
+  (7777), up/down picks the team, LB/RB the league.
+- **An NHL team can be the opponent.** The other leagues are in the same list, and such a team
+  needs no SquadLoad (`IsOfflineTeam` is only true for 0x222E0-0x222E9). With an empty RTLT league
+  7777 is absent and the default opponent is a random normal team.
+- **Two presses of A:** the first downloads the squad, then the screen picks jerseys; the second
+  goes on.
+
+### The coins
+
+**With getConfig's CFGL empty, every reward is 0 coins.** The game works the reward out from it:
+
+coins = completion + round(max(0, the other bonuses) x multiplier) + appreciation
+
+- Bonus i = min(stat, CFGL[28+2i]) x CFGL[27+2i], for i = 0 completion (stat 1), 1 goals, 2 shots,
+  3 team stat 36 (not named), 4 faceoffs, 5 time on attack, 6 power play % / 4, 7 passing % / 4,
+  8 goals against, 9 penalty minutes, 10 icing, 11 offsides (8-11 are negative numbers).
+- The multiplier is difficulty (CFGL[82..86] in tenths, Amateur to Legendary) x the teams' star
+  rating difference x **REL / 100** (userReliabilityInfo: REL 0 zeroes it).
+- CFGL[125] is the % chance that the starting goalie plays (0: the backup, a reading), CFGL[127]
+  the most games a goalie stays tired. CFGL[138] is the appreciation; [139]-[142] a bonus-coin
+  window, off when 0.
+- The game holds a table of its own for demo mode (`83A5A8B0`). We don't copy it: `CONFIG` in
+  hut.py has our own numbers, and a `config.json` beside the saves overrides them.
+
+### The match's commands
+
+Live (b3): SquadLoad went out with SQID 101 and UID 1000002, SELECT JERSEYS, STARTING LINEUPS (both
+squads, the right players on the right lines) and GAME SETTINGS followed, and advancing sent, in
+one go: matchRegisterStart {CLNT 0, GMID 1, ONL 0, TID 0, UID}, playGame STAT 1 {ACID: the 20
+dressed cards; the rest 0}, census data 2 and rooms 0xA {UPDT 0} (both empty replies). Then the
+loading screen, which waits for START.
+
+- **Kickoff:** matchRegisterStart, then playGame STAT 1 with ACID, the 20 dressed card ids. The
+  game doesn't wait for either.
+- **After it:** playedGameReward (only against a downloaded squad), playGame STAT 2,
+  matchRegisterFinish, sent together. playGame's success sends changePlayers;
+  matchRegisterFinish's sends userReliabilityInfo.
+- **playGame STAT 2 never fills SCHO, SCAW, OT, DISC, QUIT.** They come in matchRegisterFinish,
+  whose STAT is 1 the player quit, 2 normal, 3 not a valid game.
+- **PGMR:** 0 not valid, 1 win, 2 loss, 3 tournament won, 4 overtime loss, 5 out in the last round.
+- **playGame's reply:** a VGEN other than -1 also stores CRED as the balance, at kickoff too, so
+  STAT 1 needs the real balance. BNUS other than 0 announces a free gold pack, TRPH a trophy card.
+  GTIC and PRES aren't read. The reward screen itself shows only the game's own numbers.
+- **changePlayers** sends CID, INJT, INJG, MORL, TRDR, STAT and a constant FTNS of 50. Don't store
+  that FTNS. It never sends USRE, so the server takes the game off the contracts (kickoff's ACID).
+  Reply with the whole cards in PLRS: the game copies them over the squad's.
+
+### Component 0x8D6
+
+The news ticker, `OsdkTicker2Component` (name `82F29C00`, commands `82F29C10`): 2 Register, **3
+GetMessages** {IDEN}, 4 UpdateFilters. It polls on a timer and has nothing to do with SELECT TEAMS.
+An empty reply is no messages (live, b2). An error would do for 3 and 4 (a reading); for 2 the game
+would retry every 5 s, so empty replies are the better answer.
+
 ## Runs
 
 - **W2-A: 9 runs (a1-a9).** a7 ran without a server: a browser's outgoing connection held port

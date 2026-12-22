@@ -6,7 +6,8 @@
 .DESCRIPTION
   The game is the main checkout's build (scripts\autoplay.ps1 finds it beside itself), so pass
   -Repo when this script runs from a worktree. The server's log goes to
-  <Repo>\captures\hut-slice\<Label>-server.log, the run's captures to <Repo>\captures\<stamp>-<Label>.
+  <Repo>\captures\hut-slice\<Label>-server.log, every packet to <Label>-rec\session.jsonl
+  there (tools\hut_check.py reads it), the run's captures to <Repo>\captures\<stamp>-<Label>.
   HUT's saves file is -HutSaves (deck.json beside it gives the deck, scripts\roster\hut-deck.py).
   Refuses to start while a nhllegacy.exe is running.
 
@@ -43,7 +44,7 @@ if ($listening) {
         (($listening | ForEach-Object { "$($_.LocalPort) pid $($_.OwningProcess)" }) -join '; ')
 }
 $serverArgs = @("`"$here\server\nhl_server.py`"", '--log', "`"$log`"", '--hut-saves', "`"$HutSaves`"",
-    '--roster-version', $RosterVersion)
+    '--roster-version', $RosterVersion, '--record', "`"$(Join-Path $logDir "$Label-rec")`"")
 if ($held) {
     Write-Host ("ports held by other programs (" +
         (($held | ForEach-Object { "$($_.LocalPort) $($_.State) pid $($_.OwningProcess)" } | Sort-Object -Unique) -join '; ') +
