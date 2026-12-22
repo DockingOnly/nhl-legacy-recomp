@@ -5079,3 +5079,13 @@ other online item gets the game's own "must be signed in" message. Not run in th
     the lock. The list was up within 6 s in all 12 runs (`*hd-fix-*`).
 - **Smoke on the final build:** boot, match, match-direct and hut pass (`captures\20261222-140939-smoke.md`,
   `-141917-smoke.md`).
+- **The release kit** (made from `f9cd179`, zip 78.6 MB) builds the game. On that build, HUT opens with no
+  setting passed (`*kit07-hut`) and all 11 modes run (`*kit07-<mode>`): nine to play on the ice, Create a Pro
+  and Live the Life to the first match's shift simulation, where their routes end.
+- **A match at 120 fps on that build** (`*kit07-120`, `match-direct`, nothing else running): 24,000 frames in
+  200 s, exactly 120 a second, median 8.33 ms, p99 9.36 ms, max 16.2 ms.
+  - **Open, and older than the lock fix:** twice, for about a second (232 s and 389 s), frames came at 6 to 7 ms
+    and 12 to 14 ms in turn, still 120 a second. The guest vblank itself is uneven there: half of them come
+    within 0.1 ms of the main thread reading the pad, where they are normally 6 ms after it, so the vblank
+    seems to wait for that thread. `lat-120-a0.csv` (2026-12-15) has the same pattern for 5 s at 361 s.
+- **Testers' list:** "Test me" in the README: what we have never seen (a win, a cup round, a bid, a sale) first.

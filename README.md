@@ -11,6 +11,8 @@ emulator runs while you play.
 > The plan to 1.0 is in [ROADMAP.md](ROADMAP.md), where things stand is on the
 > [live roadmap](https://claude.ai/artifact/HViG4ZSAYKhyfonuhZ47FW), and progress is in
 > [docs/LOG.md](docs/LOG.md).
+>
+> **Testing it?** Start with [Test me](#test-me).
 
 **No game files are included, now or ever.** You need your own disc of NHL Legacy and must dump
 it yourself. This project isn't affiliated with or endorsed by Electronic Arts, the NHL, the NHLPA
@@ -59,6 +61,35 @@ itself: a small server inside it, reachable only from your own PC, and no intern
 - **Your team is saved on your PC,** in `hut` in the saves folder. "Reset HUT" in the launcher starts
   over and keeps the old save.
 - **How it pays** is in data files you can change: [docs/hut/notes-store.md](docs/hut/notes-store.md).
+
+## Test me
+
+For testers, on 0.7.0. The first five have never come up in our own matches, so they matter most.
+A few words and a screenshot (F12) are plenty for each.
+
+**Hockey Ultimate Team** (PLAY, then Hockey Ultimate Team)
+
+- [ ] **Win a match.** PLAY GAME, SINGLE PLAYER. Does the reward screen come up, and do your coins go up
+      by its total?
+- [ ] **Win a cup round, then play the next one.** PLAY GAME, TOURNAMENTS. The Frozen Pond Cup is free.
+- [ ] **Win a whole cup.** Do you get the prize?
+- [ ] **Bid on a card** in the auction house. If you win it, is it in your cards? If you're outbid, do the
+      coins come back?
+- [ ] **Sell a card.** List one cheap and look again after an hour or more. Do the coins arrive?
+- [ ] **Restart the game.** Are your coins, record, cards and lines as you left them?
+- [ ] **Prices and rewards.** They're a first guess. How many matches does a pack take, and does that feel
+      too slow, too fast or right? Is anything not worth buying, or too cheap?
+
+**Everything else**
+
+- [ ] **The update.** After Check for updates and the rebuild, are your saves and settings still there?
+- [ ] **Windows Firewall.** It shouldn't ask about the game. Tell us if it does.
+- [ ] **Training.** Practice Mode, Free Skate: the player list should come up in a few seconds.
+- [ ] **Your usual modes.** Anything slower, choppier or odd since 0.6.1?
+
+**When something goes wrong,** press **Report a problem** in the launcher. It packs the logs and crash
+reports in one zip and offers to open a GitHub issue to attach it to. Say what you were doing and roughly
+when. Issues are public, and the logs can show your Windows user name in folder paths.
 
 ## Getting started (developers)
 
