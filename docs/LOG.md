@@ -4987,3 +4987,21 @@ Notes, and every command the match sends: [slice.md](hut/slice.md).
   takes as "not sold by Microsoft". Checked in the game's code and table; not run yet.
 - "EST." on HUT's menu showed tomorrow's date in the evening: the game writes the date as it gets it,
   and the server sent UTC. It now sends the PC's local time (224 host tests pass).
+
+## 2026-12-22: M7, what a review across HUT's parts found
+
+Six defects, each fixed with a host test (230 pass):
+
+- Two running copies of the game wrote over each other's HUT save. The second now starts without HUT
+  and says why (a lock file in the hut folder).
+- A save another program held at sign-in was replaced by a new starter team for the session. HUT now
+  refuses the visit, says why, and reads the save again next time. The same goes for a save from a
+  newer version.
+- A failed write was only in the log. The player is told, and it is tried once more when the game ends.
+- `matchRegisterFinish` with the ID of an earlier match was dropped, so a won cup match could have to be
+  played again. It now ends the match being played.
+- A captain's letter the player took off, and a new position or number, came back at the next launch.
+  Cards now remember what the roster last said (save version 2; version 1 is still read).
+
+Also merged: the menu gate (`src/nhllegacy_online_gate.cpp`, `docs/hut/notes-gate.md`). With HUT on, every
+other online item gets the game's own "must be signed in" message. Not run in the game yet.

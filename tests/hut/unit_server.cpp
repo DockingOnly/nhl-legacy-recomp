@@ -359,6 +359,24 @@ TEST(server_starts_once_and_again_after_a_stop) {
   CHECK_EQ(opened.load(), 2);
 }
 
+TEST(server_one_per_save_folder) {
+  const auto folder = std::filesystem::temp_directory_path() /
+                      ("nhllegacy-hut-server-" + std::to_string(GetCurrentProcessId()));
+  {
+    TestServer t, other;
+    ServerOptions o = t.Options();
+    o.open_save = nullptr;
+    o.save_folder = folder;
+    if (!other.Start(o)) return;
+    const auto second = t.server.Start(o);
+    CHECK(!second.ok());
+    CHECK_EQ(second.error(), std::string(kSaveInUse));
+    other.server.Stop();
+    CHECK(t.Start(o));
+  }
+  std::filesystem::remove_all(folder);
+}
+
 TEST(server_port_taken) {
   TestServer t, other;
   if (!other.Start(other.Options())) return;

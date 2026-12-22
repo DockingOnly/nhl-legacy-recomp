@@ -229,13 +229,13 @@ std::shared_ptr<const Catalog> BuildCatalog(const RosterSnapshot& roster, const 
 Card MakeCard(const CatalogCard& from, const Recipe& recipe, i64 issued) {
   Card c;
   c.dbid = from.dbid;
-  c.sub = c.position = from.position;
+  c.sub = c.position = c.roster_position = from.position;
   c.rating = from.rating;
   c.level = from.level;
   c.rare = from.rare;
   c.team = c.original_team = from.team;
-  c.jersey = from.jersey;
-  c.captaincy = from.captaincy;
+  c.jersey = c.roster_jersey = from.jersey;
+  c.captaincy = c.roster_captaincy = from.captaincy;
   c.contract = static_cast<int>(recipe.Int("cards.contract_games", 20));
   c.career = static_cast<int>(recipe.Int("cards.career_games", 500));
   c.price = from.quick_sell;

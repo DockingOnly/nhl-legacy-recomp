@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -63,6 +64,9 @@ class SaveStore {
   // Writes the player's save out. False (and a log line) when it couldn't be written; the state in
   // memory stays.
   virtual bool Commit(i64 xuid) = 0;
+  // False when the player has a file that can't be used now: another program holds it, or a newer
+  // version wrote it. No new player may be started in its place. Each call tries the file again.
+  virtual bool Ready(i64) { return true; }
 };
 
 // Keeps nothing on disk: tests, and a session whose folder can't be written.
@@ -73,7 +77,9 @@ class MemorySaveStore : public SaveStore {
     ++commits;
     return true;
   }
+  bool Ready(i64) override { return ready; }
   int commits = 0;
+  bool ready = true;
   PlayerSave fresh;  // what a player starts with
 
  private:
@@ -82,6 +88,13 @@ class MemorySaveStore : public SaveStore {
 
 // One file per player in `folder` (save.cpp): temp file then rename, the last good copy kept, a
 // format version inside.
-std::unique_ptr<SaveStore> OpenSaveFolder(std::filesystem::path folder, LogFn log);
+// Destroying it tries once more to write what a commit couldn't. `notice` is told when progress isn't
+// being saved.
+std::unique_ptr<SaveStore> OpenSaveFolder(std::filesystem::path folder, LogFn log, NoticeFn notice = {});
+
+// Keeps other copies of the game out of `folder` for as long as the result lives: each has the whole
+// save in memory and would write over the other's. Null when another copy still has it after `wait`.
+// A folder that can't be written to can't be held either; that isn't null, there is nothing to lose.
+std::shared_ptr<void> HoldSaveFolder(const std::filesystem::path& folder, std::chrono::milliseconds wait);
 
 }  // namespace nhllegacy::hut

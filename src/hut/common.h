@@ -33,6 +33,8 @@ using Clock = std::function<i64()>;
 enum class LogLevel { kInfo, kWarning, kError };
 // One line for the game's log, without a trailing newline. Callable from the server's thread.
 using LogFn = std::function<void(LogLevel, std::string_view)>;
+// Tells the player something, over the game. Callable from the server's thread.
+using NoticeFn = std::function<void(std::string_view)>;
 
 // The player's Blaze user id (every HUT request carries it as UID), and the one CPU opponents
 // have. The same as server/nhl_server.py and hut.py.

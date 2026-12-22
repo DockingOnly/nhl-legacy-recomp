@@ -390,3 +390,34 @@ TEST(refresh_keeps_cards_across_rosters) {
   CHECK(f.ctx.catalog->game_overall);
   CHECK_EQ(p.FindCard(star)->rating, f.ctx.catalog->Find(101)->rating);
 }
+
+TEST(refresh_keeps_what_the_player_changed) {
+  Fixture f;
+  f.SignIn();
+  FakeRoster roster;
+  f.game.SetRoster(roster.Snapshot("one"));
+  RefreshCatalog(f.ctx, f.session);
+  const i64 cid = f.Player().AddCard(CardOf(*f.ctx.catalog, 101)).cid;
+  const i64 untouched = f.Player().AddCard(CardOf(*f.ctx.catalog, 101)).cid;
+  const auto card = [&](i64 id) -> Card& { return *f.Player().FindCard(id); };
+  CHECK_EQ(card(cid).captaincy, 1);
+  const int position = card(cid).position == kLeftWing ? kCenter : kLeftWing;
+  card(cid).captaincy = 0;  // the letter taken off, a new position and a new number
+  card(cid).position = card(cid).sub = position;
+  card(cid).jersey = 98;
+  // Every launch reads the roster again.
+  f.ctx.catalog = nullptr;
+  RefreshCatalog(f.ctx, f.session);
+  CHECK_EQ(card(cid).captaincy, 0);
+  CHECK_EQ(card(cid).position, position);
+  CHECK_EQ(card(cid).sub, position);
+  CHECK_EQ(card(cid).jersey, 98);
+  // Another roster moves only the card nobody changed.
+  card(untouched).captaincy = card(untouched).roster_captaincy = 2;
+  card(untouched).jersey = card(untouched).roster_jersey = 55;
+  f.game.SetRoster(roster.Snapshot("two"));
+  RefreshCatalog(f.ctx, f.session);
+  CHECK_EQ(card(untouched).captaincy, 1);
+  CHECK_EQ(card(untouched).jersey, f.ctx.catalog->Find(101)->jersey);
+  CHECK_EQ(card(cid).jersey, 98);
+}

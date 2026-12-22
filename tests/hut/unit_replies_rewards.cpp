@@ -17,6 +17,26 @@ std::vector<i64> Dressed(Replies& f) {
 
 }  // namespace
 
+// The game never took in the second start's answer, so it ends that match with the first one's ID.
+TEST(replies_an_old_id_ends_the_match_being_played) {
+  Replies f;
+  const auto dressed = Dressed(f);
+  const i64 old = Num(f.Send(0x3E8).fields, "ID");
+  f.Send(0x131, Kickoff(dressed));
+  f.Send(0x131, Whistle(100, 1));
+  f.Send(0x3E9, Final(old, 2, true));
+  f.Send(0x3E8);
+  f.Send(0x131, Kickoff(dressed));
+  f.Send(0x131, Whistle(100, 1));
+  f.Send(0x3E9, Final(old, 2, true));
+  MatchRecord m = LoadRecord(f.Player());
+  CHECK_EQ(m.finished, i64{2});
+  CHECK_EQ(m.won, i64{2});
+  f.Send(0x3E9, Final(old, 2, true));  // and once more: nothing is being played
+  m = LoadRecord(f.Player());
+  CHECK_EQ(m.finished, i64{2});
+}
+
 TEST(replies_match_pays_once) {
   Replies f;
   const auto dressed = Dressed(f);

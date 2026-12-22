@@ -14,7 +14,7 @@ namespace nhllegacy::hut {
 
 // Goes up with anything an older build must not drop when it writes the file again: a new member
 // of PlayerSave, Card or Squad included (their lines are in save_format.cpp).
-inline constexpr u32 kSaveVersion = 1;
+inline constexpr u32 kSaveVersion = 2;
 
 enum class SaveRead { kOk, kDamaged, kNewer };
 

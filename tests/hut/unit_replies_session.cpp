@@ -46,6 +46,19 @@ TEST(replies_login) {
   CHECK_EQ(Num(again.fields, "DLRW"), i64{1});
 }
 
+TEST(replies_login_waits_for_a_save_that_cannot_be_read) {
+  Replies f(false);
+  f.Player() = PlayerSave{};
+  f.save.ready = false;
+  CHECK(f.Send(0x65).error != 0);
+  CHECK_EQ(f.Player().created, i64{0});  // no new team in its place
+  CHECK(f.Player().cards.empty() && f.Player().squads.empty());
+  CHECK_EQ(f.save.commits, 0);
+  f.save.ready = true;
+  CHECK_EQ(f.Send(0x65).error, 0u);
+  CHECK(!f.Player().cards.empty());
+}
+
 TEST(replies_a_squad_is_there_before_any_card) {
   Replies f;
   CHECK(f.Player().squads.empty());

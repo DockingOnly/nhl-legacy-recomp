@@ -30,8 +30,13 @@ A section nested deeper than the decoder reads (32) is refused at the commit, no
   kill between the two renames leaves only the `.bak`, which is loaded (that one commit is lost).
 - Loading: the save, else the `.bak`, else a new save. Damaged files are renamed
   `.damaged-<date>`, never deleted.
-- A newer version's file, or one that can't be opened, is left as it is: the session plays in
-  memory and `Commit` returns false.
+- A newer version's file, or one that can't be opened, is left as it is, and no new team is made up in
+  its place: `login` waits up to 2 s for it, then answers an error and the player gets a notice. The
+  next visit tries the file again (`SaveStore::Ready`).
+- A commit that fails is told to the player once, tried again with every later commit, and once more
+  when the server stops.
+- One game at a time: the server holds `hut\in-use.lock` open while it runs. A second copy waits 3 s,
+  then starts without HUT and says why. Windows lets go of it however the game ends.
 - A commit of 1,000 cards took about 9 ms here (230 KB).
 - Log lines name no file, path or XUID, since game logs go into problem reports.
 

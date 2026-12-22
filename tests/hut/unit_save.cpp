@@ -112,6 +112,7 @@ Card FullCard(int n) {
   c.birth_month = 3;
   c.birth_day = 18;
   c.available = n % 7 != 0;
+  c.roster_position = n % 5, c.roster_jersey = n % 99, c.roster_captaincy = n % 2;
   return c;
 }
 
@@ -300,6 +301,7 @@ TEST(save_newer_version_is_left_alone) {
     CHECK(!store->Commit(kXuid));
     CHECK(!store->Commit(kXuid));
     CHECK_EQ(store->Player(kXuid).credits, i64{50});
+    CHECK(!store->Ready(kXuid));
     CHECK(Slurp(newer) == bytes);
     CHECK_EQ(log.Count("newer version"), 1);
     CHECK_EQ(log.lines.size(), std::size_t{1});
@@ -389,10 +391,46 @@ TEST(save_held_open_is_left_alone) {
   Logged log;
   auto store = OpenSaveFolder(t.folder, log.Fn());
   CHECK_EQ(store->Player(kXuid).created, i64{0});
-  CloseHandle(held);
   CHECK(!store->Commit(kXuid));  // what was never read is never written over
+  CHECK(!store->Ready(kXuid));
+  CloseHandle(held);
+  CHECK(!store->Commit(kXuid));
   CHECK_EQ(log.Count("can't be opened"), 1);
   CHECK_EQ(Load(t, log), i64{2});
+  // The next visit reads it again, and from then on it is saved as ever.
+  CHECK(store->Ready(kXuid));
+  CHECK_EQ(store->Player(kXuid).credits, i64{2});
+  store->Player(kXuid).credits = 5;
+  CHECK(store->Commit(kXuid));
+  CHECK_EQ(Load(t, log), i64{5});
+}
+
+TEST(save_failed_commit_is_written_at_the_end) {
+  Temp t;
+  TwoCommits(t);
+  Logged log;
+  std::vector<std::string> notices;
+  auto store = OpenSaveFolder(t.folder, log.Fn(), [&](std::string_view text) { notices.emplace_back(text); });
+  store->Player(kXuid).credits = 7;
+  const HANDLE held = CreateFileW(t.File().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  CHECK(held != INVALID_HANDLE_VALUE);
+  CHECK(!store->Commit(kXuid));
+  CHECK(!store->Commit(kXuid));
+  CHECK_EQ(notices.size(), std::size_t{1});  // the player is told, once
+  CloseHandle(held);
+  store.reset();
+  CHECK_EQ(Load(t, log), i64{7});
+}
+
+TEST(save_folder_has_one_owner) {
+  Temp t;
+  auto mine = HoldSaveFolder(t.folder, std::chrono::milliseconds(0));
+  CHECK(mine != nullptr);
+  CHECK(HoldSaveFolder(t.folder, std::chrono::milliseconds(60)) == nullptr);
+  mine.reset();
+  CHECK(HoldSaveFolder(t.folder, std::chrono::milliseconds(0)) != nullptr);
+  Spit(t.root / "file", {1});  // nothing can be written there, so there is nothing to keep apart
+  CHECK(HoldSaveFolder(t.root / "file" / "hut", std::chrono::milliseconds(0)) != nullptr);
 }
 
 namespace {

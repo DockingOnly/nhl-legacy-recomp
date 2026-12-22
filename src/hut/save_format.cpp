@@ -49,7 +49,8 @@ void CardMembers(C& c, F&& f) {
   f("TRDR", c.training_duration), f("CDST", c.state), f("PRIC", c.price), f("SCAP", c.salary);
   f("OWNR", c.owners), f("TIME", c.issued), f("ATTR", c.attributes), f("STAT", c.stats);
   f("TRNG", c.training), f("AIAT", c.boosts), f("STRD", c.strings), f("BMON", c.birth_month);
-  f("BDAY", c.birth_day), f("AVAL", c.available);
+  f("BDAY", c.birth_day), f("AVAL", c.available), f("RPOS", c.roster_position);
+  f("RJER", c.roster_jersey), f("RCAP", c.roster_captaincy);
 }
 
 template <class S, class F>
@@ -151,7 +152,7 @@ Fields Body(const PlayerSave& p) {
 
   std::vector<Fields> cards(p.cards.size());
   for (std::size_t i = 0; i < p.cards.size(); ++i) {
-    cards[i].reserve(36);
+    cards[i].reserve(40);
     CardMembers(p.cards[i], Writer{cards[i]});
   }
   body.push_back(tdf::Structs("CARD", std::move(cards)));

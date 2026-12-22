@@ -11,8 +11,8 @@ namespace nhllegacy::hut {
 namespace {
 
 // Puts the catalog's numbers for the card's player on it. What the player did with the card stays:
-// its contract, training, injury and stats, whether it's rare, and a team or position a card
-// changed. True when anything changed.
+// its contract, training, injury and stats, whether it's rare, and a team, position, number or
+// letter a card changed or the player took off. True when anything changed.
 bool UpdateFrom(Card& card, const CatalogCard& from, const Recipe& recipe) {
   bool changed = false;
   const auto set = [&](auto& member, const auto& value) {
@@ -28,12 +28,14 @@ bool UpdateFrom(Card& card, const CatalogCard& from, const Recipe& recipe) {
   set(card.price, QuickSellPrice(from.rating, card.rare, recipe));
   if (card.team == card.original_team) set(card.team, from.team);
   set(card.original_team, from.team);
-  set(card.jersey, from.jersey);
-  set(card.captaincy, from.captaincy);
-  if (card.position == card.sub) {
-    set(card.position, from.position);
-    set(card.sub, from.position);
-  }
+  const auto follow = [&](int& member, int& roster, int now) {
+    if (member == roster || roster < 0) set(member, now);
+    set(roster, now);
+  };
+  follow(card.jersey, card.roster_jersey, from.jersey);
+  follow(card.captaincy, card.roster_captaincy, from.captaincy);
+  follow(card.position, card.roster_position, from.position);
+  set(card.sub, card.position);
   return changed;
 }
 

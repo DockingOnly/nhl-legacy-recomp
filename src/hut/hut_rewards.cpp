@@ -218,7 +218,7 @@ Reply RegisterFinish(HutContext& ctx, Session& session, const Fields& request) {
   const Fields done = {tdf::I("NUM", 0)};
   // The game keeps the ID of the last start it had an answer for, so 0 or an old one may come.
   Match* m = s.Find(tdf::Int(request, "ID"));
-  if (!m && !s.list.empty()) m = &s.list.back();
+  if ((!m || m->finished) && !s.list.empty()) m = &s.list.back();
   if (!m || m->finished) return done;
 
   const i64 stage = tdf::Int(request, "STAT");

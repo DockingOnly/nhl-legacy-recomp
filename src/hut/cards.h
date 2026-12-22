@@ -73,6 +73,10 @@ struct Card {
   // Never sent: false while the card's player isn't in the active roster. Such a card stays in the
   // save and is left out of every reply (the user's rule, 2026-12-20). Set by RefreshCatalog.
   bool available = true;
+  // Never sent: what the roster last said, as original_team is for the team. Where the card still
+  // says the same it follows the roster; where the player changed it, his change stays. -1 when not
+  // known.
+  int roster_position = -1, roster_jersey = -1, roster_captaincy = -1;
 
   bool IsPlayer() const { return sub <= kLastPlayerSub; }
   int GameId() const { return dbid & 0xFFFFFF; }

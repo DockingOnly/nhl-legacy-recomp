@@ -175,9 +175,17 @@ bool MoveAside(const fs::path& path, const char* why) {
 
 // --- the store -------------------------------------------------------------------------------
 
-class SaveFolder : public SaveStore {
+// How long Ready waits for a file another program holds: login's answer waits with it.
+constexpr std::chrono::milliseconds kReadyWait{2000};
+
+class SaveFolder final : public SaveStore {
  public:
-  SaveFolder(fs::path folder, LogFn log) : folder_(std::move(folder)), log_(std::move(log)) {}
+  SaveFolder(fs::path folder, LogFn log, NoticeFn notice)
+      : folder_(std::move(folder)), log_(std::move(log)), notice_(std::move(notice)) {}
+  ~SaveFolder() override {
+    for (auto& [xuid, entry] : players_)
+      if (entry.failing) Commit(xuid);
+  }
 
   PlayerSave& Player(i64 xuid) override { return Get(xuid).save; }
 
@@ -199,9 +207,28 @@ class SaveFolder : public SaveStore {
     if (!entry.failing) {
       if (error) what += std::format(" (error {})", error.value());
       Log(LogLevel::kError, "hut: the save couldn't be written: " + what + "; it will be tried again");
+      Notice("Your Ultimate Team can't be saved right now. Check that the disk isn't full.");
     }
     entry.failing = true;
     return false;
+  }
+
+  bool Ready(i64 xuid) override {
+    Entry& entry = Get(xuid);
+    const auto until = std::chrono::steady_clock::now() + kReadyWait;
+    while (entry.read_only) {
+      entry.read_only = false;
+      entry.to_move.clear();
+      Load(xuid, entry);
+      if (!entry.read_only) {
+        Log(LogLevel::kInfo, "hut: the save can be opened again");
+      } else if (entry.newer || std::chrono::steady_clock::now() >= until) {
+        Notice(entry.newer ? "Your Ultimate Team was saved by a newer version of the game. Update to play with it."
+                           : "Your Ultimate Team save is in use by another program. Try again in a moment.");
+        return false;
+      }
+    }
+    return true;
   }
 
  private:
@@ -210,6 +237,8 @@ class SaveFolder : public SaveStore {
     fs::path path;
     std::vector<fs::path> to_move;  // damaged files still where the next commit would write
     bool read_only = false;         // a file here must stay as it is: play in memory
+    bool newer = false;             // because a newer version wrote it
+    bool said = false;
     bool failing = false;
   };
 
@@ -233,10 +262,12 @@ class SaveFolder : public SaveStore {
     if (main_found == Found::kNewer || main_found == Found::kUnreadable ||
         (main_found != Found::kOk && (bak_found == Found::kNewer || bak_found == Found::kUnreadable))) {
       entry.read_only = true;
-      const bool newer = main_found == Found::kNewer || bak_found == Found::kNewer;
-      Log(LogLevel::kWarning, std::string("hut: the save ") +
-                                  (newer ? "was written by a newer version" : "can't be opened") +
-                                  "; it is left as it is, and this session's progress is not saved");
+      entry.newer = main_found == Found::kNewer || (main_found != Found::kUnreadable && bak_found == Found::kNewer);
+      if (!entry.said)
+        Log(LogLevel::kWarning, std::string("hut: the save ") +
+                                    (entry.newer ? "was written by a newer version" : "can't be opened") +
+                                    "; it is left as it is, and HUT stays closed until it can be read");
+      entry.said = true;
       entry.save = PlayerSave{};
       return;
     }
@@ -289,16 +320,38 @@ class SaveFolder : public SaveStore {
   void Log(LogLevel level, std::string_view text) const {
     if (log_) log_(level, text);
   }
+  void Notice(std::string_view text) const {
+    if (notice_) notice_(text);
+  }
 
   fs::path folder_;
   LogFn log_;
+  NoticeFn notice_;
   std::map<i64, Entry> players_;
 };
 
 }  // namespace
 
-std::unique_ptr<SaveStore> OpenSaveFolder(std::filesystem::path folder, LogFn log) {
-  return std::make_unique<SaveFolder>(std::move(folder), std::move(log));
+std::unique_ptr<SaveStore> OpenSaveFolder(std::filesystem::path folder, LogFn log, NoticeFn notice) {
+  return std::make_unique<SaveFolder>(std::move(folder), std::move(log), std::move(notice));
+}
+
+std::shared_ptr<void> HoldSaveFolder(const fs::path& folder, std::chrono::milliseconds wait) {
+#ifdef _WIN32
+  std::error_code error;
+  fs::create_directories(folder, error);
+  const auto until = std::chrono::steady_clock::now() + wait;  // a copy that is closing lets go soon
+  for (;;) {
+    // Windows closes it with the process, however that ends.
+    const HANDLE file = CreateFileW((folder / "in-use.lock").c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE) return {file, [](void* held) { CloseHandle(held); }};
+    if (GetLastError() != ERROR_SHARING_VIOLATION) break;
+    if (std::chrono::steady_clock::now() >= until) return nullptr;
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+#endif
+  return std::make_shared<int>(0);
 }
 
 }  // namespace nhllegacy::hut

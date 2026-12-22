@@ -149,6 +149,7 @@ struct Server::State {
   ServerOptions options;
   std::vector<Listener> listeners;
   PortMap ports;
+  std::shared_ptr<void> save_folder;  // held while the thread may write to it
 
   std::atomic<bool> stop{false};
   // Stop gave up on the thread: it logs no more. Shared with the copies of the log handed out.
@@ -342,7 +343,8 @@ void Server::State::Write(Connection& c) {
 void Server::State::Run() {
   // The save is opened, read and written here, never on the game's or the UI's thread.
   std::unique_ptr<SaveStore> save =
-      options.open_save ? options.open_save() : OpenSaveFolder(options.save_folder, options.log);
+      options.open_save ? options.open_save()
+                        : OpenSaveFolder(options.save_folder, options.log, options.notice);
   Recipe recipe;
   for (const RecipeText& r : options.recipe) {
     if (const std::string error = AddRecipeToml(recipe, r.name, r.text); !error.empty()) {
@@ -437,6 +439,15 @@ tdf::Expected<PortMap> Server::Start(ServerOptions options) {
     options.log = [log = std::move(options.log), gone = state->abandoned](LogLevel level, std::string_view text) {
       if (!gone->load()) log(level, text);
     };
+  }
+  if (options.notice) {
+    options.notice = [notice = std::move(options.notice), gone = state->abandoned](std::string_view text) {
+      if (!gone->load()) notice(text);
+    };
+  }
+  if (!options.open_save) {
+    state->save_folder = HoldSaveFolder(options.save_folder, std::chrono::seconds(3));
+    if (!state->save_folder) return Result::Fail(std::string(kSaveInUse));
   }
   state->options = std::move(options);
   const PortMap& wanted = state->options.ports;

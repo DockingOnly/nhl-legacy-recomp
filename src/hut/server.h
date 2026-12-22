@@ -64,6 +64,7 @@ struct ServerOptions {
   // Called on the server's thread, and on the caller's in Start and Stop. Must outlive the thread
   // too; nothing is logged after Stop gave up on it, but for a line being written just then.
   LogFn log;
+  NoticeFn notice;  // the same goes for it
   u64 seed = 0;  // 0: a random one
   bool log_requests = false;  // a line for every connection, request and reply
 
@@ -74,6 +75,9 @@ struct ServerOptions {
   int send_buffer = 0;  // SO_SNDBUF of a connection; 0: Windows' choice
   std::chrono::milliseconds silent_limit{60000};  // a connection that never says what it is
 };
+
+// Start's error when another copy of the game has the save folder.
+inline constexpr std::string_view kSaveInUse = "another copy of the game is using the save";
 
 class Server {
  public:

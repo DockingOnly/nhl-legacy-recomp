@@ -150,6 +150,10 @@ void LogLine(hut::LogLevel level, std::string_view text) {
   }
 }
 
+void Notice(std::string_view text) {
+  dock::rex13::ShowNotice({.caption = "Hockey Ultimate Team", .text = std::string(text)});
+}
+
 double MsSince(std::chrono::steady_clock::time_point from) {
   return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
 }
@@ -200,14 +204,16 @@ void StartHutServer() {
   options.save_folder = folder;
   options.recipe = ReadRecipe(folder / "recipe");
   options.log = LogLine;
+  options.notice = Notice;
   options.log_requests = GetSettings().net_log.Get();
   g_ports = {};
   const auto ports = Server().Start(std::move(options));
   if (!ports) {
     // The game's connects are refused, and it says itself that EA's servers can't be reached.
     REXLOG_ERROR("hut: the server didn't start: {}", ports.error());
-    dock::rex13::ShowNotice({.caption = "Hockey Ultimate Team",
-                             .text = "HUT isn't available this session: its server didn't start."});
+    Notice(ports.error() == hut::kSaveInUse
+               ? "Another copy of the game is using your Ultimate Team. Close it, then start this one again."
+               : "HUT isn't available this session: its server didn't start.");
     return;
   }
   g_ports = *ports;

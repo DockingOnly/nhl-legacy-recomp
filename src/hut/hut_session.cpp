@@ -68,12 +68,15 @@ std::vector<i64> Config(const Recipe& recipe) {
 }
 
 // Everything HUT's entry needs in the save before the first card goes out.
-void Refresh(HutContext& ctx, const Session& session) {
+// False when the player's save can't be read now; nothing is made up in its place.
+bool Refresh(HutContext& ctx, const Session& session) {
+  if (!ctx.save.Ready(session.xuid)) return false;
   RefreshCatalog(ctx, session);
   SeedNewPlayer(ctx, session);
   bool changed = AuctionTick(ctx, session);  // cards and coins come and go with it
   changed |= EnsureActiveSquad(ctx, ctx.Player(session));
   if (changed) ctx.Commit(session);
+  return true;
 }
 
 // The saved GamerInfo, never without a name: NAME (13 characters) and TMAB (3) are the player's side
@@ -87,7 +90,8 @@ Fields TeamInfo(const HutContext& ctx, const PlayerSave& player) {
 }
 
 Reply Login(HutContext& ctx, Session& session) {
-  Refresh(ctx, session);
+  // The one time an error is right: it ends the visit, and the next one tries the save again.
+  if (!Refresh(ctx, session)) return Reply::Error(kErrComponentNotFound);
   const PlayerSave& player = ctx.Player(session);
   Fields reply = {
       tdf::S("ABBR", ""),
