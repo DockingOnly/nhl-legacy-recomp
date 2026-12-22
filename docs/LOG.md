@@ -4943,3 +4943,17 @@ Notes, and every command the match sends: [slice.md](hut/slice.md).
   the save keeps only the team. Older saves get a club at the next login.
 - All 30 NHL clubs have two numbers in the disc roster and in 2026-27. Host tests pass (171).
   **Not yet seen in the game**, and the club's items still have to be connected to SquadLoadActive.
+
+## 2026-12-21: M7 W4-B and W4-E, HUT's session, squads, cards and rewards
+
+- The 39 commands HUT opens and plays with are in C++ (`src/hut/hut_session.cpp`, `hut_squads.cpp`,
+  `hut_cards.cpp`, `hut_rewards.cpp`). A new player gets a squad, plays teams from the roster, is
+  paid once per match, and keeps coins, record, squad and cards between visits.
+- The team wears its club's badge and kits, and opponents wear their own.
+- The meaning of getConfig's 144 numbers was read from the game's code. The economy is ours, in
+  `assets/hut/recipe/rewards.toml`: finishing a match pays 220 plus goals, shots and hits.
+- Contracts, careers, injuries and goalie fatigue are written but off, because packs hold only
+  players and nothing could renew or heal them.
+- One bug found by the tests: the game's first squad save left every skater's place empty.
+- hut-tests: 224 pass. The replay of the CardHouse commands differs from hut.py in 23 of 108 checks,
+  all intended (`docs/hut/notes-replies.md` has the meanings). **Not yet seen in the game.**

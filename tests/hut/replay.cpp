@@ -15,6 +15,7 @@
 #include <string>
 
 #include "check.h"
+#include "deck.h"
 #include "fixtures.h"
 
 namespace fs = std::filesystem;
@@ -64,6 +65,8 @@ int RunReplay(const std::string& directory, const std::set<int>& only) {
     hut_test::Fixture f;
     f.ctx.catalog = nullptr;
     f.save.fresh.credits = 1000;  // hut.py's STARTING_CREDITS
+    // The deck a session starts with, if it has one: <session>.deck.json.
+    hut_test::LoadDeck(fs::path(path).replace_extension(".deck.json").string(), f);
     RegisterAll(f.d, f.ctx);
     std::map<int, Session> sessions;
     std::ifstream in(path);

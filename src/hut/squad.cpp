@@ -70,19 +70,36 @@ Squad BuildSquad(const std::vector<Card>& cards) {
   for (auto& group : by_position)
     std::stable_sort(group.begin(), group.end(),
                      [](const Card* a, const Card* b) { return a->rating > b->rating; });
-  static constexpr std::array<int, 6> kDressed = {4, 4, 4, 3, 3, 2};
+  static constexpr std::array<std::size_t, 6> kDressed = {4, 4, 4, 3, 3, 2};
+  std::array<std::vector<const Card*>, 6> picked;
+  std::vector<const Card*> spare;
+  for (int p = 0; p < 6; ++p) {
+    const auto& group = by_position[p];
+    const std::size_t n = std::min(group.size(), kDressed[p]);
+    picked[p].assign(group.begin(), group.begin() + static_cast<std::ptrdiff_t>(n));
+    if (p != kGoalie) spare.insert(spare.end(), group.begin() + static_cast<std::ptrdiff_t>(n), group.end());
+  }
+  const auto is_defense = [](int position) { return position == kLeftDefense || position == kRightDefense; };
+  for (int p = 0; p < kGoalie; ++p)
+    while (picked[p].size() < kDressed[p] && !spare.empty()) {
+      const auto best = std::max_element(spare.begin(), spare.end(), [&](const Card* a, const Card* b) {
+        const bool a_fits = is_defense(a->position) == is_defense(p), b_fits = is_defense(b->position) == is_defense(p);
+        return a_fits != b_fits ? b_fits : a->rating < b->rating;
+      });
+      picked[p].push_back(*best);
+      spare.erase(best);
+    }
 
   Squad squad;
-  std::vector<const Card*> order;
+  std::vector<const Card*> order;  // the skaters, by place
   const auto put = [&](const std::string& slot, const Card* card) {
     if (!card) return;
     auto it = std::find(order.begin(), order.end(), card);
     if (it == order.end()) it = order.insert(order.end(), card);
     squad.lines[LineSlot(slot)] = it - order.begin();
   };
-  const auto nth = [&](int position, int n) -> const Card* {
-    const auto& group = by_position[position];
-    return n < static_cast<int>(group.size()) && n < kDressed[position] ? group[n] : nullptr;
+  const auto nth = [&](int position, std::size_t n) -> const Card* {
+    return n < picked[position].size() ? picked[position][n] : nullptr;
   };
 
   for (int n = 0; n < 4; ++n) {
@@ -96,8 +113,6 @@ Squad BuildSquad(const std::vector<Card>& cards) {
     put(line + "ld", nth(kLeftDefense, n));
     put(line + "rd", nth(kRightDefense, n));
   }
-  put("g1", nth(kGoalie, 0));
-  put("g2", nth(kGoalie, 1));
   // The first two lines and pairs take the special teams: power play, 4 on 4 and penalty kill.
   for (int u = 0; u < 2; ++u) {
     const std::string n = std::to_string(u + 1);
@@ -126,14 +141,75 @@ Squad BuildSquad(const std::vector<Card>& cards) {
   put("s4", nth(kLeftDefense, 0));
   put("s5", nth(kRightDefense, 0));
 
+  for (std::size_t n = 0; n < order.size(); ++n) squad.players[n] = order[n]->cid;
+  for (std::size_t n = 0; n < picked[kGoalie].size(); ++n) {
+    squad.players[kSquadSkaters + n] = picked[kGoalie][n]->cid;
+    squad.lines[LineSlot(n ? "g2" : "g1")] = static_cast<i64>(kSquadSkaters + n);
+    order.push_back(picked[kGoalie][n]);
+  }
   RateSquad(squad, order);
-  std::size_t next = 0;
-  for (const Card* c : order) squad.players[next++] = c->cid;
-  int reserves = 0;
-  for (int p = 0; p < kGoalie; ++p)
-    for (std::size_t n = kDressed[p]; n < by_position[p].size() && reserves < 7; ++n, ++reserves)
-      squad.players[next++] = by_position[p][n]->cid;
+  std::size_t next = kSquadDressed;
+  for (std::size_t n = 0; n < spare.size() && n < 7; ++n) squad.players[next++] = spare[n]->cid;
   return squad;
+}
+
+void ArrangeSquad(Squad& squad, const std::function<const Card*(i64)>& find) {
+  squad.players.resize(kSquadPlayers, 0);
+  squad.lines.resize(kSquadLines, kNoCard);
+  std::array<const Card*, kSquadPlayers> who{};
+  std::array<int, kSquadPlayers> from{};  // the place each came from
+  for (int n = 0; n < kSquadPlayers; ++n) {
+    const i64 cid = squad.players[n];
+    const Card* card = cid > 0 ? find(cid) : nullptr;
+    if (card && card->IsPlayer() && std::find(who.begin(), who.begin() + n, card) == who.begin() + n) who[n] = card;
+    from[n] = n;
+  }
+  const auto is_goalie = [&](int n) { return who[n] && who[n]->position == kGoalie; };
+  const auto is_skater = [&](int n) { return who[n] && who[n]->position != kGoalie; };
+  const auto trade = [&](int a, int b) {
+    std::swap(who[a], who[b]);
+    std::swap(from[a], from[b]);
+  };
+  const auto empty_place = [&](int first, int last) {
+    for (int n = first; n < last; ++n)
+      if (!who[n]) return n;
+    return -1;
+  };
+  for (int n = 0; n < kSquadSkaters; ++n) {
+    if (!is_goalie(n)) continue;
+    int to = -1;
+    for (int g = kSquadSkaters; g < kSquadDressed && to < 0; ++g)
+      if (!is_goalie(g)) to = g;
+    if (to < 0) to = empty_place(kSquadDressed, kSquadPlayers);
+    if (to < 0) who[n] = nullptr;
+    else trade(n, to);
+  }
+  for (int g = kSquadSkaters; g < kSquadDressed; ++g) {
+    if (!is_skater(g)) continue;
+    int to = empty_place(0, kSquadSkaters);
+    if (to < 0) to = empty_place(kSquadDressed, kSquadPlayers);
+    if (to < 0) who[g] = nullptr;
+    else trade(g, to);
+  }
+
+  std::array<int, kSquadPlayers> now{};
+  for (int n = 0; n < kSquadPlayers; ++n) {
+    squad.players[n] = who[n] ? who[n]->cid : 0;
+    now[from[n]] = n;
+  }
+  const int g1 = LineSlot("g1"), g2 = LineSlot("g2");
+  for (int k = 0; k < kSquadLines; ++k) {
+    i64& slot = squad.lines[k];
+    if (slot >= 0 && slot < kSquadPlayers) slot = now[slot];
+    if (slot < 0 || slot >= kSquadDressed) slot = kNoCard;
+    else if (k == g1 || k == g2 ? !is_goalie(static_cast<int>(slot)) : !is_skater(static_cast<int>(slot))) slot = kNoCard;
+  }
+  for (int g = 0; g < 2; ++g) {
+    i64& slot = squad.lines[g ? g2 : g1];
+    const i64 other = squad.lines[g ? g1 : g2];
+    for (int n = kSquadSkaters; n < kSquadDressed && slot < 0; ++n)
+      if (is_goalie(n) && n != other) slot = n;
+  }
 }
 
 }  // namespace nhllegacy::hut
