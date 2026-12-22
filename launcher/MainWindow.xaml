@@ -417,7 +417,8 @@
 
             <!-- ============ SETTINGS and MODS ============ (nhllegacy.toml, mods\load-order.txt) -->
             <local:SettingsPage Grid.Row="1" Grid.RowSpan="2" x:Name="SettingsPage"
-                                Margin="44,6,44,26" Visibility="Collapsed" CloseRequested="Page_Close"/>
+                                Margin="44,6,44,26" Visibility="Collapsed" CloseRequested="Page_Close"
+                                ResetHutRequested="ResetHut_Requested"/>
             <local:ModsPage Grid.Row="1" Grid.RowSpan="2" x:Name="ModsPage"
                             Margin="44,6,44,26" Visibility="Collapsed" CloseRequested="Page_Close"/>
         </Grid>

@@ -14,7 +14,8 @@ sealed record SettingRow(string Section, string Label, string Help, SettingChoic
 /// reads it. The rows and their choices are the in-game menu's (src/nhllegacy_menu.cpp, GameRows,
 /// and Dock UI's SdkSettings in thirdparty/dock-ui/src/rex13/dock_settings_menu.cpp); keep them
 /// in step. Only the ones that make sense before the game starts are here: the menu has the rest
-/// (the display to open on, the audio device, dead zones, the keys).</summary>
+/// (the display to open on, the audio device, dead zones, the keys). Ultimate Team is the
+/// exception: it takes effect only as the game starts.</summary>
 static class GameSettings
 {
     /// <summary>What the game uses for a key the file doesn't set: the SDK's default, or the
@@ -43,6 +44,7 @@ static class GameSettings
         ["hid.vibration"] = "true",
         ["hid.mnk_mode"] = "false",
         ["nhllegacy.mods"] = "true",
+        ["nhllegacy.hut"] = "false",
     };
 
     static SettingChoice On(string key) => new("On", (key, "true"));
@@ -150,6 +152,10 @@ static class GameSettings
         new("Controls", "Keyboard as a controller",
             "Play with the keyboard: WASD is the left stick, arrows the right stick, Space is A, Enter is Start. The keys can be changed in the game's menu (F1).",
             [Off("hid.mnk_mode"), On("hid.mnk_mode")]),
+
+        new("Ultimate Team", "Ultimate Team",
+            "Hockey Ultimate Team, single player. Works offline: your team is saved on this PC.",
+            [Off("nhllegacy.hut"), On("nhllegacy.hut")]),
     ];
 
     /// <summary>The value the game uses for key: the file's, else its default.</summary>

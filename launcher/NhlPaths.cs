@@ -14,6 +14,9 @@ static class NhlPaths
     /// icons that the game writes at every start (454109EC.list.json).</summary>
     public static string AchievementsDir => Path.Combine(UserDataDir, "achievements");
 
+    /// <summary>The Ultimate Team save (HutSave.cs).</summary>
+    public static string HutDir => Path.Combine(UserDataDir, "hut");
+
     /// <summary>The player's mods: beside the exe when the game plays from a disc image, as the
     /// launcher sets it up (BesideGameFolder in src/nhllegacy_settings.cpp).</summary>
     public static string ModsDir => Path.Combine(AppPaths.BaseDir, "mods");
