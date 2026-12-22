@@ -4975,3 +4975,15 @@ Notes, and every command the match sends: [slice.md](hut/slice.md).
   launcher's first build step would have failed on every player's PC ("not an existing directory").
   The tests are now added only when they're there. Checked by configuring an assembled kit with and
   without the change. The kit's full build is still to be run.
+
+## 2026-12-21: M7, HUT opens on the server inside the game; its store no longer crashes it
+
+- First run with no Python (`captures\*hut-in-c1`): a new player with an empty save gets to HUT's menu
+  with 2,000 coins, a squad, a club logo and both jerseys. The roster is read in about 10 ms and the
+  catalog made in 9. Windows showed no firewall prompt and made no rule for the exe.
+- Opening the store crashed. The game looks each pack's id up in its own table of 86 Microsoft offers
+  and measures a null name for any other id; ours start at 101. Three hooks in `nhllegacy_online.cpp` (`sub_82F73F18`,
+  `sub_82F74128`, `sub_82F741F8`) look such an id up as offer 1, whose name is empty, which the game
+  takes as "not sold by Microsoft". Checked in the game's code and table; not run yet.
+- "EST." on HUT's menu showed tomorrow's date in the evening: the game writes the date as it gets it,
+  and the server sent UTC. It now sends the PC's local time (224 host tests pass).

@@ -1,3 +1,5 @@
+#include <ctime>
+
 #include "hut_auction.h"
 #include "unit_replies.h"
 
@@ -125,7 +127,12 @@ TEST(replies_deck_info_career) {
   if (stat.size() != 15) return;
   CHECK_EQ(stat[3], i64{9});
   CHECK_EQ(stat[5], i64{2});
-  CHECK_EQ(stat[7], kNow);
+  // HUT's menu writes "EST." from this as it gets it: the day on the player's own clock.
+  const std::time_t created = kNow, date = stat[7];
+  std::tm local{}, sent{};
+  CHECK(!localtime_s(&local, &created) && !gmtime_s(&sent, &date));
+  CHECK_EQ(sent.tm_mday, local.tm_mday);
+  CHECK_EQ(sent.tm_hour, local.tm_hour);
   CHECK_EQ(stat[8], i64{5});
   CHECK_EQ(stat[9], i64{3});
   CHECK_EQ(stat[10], i64{1});

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -132,6 +133,15 @@ Reply GamerSetInfo(HutContext& ctx, Session& session, const Fields& request) {
   return {};
 }
 
+// The PC's own time of day as if it were UTC, for a date the game writes out as it gets it.
+i64 LocalSeconds(i64 utc) {
+  const std::time_t at = utc;
+  std::tm local{};
+  if (localtime_s(&local, &at)) return utc;
+  const i64 out = _mkgmtime64(&local);
+  return out < 0 ? utc : out;
+}
+
 // GEN's STAT, by place: the career the team's page shows.
 std::vector<i64> Career(const PlayerSave& player) {
   const MatchRecord r = LoadRecord(player);
@@ -140,7 +150,7 @@ std::vector<i64> Career(const PlayerSave& player) {
   out[4] = r.cups;
   out[5] = r.win_streak;
   out[6] = r.loss_streak;
-  out[7] = player.created;
+  out[7] = LocalSeconds(player.created);  // "EST." on HUT's menu
   out[8] = r.won;
   out[9] = r.lost;
   out[10] = r.overtime;
