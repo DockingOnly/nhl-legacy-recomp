@@ -4783,3 +4783,25 @@ HUT progress is one file per player in `<user folder>\hut` ([notes-save.md](hut/
   keep `user\` and `hut\`.
 - **Not yet run in the game.** A new member of `PlayerSave`, `Card` or `Squad` needs a line in
   `save_format.cpp` and a higher `kSaveVersion`, or it isn't saved.
+
+## 2026-12-21: M7 W3-A and W3-E, HUT's cards come from the loaded roster
+
+Notes: [notes-catalog.md](hut/notes-catalog.md).
+
+- **The roster:** at the roster check, the game's roster tables are copied out of its memory
+  (`src/hut/roster*.cpp`), with every pointer checked. The server makes one card a player from
+  them: 5,395 cards in about 3 ms.
+- **Ratings** use the game's own overall formula, with its tables read from the player's game.
+  HUT's `gCardOverallWeights_*` turned out to be unused. The disc roster gives 1,097 gold, 1,861
+  silver and 2,437 bronze cards; 2026-27 gives 1,149, 1,924 and 2,322.
+- **Our own numbers:** the five attributes, rare cards and prices, in
+  `assets/hut/recipe/cards.toml`.
+- **When the roster changes,** owned cards find their player by name and birthday. Between the disc
+  roster and 2026-27, 4,867 match and 528 don't. A card without its player waits in the save until
+  a roster has him.
+- **`scripts/roster/build.py`** keeps new players' game_ids from the last `ids.json`. With changed
+  facts, the old code moved 472 of 521 new players; now none move.
+- **Checked:** the host tests, also under ASan and UBSan. **Not yet run in the game.**
+- **To look at when tuning:** 75 NHL players come out at 95 or more on 2026-27, against 1 on the
+  disc. That comes from our roster's ratings.
+- `make-release.ps1` now copies `assets/hut`, so a release builds with the recipe files.

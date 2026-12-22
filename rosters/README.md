@@ -42,9 +42,15 @@ and `out\roster-mods`, and start the game with `--nhllegacy.mods_folder`);
 `--dry-run` only reports. `scripts/roster/show.py <save> PIT` prints a team with its lines and checks
 every team.
 
-Beside the saves, `rosters\<save>.ids.json` lists every player's NHL API id with the game row he's
-in and, for players the game already had, his EA id. Later imports (faces, roster updates) find
-players by it.
+Beside the saves, `rosters\<save>.ids.json` lists every player's NHL API id with his `game_id` (the
+game's own id for him, under `row`) and, for players the game already had, his EA id. Later imports
+(faces, roster updates) find players by it.
+
+A rebuild keeps ids: after a trade or a call-up each new player keeps the `game_id` he had, so a
+Hockey Ultimate Team card still shows the same player. The build reads the newest ids file made with
+the same `--name` (`--ids FILE` names another, `--fresh-ids` starts over), so don't delete it. A
+player who leaves the facts stays in the file (`retired_ids`) and his id is held for him, unless
+there's no other left for a new player. Until he's back, that id is the 2015 player it came from.
 
 ## Refresh the facts
 
