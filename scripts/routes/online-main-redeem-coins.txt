@@ -1,0 +1,21 @@
+# The main menu's X, Redeem Coins. For the online sweep with HUT's sign-in on (scripts/modes.ps1 -Prefix online -SignIn):
+# it should end on a message, and OK or B return to the menu.
+wait 65
+press start
+wait 8
+press a
+wait 8
+shot 00-menu
+press x
+wait 8
+shot 1-open
+wait 12
+shot 2-later
+wait 15
+shot 3-later
+press a
+wait 6
+shot 4-after-a
+press b
+wait 6
+shot 5-after-b
