@@ -159,10 +159,27 @@ std::shared_ptr<const Catalog> Timed(const RosterSnapshot& roster) {
   return catalog;
 }
 
+// Every NHL club has its own two jerseys. The numbers count within a team, so clubs share pairs.
+void CheckJerseys(const Catalog& catalog) {
+  std::map<std::pair<int, int>, int> pairs;
+  int clubs = 0, bare = 0;
+  for (const CatalogTeam& t : catalog.teams) {
+    bare += !t.jersey_home && !t.jersey_away;
+    if (!IsNhlClub(t.index, t.league)) continue;
+    ++clubs;
+    ++pairs[{t.jersey_home, t.jersey_away}];
+    CHECK(t.jersey_home > 0 && t.jersey_away > 0 && t.jersey_home != t.jersey_away);
+  }
+  CHECK_EQ(clubs, 30);
+  std::printf("     %s: %d NHL clubs with a home and an away jersey, %zu different pairs; %d of all "
+              "teams have none\n", catalog.roster_version.c_str(), clubs, pairs.size(), bare);
+}
+
 void CheckWhole(const RosterSnapshot& roster, const Catalog& catalog) {
   CHECK(catalog.cards.size() == roster.players.size());
   CHECK(catalog.cards.size() > 5000);
   CHECK_EQ(catalog.opponents.size(), std::size_t{30});
+  CheckJerseys(catalog);
   for (const CatalogOpponent& o : catalog.opponents) {
     CHECK_EQ(o.cards.size(), std::size_t{kSquadDressed});
     CHECK_EQ(o.squad.id, i64{o.team + 1});

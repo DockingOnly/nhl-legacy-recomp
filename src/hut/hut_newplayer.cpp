@@ -4,11 +4,14 @@
 //   DAY   the last day paid (days since 1970)
 //   COND  days in a row, 1 to the week's length: login's COND
 //   DLRW  1 until the popup has shown the last payment: login's DLRW
+//
+// The club's team, whose logo and jerseys the player has, is in sections["club"] (club_items.h).
 
 #include <algorithm>
 #include <string>
 #include <vector>
 
+#include "club_items.h"
 #include "register.h"
 #include "store_packs.h"
 
@@ -122,6 +125,7 @@ void RegisterHutNewPlayer(Dispatcher& d, HutContext& ctx) {
 void SeedNewPlayer(HutContext& ctx, const Session& session) {
   PlayerSave& player = ctx.Player(session);
   if (player.created != 0) {
+    if (PickClub(ctx, player)) ctx.Commit(session);  // a save from before clubs
     PayDailyReward(ctx, session, player);
     return;
   }
@@ -154,6 +158,7 @@ void SeedNewPlayer(HutContext& ctx, const Session& session) {
   player.active_squad = squad.id;
   player.squads.push_back(std::move(squad));
   NameTeam(ctx, session, player);
+  PickClub(ctx, player);
   // The first day's reward is in the starting coins.
   Fields& state = player.sections["store"];
   Set(state, tdf::I("COND", 1));
