@@ -4819,7 +4819,8 @@ Notes: [notes-store.md](hut/notes-store.md).
 - **createPack came at every entry** because the Python server sent LOGU back empty. It holds the
   "had the starter pack" flag.
 - **The team's name** is the gamertag for now. Asking for one is written, but off until it's tried
-  in the game.
+  in the game. The game has Xbox Live check a typed name (`sub_82FB7BB8`), which would have refused
+  every one, so with HUT on that check always passes.
 - **Checked:** 21 new host tests; 100 pass with the save and catalog lanes merged. **Not yet run in
   the game.**
 

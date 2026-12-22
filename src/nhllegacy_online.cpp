@@ -210,6 +210,18 @@ REX_HOOK_RAW(__imp__XamUserCheckPrivilege) {
   ctx.r3.u64 = 0;
 }
 
+// sub_82FB7BB8(check, text) -> 1 when the text may be a name. The game has LIVE check a typed team
+// name for profanity (XStringVerify), which nobody answers here. After its 5 s wait it would take the
+// name for a bad one and refuse it, and the player couldn't leave HUT's naming screen. 1 is what the
+// function itself returns when there is nothing to ask.
+REX_HOOK_RAW(sub_82FB7BB8) {
+  if (!HutOn()) {
+    __imp__sub_82FB7BB8(ctx, base);
+    return;
+  }
+  ctx.r3.u64 = 1;
+}
+
 // ---------------------------------------------------------------------------------------------
 // XNet: a link, an online address, and every server lookup answered with the local server.
 // ---------------------------------------------------------------------------------------------
