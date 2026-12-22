@@ -17,6 +17,10 @@
   from runs you have checked by eye. -Reference runs each test -Runs times and builds from those;
   -From builds from capture folders you already have.
 
+  A test with "saves": true in smoke.json (hut) never touches your own saves: each launch plays on
+  a fresh copy of tests\reference\<test>-saves, so what it does there can't change the next run's
+  shots. Make that folder once: copy a saves folder in which the test's screens look as they should.
+
   Run it after every build. The summary is captures\<stamp>-smoke.md.
 
 .EXAMPLE
@@ -40,7 +44,9 @@ param(
     # Extra game flags for every launch, e.g. '--gpu.d3d12.render_target_path=rov'.
     [string[]]$Extra = @(),
     # Seconds between launches, so the last process and the GPU driver have time to let go.
-    [int]$Gap = 5
+    [int]$Gap = 5,
+    # Start even though another nhllegacy.exe is running.
+    [switch]$Alongside
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -64,13 +70,26 @@ if (Test-Path -LiteralPath $settingsAside) {
 function Invoke-Route($t, [string]$label) {
     $before = Get-Date
     $err = $null
+    # Its own saves, copied fresh for each launch (tests\smoke.json "saves").
+    $saves = @()
+    if ($t.saves) {
+        $from = Join-Path $Root "tests\reference\$($t.name)-saves"
+        if (-not (Test-Path -LiteralPath $from)) {
+            return @{ Dir = $null; Error = "no saves to play on: make $from first (see smoke.ps1's description)" }
+        }
+        $copy = Join-Path $Root "out\smoke\$($t.name)-saves"
+        # robocopy's exit codes below 8 are successes.
+        robocopy $from $copy /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { return @{ Dir = $null; Error = "copying $from failed (robocopy $LASTEXITCODE)" } }
+        $saves = @("--app.user_root=$copy")
+    }
     $moved = Test-Path -LiteralPath $settingsFile
     if ($moved) { Move-Item -LiteralPath $settingsFile -Destination $settingsAside }
     try {
         # A test's own flags (tests\smoke.json "flags") come after -Extra's.
-        $flags = @($Extra) + @($t.flags | Where-Object { $_ })
+        $flags = @($Extra) + $saves + @($t.flags | Where-Object { $_ })
         & (Join-Path $PSScriptRoot 'autoplay.ps1') -StepsFile (Join-Path $Root $t.route) -Label $label `
-            -Background -Extra $flags | Out-Host
+            -Background -Alongside:$Alongside -Extra $flags | Out-Host
     } catch { $err = $_.Exception.Message; Write-Warning "$label failed: $err" }
     finally {
         if ($moved) {

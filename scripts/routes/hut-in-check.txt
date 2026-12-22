@@ -1,0 +1,178 @@
+# The server inside the game, before HUT itself can open (docs/hut/notes-core.md, "Live check"):
+#   hut-run.ps1 -Internal -GameCheckout <m7 build> -Route scripts\routes\hut-in-check.txt -Label ...
+# The sign-in as the main menu loads, HUT picked from the main menu, then each item of PLAY > Online,
+# every one with shots until it has ended on a message or a screen. EXIT GAME closes the game, so the
+# log shows how long the server took to stop. B three times goes back to the main menu.
+wait 65
+shot 00-title
+press start
+wait 8
+press a
+wait 20
+shot 01-main-20s
+wait 25
+shot 01-main-45s
+press down 4
+wait 2
+shot 02-hut-row
+press a
+wait 10
+shot 03-hut-10s
+wait 15
+shot 03-hut-25s
+wait 25
+shot 03-hut-50s
+press a
+wait 6
+shot 04-hut-after-a
+press b
+wait 6
+shot 04-hut-after-b
+press up 6
+wait 1
+shot 10-gm-0-main
+press a
+wait 6
+press down 3
+wait 2
+press a
+wait 8
+wait 1
+wait 2
+shot 10-gm-1-row
+press a
+wait 10
+shot 10-gm-2-10s
+wait 20
+shot 10-gm-3-30s
+press a
+wait 6
+shot 10-gm-4-after-a
+press b
+wait 4
+press b
+wait 4
+press b
+wait 6
+shot 10-gm-5-back
+press up 6
+wait 1
+shot 11-versus-0-main
+press a
+wait 6
+press down 3
+wait 2
+press a
+wait 8
+press down 1
+wait 2
+shot 11-versus-1-row
+press a
+wait 10
+shot 11-versus-2-10s
+wait 20
+shot 11-versus-3-30s
+press a
+wait 6
+shot 11-versus-4-after-a
+press b
+wait 4
+press b
+wait 4
+press b
+wait 6
+shot 11-versus-5-back
+press up 6
+wait 1
+shot 12-eashl-0-main
+press a
+wait 6
+press down 3
+wait 2
+press a
+wait 8
+press down 2
+wait 2
+shot 12-eashl-1-row
+press a
+wait 10
+shot 12-eashl-2-10s
+wait 20
+shot 12-eashl-3-30s
+press a
+wait 6
+shot 12-eashl-4-after-a
+press b
+wait 4
+press b
+wait 4
+press b
+wait 6
+shot 12-eashl-5-back
+press up 6
+wait 1
+shot 13-team-0-main
+press a
+wait 6
+press down 3
+wait 2
+press a
+wait 8
+press down 3
+wait 2
+shot 13-team-1-row
+press a
+wait 10
+shot 13-team-2-10s
+wait 20
+shot 13-team-3-30s
+press a
+wait 6
+shot 13-team-4-after-a
+press b
+wait 4
+press b
+wait 4
+press b
+wait 6
+shot 13-team-5-back
+press up 6
+wait 1
+shot 14-shootout-0-main
+press a
+wait 6
+press down 3
+wait 2
+press a
+wait 8
+press down 4
+wait 2
+shot 14-shootout-1-row
+press a
+wait 10
+shot 14-shootout-2-10s
+wait 20
+shot 14-shootout-3-30s
+press a
+wait 6
+shot 14-shootout-4-after-a
+press b
+wait 4
+press b
+wait 4
+press b
+wait 6
+shot 14-shootout-5-back
+press up 6
+wait 1
+press down 3
+wait 2
+shot 20-exit-row
+press a
+wait 3
+shot 21-popup
+press up
+wait 2
+press a
+wait 15
+shot 22-should-be-gone

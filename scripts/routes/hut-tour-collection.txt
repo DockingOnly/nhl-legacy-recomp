@@ -1,0 +1,33 @@
+wait 65
+press start
+wait 8
+press a
+wait 45
+press down 4
+wait 2
+press a
+wait 40
+press b
+wait 3
+shot 00-hut-menu
+press down 2
+wait 1
+shot 01-selected
+press a
+wait 5
+shot 02-5s
+wait 15
+shot 03-20s
+wait 25
+shot 04-45s
+press down
+wait 2
+shot 05-down1
+press down
+wait 2
+shot 06-down2
+press b
+wait 3
+shot 07-after-b
+wait 10
+shot 08-after-b-10s

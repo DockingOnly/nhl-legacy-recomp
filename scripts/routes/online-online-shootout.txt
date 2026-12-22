@@ -12,7 +12,7 @@ wait 2
 shot 00-menu
 press a
 wait 8
-press down 4
+press down 5
 wait 2
 shot 01-menu
 press a

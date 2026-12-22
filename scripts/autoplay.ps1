@@ -18,6 +18,8 @@
     hold <button> <seconds>   hold a pad button
     shot <name>               save <capture dir>\<name>.png
     shots <name> <n> <secs>   save n screenshots, one every <secs> seconds (<name>-01.png ...)
+    follow <seconds>          with -Background: run the steps added to <capture dir>\live.txt while
+                              the game runs, until an "end" line or that long
     record <name> <secs> [fps] record the window to <name>.mp4 with ffmpeg (default 60 fps) in the
                               background; the next steps run while it records
 
@@ -55,10 +57,13 @@ param(
     [switch]$AutoGameRoot,
     # Run the game on only the first N logical processors (12 is a 6-core CPU with SMT), to see
     # how it does on a smaller CPU than this one. 0 = all.
-    [int]$Cpus = 0
+    [int]$Cpus = 0,
+    # Start even though another nhllegacy.exe is running (with -Background, on its own saves).
+    [switch]$Alongside,
+    # Where captures\ and game\extracted are (a worktree has neither).
+    [string]$Root = (Split-Path -Parent $PSScriptRoot)
 )
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
 # SDK 0.13 layout: out\build\<configure preset>\<Config>\nhllegacy.exe
 $config = @{ debug = 'Debug'; release = 'Release'; relwithdebinfo = 'RelWithDebInfo' }[($Preset -split '-')[-1]]
 $exe = Join-Path $Root ("out\build\{0}\{1}\nhllegacy.exe" -f ($Preset -replace '-[^-]+$', ''), $config)
@@ -88,14 +93,16 @@ $Buttons = [ordered]@{
     rleft  = @('rstick_left', 'Numpad4', 0x64); rright = @('rstick_right', 'Numpad6', 0x66); rs = @('rstick_press', 'Tab', 0x09)
 }
 
-# Never run alongside another copy of the game (another test may be using the machine). A copy
+# Don't run alongside another copy of the game unless told to (another test may be using the machine). A copy
 # that was just killed can take a while to go (seen: over 20 s), so give it a minute first.
 # A process that has exited but that something still holds a handle to (seen after a RenderDoc
 # run) still lists; it isn't running, so it doesn't count.
 function Get-RunningGame { @(Get-Process -Name nhllegacy -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited }) }
-$other = Get-RunningGame
-if ($other) { $other | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue }
-if (Get-RunningGame) { throw 'nhllegacy.exe is already running; not starting a second copy.' }
+if (-not $Alongside) {
+    $other = Get-RunningGame
+    if ($other) { $other | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue }
+    if (Get-RunningGame) { throw 'nhllegacy.exe is already running; not starting a second copy (-Alongside allows one).' }
+}
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'
@@ -295,6 +302,7 @@ function Step-Seconds([string]$s) {
         'wait' { [double]$w[1] }
         'press' { 0.6 * $(if ($w.Count -gt 2) { [int]$w[2] } else { 1 }) }
         'hold' { [double]$w[2] }
+        'follow' { [double]$w[1] }
         'shots' { [int]$w[2] * ([double]$w[3] + 0.2) }
         default { 0.2 }
     }

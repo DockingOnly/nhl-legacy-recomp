@@ -4690,3 +4690,361 @@ margin at the right and top. NHL 15 on the console shows the same at the same ca
   `gh release create v<ver> <zip> --target <full commit sha> --latest`.
 - The launcher reads releases/latest (pre-releases are skipped) and takes the
   `*-windows-x64.zip`. `buildkit\kit.json`'s version must equal the tag.
+
+## 2026-12-21: M7 wave 2, the reply checker
+
+W2-D. Static work: no game run. `tools/hut_check.py` checks every reply and notification the
+server sends against the game's own message layouts (`out/hut-spike/blaze-tdf.json`, read at run
+time and never copied into the repo; the list element types come from
+`out/hut-spike/cardhouse-lists.txt`).
+
+**Run it**
+- `python tools/hut_check.py --self-test`: builds `nhl_server.Server` and a `Connection` in
+  process (empty saves file in a temp folder, `clock.set_fixed`), sends every registered handler
+  (Util, Redirector, Authentication, OSDK, dynamic messaging, CardHouse) an empty request and a
+  minimal plausible one, twice (a new player, then a signed-in player with cards and a squad),
+  and checks every reply and queued notification as written to the wire and decoded again.
+- `python tools/hut_check.py out/rec/session.jsonl`: a recording (W2-C's `--record`); `out`
+  packets are checked, `in` packets only with `--check-requests`. HTTP lines are skipped.
+- `--commands` prints the command -> class map; `--test` runs `tests/hut/test_hut_check.py`
+  (plain asserts, synthetic layouts); `--json`, `-v` (notes), `--strict` (warnings fail),
+  `--layouts`, `--lists`. Without `--layouts` it looks in this checkout, then the main one (a
+  worktree has no `out\`). Exit code 1 if there are errors.
+
+**What it reports** (one line each: where, command, tag path such as `SQAD.PLRS[3].STRD`, what's
+wrong, what the layout says): a tag the class lacks; a wire type that doesn't fit the member's
+type; a list element or map key/value type that doesn't fit; members out of tag order, or a tag
+twice; nested structs, list elements and union members checked against their own class, down the
+tree. Warnings: no reply class known for the command, a reply where the game has none, a string
+longer than its member, an integer outside its width. Errors (0x3000) are checked against the
+command's error class, else the body must be empty.
+
+**The command -> class map.** CardHouse by rule (`isSearch` -> `ISSearchResponse`, a request class
+and no reply class -> an empty reply) plus an override table (`NumericResponse`, `SquadRename`,
+the empty-reply commands), and an explicit table for Util, Redirector, Authentication, OSDK
+settings and dynamic messaging, and the four UserSessions notifications. 74 of the 90 CardHouse names in
+`hut.COMMANDS` are mapped (including every P0 command), and all 23 others (Util, Redirector,
+Authentication, OSDK, dynamic messaging); 16 CardHouse commands have no reply class (the debug, server-side and "guess" ones: poke, debugGetRandomCards, debugCard, webLogin,
+timerEvent, storeRefresh, cardsRefresh, configRefresh, storePackRewards, tournamentRefresh,
+tournamentCreateTrophyCard, trnmntStart, trnmntGamePlayed, trnmntGameStarted,
+debugChangeTournamentDB, debugTournamentListDB). They warn if a reply is ever sent.
+
+**What the layout data can't say** (tables at the top of the tool; a wrong entry gives a wrong
+finding, never a hidden one): the class of a nested struct (explicit table, else the one class in
+the neighbourhood whose members include every tag, with a note under `-v`), the class of a union's
+member, element types of lists outside CardHouse and of the CardHouse lists built from a shared
+vtable (`82334474`, `823347FC`, `8233E380` ints, `8233386C` strings), and map key/value types.
+The layout's `int?` is also what a map member reads as, so it takes an int or a map. Classes the
+game's data doesn't have (`FetchConfigResponse`, the extended-data update notification, preAuth's
+`CONF` wrapper) are assumed from the server's own code.
+
+**Findings on today's replies.** `--self-test` on `server/` as of e9a70bf: 72 packets, 0 errors,
+0 warnings. No real problems in today's replies. Not covered by the self-test: replies built from
+rarely-set members (card lists `STAT`, `TRNG`, `ATTR`, `STRD`, which `card_fields` doesn't write
+yet) and anything the live lane adds. The checker's own run on real layouts with deliberately
+wrong P0 replies (unknown tag in a `SquadSearch` result, a string `ID` in `matchRegisterStart`)
+found each one.
+
+**Checks of the checker:** `python tools/hut_check.py --test`: 10 of 10 (a good reply passes; a
+wrong type, an unknown tag, an unordered struct, a wrong list element type, a wrong map, a bad
+union member, a recording with a bad reply and a cut packet each fail).
+
+## 2026-12-21: M7 wave 2, the TDF codec in C++
+
+W2-C, static work only (the game was not run). Branch `m7-w2c-tdf`, from the wave's prep commit.
+
+**Built**
+- `src/hut/tdf.{h,cpp}`: the TDF codec in plain C++23, no SDK. Values, a decoder bounded the way
+  `tdf.py`'s is (depth 32, counts no larger than the bytes left, integers to 64 bits, structs that
+  must end), an encoder that writes struct members in tag order, `Dump` with `tdf.dump`'s lines.
+- `src/hut/blaze.{h,cpp}`: the 12-byte header as `nhl_server.py` frames it, `FrameReader` (any
+  split of the stream, a size cap, an error state), `EncodeFrame`, message types, component ids.
+- `tests/hut`: the host-only exe `hut-tests` (no framework; `check.h` has the assert macros), unit
+  tests of every wire type, the decoder's limits and the framing, and the golden test over
+  `tests/hut/golden`. In the root `CMakeLists.txt` as `hut-tests`, with `enable_testing()` and
+  ctest entries `hut-unit` and `hut-golden`: the project's first.
+- `server/nhl_server.py`: `--record DIR` (DIR/session.jsonl, one JSON line per packet),
+  `--clock SECONDS`, `--replay FILE --write FILE` (the requests through the handlers, no game, no
+  sockets, from an empty saves file). While recording or replaying, preAuth's component list no
+  longer grows from the requests seen. `server/scrub.py` replaces a session's XUID and gamertag.
+- `tests/hut/make_golden.py` builds the golden sessions from made-up requests (the tour's member
+  lists, no EA content) and replays them; `--check` says whether they are current. Rerun it when a
+  handler's reply changes, and read the diff.
+- `tests/hut/make_vectors.py`: the codec's test vectors from `tdf.py`, in `vectors.inc`.
+
+**Frames over 64 KB** ([docs/hut/framing.md](hut/framing.md)): the game takes them. Flag 0x10 in
+the type field and the length's high 16 bits at header bytes 12-13; the limit is at least 512 KiB
+(sub_824CB840, sub_824CBB28, sub_824C8058). Both codecs write and read it.
+
+**Differences from `tdf.py`:** the C++ decoder's integers are 64-bit (a value of 2^63 or more is an
+error; Python reads up to 69 bits), and the C++ side reads and writes floats and lists in lists
+(Python's encoder can't). Everything else the vectors and goldens check matches, down to the error
+messages.
+
+## 2026-12-21: M7 wave 2, the slice
+
+Details: `docs/hut/slice.md`.
+
+**W2-A, the hand-made deck: done** (8c693a0, merged into m7).
+- `scripts/roster/hut-deck.py` makes `deck.json`. It holds 30 cards from the active roster and a
+  20-card opponent, and it lives under `out\` only.
+- HUT's entry reaches the menu with the cards (a6, a9).
+- MY COLLECTION shows them with names, ratings, positions and attributes (a6).
+- MY TEAM's lines screen shows four full lines (a9).
+
+Three things had to be right:
+- **GRAD (card level).** With GRAD 0 the game asks for a card background that doesn't exist.
+- **The cards placed (CDTP 7) before the first deckInfo.** As UCDL cards, entry ended on "An
+  Error has occurred". As a 30-card starter pack, the game crashed in `sub_82FB0720`.
+- **A starting squad built by the server in the game's own SquadSave layout.** The game's own
+  build from the sticker book had no defencemen and empty lines.
+
+**W2-B, the CPU match: open.**
+- **Error baseline, done.** Sports Seasons and Cups get ERR_COMPONENT_NOT_FOUND (0x4002, a
+  framework error). HUT ONLINE SEASONS shows "Error Loading Seasons Data", and OK goes back to
+  PLAY GAME. No crash (b1).
+- **Single player (b2).** It reaches SELECT TEAMS against SquadSearch's opponent, and the
+  SquadLoad that follows is answered.
+- **Not done yet:**
+  - The pad has to go to a side before A starts the match. `hut-slice-match.txt` does that but
+    hasn't run.
+  - No match, reward, coins or restart check yet, at 60 or 120 fps.
+- **Fixed after b2, not yet run:** SquadSearch's SQID came back cut to 8 bits (9001 -> 41), so
+  the opponent's SQID is now 201.
+- **Unexpected request:** component 0x8D6 command 3 (IDEN), given an empty reply. Nothing broke.
+
+**Runs:** W2-A 9 (a7 without a server: a browser held port 5077; the owner didn't count it).
+W2-B 2 of 16.
+
+**Tooling:** `scripts/hut-run.ps1` now:
+- refuses to start if a server is already listening;
+- waits for the server's "listening" line;
+- keeps its stderr;
+- binds 127.0.0.1 when another program's connection holds a port.
+
+## 2026-12-21: M7 W3-C, HUT's save file
+
+HUT progress is one file per player in `<user folder>\hut` ([notes-save.md](hut/notes-save.md)).
+
+- **The file:** a version, a checksum and a TDF body. It's written to a temp file, then renamed,
+  and the last good copy is kept as `.bak`. Damaged files are set aside, never deleted, and a
+  newer version's file is left alone.
+- **Checked:** 60 random kills a run always left a save that loads. A 1,000-card save (231 KB)
+  takes about 9 ms to write.
+- **The Python server's `hut.json`** is brought over once, for a player with no save yet, if it's
+  in the hut folder.
+- **Launcher:** an Ultimate Team switch (`nhllegacy.hut`, off by default) and a Reset HUT button,
+  which renames the save aside. Problem reports get only the saves' sizes and versions. Updates
+  keep `user\` and `hut\`.
+- **Not yet run in the game.** A new member of `PlayerSave`, `Card` or `Squad` needs a line in
+  `save_format.cpp` and a higher `kSaveVersion`, or it isn't saved.
+
+## 2026-12-21: M7 W3-A and W3-E, HUT's cards come from the loaded roster
+
+Notes: [notes-catalog.md](hut/notes-catalog.md).
+
+- **The roster:** at the roster check, the game's roster tables are copied out of its memory
+  (`src/hut/roster*.cpp`), with every pointer checked. The server makes one card a player from
+  them: 5,395 cards in about 3 ms.
+- **Ratings** use the game's own overall formula, with its tables read from the player's game.
+  HUT's `gCardOverallWeights_*` turned out to be unused. The disc roster gives 1,097 gold, 1,861
+  silver and 2,437 bronze cards; 2026-27 gives 1,149, 1,924 and 2,322.
+- **Our own numbers:** the five attributes, rare cards and prices, in
+  `assets/hut/recipe/cards.toml`.
+- **When the roster changes,** owned cards find their player by name and birthday. Between the disc
+  roster and 2026-27, 4,867 match and 528 don't. A card without its player waits in the save until
+  a roster has him.
+- **`scripts/roster/build.py`** keeps new players' game_ids from the last `ids.json`. With changed
+  facts, the old code moved 472 of 521 new players; now none move.
+- **Checked:** the host tests, also under ASan and UBSan. **Not yet run in the game.**
+- **To look at when tuning:** 75 NHL players come out at 95 or more on 2026-27, against 1 on the
+  disc. That comes from our roster's ratings.
+- `make-release.ps1` now copies `assets/hut`, so a release builds with the recipe files.
+
+## 2026-12-21: M7 W4-A and W4-F, packs, the store and a new player
+
+Notes: [notes-store.md](hut/notes-store.md).
+
+- **The store** sells four packs for coins, drawn by the odds and guarantees in
+  `assets/hut/recipe/store.toml`. There's a daily reward, and starting over works.
+- **A new player** gets 26 cards, a full squad, a team name and 2,000 coins before HUT opens.
+- **Why run a5 crashed:** with no active squad the client builds one on a stack array that holds 28
+  cards (`sub_82FDB688`), and got 30. So the squad exists before any card goes out, and packs stay
+  within the 40-card pile.
+- **createPack came at every entry** because the Python server sent LOGU back empty. It holds the
+  "had the starter pack" flag.
+- **The team's name** is the gamertag for now. Asking for one is written, but off until it's tried
+  in the game. The game has Xbox Live check a typed name (`sub_82FB7BB8`), which would have refused
+  every one, so with HUT on that check always passes.
+- **Checked:** 21 new host tests; 100 pass with the save and catalog lanes merged. **Not yet run in
+  the game.**
+
+## 2026-12-21: M7 W3-B and W3-D, the HUT server is in the game
+
+Notes, and the list of what to check in the game: [notes-core.md](hut/notes-core.md).
+
+- **`--nhllegacy.hut=true`** (off by default) starts a C++ server on its own thread, on 127.0.0.1
+  and free ports. The connect hook moves the game's three fixed ports to it, so no separate server
+  has to run and no port can be taken.
+- **The replies that aren't HUT's** (redirector, Util, login, OSDK) match the Python server byte for
+  byte on the recorded sessions: 154 checks, 0 differences. Commands nobody answers get an error
+  instead of an empty reply.
+- **Rosters:** the roster and tuner checks answer "current", and the roster check hands the loaded
+  roster to the catalog.
+- **Settings:** `hut_server` points the game at the Python server instead. `online`,
+  `online_server` and `online_keep_xuid` are gone, and the spike's tracing with them. `[net]` lines
+  need `net_log`.
+- **Decoder:** a message's own item count no longer decides how much memory is reserved for it.
+- **Checked:** the unit tests use real loopback sockets (split frames, a slow reader, a stop while
+  connected, restarts), and the whole game links. **Not yet run in the game.**
+
+## 2026-12-21: M7 W4-C and W4-D, tournaments and the auction house
+
+Notes: [notes-cups.md](hut/notes-cups.md).
+
+- **Tournaments:** eight single-player cups of 8 or 16 teams, from
+  `assets/hut/recipe/tournaments.toml`. The server keeps the bracket, plays the other games and pays
+  each win's prize once.
+- **Open question 6 is answered:** the game uses the `trnmnt*` commands, not the offline save blobs.
+- **The auction house** is simulated, as decided on 2026-12-21. The market is made from the roster
+  (`auction.toml`): bids, buy now, a watch list, and the player's own listings, which sell by the
+  clock. `enabled = false` turns it off: bids are paid back and listed cards stay the player's.
+- **Shared:** a card's CDST is 1 unless something sets it, the only value the trade pile shows.
+- **Still to connect:** the match, deck and card commands have to call this code. The list is in the
+  notes.
+- **Checked:** 39 new host tests, whole cups and 1,500 random trades among them. **Not yet run in
+  the game.**
+
+## 2026-12-21: M7 W2-B, a HUT match plays to its end and pays
+
+Notes, and every command the match sends: [slice.md](hut/slice.md).
+
+- **Run b4** (60 fps, the Python server): a HUT team against the CPU, from PLAY GAME > SINGLE PLAYER
+  to the final goal. Lost 0-1 in overtime, 150 coins, balance 1,000 to 1,150. This was the go/no-go
+  for the content waves.
+- **What it took:** the opponent's squad in slot order (18 skaters, then 2 goalies), its id from 1
+  to 127, and getConfig's 144 numbers, which the game works the coins out from. With none of them
+  every match pays 0.
+- **changePlayers sends whole cards of zeros** after a match. Merging them wiped 27 cards; only
+  injuries, fatigue, training and stats are kept now.
+- **Seen wrong, fixed in the Python server, not seen again yet:** both teams wore Anaheim's jersey,
+  and the player's team had no name on the scoreboard.
+- **Not seen yet:** the reward screen, the new balance in HUT's menu, both after a restart, and a
+  match at 120 fps.
+- `hut-run.ps1` can run a build with the server inside (`-Internal`, `-GameCheckout`). Not run yet.
+
+## 2026-12-21: M7, HUT teams get their own jerseys
+
+- Both teams wore Anaheim's jersey in a HUT match because the server sent no jersey numbers. The
+  catalog now reads each team's home and away jersey from the loaded roster (`stockteamjerseys`).
+  A roster without that table still works, with jersey 0.
+- The player's team gets a club: `club_team` in `assets/hut/recipe/store.toml`, or any NHL team.
+  Its logo and two jerseys are made from the loaded roster each time (`src/hut/club_items.*`), and
+  the save keeps only the team. Older saves get a club at the next login.
+- All 30 NHL clubs have two numbers in the disc roster and in 2026-27. Host tests pass (171).
+  **Not yet seen in the game**, and the club's items still have to be connected to SquadLoadActive.
+
+## 2026-12-21: M7 W4-B and W4-E, HUT's session, squads, cards and rewards
+
+- The 39 commands HUT opens and plays with are in C++ (`src/hut/hut_session.cpp`, `hut_squads.cpp`,
+  `hut_cards.cpp`, `hut_rewards.cpp`). A new player gets a squad, plays teams from the roster, is
+  paid once per match, and keeps coins, record, squad and cards between visits.
+- The team wears its club's badge and kits, and opponents wear their own.
+- The meaning of getConfig's 144 numbers was read from the game's code. The economy is ours, in
+  `assets/hut/recipe/rewards.toml`: finishing a match pays 220 plus goals, shots and hits.
+- Contracts, careers, injuries and goalie fatigue are written but off, because packs hold only
+  players and nothing could renew or heal them.
+- One bug found by the tests: the game's first squad save left every skater's place empty.
+- hut-tests: 224 pass. The replay of the CardHouse commands differs from hut.py in 23 of 108 checks,
+  all intended (`docs/hut/notes-replies.md` has the meanings). **Not yet seen in the game.**
+
+## 2026-12-21: M7, HUT packs no longer pay for themselves
+
+- With the first numbers a pack's cards could be sold at the auction house for 5 to 30 times the
+  pack's price, so coins would have meant nothing after the first Pond Pack. Found by drawing packs
+  from the disc's roster and the 2026-27 one with the real ratings.
+- The market and quick-sell prices are lower and grow more slowly with the rating, and packs hold
+  fewer rare cards (`assets/hut/recipe/cards.toml`, `store.toml`). A pack now returns 23 to 37% of
+  its price at quick-sell and at most about 95% at auction, on both rosters.
+- `catalog_of_the_users_rosters` checks it on both rosters (224 host tests pass). The table is in
+  `docs/hut/notes-store.md`.
+
+## 2026-12-21: M7, the build kit configures again
+
+- `CMakeLists.txt` always added `tests/hut`, which a release's build kit doesn't hold, so the
+  launcher's first build step would have failed on every player's PC ("not an existing directory").
+  The tests are now added only when they're there. Checked by configuring an assembled kit with and
+  without the change. The kit's full build is still to be run.
+
+## 2026-12-21: M7, HUT opens on the server inside the game; its store no longer crashes it
+
+- First run with no Python (`captures\*hut-in-c1`): a new player with an empty save gets to HUT's menu
+  with 2,000 coins, a squad, a club logo and both jerseys. The roster is read in about 10 ms and the
+  catalog made in 9. Windows showed no firewall prompt and made no rule for the exe.
+- Opening the store crashed. The game looks each pack's id up in its own table of 86 Microsoft offers
+  and measures a null name for any other id; ours start at 101. Three hooks in `nhllegacy_online.cpp` (`sub_82F73F18`,
+  `sub_82F74128`, `sub_82F741F8`) look such an id up as offer 1, whose name is empty, which the game
+  takes as "not sold by Microsoft". Checked in the game's code and table; not run yet.
+- "EST." on HUT's menu showed tomorrow's date in the evening: the game writes the date as it gets it,
+  and the server sent UTC. It now sends the PC's local time (224 host tests pass).
+
+## 2026-12-22: M7, what a review across HUT's parts found
+
+Six defects, each fixed with a host test (230 pass):
+
+- Two running copies of the game wrote over each other's HUT save. The second now starts without HUT
+  and says why (a lock file in the hut folder).
+- A save another program held at sign-in was replaced by a new starter team for the session. HUT now
+  refuses the visit, says why, and reads the save again next time. The same goes for a save from a
+  newer version.
+- A failed write was only in the log. The player is told, and it is tried once more when the game ends.
+- `matchRegisterFinish` with the ID of an earlier match was dropped, so a won cup match could have to be
+  played again. It now ends the match being played.
+- A captain's letter the player took off, and a new position or number, came back at the next launch.
+  Cards now remember what the roster last said (save version 2; version 1 is still read).
+
+Also merged: the menu gate (`src/nhllegacy_online_gate.cpp`, `docs/hut/notes-gate.md`). With HUT on, every
+other online item gets the game's own "must be signed in" message. Not run in the game yet.
+
+## 2026-12-22: M7, HUT's store works on the built-in server; the menu gate's first run crashed
+
+- `captures\*hut-in-c2`: a Pond Pack bought and opened, its six cards placed, 2,000 - 500 + 21 = 1,521 coins
+  on every screen. The collection and team page work. The server stopped in 17 ms on quit.
+- `captures\*hut-in-c3`, the first run with the gate for the other online items: it refused HUT's own login,
+  then crashed. The game swaps the script's print callback for an empty function at startup, so the gate
+  never saw the menu's pick, and it raised the failure on the wrong object. Both are fixed in 310840a,
+  which compiles and hasn't run.
+- Still open: the restart check, a match on the built-in server, the reward screen. The collection's team
+  bonus shows coins as "1,000 Reward Pack(s)"; the fix is worked out in docs/hut/slice.md, not written.
+- Paused here. What's left, in order: docs/M7-PLAN.md, "Where it stands".
+
+## 2026-12-22: M7 closed, HUT works on the server inside the game
+
+- **The done-when, on the development build** (`captures\*hut-in-c4`, `c5`, `c6`): three matches, all lost,
+  each with its reward screen (220, 244 and 220 coins). Coins, record and cards were the same after two
+  restarts (1,955 coins, 0-3-0). The match at 120 fps held it: median 8.33 ms, p99 9.04 ms. b6's dips didn't
+  come back with nothing else running.
+- **On a release kit's own build, a new player** (`*kit-m7-new`, `*kit-m7-new2`, 60 fps, the disc's roster):
+  2,000 coins, a 0-4 loss, 220 coins paid, 2,220 and 0-1-0 after a restart. The kit builds in 102 to 149 s.
+- **On a kit rebuilt with the fixes below, at 120 fps, with the 2026-27 roster and team names** (`*kit-m7-2627`, `-restart`): a new
+  player, a 0-1 loss to San Jose, 220 coins, 2,220 and 0-1-0 after a restart, no update prompt. Every 5 s
+  period ran at 120 (228 of 228); in the match, median 8.33 ms, p99 9.00 ms.
+- **When things go wrong** (`*hut-f-*`): the window closed inside HUT quits in 0.4 s; a kill just after a
+  purchase keeps the purchase whole, coins and cards; with the server not started HUT says "The EA servers
+  are not available at this time" and the menu goes on; with HUT off there is no server and no gate line.
+- **Cups and the auction house:** the entry fee is taken once, a loss eliminates, a squad that doesn't
+  qualify is refused; a search, a buy now, and a listing that ran out and came back.
+- **The other online items** say "must be signed in" and give the menu back, and HUT opens again after
+  (docs/hut/notes-gate.md).
+- **Fixed: a HUT save another program held crashed the game.** The game has names for some errors and takes
+  any other for a login that worked, so HUT opened on an empty team. The server now answers BUSY: "The server
+  is temporarily unavailable", back to the menu, and the next visit opens the same team. The file was never
+  touched.
+- **Fixed: the team bonus** read "1,000 Reward Pack(s)". A full team now pays one Big Club Pack, once.
+- **A test fault, not the game's:** pressing A blindly with the stick held opened the game manual between
+  periods and stopped the run. The loop now looks at a shot first.
+- **Smoke:** a new `hut` test (HUT's menu to a team in MY COLLECTION, on its own saves). boot, match,
+  match-direct and hut pass on the merged build. The hut references are all from one day, so its first run on
+  another date is worth a look.
+- **Not seen:** a won match or cup, a second cup round, a bid, a listing that sells, `ask_name = true`. Their
+  replies have host tests (234 pass).

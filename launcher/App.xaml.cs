@@ -18,7 +18,8 @@ public partial class App : Application
         OnDisc = true,
         DiscImageSetting = "title.game_root",
         InstallExtra = ["dock-fonts", "nhllegacy-import.exe"],
-        PlayerOwned = ["mods", "boot-art", "cache"],
+        // user: a portable copy's saves (NhlPaths), Ultimate Team's in user\hut.
+        PlayerOwned = ["mods", "boot-art", "cache", "user", "hut"],
         CrashDumpPattern = "nhllegacy_crash_*.dmp",
     };
 

@@ -1,0 +1,9 @@
+# Point clangd at the Windows build's compile commands (cmake --preset win-amd64 writes them).
+CompileFlags:
+  CompilationDatabase: out/build/win-amd64
+---
+# generated/ is ReXGlue output (~385 MB): don't background-index it.
+If:
+  PathMatch: generated/.*
+Index:
+  Background: Skip

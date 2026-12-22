@@ -1,0 +1,44 @@
+# What Hockey Ultimate Team's player cards are worth, and how the roster's ratings become the five
+# numbers on them. These are this project's own numbers: change them as you like. A missing line
+# falls back to the same value in the code (src/hut/catalog*.cpp).
+
+# A new card's contract, in games, and the career games it starts with.
+contract_games = 20
+career_games = 500
+
+# How many of each tier are rare, best first: bronze (rated up to 64), silver (65-74), gold (75+).
+rare_share = [0.10, 0.15, 0.20]
+
+# Prices, for bronze, silver and gold. `start` is the price at the tier's first rating (50, 65
+# and 75); each point over it multiplies the price by `growth`. A rare card is worth `rare` times
+# that, and the result is rounded to a multiple of `step`.
+
+[quick_sell]
+start = [20, 50, 140]
+growth = [1.01, 1.03, 1.10]
+rare = 1.5
+step = 1
+
+# What the simulated auction house takes a card to be worth. Keep a pack's cards worth less than the
+# pack here, or buying packs to sell what is in them makes coins without end (notes-store.md).
+[market]
+start = [45, 110, 330]
+growth = [1.01, 1.04, 1.15]
+rare = 1.25
+step = 10
+
+# The five numbers on a card, each the average of the ratings named. The rating itself is the
+# game's own overall.
+[attributes]
+# Skaters
+skating = ["speed", "acceleration", "agility", "balance"]
+shooting = ["wristaccuracy", "wristshotpower", "slapaccuracy", "slapshotpower"]
+hands = ["passing", "puckcontrol", "deking", "handeye"]
+checking = ["bodychecking", "strength"]
+defense = ["defawareness", "stickchecking", "shotblocking"]
+# Goalies: "gsh" is glove side high, "ssl" stick side low, "5hole" between the pads
+high = ["gsh", "ssh"]
+low = ["gsl", "ssl", "5hole"]
+quickness = ["agility", "speed", "shotrecover"]
+positioning = ["positioning", "breakaway", "vision"]
+rebound_control = ["reboundcontrol"]

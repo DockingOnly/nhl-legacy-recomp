@@ -9,8 +9,13 @@ bytes aren't Blaze (SSL/TLS, HTTP) is logged as such.
 
     python server/nhl_server.py [--log out/nhl-server.log] [--hut-saves out/hut/hut.json]
 
+    python server/nhl_server.py --record DIR [--clock SECONDS]   write DIR/session.jsonl, one JSON
+                                                                 line per packet, as framed
+    python server/nhl_server.py --replay FILE --write FILE       feed a session's requests to the
+                                                                 handlers, no game, no sockets
+
 Hockey Ultimate Team (CardHouse) is answered by server/hut.py, which keeps each player's HUT in
-the --hut-saves file.
+the --hut-saves file, with their Util user settings. Times come from server/clock.py.
 
 The login sequence and its replies come from DockingOnly/nbajam-recomp's server
 (nbajam_server.py, MIT): same BlazeSDK 3.x family, same xbl2 platform, same OSDK layer. NHL
@@ -22,13 +27,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
-import time
+import shutil
+import tempfile
 from pathlib import Path
 
 import hut
 from blaze import tdf
 from blaze.tdf import INT, STRING, STRUCT, Field, blob, i, lst, mp, s, struct, union
+import clock
+from clock import now
 
 # Ports the game might use: 5077 is where NHL Legacy connects after the title server lookup
 # (2026-12-14); NBA Jam's redirector was 42124 (LSP title server), 42127 is EA's
@@ -55,6 +64,18 @@ COMPONENTS = {AUTHENTICATION: "authentication", GAME_MANAGER: "game manager",
               0x88D: "NHL clubs", DYNAMIC_MESSAGING: "OSDK dynamic messaging", 0x8CB: "OSDK web offer survey",
               0x8CC: "OSDK arena", 0x8D1: "OSDK seasonal play", 0x8DC: "OSDK online pass",
               0x8DE: "OSDK digital download preview", 0x8DF: "OSDK tournaments"}
+
+# Components we don't serve get a Blaze error for every command instead of an empty reply
+# (docs/hut/inside-design.md, section 6, option A). An empty reply from Sports Seasons and Sports
+# Cups crashes HUT ONLINE SEASONS (docs/hut/tour.md). The framework's errors, from the game's
+# getErrorName (sub_824D04A8): ERR_SYSTEM 0x40010000, ERR_COMPONENT_NOT_FOUND 0x40020000,
+# ERR_COMMAND_NOT_FOUND 0x40030000, ERR_TIMEOUT 0x40050000, ERR_DISCONNECTED 0x40060000; the
+# SDK's own are 0x8001xxxx and up. ERR_SYSTEM and ERR_TIMEOUT are on CardHouse's list of errors
+# that drop the connection (sub_82F8F368), so the error sent is ERR_COMPONENT_NOT_FOUND. The
+# packet header holds an error's upper 16 bits (code << 16 | component).
+UNSERVED_COMPONENTS = {0x815, 0x816}  # sports cups, sports seasons
+ERR_COMPONENT_NOT_FOUND = 0x40020000
+UNSERVED_ERROR = ERR_COMPONENT_NOT_FOUND >> 16
 
 # OSDK settings: every O_* name in the executable (integer settings), and the groups the game
 # names (O_SG_*). Which setting belongs to which group isn't in the game; the ticker's (O_TK*,
@@ -104,7 +125,12 @@ CLIENT_CONFIG: dict[str, dict[str, str]] = {
                          "OSDK_CUSTOMDATAFILE_CRC_4": "2011949121255525806"},
 }
 
+# Named, but not in COMPONENTS (preAuth's CIDS lists those): the news ticker (82F29C00). The game
+# polls its GetMessages {IDEN: the user} on a timer; an empty reply is no messages.
+OTHER_COMPONENTS = {0x8D6: "OSDK ticker 2"}
+
 COMMANDS = {
+    (0x8D6, 0x2): "Register", (0x8D6, 0x3): "GetMessages", (0x8D6, 0x4): "UpdateFilters",
     # CardHouse (HUT), from its getCommandName (tools/blaze_commands.py 82FCDF90).
     **{(CARD_HOUSE, command): name for command, name in hut.COMMANDS.items()},
     (REDIRECTOR, 0x1): "getServerInstance",
@@ -129,7 +155,8 @@ log = logging.getLogger("nhl")
 
 
 def component_name(component: int) -> str:
-    return COMPONENTS.get(component, f"component {component:#x}")
+    return (COMPONENTS.get(component) or OTHER_COMPONENTS.get(component)
+            or f"component {component:#x}")
 
 
 def describe(packet: tdf.Packet) -> str:
@@ -151,6 +178,46 @@ def first_bytes(data: bytes) -> str:
     if data[:4] in (b"GET ", b"POST", b"HTTP"):
         return "HTTP: " + data[:160].split(b"\r")[0].decode(errors="replace")
     return "raw: " + data[:64].hex(" ")
+
+
+class Recorder:
+    """Writes every packet to session.jsonl, one JSON line each (tests/hut/golden has examples):
+
+        {"seq": 1, "conn": 1, "port": 10041, "dir": "in", "hex": "<header and body as framed>"}
+
+    `dir` is "in" (to the server) or "out"; `seq` counts from 1 over the whole session; `conn`
+    numbers connections from 1 in the order they connected; `port` is the local port. An HTTP
+    message has "http": "<the whole message as text>" in place of "hex".
+    """
+
+    def __init__(self, directory: Path, name: str = "session.jsonl"):
+        directory.mkdir(parents=True, exist_ok=True)
+        self.path = directory / name
+        self.file = open(self.path, "w", encoding="utf-8", newline="\n")
+        self.seq = 0
+        self.connections = 0
+
+    def new_connection(self) -> int:
+        self.connections += 1
+        return self.connections
+
+    def packet(self, conn: int, port: int, direction: str, data: bytes) -> None:
+        self._line(conn, port, direction, "hex", data.hex())
+
+    def http(self, conn: int, port: int, direction: str, data: bytes) -> None:
+        self._line(conn, port, direction, "http", data.decode("latin-1"))
+
+    def _line(self, conn: int, port: int, direction: str, key: str, value: str) -> None:
+        self.seq += 1
+        self.file.write(json.dumps({"seq": self.seq, "conn": conn, "port": port, "dir": direction,
+                                    key: value}) + "\n")
+        self.file.flush()
+
+    def close(self) -> None:
+        self.file.close()
+
+
+HTTP_OK = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
 
 class Connection:
@@ -179,8 +246,11 @@ class Connection:
 
     def send(self, component: int, command: int, fields: list[Field], *, type: int = REPLY,
              id: int = 0, error: int = 0) -> None:
-        self.writer.write(tdf.encode_packet(component, command, tdf.encode(fields), error=error,
-                                            type=type, id=id))
+        data = tdf.encode_packet(component, command, tdf.encode(fields), error=error, type=type,
+                                 id=id)
+        self.writer.write(data)
+        if self.server.recorder:
+            self.server.recorder.packet(getattr(self, "conn_id", 0), self.port, "out", data)
         kind = {REPLY: "reply", NOTIFY: "notification", ERROR_REPLY: "error"}.get(type, hex(type))
         what = COMMANDS.get((component, command), f"command {command:#x}")
         log.info("%s -> %s %s %s", self.peer, component_name(component), what, kind)
@@ -192,7 +262,13 @@ class Connection:
         log.info("%s <- %s\n%s", self.peer, describe(packet), tdf.dump(packet.fields))
         key = (packet.component, packet.command)
         handler = self.handlers.get(key)
-        if handler is None:
+        if handler is None and packet.component in UNSERVED_COMPONENTS:
+            self.server.unhandled[key] = self.server.unhandled.get(key, 0) + 1
+            log.warning("%s: %s isn't served; error %#x", self.peer, describe(packet),
+                        UNSERVED_ERROR << 16)
+            self.send(packet.component, packet.command, [], type=ERROR_REPLY, id=packet.id,
+                      error=UNSERVED_ERROR)
+        elif handler is None:
             self.server.unhandled[key] = self.server.unhandled.get(key, 0) + 1
             log.warning("%s: no handler for %s; empty reply", self.peer, describe(packet))
             self.send(packet.component, packet.command, [], id=packet.id)
@@ -284,7 +360,7 @@ class Connection:
         return [mp("CONF", STRING, STRING, sorted(values.items()))]
 
     def ping(self, request: list[Field]) -> list[Field]:
-        return [i("STIM", int(time.time()))]
+        return [i("STIM", now())]
 
     def post_auth(self, request: list[Field]) -> list[Field]:
         return [
@@ -297,16 +373,22 @@ class Connection:
             struct("UROP", [i("TMOP", 0)]),
         ]
 
+    @property
+    def settings(self) -> dict[str, str]:
+        """The signed-in player's Util user settings, kept in the HUT saves file."""
+        return self.server.hut_store.util_settings(self.xuid)
+
     def user_settings_load(self, request: list[Field]) -> list[Field]:
         key = field(request, "KEY", "")
-        return [s("DATA", self.server.settings.get(key, "")), s("KEY", key)]
+        return [s("DATA", self.settings.get(key, "")), s("KEY", key)]
 
     def user_settings_save(self, request: list[Field]) -> list[Field]:
-        self.server.settings[field(request, "KEY", "")] = field(request, "DATA", "")
+        self.settings[field(request, "KEY", "")] = field(request, "DATA", "")
+        self.server.hut_store.save()
         return []
 
     def user_settings_load_all(self, request: list[Field]) -> list[Field]:
-        return [mp("SMAP", STRING, STRING, sorted(self.server.settings.items()))]
+        return [mp("SMAP", STRING, STRING, sorted(self.settings.items()))]
 
     # --- authentication -----------------------------------------------------------------
 
@@ -329,10 +411,10 @@ class Connection:
         self.gamertag = field(request, "GTAG", "Player") or "Player"
         log.info("%s: signed in as %s (%016x)", self.peer, self.gamertag, self.xuid)
         # Blaze::UserSessionLoginInfo: the SDK takes the local user from this notice.
-        now = int(time.time())
+        stamp = now()
         self.notify(USER_SESSIONS, USER_AUTHENTICATED,
                     [i("ALOC", 0x656E5553), i("BUID", USER_ID), s("DSNM", self.gamertag),
-                     i("FRST", 0), s("KEY", "local-session"), i("LAST", now), i("LLOG", now),
+                     i("FRST", 0), s("KEY", "local-session"), i("LAST", stamp), i("LLOG", stamp),
                      s("MAIL", ""), i("PID", USER_ID), i("UID", USER_ID), i("XREF", self.xuid)])
         # Blaze::UserData in 3.19: EDAT, FLGS, USER (NBA Jam's older SDK sends DATA, USER).
         self.notify(USER_SESSIONS, USER_ADDED, [struct("EDAT", self.extended_data()),
@@ -341,12 +423,11 @@ class Connection:
         self.notify(USER_SESSIONS, USER_UPDATED, [i("FLGS", 3), i("ID", USER_ID)])
         self.notify(USER_SESSIONS, USER_EXTENDED_DATA_UPDATE,
                     [struct("DATA", self.extended_data()), i("USID", USER_ID)])
-        now = int(time.time())
         # Blaze::Authentication::ConsoleLoginResponse in 3.19: AGUP ANON NTOS SESS SPAM UNDR.
         return [i("AGUP", 0), i("ANON", 0), i("NTOS", 0),
                 struct("SESS", [i("BUID", USER_ID), i("FRST", 0), s("KEY", "local-session"),
-                                i("LLOG", now), s("MAIL", ""),
-                                struct("PDTL", [s("DSNM", self.gamertag), i("LAST", now),
+                                i("LLOG", stamp), s("MAIL", ""),
+                                struct("PDTL", [s("DSNM", self.gamertag), i("LAST", stamp),
                                                 i("PID", USER_ID), i("STAS", PERSONA_ACTIVE),
                                                 i("XREF", self.xuid)]),
                                 i("UID", USER_ID)]),
@@ -354,11 +435,15 @@ class Connection:
 
 
 class Server:
-    def __init__(self, host: str, hut_saves: Path):
+    def __init__(self, host: str, hut_saves: Path, recorder: Recorder | None = None,
+                 deterministic: bool = False):
         self.host = host
+        self.recorder = recorder
+        # Recording and replaying keep preAuth's component list fixed (it would otherwise grow
+        # with the components the game asks for), so the same requests get the same replies.
+        self.deterministic = deterministic
         self.hut_store = hut.Store(hut_saves)
         self.ip = int.from_bytes(bytes(int(p) for p in host.split(".")), "big")
-        self.settings: dict[str, str] = {"FirstTimeFlag": "0"}
         self.unhandled: dict[tuple[int, int], int] = {}
         # Components the game's own requests named (added to preAuth's list once seen).
         self.extra_components: set[int] = set()
@@ -369,29 +454,37 @@ class Server:
         peer = f"{address}:{remote}>{port}"
         log.info("%s connected", peer)
         connection = Connection(self, writer, peer, port)
+        connection.conn_id = self.recorder.new_connection() if self.recorder else 0
         buffer, first = b"", True
         try:
             while chunk := await reader.read(65536):
                 buffer += chunk
                 if first:
                     first = False
+                    if self.recorder and buffer[:4] in (b"GET ", b"POST"):
+                        self.recorder.http(connection.conn_id, port, "in", buffer)
                     log.info("%s first bytes: %s", peer, first_bytes(buffer))
                     if buffer[:4] in (b"GET ", b"POST"):
                         # An HTTP service the game polls (port 5077 at boot): an empty 200.
                         log.info("%s HTTP request:\n%s", peer,
                                  buffer[:2000].decode(errors="replace"))
-                        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"
-                                     b"Connection: close\r\n\r\n")
+                        writer.write(HTTP_OK)
+                        if self.recorder:
+                            self.recorder.http(connection.conn_id, port, "out", HTTP_OK)
                         await writer.drain()
                         break
                     if not first_bytes(buffer).startswith("raw"):
                         log.warning("%s: not Blaze; closing", peer)
                         break
                 while True:
+                    if self.recorder:
+                        frame, _ = tdf.split_frame(buffer)
+                        if frame is not None:
+                            self.recorder.packet(connection.conn_id, port, "in", frame)
                     packet, buffer = tdf.decode_packet(buffer)
                     if packet is None:
                         break
-                    if packet.component not in COMPONENTS:
+                    if packet.component not in COMPONENTS and not self.deterministic:
                         self.extra_components.add(packet.component)
                     await connection.handle(packet)
         except (ConnectionError, ValueError) as error:
@@ -401,6 +494,56 @@ class Server:
         finally:
             log.info("%s closed", peer)
             writer.close()
+
+
+class ReplayWriter:
+    """Stands in for a socket's writer while replaying: keeps nothing, the Recorder has it all."""
+
+    def write(self, data: bytes) -> None:
+        pass
+
+    async def drain(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+REPLAY_CLOCK = 1767225600  # 2026-01-01 00:00:00 UTC, unless --clock says another
+
+
+async def replay(session: Path, output: Path, host: str, deck: Path | None = None) -> int:
+    """Feeds a recorded session's requests to the handlers, in recorded order, and writes the
+    session they make (requests and replies and notifications) to `output`, as session.jsonl.
+    The saves file starts empty, in a temp folder, with `deck` (a deck.json) beside it if given.
+    Returns the number of requests."""
+    lines = [json.loads(line) for line in session.read_text(encoding="utf-8").splitlines() if line]
+    requests = sorted((line for line in lines if line["dir"] == "in"), key=lambda line: line["seq"])
+    recorder = Recorder(output.parent, output.name)
+    connections: dict[int, Connection] = {}
+    with tempfile.TemporaryDirectory() as folder:
+        if deck:
+            shutil.copyfile(deck, Path(folder) / "deck.json")
+        server = Server(host, Path(folder) / "hut.json", recorder, deterministic=True)
+        for line in requests:
+            conn_id, port = line["conn"], line["port"]
+            if conn_id not in connections:
+                connection = Connection(server, ReplayWriter(), f"replay:{conn_id}>{port}", port)
+                connection.conn_id = conn_id
+                connections[conn_id] = connection
+            connection = connections[conn_id]
+            if "http" in line:
+                recorder.http(conn_id, port, "in", line["http"].encode("latin-1"))
+                recorder.http(conn_id, port, "out", HTTP_OK)
+                continue
+            frame = bytes.fromhex(line["hex"])
+            recorder.packet(conn_id, port, "in", frame)
+            packet, rest = tdf.decode_packet(frame)
+            if packet is None or rest:
+                raise ValueError(f"seq {line['seq']}: not exactly one whole frame")
+            await connection.handle(packet)
+    recorder.close()
+    return len(requests)
 
 
 async def main() -> None:
@@ -415,7 +558,18 @@ async def main() -> None:
                         help="the roster version to report as current (OSDK_ROSTER), for a game "
                              "whose roster isn't the disc's: copy it from the game log's "
                              "'local roster version' line (default: the disc's)")
+    parser.add_argument("--record", type=Path, metavar="DIR",
+                        help="write every packet to DIR/session.jsonl (one JSON line each)")
+    parser.add_argument("--clock", type=int, metavar="SECONDS",
+                        help="answer with this time (seconds since 1970) instead of the real one")
+    parser.add_argument("--replay", type=Path, metavar="FILE",
+                        help="feed FILE's recorded requests to the handlers (no game, no sockets) "
+                             "and write the session they make to --write")
+    parser.add_argument("--deck", type=Path, metavar="FILE", help="the deck.json a --replay starts with")
+    parser.add_argument("--write", type=Path, metavar="FILE", help="where --replay writes")
     args = parser.parse_args()
+    if args.clock is not None:
+        clock.set_fixed(args.clock)
     if args.roster_version:
         CLIENT_CONFIG["OSDK_ROSTER"]["CRC"] = args.roster_version
     handlers: list[logging.Handler] = [logging.StreamHandler()]
@@ -424,7 +578,18 @@ async def main() -> None:
         handlers.append(logging.FileHandler(args.log, encoding="utf-8"))
     logging.basicConfig(level=logging.INFO, handlers=handlers,
                         format="%(asctime)s %(levelname)s %(message)s")
-    server = Server(args.host, args.hut_saves)
+    if args.replay:
+        if not args.write:
+            parser.error("--replay needs --write")
+        if args.clock is None:
+            clock.set_fixed(REPLAY_CLOCK)
+        count = await replay(args.replay, args.write, args.host, args.deck)
+        log.info("replayed %d requests from %s into %s", count, args.replay, args.write)
+        return
+    recorder = Recorder(args.record) if args.record else None
+    server = Server(args.host, args.hut_saves, recorder, deterministic=recorder is not None)
+    if recorder:
+        log.info("recording to %s", recorder.path)
     servers = []
     for port in args.ports:
         servers.append(await asyncio.start_server(
@@ -435,6 +600,8 @@ async def main() -> None:
     finally:
         for (component, command), count in sorted(server.unhandled.items()):
             log.info("unhandled: %s command %#x x%d", component_name(component), command, count)
+        if recorder:
+            recorder.close()
 
 
 if __name__ == "__main__":

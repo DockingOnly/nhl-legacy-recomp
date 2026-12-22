@@ -17,9 +17,13 @@ rexglue_project(nhllegacy OUTPUT_DIR generated/default)
 
 # Host sources. src/main.cpp stays on the executable.
 set(NHLLEGACY_HOST_SOURCES src/nhllegacy_artbuild.cpp src/nhllegacy_aspect.cpp src/nhllegacy_autoplay.cpp src/nhllegacy_bootart.cpp src/nhllegacy_bypass.cpp src/nhllegacy_crash.cpp src/nhllegacy_display.cpp src/nhllegacy_exitmenu.cpp
-    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_mods.cpp src/nhllegacy_online.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_screenshot.cpp src/nhllegacy_saveimport.cpp src/nhllegacy_saveimport_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_image.cpp
+    src/nhllegacy_menu.cpp src/nhllegacy_mixer.cpp src/nhllegacy_mods.cpp src/nhllegacy_online.cpp src/nhllegacy_online_gate.cpp src/nhllegacy_perf.cpp src/nhllegacy_prompts.cpp src/nhllegacy_screenshot.cpp src/nhllegacy_saveimport.cpp src/nhllegacy_saveimport_menu.cpp src/nhllegacy_frametime.cpp src/nhllegacy_hooks.cpp src/nhllegacy_hut.cpp src/nhllegacy_image.cpp
     src/nhllegacy_promptbuild.cpp src/nhllegacy_motion.cpp src/nhllegacy_wcshield.cpp src/nhllegacy_sampler.cpp
     src/nhllegacy_settings.cpp src/nhllegacy_shaderfix.cpp src/nhllegacy_shaders.cpp src/nhllegacy_tweaks.cpp src/nhllegacy_vblank.cpp src/nhllegacy_vp6.cpp)
+
+# The local HUT server (src/hut): plain C++, no SDK headers. src/nhllegacy_hut.cpp joins it to the game.
+file(GLOB NHLLEGACY_HUT_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/hut/*.cpp")
+list(APPEND NHLLEGACY_HOST_SOURCES ${NHLLEGACY_HUT_SOURCES})
 
 # OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
 add_library(nhllegacy_common OBJECT ${NHLLEGACY_HOST_SOURCES})
@@ -29,6 +33,9 @@ rexglue_setup_host_library(nhllegacy_common)
 # achievements panel, key rows, the F9 performance overlay); its ReX layer is for SDK 0.10.
 add_subdirectory(thirdparty/dock-ui)
 target_link_libraries(nhllegacy_common PRIVATE dock_ui dock_ui_rex13)
+if (WIN32)
+  target_link_libraries(nhllegacy_common PRIVATE ws2_32)  # src/hut/server.cpp
+endif ()
 # stb_image (thirdparty/stb, the copy the SDK ships): decodes the splash.
 target_include_directories(nhllegacy_common PRIVATE thirdparty/stb)
 
@@ -80,6 +87,14 @@ if (WIN32)
   set(NHLLEGACY_SHADER_LIST "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/454109EC.shaders")
   string(APPEND NHLLEGACY_BOOT_ART_RC "NHLLEGACY_SHADER_LIST RCDATA \"${NHLLEGACY_SHADER_LIST}\"\n")
   list(APPEND NHLLEGACY_BOOT_ART "${NHLLEGACY_SHADER_LIST}")
+  # HUT's economy (assets/hut/recipe/*.toml, src/hut/recipe.h): our own numbers, NHLLEGACY_HUT_<NAME>.
+  file(GLOB NHLLEGACY_HUT_RECIPE CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/hut/recipe/*.toml")
+  foreach (recipe IN LISTS NHLLEGACY_HUT_RECIPE)
+    get_filename_component(recipe_name "${recipe}" NAME_WE)
+    string(TOUPPER "${recipe_name}" recipe_name)
+    string(APPEND NHLLEGACY_BOOT_ART_RC "NHLLEGACY_HUT_${recipe_name} RCDATA \"${recipe}\"\n")
+    list(APPEND NHLLEGACY_BOOT_ART "${recipe}")
+  endforeach ()
   file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc" CONTENT
        "${NHLLEGACY_BOOT_ART_RC}" @ONLY)
   target_sources(nhllegacy PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/nhllegacy_bootart.rc")
@@ -106,4 +121,12 @@ add_executable(nhllegacy-import tools/save-import.cpp src/nhllegacy_saveimport.c
 target_compile_definitions(nhllegacy-import PRIVATE _CRT_SECURE_NO_WARNINGS)
 if (WIN32)
   target_link_libraries(nhllegacy-import PRIVATE shell32 ole32)
+endif ()
+
+# The local HUT server's host-only tests (tests/hut, which also builds on its own).
+#   cmake --build out/build --target hut-tests --config Release && ctest --test-dir out/build -C Release
+# A release's build kit doesn't hold them (scripts/make-release.ps1).
+if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/hut/CMakeLists.txt")
+  enable_testing()
+  add_subdirectory(tests/hut)
 endif ()

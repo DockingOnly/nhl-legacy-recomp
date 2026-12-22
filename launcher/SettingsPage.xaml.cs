@@ -14,6 +14,12 @@ public partial class SettingsPage : UserControl
     /// <summary>The close button or Esc: the launcher goes back to wherever it was.</summary>
     public event EventHandler? CloseRequested;
 
+    /// <summary>The Reset HUT button: the launcher asks, then renames the save aside.</summary>
+    public event EventHandler? ResetHutRequested;
+
+    Button? _resetHut;
+    TextBlock? _resetHutHelp;
+
     sealed record RowView(SettingRow Row, TextBlock Value, Button Prev, Button Next);
 
     readonly List<RowView> _rows = [];
@@ -37,6 +43,7 @@ public partial class SettingsPage : UserControl
                 });
             }
             RowsHost.Children.Add(MakeRow(row));
+            if (row.Choices[0].Sets[0].Key == "nhllegacy.hut") RowsHost.Children.Add(MakeResetHut());
         }
     }
 
@@ -45,6 +52,7 @@ public partial class SettingsPage : UserControl
     public void Refresh()
     {
         foreach (var r in _rows) Show(r);
+        ShowResetHut();
         Status.Text = GameRunning()
             ? "The game is running: a change here takes effect the next time it starts."
             : "Esc  Back      Saved as you change them";
@@ -53,7 +61,33 @@ public partial class SettingsPage : UserControl
 
     static bool GameRunning() => NhlPaths.GameRunning();
 
-    FrameworkElement MakeRow(SettingRow row)
+    /// <summary>After a reset, or a try at one: the button's state, and what happened.</summary>
+    public void ShowResetHut(string? status = null)
+    {
+        bool saved = HutSave.Exists(NhlPaths.HutDir);
+        _resetHut!.IsEnabled = saved;
+        _resetHut.Opacity = saved ? 1 : 0.35;
+        _resetHutHelp!.Text = saved
+            ? "Starts Ultimate Team over with a new team. The old save is kept, not deleted."
+            : "There's no saved team yet, so there's nothing to reset.";
+        if (status != null) Status.Text = status;
+    }
+
+    FrameworkElement MakeResetHut()
+    {
+        _resetHut = new Button
+        {
+            Style = (Style)FindResource("Dock.Button"),
+            Padding = new Thickness(16, 6, 16, 6),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = "Reset HUT",
+        };
+        _resetHut.Click += (_, _) => ResetHutRequested?.Invoke(this, EventArgs.Empty);
+        return MakeCard("Reset HUT", "", _resetHut, out _resetHutHelp);
+    }
+
+    /// <summary>A glass card: a title and its help on the left, a control on the right.</summary>
+    FrameworkElement MakeCard(string title, string help, FrameworkElement control, out TextBlock helpText)
     {
         var glass = new Border
         {
@@ -73,10 +107,10 @@ public partial class SettingsPage : UserControl
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 0) };
-        text.Children.Add(new TextBlock { Text = row.Label, Style = (Style)FindResource("Dock.Title"), FontSize = 15 });
-        text.Children.Add(new TextBlock
+        text.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("Dock.Title"), FontSize = 15 });
+        text.Children.Add(helpText = new TextBlock
         {
-            Text = row.Help,
+            Text = help,
             Style = (Style)FindResource("Muted"),
             FontSize = 12.5,
             LineHeight = 17,
@@ -84,7 +118,14 @@ public partial class SettingsPage : UserControl
             Margin = new Thickness(0, 3, 0, 0),
         });
         inner.Children.Add(text);
+        Grid.SetColumn(control, 1);
+        inner.Children.Add(control);
+        root.Children.Add(inner);
+        return root;
+    }
 
+    FrameworkElement MakeRow(SettingRow row)
+    {
         var value = new TextBlock
         {
             Width = 172,
@@ -104,11 +145,8 @@ public partial class SettingsPage : UserControl
         stepper.Children.Add(prev);
         stepper.Children.Add(value);
         stepper.Children.Add(next);
-        Grid.SetColumn(stepper, 1);
-        inner.Children.Add(stepper);
-        root.Children.Add(inner);
         _rows.Add(view);
-        return root;
+        return MakeCard(row.Label, row.Help, stepper, out _);
     }
 
     Button StepButton(string glyph, string name)

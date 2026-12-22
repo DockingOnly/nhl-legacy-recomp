@@ -1,0 +1,113 @@
+# Hockey Ultimate Team's single-player cups. These are this project's own numbers: change them as you
+# like. A missing line falls back to the same value in the code (src/hut/hut_tournaments.cpp), so to
+# take a cup out, give it `enabled = false` rather than deleting it.
+
+# Minutes in a period, 4 to 20. A cup can have its own.
+period_minutes = 5
+
+# What each round multiplies a match's coins by, first round to final.
+round_bonus_8 = [1.0, 1.2, 1.5]
+round_bonus_16 = [1.0, 1.1, 1.25, 1.5]
+
+# false: a match that is quit is played again. true: quitting loses the cup.
+quit_ends_run = false
+
+# The groups the cups are listed under. A group with no cups isn't shown.
+[categories.eight]
+id = 1
+name = "8-Team Cups"
+
+[categories.sixteen]
+id = 2
+name = "16-Team Cups"
+
+# A cup:
+#   id          its number in the save: keep it when changing the rest, and never use one twice
+#   name        up to 32 characters
+#   category    a group's id
+#   teams       8 or 16
+#   difficulty  0 to 3, easiest first
+#   prize       coins for winning it, every time
+#   fee         coins to enter, taken when the first match is about to start
+#   unlock      the id of a cup to win first
+# and who may play it, any of:
+#   max_player_rating   nobody dressed is rated higher
+#   max_squad_rating    the dressed players' average is no higher
+#   same_team_players   at least this many of the dressed are from one team
+
+[cups.pond]
+id = 1
+name = "Frozen Pond Cup"
+category = 1
+teams = 8
+difficulty = 0
+prize = 500
+fee = 0
+
+[cups.blades]
+id = 2
+name = "Bronze Blades Cup"
+category = 1
+teams = 8
+difficulty = 1
+prize = 800
+fee = 0
+max_player_rating = 64
+
+[cups.skates]
+id = 3
+name = "Silver Skates Cup"
+category = 1
+teams = 8
+difficulty = 1
+prize = 1000
+fee = 100
+max_player_rating = 74
+
+[cups.barn]
+id = 4
+name = "Old Barn Cup"
+category = 1
+teams = 8
+difficulty = 2
+prize = 1500
+fee = 250
+
+[cups.midnight]
+id = 5
+name = "Midnight Cup"
+category = 1
+teams = 8
+difficulty = 3
+prize = 2500
+fee = 400
+unlock = 4
+
+[cups.winter]
+id = 6
+name = "Long Winter Cup"
+category = 2
+teams = 16
+difficulty = 1
+prize = 1500
+fee = 250
+
+[cups.hometown]
+id = 7
+name = "Hometown Cup"
+category = 2
+teams = 16
+difficulty = 2
+prize = 2500
+fee = 250
+same_team_players = 8
+
+[cups.lights]
+id = 8
+name = "Northern Lights Cup"
+category = 2
+teams = 16
+difficulty = 3
+prize = 4000
+fee = 500
+unlock = 6

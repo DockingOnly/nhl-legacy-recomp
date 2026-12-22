@@ -55,6 +55,40 @@
       "shots": {
         "1-play": { "mode": "coarse", "moving": true }
       }
+    },
+    {
+      "name": "hut",
+      "route": "scripts/routes/smoke-hut.txt",
+      "saves": true,
+      "flags": ["--nhllegacy.hut=true"],
+      "_why": "The saves: a new team with five Anaheim cards put in, so that the last shot shows cards, and the daily reward off",
+      "shots": {
+        "1-hut-menu": {
+          "mode": "exact",
+          "ignore": [
+            [208, 628, 752, 56, "EATRAX: the song title, a random track that comes and goes"]
+          ]
+        },
+        "2-leagues": {
+          "mode": "exact",
+          "ignore": [
+            [208, 628, 752, 56, "EATRAX: the song title, a random track that comes and goes"]
+          ]
+        },
+        "3-teams": {
+          "mode": "exact",
+          "ignore": [
+            [208, 628, 752, 56, "EATRAX: the song title, a random track that comes and goes"]
+          ]
+        },
+        "4-team": {
+          "mode": "exact",
+          "ignore": [
+            [208, 628, 752, 56, "EATRAX: the song title, a random track that comes and goes"],
+            [580, 432, 192, 160, "AVG. PRICE: its pages (Low Range, High Range, ...) turn by themselves"]
+          ]
+        }
+      }
     }
   ]
 }
