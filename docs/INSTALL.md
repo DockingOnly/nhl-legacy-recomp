@@ -75,8 +75,8 @@ continuing you accept the Visual Studio Build Tools license terms; the link **Bu
 license terms** on that box opens them. Press **Install and build**.
 
 - Windows asks for permission. Say yes.
-- Microsoft's installer opens its own window and shows its progress. It takes about 10 to 20
-  minutes. Leave it open.
+- Microsoft's installer opens its own window and shows its progress. Leave it open. It took just
+  over a minute on a fast PC and connection; allow 10 to 20 minutes on a slower one.
 - If it says Windows needs to restart, restart, then open the launcher again.
 
 If you already have Visual Studio with some parts missing, the launcher asks to add only those
@@ -84,7 +84,8 @@ If you already have Visual Studio with some parts missing, the launcher asks to 
 
 <!-- picture: docs/images/launcher-build-tools.png -->
 
-**Then the game builds**, under the heading **Lacing up**. It usually takes 5 to 15 minutes, once.
+**Then the game builds**, under the heading **Lacing up**. It takes 2 to 15 minutes, once,
+depending on your processor.
 You can keep using your PC. **Show details** shows what it is doing. If you press **Cancel** and
 **Stop**, the next build picks up where this one stopped.
 
