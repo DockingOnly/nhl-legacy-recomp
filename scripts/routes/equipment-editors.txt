@@ -5,7 +5,7 @@
 # (readback_resolve is fast) and once with --gpu.xenos.readback_resolve=full, the reference.
 # Create Team opens with a random team each time, so it also shows the same team's previews in both
 # modes: t-fast* as set by the game, t-full* after 'set', which the command line overrides.
-# The gear turns by itself, so shots differ in angle. About 8 minutes.
+# The gear turns by itself, so shots differ in angle. About 10 minutes.
 wait 65
 press start
 wait 8
