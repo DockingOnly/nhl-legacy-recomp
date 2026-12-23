@@ -88,7 +88,7 @@ A few words and a screenshot (F12) are plenty for each.
 - [ ] **The update.** After Check for updates and the rebuild, are your saves and settings still there?
 - [ ] **Windows Firewall.** It shouldn't ask about the game. Tell us if it does.
 - [ ] **Training.** Practice Mode, Free Skate: the player list should come up in a few seconds.
-- [ ] **Your usual modes.** Anything slower, choppier or odd since 0.6.1?
+- [ ] **Your usual modes.** Anything slower, choppier or odd since 0.7.1?
 
 **When something goes wrong,** press **Report a problem** in the launcher. It packs the logs and crash
 reports in one zip and offers to open a GitHub issue to attach it to. Say what you were doing and roughly
