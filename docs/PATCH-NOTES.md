@@ -9,7 +9,7 @@ reproduced here, needs a tester to confirm.
 
 ## Release 0.7.1 (2026-12-23)
 
-Smoother play while the PC is busy. A launcher on 0.7.0 or earlier offers it as an update and rebuilds the
+Smoother play while the PC is busy, and HUT without what needs EA's servers. A launcher on 0.7.0 or earlier offers it as an update and rebuilds the
 game from its kit. Made by `make-release.ps1` from `main`.
 
 ### Fixed
@@ -18,6 +18,13 @@ game from its kit. Made by `make-release.ps1` from `main`.
   16 December test build has it too.
 - **Uneven frames while every core is busy** (verified). The thread that times the frames waited its turn for up to
   71 ms; it now comes before other work, and the longest gap is 10 ms. See LOG, 2026-12-22.
+- **HUT's menus offered what needs EA's servers** (verified): Online Seasons, Play a Friend, Leaderboards and
+  their tutorial are gone.
+- **HUT's arenas flashed HONDA on every sign** (verified): they show the home team's art.
+- **Arena signs scrolled too fast in cutscenes** (verified at 60 and 144 fps), in every mode.
+
+### Open
+- **tester:** a won cup, a second cup round, a bid, a listing that sells. A won match was seen on 2026-12-22.
 
 ## Release 0.7.0 (2026-12-22)
 

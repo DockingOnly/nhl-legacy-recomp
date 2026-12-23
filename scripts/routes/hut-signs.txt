@@ -1,0 +1,39 @@
+# The arena in a HUT match: its LED ribbons, scoreboard and spotlight are the home team's, not HONDA's.
+# PLAY GAME > SINGLE PLAYER to the lineups (hut-slice-match.txt), then START and no more presses,
+# so the pre-game plays out, a shot a second. The signs' clock (0x83D30A38) goes up by 30 a second.
+wait 65
+press start
+wait 8
+press a
+wait 45
+press down 4
+wait 2
+press a
+wait 40
+shot 00-entry
+press a
+wait 5
+press a
+wait 10
+shot 01-lines
+press start
+wait 8
+shot 02-eligible
+press a
+wait 20
+shot 03-select-teams
+press a
+wait 8
+shot 04-after-a1
+press a
+wait 8
+shot 05-after-a2
+press a
+wait 8
+shot 06-after-a3
+press a
+wait 45
+shot 08-lineups
+press start
+wait 6
+shots 10-pregame 60 1

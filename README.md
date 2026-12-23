@@ -64,13 +64,11 @@ itself: a small server inside it, reachable only from your own PC, and no intern
 
 ## Test me
 
-For testers, on 0.7.1. The first five have never come up in our own matches, so they matter most.
+For testers, on 0.7.1. The first four have never come up in our own matches, so they matter most.
 A few words and a screenshot (F12) are plenty for each.
 
 **Hockey Ultimate Team** (PLAY, then Hockey Ultimate Team)
 
-- [ ] **Win a match.** PLAY GAME, SINGLE PLAYER. Does the reward screen come up, and do your coins go up
-      by its total?
 - [ ] **Win a cup round, then play the next one.** PLAY GAME, TOURNAMENTS. The Frozen Pond Cup is free.
 - [ ] **Win a whole cup.** Do you get the prize?
 - [ ] **Bid on a card** in the auction house. If you win it, is it in your cards? If you're outbid, do the

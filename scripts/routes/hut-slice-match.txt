@@ -17,8 +17,6 @@ wait 40
 shot 00-entry
 press a
 wait 5
-press down 2
-wait 1
 press a
 wait 10
 shot 01-lines

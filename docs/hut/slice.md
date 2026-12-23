@@ -261,7 +261,8 @@ has no balance). The game says a sale is charged a small fee; we take none. The 
 are N/A. "Upcoming Tournament" says "Coming Soon!", as we send none. Not served, with no effect seen: clubs
 0xA28 and 0x640, user sessions 0xC, census data 0x2, rooms 0xB and 0x96.
 
-**Not seen:** a won match or cup, a second cup round, a bid, a listing that sells.
+**Seen since:** a won match (the user, 2026-12-22, LOG). **Not seen:** a won cup, a second cup round, a bid, a
+listing that sells.
 
 **Driving a match.** Never hold the stick and press A blindly: at the period's end the intermission menu opens,
 the stick moves its cursor to GAME MANUAL (EXIT is the next line) and A opens it. c4 lost five minutes there.

@@ -14,8 +14,8 @@ A player opens HUT, plays a match, is paid, and finds the same coins, record and
 restart, on the server inside the game. The runs are in [LOG.md](LOG.md) ("M7 closed") and
 [hut/slice.md](hut/slice.md). The rest of this file is the plan as it was carried out.
 
-**Not seen in the game:** a won match or cup, a second cup round, a bid, a listing that sells, and
-`ask_name = true`. The host tests cover their replies.
+**Not seen in the game:** a won cup (a won match was, 2026-12-22), a second cup round, a bid, a listing that
+sells, and `ask_name = true`. The host tests cover their replies.
 
 **Decided 2026-12-22 (the user):** HUT is on by default from 0.7.0. The prices and payouts
 (`assets/hut/recipe`) stay as they are until testers have played with them.
@@ -261,7 +261,7 @@ The thing no one has seen. It's done on the Python server, because it changes wi
 - **First question the slice answers:** does the CPU match need the downloaded squad, or can an
   NHL team be the opponent (W1-A versus W1-B)?
 - **Try the error baseline early.** Answer Sports Seasons (0x816) and Sports Cups (0x815) with a
-  Blaze error instead of an empty reply, then press HUT ONLINE SEASONS (`hut-tour-play.txt`):
+  Blaze error instead of an empty reply, then press HUT ONLINE SEASONS:
   today it crashes (W1-E). A clean message there means the C++ server's baseline works.
 - **Check:**
   - the match loads the squad's players;

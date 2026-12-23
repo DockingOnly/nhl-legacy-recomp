@@ -15,8 +15,6 @@ wait 5
 shot 01-play
 press y
 wait 3
-press down 2
-wait 1
 shot 02-single-selected
 press a
 wait 10

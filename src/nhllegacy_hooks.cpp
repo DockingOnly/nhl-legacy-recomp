@@ -1777,7 +1777,28 @@ REX_HOOK_RAW(sub_8361D068) {
     if (g_frame.now > 0 && dt > 0.001 && dt < 0.1) g_frame.dt += (dt - g_frame.dt) * 0.1;
     g_frame.now = t;
   }
+  // The arena's LED signs scroll by this much each drawn frame in cutscenes (sub_836AF618, the only
+  // reader): 1.0 on the console, at 30 fps. In live play they follow the game's steps.
+  StoreF(base + 0x83B1F194, static_cast<float>(30 * g_frame.dt));
   __imp__sub_8361D068(ctx, base);
+}
+
+// "Is this a HUT match?", for the arena alone (its LED signs, scoreboard and spotlight). HUT had
+// HONDA's signs and a scoreboard of its own; now it has the home team's.
+REX_HOOK_RAW(sub_836112B8) {
+  ctx.r3.u64 = 0;
+}
+
+// The LED ribbons' art, powerring_<set>_<slot>: the arena's set, and an NHL club's arena has the
+// club's. HUT plays in an arena that's nobody's, with a red and blue set (999), so there it's the
+// home club's. Only the 30 NHL clubs have one.
+REX_HOOK_RAW(sub_836A95F8) {
+  __imp__sub_836A95F8(ctx, base);
+  const u32 set = ctx.r3.u32;
+  __imp__sub_836112B8(ctx, base);  // a HUT match?
+  const bool hut = ctx.r3.u32 != 0;
+  sub_836110E8(ctx, base);  // the home club, as on the scoreboard
+  if (set != 999 || !hut || ctx.r3.u32 >= 30) ctx.r3.u64 = set;
 }
 
 // ---------------------------------------------------------------------------------------------

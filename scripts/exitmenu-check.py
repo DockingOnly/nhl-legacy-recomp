@@ -1,4 +1,4 @@
-"""Check the main menu Exit Game patch (src/nhllegacy_exitmenu.cpp) against the game data.
+"""Check the menu patches (src/nhllegacy_exitmenu.cpp) against the game data.
 
 The main menu's items come from an EA APT movie (mainmenuitems.big in boot.big): ActionScript
 bytecode in file "0" (Apt Data), strings in file "1" (Apt constant file). The game relocates the
@@ -14,7 +14,9 @@ the C++ hook patches the movie just before that. This script:
      instruction boundary, function size and jump target outside the patched function is
      unchanged, that the new function decodes as intended, and that every pointer it adds
      points at the intended string,
-  5. prints the patched region (and writes the listing to --out, if given: use the scratchpad).
+  5. prints the patched region (and writes the listing to --out, if given: use the scratchpad),
+  6. does 3 and 4 for the two HUT movies whose online items are cut (futmenuitems.big and
+     fcc_tutorial.big in cache.big), with the cuts as the C++ has them, and checks which items go.
 
 Usage:
   python scripts/exitmenu-check.py [--game game/extracted] [--out <dir>] [--emit-cpp]
@@ -132,7 +134,7 @@ FOUR = {0x77: 'op77', 0xB4: 'PushFloat?', 0xB7: 'PushLong?'}           # 4 bytes
 PTR = {0x8B: 'SetTarget', 0x8C: 'GotoLabel', 0xA1: 'PushStr', 0xA4: 'GetStrVar?',
        0xA5: 'GetStrMember?', 0xA6: 'SetStrVar?', 0xA7: 'SetStrMember?'}   # aligned pointer
 I32 = {0x81: 'GotoFrame', 0x87: 'SetReg', 0x99: 'Jump', 0x9D: 'JumpIfTrue', 0x9F: 'op9F',
-       0xB8: 'opB8'}                                                     # aligned int32
+       0xB8: 'opB8', 0x94: 'With'}                                       # aligned int32
 JUMPS = (0x99, 0x9D)
 ONE = {0x00: 'End', 0x07: 'Stop', 0x0A: 'Add', 0x0B: 'Sub', 0x12: 'Not', 0x17: 'Pop',
        0x1C: 'GetVar', 0x1D: 'SetVar', 0x26: 'Trace', 0x3B: 'Delete2', 0x3C: 'DefLocal',
@@ -140,7 +142,7 @@ ONE = {0x00: 'End', 0x07: 'Stop', 0x0A: 'Add', 0x0B: 'Sub', 0x12: 'Not', 0x17: '
        0x43: 'InitObject', 0x47: 'Add2', 0x48: 'Less2', 0x49: 'Eq2', 0x4C: 'Dup', 0x4E: 'GetMember',
        0x4F: 'SetMember', 0x50: 'Inc', 0x52: 'CallMethod', 0x53: 'NewMethod',
        0x59: 'Push0', 0x5A: 'Push1', 0x5B: 'CallFuncPop', 0x5D: 'CallMethodPop',
-       0x71: 'PushGlobal', 0x73: 'PushFalse', 0x74: 'PushTrue', 0x75: 'PushUndefined'}
+       0x71: 'PushGlobal', 0x73: 'PushTrue', 0x74: 'PushFalse', 0x75: 'PushUndefined'}
 MAGIC = bytes.fromhex('9876543212345678')
 
 
@@ -205,7 +207,7 @@ def walk(data, consts, start, stop_at_end=True, end=None):
             depth_ends.append(p + n + size)
         elif op in ONE or op < 0x77 or 0xB9 < op:
             n = 1; t = ONE.get(op, f'op{op:02x}')
-        elif op in (0x83, 0x8F, 0x94):
+        elif op in (0x83, 0x8F):
             raise AssertionError(f'unhandled opcode {op:02x} at {p:05x}')
         else:
             n = 1; t = f'op{op:02x}'  # 0x78-0xB9 ops the relocator treats as one byte
@@ -368,6 +370,53 @@ def patch_list(movie):
     ], used
 
 
+# HUT's movies in cache.big: the C++ tables' prefix, the action block, and the names the cuts take out.
+CUTS = [
+    ('futmenuitems.big', 'HutMenu', 0x78, 0x1FEC,
+     ['HUT_ONLINE_SEASONS', 'HUT_PAF_ONLINE_GAME', 'TXT_HUT_TUTORIAL_ONLINE_SEASONS', 'Leaderboards',
+      'FUT_PAF_RECORDS']),
+    ('fcc_tutorial.big', 'Tutorial', 0xEBC, 0x1D51, ['TUTORIAL_SEASONS', 'TUTORIAL_SEASONS']),
+]
+# What the cuts drop besides: the same for every item.
+CUT_PLUMBING = {'name', 'screenID', 'id', 'push', 'ltxt', 'objFCCGameMenu', 'arrStats',
+                'TUTORIAL_MENU_TYPE_SCREEN_ID'}
+
+
+def check_cuts(game, tables):
+    text = CPP.read_text(encoding='utf-8')
+    for name, prefix, start, end, gone in CUTS:
+        movie, consts = load_movie(game, 'cache.big', name)
+        assert movie[start:start + 12] == tables[f'k{prefix}PoolOp'], name
+        assert f'k{prefix}Hashed[] = {{{{0x{start:X}u, 0x{end:X}u}}}};' in text, name
+        sig = fnv1a64([movie[start:end]])
+        assert f'k{prefix}PoolOp, k{prefix}Hashed, 0x{sig:016X}ull, k{prefix}Edits}}' in text, name
+        block = re.search(rf'k{prefix}Edits\[\] = \{{(.*?)\n\}};', text, re.S).group(1)
+        edits = [(int(a, 16), int(b, 16), tables[t]) for a, b, t in
+                 re.findall(r'\{0x(\w+)u, 0x(\w+)u, (\w+)\}', block)]
+        patched = bytearray(movie)
+        for a, b, new in edits:
+            patched[a:b] = new.ljust(b - a, bytes([FILLER]))
+        assert len(edits) == block.count('{') and len(patched) == len(movie)
+
+        old, new = (walk(d, consts, start) for d in (movie, bytes(patched)))
+        assert old[-1][0] == new[-1][0] == end - 1
+
+        def cut(p):
+            return any(a <= p < b for a, b, _ in edits)
+        # The same instructions outside the cuts, and no jump into the middle of one.
+        assert [i[:2] for i in old if not cut(i[0])] == [i[:2] for i in new if not cut(i[0])], name
+        starts = {i[0] for i in new}
+        for p, _, _, info in new:
+            if 'target' in info:
+                assert info['target'] in starts and not cut(info['target']), (name, hex(p))
+        # A cut that jumps lands on its own end.
+        for a, b, code in edits:
+            assert code[0] != 0x99 or next(i[3]['target'] for i in new if i[0] == a) == b, hex(a)
+        dropped = [t.split("'")[1] for p, _, t, _ in old if cut(p) and "'" in t]
+        assert [t for t in dropped if t not in CUT_PLUMBING] == gone, (name, dropped)
+        print(f'{name}: {len(edits)} edits, signature 0x{sig:016X}, without {", ".join(gone)}')
+
+
 # The hook's signature: FNV-1a 64 over the pristine bytecode and the string area it rewrites.
 SIG_RANGES = [(TOPLEVEL, TOPLEVEL_END + 1), (0x7FD4, 0x8060)]
 
@@ -480,13 +529,12 @@ def main() -> int:
     patches, used = patch_list(movie)
     sig = fnv1a64(movie[a:b] for a, b in SIG_RANGES)
 
-    header = movie[FUNC:FUNC_BODY]  # the function's DefFunc2 header, with file-offset pointers
     body = patches[1][2][:used]
     pool = movie[TOPLEVEL:TOPLEVEL + 12]  # ConstantPool 992 @0x69B4 (a file offset until relocated)
     assert pool.hex() == '88000000000003e0000069b4', pool.hex()
-    tables_now = {'kPoolOp': pool, 'kFuncHeader': header, 'kCallSiteNew': patches[0][2],
+    tables_now = {'kPoolOp': pool, 'kCallSiteNew': patches[0][2],
                   'kBodyCode': body, 'kMethodsNew': patches[2][2], 'kLabelsNew': patches[3][2]}
-    consts_now = {'kMovieSize': MOVIE_SIZE, 'kFuncHeaderAt': FUNC, 'kCallSiteAt': CALL_SITE,
+    consts_now = {'kMovieSize': MOVIE_SIZE, 'kCallSiteAt': CALL_SITE,
                   'kBodyAt': FUNC_BODY, 'kBodySize': FUNC_SIZE, 'kMethodsAt': METHODS_AT,
                   'kLabelsAt': LABELS_AT, 'kFiller': FILLER, 'kSignature': sig}
     if args.emit_cpp:
@@ -496,7 +544,7 @@ def main() -> int:
         for k, v in tables_now.items():
             print(cpp_array(k, v))
         ranges = ', '.join(f'{{0x{a:X}u, 0x{b:X}u}}' for a, b in SIG_RANGES)
-        print(f'constexpr u32 kSigRanges[][2] = {{{ranges}}};')
+        print(f'constexpr Range kSigRanges[] = {{{ranges}}};')
         return 0
 
     # The C++ tables must be exactly this patch.
@@ -507,7 +555,7 @@ def main() -> int:
         assert cconsts.get(k) == v, f'{k} in {CPP.name} is {cconsts.get(k)}, expected {v:#x}'
     ranges = ', '.join(f'{{0x{a:X}u, 0x{b:X}u}}' for a, b in SIG_RANGES)
     cpp_text = CPP.read_text(encoding='utf-8')
-    assert f'kSigRanges[][2] = {{{ranges}}};' in cpp_text, 'kSigRanges differs'
+    assert f'kSigRanges[] = {{{ranges}}};' in cpp_text, 'kSigRanges differs'
     # The localizer hook's ids are the strings the bytecode pushes.
     assert f'constexpr char kLabelId[] = "{LABEL_ID}";' in cpp_text, 'kLabelId differs'
     assert f'constexpr char kMessageId[] = "{MSG_ID}";' in cpp_text, 'kMessageId differs'
@@ -613,6 +661,8 @@ def main() -> int:
         (out / 'mainmenuitems-patched.txt').write_text(
             '\n'.join(f'{p:05x}: {t}' for p, n, t, _ in new) + '\n', encoding='utf-8')
         print(f'\nFull listing: {out / "mainmenuitems-patched.txt"}')
+    print()
+    check_cuts(game, tables)
     print('\nOK')
     return 0
 

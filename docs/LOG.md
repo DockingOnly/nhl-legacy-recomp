@@ -5145,3 +5145,39 @@ bursts, and noted which window was in front:
   window, 120 in front, and 120 in all four bursts behind another window once its priority was raised from outside.
 - **Smoke passed on this build**: boot, match, match-direct and hut (`20261222-225921-smoke.md`).
 - **The test is `out\vsync-test\focus.ps1`**, read with `focus.py` (not in git).
+
+## 2026-12-22: the first won HUT match
+
+Played by the user on main's build (`ee9d9d9`'s code) at 3x and 144 Hz, with a DualSense, on a copy of the HUT test
+saves (`captures\20261222-231904-hut-win`; `before.hut` and `after-match.hut` are the save either side). A route
+walked the menus and then left the pad to the user (`--hid.drivers=autoplay,sdl3 --hid.shared_pads=true`).
+
+- **HUT 5, Calgary 2.** GAME AWARDS: 220 for finishing, 196 skill bonus, 416 in all.
+- **The coins went up by that total,** 1,955 to 2,371, in the server's log, on HUT's menu and in the save.
+- **The record went from 0-3-0 to 1-3-0.** In the save: result 1, 5-2, one win, a win streak of 1, the losing streak
+  back to 0.
+- **The cards took the match in:** a game each on 19 cards, five goals between the skaters, and the goalie's first
+  win.
+- **Nothing else in the save changed** but the time the auctions were last looked at, and after the game closed the
+  file was still the same. After a restart HUT's menu still says 2,371 and 1-3-0.
+
+## 2026-12-23: the user's HUT play notes, fixed
+
+Three notes from 2026-12-22: PLAY GAME, STATS and the tutorials offered what needs EA's servers, and HUT's arenas
+flashed HONDA on every sign.
+
+- **The menus** (`*hut-notes-menus`, 60 fps). PLAY GAME has SINGLE PLAYER and TOURNAMENTS, STATS has PLAYER STATISTICS
+  and TEAM OVERVIEW, and the New Features tutorials have only the Auction Assistant. LT and RT page through 16
+  tutorials either way, with no Online Seasons. `src/nhllegacy_exitmenu.cpp` patches three movies from one table now.
+  Check with `hut-menus.txt` and `exitmenu-check.py`.
+- **HONDA was EA's choice for HUT:** `sub_836112B8` ("is this a HUT match?", asked only for arena art) picked ribbon set
+  998 and a scoreboard of HUT's own. It says no now, and the scoreboard shows the home team's logo: Chicago's with the
+  HUT team away (`*hut-notes-signs60`), the Oilers' with it at home (`*hut-notes-signs144`).
+- **That left the ribbons red and blue for everyone.** A ribbon set belongs to the arena, and HUT's arena is nobody's
+  (999). `sub_836A95F8` now gives HUT the home club's (0 to 29); a club outside the NHL has no set and keeps 999.
+  Seen with Anaheim at home: black and orange (`*hut-notes-ribbons`).
+- **The signs ran too fast in cutscenes, in every mode:** one step a drawn frame, made for 30 fps. The step is now 30 a
+  second (`0x83B1F194`, set in the `sub_8361D068` hook). The clock at 0x83D30A38, read from the running game: 30.0 a
+  second at 60 fps and at 144, in HUT, and at 60 in Play Now (`*hut-notes-playnow`).
+- **Left as it is:** HONDA's logo in the menus' footer and in the Select Teams headers.
+- **Smoke passed on this build**: boot, match, match-direct and hut (`20261223-002526-smoke.md`).

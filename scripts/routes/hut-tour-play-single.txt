@@ -12,8 +12,6 @@ wait 3
 shot 00-hut-menu
 press a
 wait 5
-press down 2
-wait 1
 shot 01-selected
 press a
 wait 5

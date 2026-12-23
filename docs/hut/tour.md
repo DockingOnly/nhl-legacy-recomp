@@ -73,4 +73,5 @@ The last three have no handler, so they get empty replies, which the game takes 
 `scripts\routes\hut-tour-*.txt`, one per screen. They start like `online-hut-menu.txt`: wait
 out the EA sign-in as the main menu loads, then four presses down to HUT. They assume the
 tutorial overlay shows, so they'll need a change once user settings are kept.
-`hut-tour-play.txt` repeats the HUT ONLINE SEASONS crash.
+Since 2026-12-22 PLAY GAME has only SINGLE PLAYER and TOURNAMENTS, and STATS only its first two items
+(`src/nhllegacy_exitmenu.cpp`): the routes to the others are gone, and `hut-menus.txt` checks what's left.
