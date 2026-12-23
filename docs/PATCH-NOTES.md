@@ -7,7 +7,7 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
-## Release 0.9.0 (not published yet)
+## Release 0.9.0 (2026-12-23)
 
 The candidate for 1.0. The game plays as in 0.7.1; what's new is around it.
 
@@ -19,6 +19,9 @@ The candidate for 1.0. The game plays as in 0.7.1; what's new is around it.
 - **Every licence notice** is in `licenses\`, with `THIRD_PARTY.md` as the list.
 
 ### Checked for 1.0
+- **The game built from the release zip** (verified): the smoke tests, all 11 modes and a HUT match that paid out.
+- **Updating from 0.7.1** (verified, with the zip served from this PC): saves, HUT team, settings and mods stay as they
+  were.
 - **Equipment colours in the editors** (verified): the same with fast readback as with full.
 - **Leaving the game** by closing the window, Alt+F4 and F1 (verified, from the title screen): under half a second,
   nothing left running.

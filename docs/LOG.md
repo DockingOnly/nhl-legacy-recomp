@@ -5233,3 +5233,22 @@ Not checked: during a match, a video or a save.
 **Dock UI's licence:** at the commit used it is PolyForm Strict, not MIT, and it is built into the launcher and the
 game. `THIRD_PARTY.md` says so. SignPath's free signing takes only open-source licences, so it's out of reach until
 Dock UI has one. The user's to decide.
+
+## 2026-12-23: 0.9.0, the candidate, tested
+
+The zip was made from `4d37d29` and the game built from it by `kit-build.ps1`. Every run is on that game, with
+nothing else running but a second copy of our own during the HUT match and the modes.
+
+- **The two checkers' findings are closed.** The code review of everything since 0.7.0 found nothing that holds up
+  the release; its three fixes are in the release script (`4d37d29`). The cold reader's are in the install guide
+  (`cc19ee6`). Left: one SDK file in the kit names the folder it was built in (`E:/Dev/rexglue-sdk-0.13-blur`);
+  taking it out needs an SDK rebuild.
+- **Smoke:** boot, match, match-direct and hut pass (`20261223-173657-smoke.md`).
+- **An update from 0.7.1,** with the launcher's own updater and the zip served from this PC: the saves, the HUT team,
+  changed settings and a mod are the same files before and after (179). The rebuild took 68 s, and HUT opens there
+  with the same team, coins and cards (`*rc090-updated-hut`).
+- **A HUT match** (`*rc090-hut-match`): lost 0-1 to Vancouver. GAME AWARDS says 220 coins, and the save went from 1,521
+  to 1,741 with the loss in its record.
+- **All 11 modes,** checked by eye (`rc090-modes-a.md`, `-b.md`): nine to play on the ice, Create a Pro and Live the
+  Life to the first match's shift simulation, where their routes end. No warnings.
+- **Not checked:** the update downloaded from GitHub, which needs 0.9.0 there, and a pad unplugged during a match.
