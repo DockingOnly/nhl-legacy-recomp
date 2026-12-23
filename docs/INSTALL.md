@@ -1,54 +1,47 @@
 # Install NHL Legacy on your PC
 
-This takes you from the download to your first match. Your own part takes a few minutes. The
-computer then builds the game once, which you don't have to watch.
+NHL Ultimate Legacy is a fan-made PC version of NHL Legacy Edition. It isn't made or endorsed by EA.
+This guide takes you from the download to your first match.
 
-- [What you need](#what-you-need)
-- [1. Download](#1-download)
-- [2. Unzip and open the launcher](#2-unzip-and-open-the-launcher)
-- [3. Pick your disc](#3-pick-your-disc)
-- [4. Build the game](#4-build-the-game)
-- [5. Play](#5-play)
-- [Updating](#updating)
-- [Saves, settings and other files](#saves-settings-and-other-files)
-- [Bringing saves from your Xbox 360](#bringing-saves-from-your-xbox-360)
-- [Uninstalling](#uninstalling)
-- [When something goes wrong](#when-something-goes-wrong)
-- [Known issues](#known-issues)
-- [FAQ](#faq)
+Your own part takes about 10 minutes. The first time, your PC then works for 15 to 35 minutes while
+you do something else: it installs Microsoft's build tools and builds the game. A fast PC needs only
+a few minutes.
 
 ## What you need
 
-- **Your own copy of NHL Legacy Edition for Xbox 360**, as a disc image (an `.iso` file) that you
-  make from your disc. The folder an image was unpacked into works too. No game files come with
-  this download, and we don't help find game downloads.
-- **Windows 10 or 11, 64-bit.**
-- **A graphics card with DirectX 12.**
-- **Disk space:**
-  - Microsoft's C++ Build Tools, if you don't have them: about 3 GB to download, about 8 GB on
-    disk.
-  - 4 GB free on your Windows drive while the game builds. Most of it is given back afterwards.
-  - At least 200 MB free in the folder you unzip the launcher into, besides your disc image.
+- **A disc image of your own NHL Legacy Edition for Xbox 360: have it ready before you start.** It is
+  one file, ending in `.iso`, that holds a copy of the whole disc. You make it from your own disc;
+  this guide doesn't cover how, and we don't help find game downloads. A folder the image was
+  unpacked into works too.
+- **Windows 10 or 11, 64-bit,** and a graphics card with DirectX 12.
+- **About 12 GB free on your Windows drive (C:)** the first time: 8 GB for Microsoft's C++ Build
+  Tools and 4 GB while the game builds, most of which you get back. The launcher and the finished
+  game take about 250 MB where you unzip them.
+- **An internet connection.** Microsoft's tools are about 3 GB to download.
 - **A controller** (Xbox or PlayStation), or the keyboard (see [Play](#5-play)).
-- **An internet connection** for the download and for installing the Build Tools.
 
 ## 1. Download
 
-Open the [releases page](https://github.com/DockingOnly/nhl-legacy-recomp/releases) and, under the
-newest release, download the file named `nhl-legacy-recomp-<version>-windows-x64.zip`.
+Open the [releases page](https://github.com/DockingOnly/nhl-legacy-recomp/releases). Under **Assets** of the
+newest release, download the file that ends in `-windows-x64.zip`, not "Source code".
 
 ## 2. Unzip and open the launcher
 
-1. Right-click the zip and choose **Extract All**. Unzip all of it, into a folder you can write to,
-   such as Documents or a folder on another drive. Not `Program Files`.
-2. In that folder, open **NHL Ultimate Legacy Launcher.exe**.
+1. Right-click the zip and choose **Extract All**. Unzip all of it into a folder such as Documents, or
+   one on another drive. Not `Program Files`.
+2. In that folder, open **NHL Ultimate Legacy Launcher** (Windows may show `.exe` after the name).
 3. Windows may show a blue box that says **Windows protected your PC**. The launcher isn't signed
    (signing is a paid certificate that tells Windows who made a program), so Windows doesn't know
    it. Click **More info**, then **Run anyway**.
 
+If there is no **Run anyway**, see [Smart App Control](#known-issues) under Known issues.
+
 ![The launcher's first screen, with a box to drop your disc image on](images/launcher-setup.png)
 
 ## 3. Pick your disc
+
+First put the `.iso` where it will stay. The game plays straight from it, so it has to be there every
+time you play. It isn't copied or changed, and nothing is uploaded.
 
 The launcher opens on **Let's set up your game**. Do one of these:
 
@@ -58,10 +51,7 @@ The launcher opens on **Let's set up your game**. Do one of these:
 
 It looks at the copy (**Checking your copy…**) and then shows **Verified copy of NHL Legacy
 Edition**. If it shows **Unrecognized version** instead, your copy isn't the one this was made and
-tested with. You can still try (**Build anyway**), but it may not work.
-
-**Keep the disc image where it is.** The game plays straight from it. It isn't copied or changed,
-and nothing is uploaded.
+tested with (the USA and Europe disc). You can still try (**Build anyway**), but it may not work.
 
 ![The disc image chosen, marked as a verified copy](images/launcher-disc.png)
 
@@ -74,13 +64,12 @@ Build Tools?** These are Microsoft's free tools that turn source code into a pro
 continuing you accept the Visual Studio Build Tools license terms; the link **Build Tools and
 license terms** on that box opens them. Press **Install and build**.
 
-- Windows asks for permission. Say yes.
-- Microsoft's installer opens its own window and shows its progress. Leave it open. It took just
-  over a minute on a fast PC and connection; allow 10 to 20 minutes on a slower one.
-- If it says Windows needs to restart, restart, then open the launcher again.
-
-If you already have Visual Studio with some parts missing, the launcher asks to add only those
-(**Add and build**).
+- Windows asks for permission. Say yes; it may want an administrator's password.
+- Microsoft's installer opens its own window and shows its progress. Leave it open. Allow 10 to 20
+  minutes; on a fast PC and connection it took just over one.
+- The build then starts by itself.
+- If it says Windows needs to restart, restart. Then open the launcher, pick your disc again and
+  press **Build game**.
 
 ![The launcher asking to install Microsoft C++ Build Tools](images/launcher-build-tools.png)
 
@@ -94,30 +83,52 @@ When it is done you see **Game on!** and then the **Ready to play** screen.
 
 ## 5. Play
 
-Press **Play**. The first start takes longer than later ones, while the game prepares its
-graphics.
+**With a controller:** connect it first. **With the keyboard:** press **Settings**, turn on **Keyboard
+as a controller**, and go back.
+
+Then press **Play**. The launcher closes and the game opens. The first start takes a little longer than
+later ones, while the game prepares its graphics.
 
 ![The Ready to play screen with the Play button](images/launcher-ready.png)
 
-In the game:
+**Your first match:**
+
+1. At **PRESS START**, press Start.
+2. Press A to close the note about saving. The game asks what kind of player you are and how you
+   like to play. Pick what suits you, or press A to take what is marked.
+3. In the main menu, choose **PLAY**, then **PLAY NOW**.
+4. Pick the teams and jerseys, pressing A to go on.
+5. When the starting lineups say **Press START**, press Start. A skips the scenes before the face-off.
+
+**Hockey Ultimate Team** (you collect player cards and build a team) is under **PLAY** too. It works
+offline, against the computer.
+
+**Buttons outside the match:**
 
 | To | Controller | Keyboard |
 |---|---|---|
-| Open the PC settings menu | hold Back and Start for a second | F1 |
-| See your achievements | | F7 |
-| Show the frame rate | | F9 |
-| Take a screenshot (saved in `Pictures\NHL Legacy`) | | F12 |
+| Open the PC settings menu | hold Back and Start for a second (PlayStation: Share or Create, and Options) | F1 |
+| See your achievements | none | F7 |
+| Show the frame rate | none | F9 |
+| Take a screenshot (saved in `Pictures\NHL Legacy`) | none | F12 |
 | Quit | **EXIT GAME** in the main menu, or **Exit** in the settings menu | Alt+F4 |
 
-To play with the keyboard, turn on **Keyboard as a controller** (launcher: **Settings**). WASD is
-the left stick, the arrows are the right stick, Space is A and Enter is Start.
+**The keyboard as a controller** (you can change the keys in the F1 menu):
+
+| Controller | Key | Controller | Key |
+|---|---|---|---|
+| Left stick | W A S D | Right stick | arrow keys |
+| A | Space | B | Backspace |
+| X | L | Y | P |
+| Left bumper | 1 | Right bumper | 3 |
+| Left trigger | Q | Right trigger | E |
+| Left stick press | F | Right stick press | K |
+| Start | Enter | Back | Tab |
+| D-pad | Shift and an arrow key | | |
 
 The **Settings** button in the launcher has the picture, sound and control settings, such as 60,
 120 or 144 frames a second and the render resolution (how sharp the picture is drawn). Start with
 the defaults. **Mods** and **Achievements** have their own buttons.
-
-**Hockey Ultimate Team** is under **PLAY** in the game's main menu. It works offline, against the
-computer.
 
 ## Updating
 
@@ -145,43 +156,51 @@ into a `user` folder there instead of `%APPDATA%`.
 **This hasn't been tried yet with a save made on a real console.** It is tested with save files in
 the same format. Your console's copy is only read, never changed.
 
+**The profile, Be a Pro and hockey card saves replace the ones you have here.** Your earlier ones are
+kept in `save-backups` in the save folder.
+
 Copy your saves from the console to a USB drive. Then, in the game, open the settings menu (F1),
 go to **Saves** and press **Pick** beside **Import from a folder** (choose the drive's `Content`
 folder) or **Import a save** (choose one save file). The game restarts and brings them in.
 
-The profile, Be a Pro and hockey card saves replace the ones you have here. Your earlier ones are
-kept in `save-backups` in the save folder. You can also close the game and drag a save file or
-folder onto `nhllegacy-import.exe`, next to the launcher.
-The importer's other options are in [CONTRIBUTING.md](../CONTRIBUTING.md#importing-xbox-360-saves-in-detail).
+You can also close the game and drag a save file or folder onto `nhllegacy-import.exe`, next to the
+launcher. The importer's other options are in [CONTRIBUTING.md](../CONTRIBUTING.md#importing-xbox-360-saves-in-detail).
 
 ## Uninstalling
 
-There is no installer, so you delete folders:
+There is no installer, so you delete folders. **First move your `.iso` out of the folder you unzipped, if
+it is there,** and the `user` folder too if you used `portable.txt` and want your saves.
 
 1. The folder you unzipped. It holds the game, settings, mods and logs.
 2. `%APPDATA%\NHLLegacyRecomp`, **only if you want your saves gone**.
 3. `%LOCALAPPDATA%\nhllegacy` and `%TEMP%\nhllegacy-launcher`, if they exist (leftovers from
    building).
 
-Your disc image and screenshots stay. Microsoft's Build Tools stay too; remove them with the Visual
+Your screenshots stay. Microsoft's Build Tools stay too; remove them with the Visual
 Studio Installer if nothing else of yours uses them.
 
 ## When something goes wrong
 
 Press **Report a problem** at the top of the launcher. It puts the latest logs, the newest crash
 dump, your settings and a list of your PC's parts into one zip in the `reports` folder, and offers
-to **Open a new issue on GitHub**. Attach the zip and say what you were doing.
+to **Open a new issue on GitHub**: a public problem report, for which you need a free GitHub account.
+Attach the zip and say what you were doing.
 
 Issues are public. The logs can show your Windows user name in folder paths, and a crash dump is a
 small piece of the game's memory at the moment it crashed.
 
-If the build fails, the launcher says why. **Open log** shows the details, and **Try again** tries
-again.
+If the Build Tools install or the build fails, the launcher says why. Check your internet connection and
+free space, then press **Try again**. **Open log** shows the details.
 
 ## Known issues
 
 - **Windows warns about the launcher**, because it isn't signed. See [step
   2](#2-unzip-and-open-the-launcher).
+- **Smart App Control,** a setting in some Windows 11 PCs, blocks programs that aren't signed and has no
+  **Run anyway**. The launcher and the game aren't signed, so we expect it to block both; we haven't tested
+  it. Windows has no exception for a single program, only turning the setting off (Windows Security,
+  **App & browser control**). That lowers protection for the whole PC, and on some versions of Windows
+  it can't be turned on again without a reset, so think before you do it.
 - **Importing a save made on a real console is untested.**
 - **A Switch Pro controller is untested.** The Switch button prompts have only been checked by
   forcing that style on.
@@ -221,12 +240,13 @@ doesn't help, and tell us.
 Lower **Render resolution**, set **Frame rate** to 60, or turn **Low latency** off.
 
 **Is there a 2026-27 roster?**
-The download doesn't build one for you. It is made with a script from the source code, which needs
-Python: see [the rosters notes](../rosters/README.md).
+Not in the download. It is made with a script from the source code: see
+[the rosters notes](../rosters/README.md).
 
 **Does Ultimate Team need the internet?**
 No. Its server runs inside the game and only your own PC can reach it. You can turn it off under
-**Ultimate Team** in **Settings**, and **Reset HUT** there starts a new team (the old save is kept).
+**Ultimate Team** in **Settings**. **Reset HUT** there starts a new team and keeps the old save (HUT is
+Hockey Ultimate Team).
 
 **Can I use mods?**
 Yes: **Mods** in the launcher, then **Open the mods folder**. A mod replaces some of the game's
