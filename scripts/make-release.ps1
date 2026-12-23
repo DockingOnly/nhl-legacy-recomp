@@ -78,6 +78,11 @@ $launcherDir = Join-Path $root 'launcher'
 $hasLauncher = Test-Path (Join-Path $launcherDir '*.csproj')
 $dirty = git -C $root status --porcelain --untracked-files=no -- @($sourceFiles + $sourceDirs +
     @('recomplauncher.json', 'THIRD_PARTY.md', 'scripts/release') + @(if ($hasLauncher) { 'launcher' }))
+# dotnet publish compiles every file in the launcher's folders, tracked or not.
+if ($hasLauncher) {
+    $dirty = @($dirty) + @(git -C $root ls-files --others --exclude-standard -- launcher) +
+        @(git -C (Join-Path $root 'thirdparty\dock-ui') ls-files --others --exclude-standard -- wpf) | Where-Object { $_ }
+}
 if ($dirty -and -not $AllowDirty) {
     throw "Uncommitted changes in files the release ships; commit them first:`n$($dirty -join "`n")"
 }
@@ -111,7 +116,7 @@ if ($hasLauncher) {
 
 function Copy-Tracked([string[]]$paths, [string]$destRoot) {
     # Submodules' files too (thirdparty\dock-ui). Of Dock UI only what the game compiles ships,
-    # not its launcher libraries or tools.
+    # not its launcher libraries, tools or SDK patches (the kit's SDK is built already).
     $files = @(git -C $root ls-files --recurse-submodules -- $paths)
     if ($LASTEXITCODE -ne 0) { throw "git ls-files failed for $paths" }
     if ($AllowDirty) {
@@ -119,7 +124,7 @@ function Copy-Tracked([string[]]$paths, [string]$destRoot) {
         $files += @(git -C $root ls-files --others --exclude-standard -- $paths)
         if ($LASTEXITCODE -ne 0) { throw "git ls-files failed for $paths" }
     }
-    $files = @($files | Where-Object { $_ -notmatch '^thirdparty/dock-ui/(wpf|tools)/' } |
+    $files = @($files | Where-Object { $_ -notmatch '^thirdparty/dock-ui/(wpf|tools|patches)/' } |
         Select-Object -Unique)
     foreach ($f in $files) {
         $dest = Join-Path $destRoot $f
@@ -157,7 +162,8 @@ function Test-DebugVariant([System.IO.FileInfo]$file) {
 # directories and stops if they don't exist, so they ship empty.
 $unusedHeaders = 'dxc', 'renderdoc', 'disruptorplus', 'tracy'
 $skip = $unusedHeaders | ForEach-Object { (Join-Path $SdkDir 'include' $_) + [IO.Path]::DirectorySeparatorChar }
-$skip += (Join-Path $SdkDir 'bin\logs') + [IO.Path]::DirectorySeparatorChar
+# Logs, and pkg-config files: CMake doesn't read those, and they name the folder the SDK was built in.
+$skip += 'bin\logs', 'lib\pkgconfig' | ForEach-Object { (Join-Path $SdkDir $_) + [IO.Path]::DirectorySeparatorChar }
 Get-ChildItem -Recurse -File $SdkDir | Where-Object {
     $file = $_
     -not (Test-DebugVariant $file) -and $file.Extension -ne '.pdb' -and
