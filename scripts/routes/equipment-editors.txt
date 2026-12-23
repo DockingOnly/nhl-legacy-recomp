@@ -1,0 +1,241 @@
+# Equipment and kit colours in the editors: CUSTOMIZE > Creation Zone > Create Player (a skater's
+# helmets and gloves, a goalie's pads recoloured and applied to all his gear), then Create Team
+# (helmet and glove colours, the four Uniform Previews, jersey styles). Nothing is saved.
+# Run it twice on a copy of the saves and compare shot for shot, and look at the shots: once as is
+# (readback_resolve is fast) and once with --gpu.xenos.readback_resolve=full, the reference.
+# Create Team opens with a random team each time, so it also shows the same team's previews in both
+# modes: t-fast* as set by the game, t-full* after 'set', which the command line overrides.
+# The gear turns by itself, so shots differ in angle. About 8 minutes.
+wait 65
+press start
+wait 8
+press a
+wait 14
+press down 2
+wait 2
+press a
+wait 6
+shot 00-customize
+press a
+wait 5
+press a
+wait 5
+# Create Skater
+press a
+wait 25
+shot s-open
+press down
+wait 1
+press a
+wait 4
+shot s-helmet-1
+press down
+wait 2
+shot s-helmet-2
+press right
+wait 2
+shot s-helmet-3
+hold down 2
+wait 2
+shot s-helmet-4
+press b
+wait 4
+shot s-back
+press up
+wait 1
+press right 2
+wait 1
+press a
+wait 4
+shots s-gloves-1 3 1.5
+press down
+wait 2
+shots s-gloves-2 3 1.5
+press down 2
+wait 2
+shots s-gloves-3 3 1.5
+press b
+wait 4
+press b
+wait 4
+shot s-leave
+press up
+wait 2
+press a
+wait 12
+# Create Goalie
+press down
+wait 2
+shot g-item
+press a
+wait 25
+shots g-open 2 2
+press down
+wait 1
+press right
+wait 1
+press a
+wait 4
+press a
+wait 4
+shots g-pads-1 2 1.5
+press right
+wait 2
+shots g-pads-2 2 1.5
+press down
+wait 2
+shots g-pads-3 2 1.5
+# Pad Color: Base Color, then Zone 2, then Apply To All (its popup is on No)
+press a
+wait 4
+press down
+wait 1
+press a
+wait 3
+press right 2
+press down 2
+wait 1
+shot g-base
+press a
+wait 3
+press down 2
+wait 1
+press a
+wait 3
+press right 6
+press down 4
+press right 4
+wait 2
+shots g-zone2 4 1.5
+press a
+wait 3
+press down 7
+wait 1
+press a
+wait 5
+press up
+wait 1
+press a
+wait 6
+shots g-applied 4 1.5
+press up 7
+wait 1
+press a
+wait 5
+shots g-all 3 2
+press up
+wait 1
+press a
+wait 4
+shots g-mask 3 1.5
+press b
+wait 4
+# Keep the gear if traded: Yes; then Discard Changes
+press b
+wait 4
+press a
+wait 4
+shot g-leave
+press up
+wait 2
+press a
+wait 12
+press b
+wait 4
+# Create Team
+press down
+wait 2
+shot t-item
+press a
+wait 20
+shot t-open
+press rt
+wait 4
+shot t-logo
+press down 3
+wait 2
+shot t-helmet-1
+press a
+wait 3
+press down
+wait 1
+press a
+wait 3
+press right 4
+press down 4
+press right 4
+wait 2
+shot t-helmet-2
+press a
+wait 3
+press a
+wait 4
+shot t-helmet-3
+press down
+wait 2
+press a
+wait 3
+press down 2
+wait 1
+press a
+wait 3
+press right 7
+press down 4
+press right 4
+wait 2
+shots t-glove 3 1.5
+press a
+wait 3
+press a
+wait 4
+press down 6
+wait 3
+shot t-fast-1-home-skater
+press right
+wait 5
+shot t-fast-2-away-skater
+press right
+wait 5
+shot t-fast-3-home-goalie
+press right
+wait 5
+shot t-fast-4-away-goalie
+press right 7
+wait 5
+shot t-fast-5-home-goalie-quick
+press right 2
+wait 5
+set gpu.xenos.readback_resolve full
+press right 4
+wait 5
+shot t-full-1-home-skater
+press right
+wait 5
+shot t-full-2-away-skater
+press right
+wait 5
+shot t-full-3-home-goalie
+press right
+wait 5
+shot t-full-4-away-goalie
+set gpu.xenos.readback_resolve fast
+press right
+wait 5
+shot t-fast-6-home-skater
+press up 9
+wait 2
+press a
+wait 4
+shot t-jersey-1
+press left
+wait 3
+shot t-jersey-2
+press left 3
+wait 3
+shot t-jersey-3
+hold left 2
+wait 3
+shot t-jersey-4
+press right 2
+wait 3
+shot t-jersey-5
