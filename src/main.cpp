@@ -185,6 +185,9 @@ class NhllegacyApp : public dock::rex13::App {
     nhllegacy::StartSampler();
     nhllegacy::StartFrameTime();
     nhllegacy::StartTestCrash(FindUI());
+    // Windows favours the program in front: with every core busy and another window in front, the
+    // game fell from 120 fps to 45-60 at normal priority.
+    SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
     return rex::Ok();
   }
 

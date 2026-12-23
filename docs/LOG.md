@@ -5121,20 +5121,25 @@ The match again with the clock right (`*vsync-old-clock`, 0.7.0; `*vsync-new-clo
 | normal priority | 0.7.0 | 88 to 93% | 40 to 71 ms | 127, 136, 139 |
 | normal priority | fixed | 0 to 0.2% | 10 ms | 482, 480, **233** |
 
-- **Open: the last burst fell to 58 fps** with the vblanks even, and was back at 120 the moment the load stopped.
-  Swap to done took 12.3 ms at the median, against 6.3 to 6.6 in the other two. The load began on a run of camera
-  cuts. Nothing else of note ran on the PC then. The cause isn't known.
-- **It didn't come back in the runs since**, all at 120 fps with the window at the back. "Fixed" is the vblank
-  thread's priority alone; "class" is 0.7.0 with the whole game at above normal priority; "both" is the two together.
+- **The last burst fell to 58 fps** with the vblanks even, and was back at 120 the moment the load stopped. The cause
+  is below.
 
-| Load, at normal priority | Fixed | Class | Both |
-|---|---|---|---|
-| six 4 s bursts, 16 threads: frames in the worst burst (480 is 120 fps) | 458 | 464 | 475 |
-| 45 s without a break, 16 threads | 119.8 fps | 119.8 fps | 119.8 fps |
-| 45 s without a break, 32 threads | 119.9 fps | 119.9 fps | 119.9 fps |
+**The dip: Windows favours the program in front.** With every core busy and another window in front, the game's
+threads wait their turn behind the load. A run with 33 separate 2 s load starts (`*vsync-hook-short`) fell to 40 to 80
+fps in 28 of them and held 120 in five in a row, going from one to the other in the middle of a burst. So the next run
+(`*vsync-focus1`, the vblank fix alone, 16 threads, 3 s bursts) switched the window in front and the priority between
+bursts, and noted which window was in front:
 
-- **The game's priority class stays at normal.** Raising it was tried for the dip and made no measurable difference.
-- **Each run's worst burst has a run of camera cuts in it**, with one late frame of 23 to 25 ms. With no load at that
-  scene it wasn't looked at.
-- **Not finished:** a run with 33 separate load starts (`out\vsync-test\ab.ps1`, label `hook-short`), in case the dip
-  comes from the start of a load.
+| Game window | Normal priority | Above normal priority |
+|---|---|---|
+| in front | 120, 120, 120, 120 fps | 120, 120, 120, 120 fps |
+| behind another window | **61, 50, 62, 44** | 120, 118, 120, 120 |
+
+- **Fixed: the game runs at above normal priority** (`SetPriorityClass` at the end of `OnTitleLaunch`, `src/main.cpp`).
+  With the priority it now sets itself (`*vsync-final1`): 118 to 120 fps in all ten bursts behind another window, three
+  of them with 32 threads, and 120 in front. Put back to normal in the same run, it fell to 51, 59 and 42.
+- **The clean runs in between proved nothing.** They compared the two priorities without noting which window was in
+  front. A game sent to the back by `autoplay.ps1` stays the active one until something else is clicked (it was in
+  front for 99% of the first 5 s of `*vsync-focus1`), and there the priority makes no difference.
+- **Smoke passed on this build**: boot, match, match-direct and hut (`20261222-225921-smoke.md`).
+- **The test is `out\vsync-test\focus.ps1`**, read with `focus.py` (not in git).
