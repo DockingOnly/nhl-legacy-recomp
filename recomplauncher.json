@@ -84,8 +84,7 @@
         {
           "path": "{install}/nhllegacy.toml"
         }
-      ],
-      "game_path": "title/game_root"
+      ]
     }
   ],
   "folders": {
