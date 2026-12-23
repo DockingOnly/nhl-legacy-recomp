@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in the game or the launcher doesn't work.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The launcher's problem report helps most, so please attach it.
+        Don't attach game files, saves from a console or anything else from the disc.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The number at the top of the launcher, like v0.9.0.
+      placeholder: v0.9.0
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and driver
+      description: The problem report lists both, so "see the report" is enough if you attach it.
+      placeholder: GeForce RTX 3070, driver 32.0.15.8157
+    validations:
+      required: true
+  - type: dropdown
+    id: render-path
+    attributes:
+      label: Render path
+      description: How the game draws. It is rtv unless you put gpu.d3d12.render_target_path in nhllegacy.toml yourself.
+      options:
+        - rtv (the default, I didn't change it)
+        - rov (I changed it)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: mode
+    attributes:
+      label: Mode
+      description: Where in the game it happened. Say "launcher" if the game never started.
+      placeholder: Play Now, Be a GM, Ultimate Team, launcher...
+    validations:
+      required: true
+  - type: input
+    id: display
+    attributes:
+      label: Settings and display
+      description: Frame rate and render resolution in the settings, and your display's size and refresh rate. Mods too, if any were on.
+      placeholder: 120 fps, 1440p (2x), 2560x1440 at 144 Hz, G-Sync, no mods
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead, and roughly when. A screenshot (F12 in the game) helps.
+    validations:
+      required: true
+  - type: textarea
+    id: problem-report
+    attributes:
+      label: Problem report
+      description: |
+        In the launcher, press **Report a problem**, then drag the zip from the reports folder into this box. It holds the latest logs and crash dump, your settings, and a list of your PC's parts. Issues are public: logs can show your Windows user name in folder paths, and a crash dump holds a small piece of the game's memory.
+        If the launcher won't open, say so here instead.

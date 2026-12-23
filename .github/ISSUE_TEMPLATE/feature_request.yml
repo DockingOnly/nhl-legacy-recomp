@@ -1,0 +1,28 @@
+name: Feature request
+description: Something you'd like the game or the launcher to do.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        What is already planned is in ROADMAP.md. Please don't attach game files or anything else from the disc.
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What you want
+      description: What it would do, and where in the game or the launcher.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it would make better for you.
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send it
+      options:
+        - label: I looked through the open issues and didn't find this one.
+          required: true
