@@ -5181,3 +5181,18 @@ flashed HONDA on every sign.
   second at 60 fps and at 144, in HUT, and at 60 in Play Now (`*hut-notes-playnow`).
 - **Left as it is:** HONDA's logo in the menus' footer and in the Select Teams headers.
 - **Smoke passed on this build**: boot, match, match-direct and hut (`20261223-002526-smoke.md`).
+
+## 2026-12-23: release 0.7.1
+
+Tag `v0.7.1` at a9442e8: the frame rate fixes for a busy PC and the user's HUT play notes. The kit was made by
+`make-release.ps1` in a clean worktree and built by `kit-build.ps1`, as the launcher does it. Tested on that build:
+
+- **Boot and HUT** match the smoke references.
+- **A match at 120 fps with every core busy:** 115 to 120 fps in 8 bursts, 7 of them behind another window.
+- **HUT's menus and all 16 tutorials** (`*kit071b-menus`): no Online Seasons, Play a Friend or Leaderboards entry.
+- **The arena in a HUT match** (`*kit071b-signs`): the signs and the scoreboard are the home team's.
+- **The public download** is the tested zip, byte for byte, and `releases/latest` gives 0.7.1.
+
+**The first run of the two HUT routes tested nothing.** HUT's daily reward came up, took the first press, and every
+press after it was one step behind, with no error. Their saves need the day's reward collected, or a
+`hut\recipe\store.toml` with it off, as in `tests\reference\hut-saves`.

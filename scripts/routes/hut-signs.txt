@@ -1,6 +1,7 @@
 # The arena in a HUT match: its LED ribbons, scoreboard and spotlight are the home team's, not HONDA's.
 # PLAY GAME > SINGLE PLAYER to the lineups (hut-slice-match.txt), then START and no more presses,
 # so the pre-game plays out, a shot a second. The signs' clock (0x83D30A38) goes up by 30 a second.
+# On saves with the daily reward collected today or off: its popup takes a press.
 wait 65
 press start
 wait 8

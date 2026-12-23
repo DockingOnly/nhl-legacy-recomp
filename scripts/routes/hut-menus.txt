@@ -1,6 +1,7 @@
 # HUT's menus without the online items (src/nhllegacy_exitmenu.cpp): PLAY GAME twice (the cursor is
 # back on SINGLE PLAYER), STATS, and the tutorials paged from Welcome back to the last one, then forward
-# through all 16. No Online Seasons anywhere. On saves with no tutorial popups left.
+# through all 16. No Online Seasons anywhere. On saves with no tutorial popups left,
+# and with the daily reward collected today or off (as in tests\reference\hut-saves): its popup takes a press.
 wait 90
 press start
 wait 8
