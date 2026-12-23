@@ -1,0 +1,714 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "NHL Ultimate Legacy",
+  "repo": "",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso) of NHL Legacy Edition (Xbox 360)",
+      "help": "Keep the image where it is: the game plays from it.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
+      "check": {
+        "xdvdfs": "default.xex",
+        "ids": [
+          "454109EC"
+        ]
+      },
+      "dumps": [
+        {
+          "name": "NHL Legacy Edition (USA, Europe) (En,Fr,De,Sv,Fi,Ru,Cs)",
+          "size": 8738846720,
+          "crc32": "1e666483"
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "NHL Ultimate Legacy Launcher.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--game={input:game}"
+    ],
+    "label": "Builds the PC version from your disc image: 5 to 15 minutes, once",
+    "done": [
+      "{install}/nhllegacy.exe",
+      "{install}/nhllegacy.build.json"
+    ],
+    "options": [
+      {
+        "id": "vs_build_tools",
+        "label": "Microsoft Visual Studio Build Tools",
+        "note": "The game is compiled on your PC with them. If this PC doesn't have them they are installed: about 3 GB to download, about 8 GB on disk.",
+        "os": [
+          "windows"
+        ],
+        "required": true,
+        "args": [
+          "--accept-vs-license"
+        ],
+        "license": {
+          "name": "Microsoft Visual Studio Build Tools license terms",
+          "url": "https://visualstudio.microsoft.com/license-terms/"
+        }
+      }
+    ]
+  },
+  "start": {
+    "program": [
+      "NHL Ultimate Legacy Launcher.exe"
+    ],
+    "args": [
+      "--play",
+      "--app.user_root={data}"
+    ]
+  },
+  "saves": [
+    "{data}",
+    "{install}/nhllegacy.toml"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [
+        {
+          "path": "{install}/nhllegacy.toml"
+        }
+      ]
+    }
+  ],
+  "folders": {
+    "app": [
+      {
+        "path": "{install}"
+      }
+    ],
+    "saves": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{install}/logs"
+      }
+    ],
+    "mods": [
+      {
+        "path": "{install}/mods"
+      }
+    ]
+  },
+  "exit_codes": {
+    "4101": "The game isn't built yet, or your disc image has moved. Set the game up again from its page."
+  },
+  "looks": {
+    "graphics": "d3d12"
+  },
+  "system": {
+    "windows": {
+      "version": "10"
+    }
+  },
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window mode",
+      "group": "Display",
+      "help": "Fullscreen covers the display and lets the game set its refresh rate. Exclusive fullscreen hands the display to the game alone.",
+      "choices": [
+        {
+          "label": "Fullscreen",
+          "set": {
+            "ui/fullscreen": "true",
+            "ui/fullscreen_exclusive": "false"
+          }
+        },
+        {
+          "label": "Exclusive fullscreen",
+          "set": {
+            "ui/fullscreen": "true",
+            "ui/fullscreen_exclusive": "true"
+          }
+        },
+        {
+          "label": "Window",
+          "set": {
+            "ui/fullscreen": "false",
+            "ui/fullscreen_exclusive": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "ui/fullscreen": "true",
+        "ui/fullscreen_exclusive": "false"
+      }
+    },
+    {
+      "id": "shape",
+      "label": "Picture shape",
+      "group": "Display",
+      "help": "For displays wider or taller than 16:9. Widen shows more of the rink, Keep 16:9 adds black bars, Stretch fills the screen with the 16:9 picture.",
+      "choices": [
+        {
+          "label": "Widen",
+          "set": {
+            "gpu.xenos/present_letterbox": "false",
+            "nhllegacy/widescreen": "true"
+          }
+        },
+        {
+          "label": "Keep 16:9",
+          "set": {
+            "gpu.xenos/present_letterbox": "true"
+          }
+        },
+        {
+          "label": "Stretch",
+          "set": {
+            "gpu.xenos/present_letterbox": "false",
+            "nhllegacy/widescreen": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "gpu.xenos/present_letterbox": "false",
+        "nhllegacy/widescreen": "true"
+      }
+    },
+    {
+      "id": "framerate",
+      "label": "Frame rate",
+      "group": "Display",
+      "help": "60 is the console's rate. 120 needs a 120 Hz display and a fast PC, 144 a 144 Hz display and a faster one. At 120 or 144, keep Render resolution at 1440p or lower.",
+      "choices": [
+        {
+          "label": "60",
+          "set": {
+            "nhllegacy/frame_rate": "60"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "nhllegacy/frame_rate": "120"
+          }
+        },
+        {
+          "label": "144",
+          "set": {
+            "nhllegacy/frame_rate": "144"
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/frame_rate": "60"
+      }
+    },
+    {
+      "id": "refresh",
+      "label": "Refresh rate (fullscreen)",
+      "group": "Display",
+      "help": "Automatic switches a 144 or 165 Hz display to 120 Hz while the game runs, unless G-Sync or FreeSync already evens the frames. Leave as is keeps your display's rate.",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "nhllegacy/refresh_rate": "\"auto\""
+          }
+        },
+        {
+          "label": "Leave as is",
+          "set": {
+            "nhllegacy/refresh_rate": "\"off\""
+          }
+        },
+        {
+          "label": "120 Hz",
+          "set": {
+            "nhllegacy/refresh_rate": "\"120\""
+          }
+        },
+        {
+          "label": "60 Hz",
+          "set": {
+            "nhllegacy/refresh_rate": "\"60\""
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/refresh_rate": "\"auto\""
+      }
+    },
+    {
+      "id": "menurate",
+      "label": "Menus and cutscenes",
+      "group": "Display",
+      "help": "The console shows menus, replays and cutscenes at half the frame rate. Full rate shows them at the game's frame rate: the same speed, only smoother.",
+      "choices": [
+        {
+          "label": "Full rate",
+          "set": {
+            "nhllegacy/force_60fps": "true"
+          }
+        },
+        {
+          "label": "Half (as on the console)",
+          "set": {
+            "nhllegacy/force_60fps": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/force_60fps": "true"
+      }
+    },
+    {
+      "id": "movies",
+      "label": "Movie smoothing",
+      "group": "Display",
+      "help": "Plays the 30 fps full-screen movies at 60. Needs Menus and cutscenes at Full rate.",
+      "choices": [
+        {
+          "label": "On (60)",
+          "set": {
+            "nhllegacy/movie_interpolation": "true"
+          }
+        },
+        {
+          "label": "Off (30, as made)",
+          "set": {
+            "nhllegacy/movie_interpolation": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/movie_interpolation": "true"
+      }
+    },
+    {
+      "id": "resolution",
+      "label": "Render resolution",
+      "group": "Graphics",
+      "help": "The console draws at 720p. 1440p suits an RTX 3070 or 4070 class card, 2160p an RTX 4080 class one at 60.",
+      "choices": [
+        {
+          "label": "720p (console)",
+          "set": {
+            "gpu/resolution_scale_x": "1",
+            "gpu/resolution_scale_y": "1"
+          }
+        },
+        {
+          "label": "1440p (2x)",
+          "set": {
+            "gpu/resolution_scale_x": "2",
+            "gpu/resolution_scale_y": "2"
+          }
+        },
+        {
+          "label": "2160p (3x)",
+          "set": {
+            "gpu/resolution_scale_x": "3",
+            "gpu/resolution_scale_y": "3"
+          }
+        }
+      ],
+      "defaults": {
+        "gpu/resolution_scale_x": "1",
+        "gpu/resolution_scale_y": "1"
+      }
+    },
+    {
+      "id": "antialiasing",
+      "label": "Anti-aliasing",
+      "group": "Graphics",
+      "help": "Smooths jagged edges after the game draws. FXAA costs very little.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "gpu.xenos/swap_post_effect": "\"none\""
+          }
+        },
+        {
+          "label": "FXAA",
+          "set": {
+            "gpu.xenos/swap_post_effect": "\"fxaa\""
+          }
+        },
+        {
+          "label": "FXAA (strong)",
+          "set": {
+            "gpu.xenos/swap_post_effect": "\"fxaa_extreme\""
+          }
+        }
+      ],
+      "defaults": {
+        "gpu.xenos/swap_post_effect": "\"none\""
+      }
+    },
+    {
+      "id": "filtering",
+      "label": "Texture filtering",
+      "group": "Graphics",
+      "help": "Keeps the ice, boards and crowd sharp at an angle. Costs very little.",
+      "choices": [
+        {
+          "label": "Game's choice",
+          "set": {
+            "gpu/anisotropic_override": "-1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "gpu/anisotropic_override": "2"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "gpu/anisotropic_override": "3"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "gpu/anisotropic_override": "4"
+          }
+        },
+        {
+          "label": "16x",
+          "set": {
+            "gpu/anisotropic_override": "5"
+          }
+        }
+      ],
+      "defaults": {
+        "gpu/anisotropic_override": "3"
+      }
+    },
+    {
+      "id": "lowlatency",
+      "label": "Low latency",
+      "group": "Performance",
+      "help": "What you press shows a frame sooner. Turn it off if the game stutters on a slower PC.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "nhllegacy/low_latency": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "nhllegacy/low_latency": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/low_latency": "true"
+      }
+    },
+    {
+      "id": "readback",
+      "label": "Graphics readback",
+      "group": "Performance",
+      "help": "How the game reads pictures back from the graphics card (team colours on helmets, gloves and pads). Accurate is much slower; use it only if something looks wrong.",
+      "choices": [
+        {
+          "label": "Fast (recommended)",
+          "set": {
+            "gpu.xenos/readback_resolve": "\"fast\""
+          }
+        },
+        {
+          "label": "Accurate (slower)",
+          "set": {
+            "gpu.xenos/readback_resolve": "\"full\""
+          }
+        }
+      ],
+      "defaults": {
+        "gpu.xenos/readback_resolve": "\"fast\""
+      }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Audio",
+      "help": "The game's overall volume.",
+      "choices": [
+        {
+          "label": "0%",
+          "set": {
+            "apu/gain": "0"
+          }
+        },
+        {
+          "label": "10%",
+          "set": {
+            "apu/gain": "0.1"
+          }
+        },
+        {
+          "label": "25%",
+          "set": {
+            "apu/gain": "0.25"
+          }
+        },
+        {
+          "label": "50%",
+          "set": {
+            "apu/gain": "0.5"
+          }
+        },
+        {
+          "label": "75%",
+          "set": {
+            "apu/gain": "0.75"
+          }
+        },
+        {
+          "label": "100%",
+          "set": {
+            "apu/gain": "1"
+          }
+        },
+        {
+          "label": "125%",
+          "set": {
+            "apu/gain": "1.25"
+          }
+        },
+        {
+          "label": "150%",
+          "set": {
+            "apu/gain": "1.5"
+          }
+        },
+        {
+          "label": "200%",
+          "set": {
+            "apu/gain": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "apu/gain": "1"
+      }
+    },
+    {
+      "id": "checkvolume",
+      "label": "Check volume",
+      "group": "Audio",
+      "help": "How loud body checks are, against the game's own level.",
+      "choices": [
+        {
+          "label": "100%",
+          "set": {
+            "nhllegacy/check_volume": "100"
+          }
+        },
+        {
+          "label": "125%",
+          "set": {
+            "nhllegacy/check_volume": "125"
+          }
+        },
+        {
+          "label": "150%",
+          "set": {
+            "nhllegacy/check_volume": "150"
+          }
+        },
+        {
+          "label": "200%",
+          "set": {
+            "nhllegacy/check_volume": "200"
+          }
+        },
+        {
+          "label": "250%",
+          "set": {
+            "nhllegacy/check_volume": "250"
+          }
+        },
+        {
+          "label": "300%",
+          "set": {
+            "nhllegacy/check_volume": "300"
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/check_volume": "200"
+      }
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "group": "Audio",
+      "help": "Silence the game.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "apu/mute": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "apu/mute": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "apu/mute": "false"
+      }
+    },
+    {
+      "id": "prompts",
+      "label": "Button prompts",
+      "group": "Controls",
+      "help": "Automatic follows the controller used last: PlayStation, Switch or Xbox.",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "nhllegacy/button_prompts": "\"auto\""
+          }
+        },
+        {
+          "label": "Xbox",
+          "set": {
+            "nhllegacy/button_prompts": "\"xbox\""
+          }
+        },
+        {
+          "label": "PlayStation",
+          "set": {
+            "nhllegacy/button_prompts": "\"playstation\""
+          }
+        },
+        {
+          "label": "Switch",
+          "set": {
+            "nhllegacy/button_prompts": "\"switch\""
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/button_prompts": "\"auto\""
+      }
+    },
+    {
+      "id": "vibration",
+      "label": "Vibration",
+      "group": "Controls",
+      "help": "Controller rumble.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "hid/vibration": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "hid/vibration": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "hid/vibration": "true"
+      }
+    },
+    {
+      "id": "keyboard",
+      "label": "Keyboard as a controller",
+      "group": "Controls",
+      "help": "WASD is the left stick, arrows the right stick, Space is A, Enter is Start. The keys can be changed in the game's menu (F1).",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "hid/mnk_mode": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "hid/mnk_mode": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "hid/mnk_mode": "false"
+      }
+    },
+    {
+      "id": "hut",
+      "label": "Ultimate Team",
+      "group": "Ultimate Team",
+      "help": "Hockey Ultimate Team, single player. Works offline: your team is saved on this PC.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "nhllegacy/hut": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "nhllegacy/hut": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "nhllegacy/hut": "true"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "Your saves, Ultimate Team and achievements.",
+      "open": "saves"
+    },
+    {
+      "id": "mods",
+      "label": "Mods",
+      "help": "One folder per mod.",
+      "open": "mods"
+    },
+    {
+      "id": "logs",
+      "label": "Logs",
+      "help": "Include these when you report a problem.",
+      "open": "logs"
+    },
+    {
+      "id": "cache",
+      "label": "Shader cache",
+      "help": "Shaders the game has built. Clearing it only helps if graphics look wrong after an update.",
+      "clear": "app/cache"
+    }
+  ]
+}

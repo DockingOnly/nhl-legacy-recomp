@@ -17,7 +17,8 @@ The launcher builds nhllegacy.exe on the player's PC from their own disc, the wa
                             builds its shader cache from the disc at launch) and the two tools
                             the build compiles
   buildkit\sdk\             the installed, patched ReXGlue SDK 0.13, Release files only
-  README.txt, licenses\
+  recomplauncher.json       setup, Play and settings for RecompLauncher (recomplauncher.com)
+  README.txt, licenses\    THIRD_PARTY.md and every license text
   README-TESTERS.txt        with -Testers only: what to test (TEST ME), for a test copy
 
 Before it zips anything it refuses game files, a prebuilt game, recompiled code and shader
@@ -76,7 +77,7 @@ if (-not (Test-Path (Join-Path $root 'thirdparty\dock-ui\CMakeLists.txt'))) {
 $launcherDir = Join-Path $root 'launcher'
 $hasLauncher = Test-Path (Join-Path $launcherDir '*.csproj')
 $dirty = git -C $root status --porcelain --untracked-files=no -- @($sourceFiles + $sourceDirs +
-    @(if ($hasLauncher) { 'launcher' }))
+    @('recomplauncher.json', 'THIRD_PARTY.md', 'scripts/release') + @(if ($hasLauncher) { 'launcher' }))
 if ($dirty -and -not $AllowDirty) {
     throw "Uncommitted changes in files the release ships; commit them first:`n$($dirty -join "`n")"
 }
@@ -180,16 +181,29 @@ if ($dirty) { $commit += '-dirty' }
 
 # --- player files ----------------------------------------------------------------------
 Copy-Item (Join-Path $PSScriptRoot 'release\README.txt') $OutDir
+# RecompLauncher's setup, Play and settings, with this repository's name filled in.
+$recomp = Get-Content (Join-Path $root 'recomplauncher.json') -Raw | ConvertFrom-Json
+$recomp.repo = $Repo
+$recomp | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8 (Join-Path $OutDir 'recomplauncher.json')
 if ($Testers) { Copy-Item (Join-Path $PSScriptRoot 'release\README-TESTERS.txt') $OutDir }
 $licenses = New-Item -ItemType Directory -Force (Join-Path $OutDir 'licenses')
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $licenses 'NHLLegacyRecomp-LICENSE.txt')
+Copy-Item (Join-Path $root 'THIRD_PARTY.md') $licenses
 Copy-Item (Join-Path $root 'thirdparty\dock-ui\LICENSE') (Join-Path $licenses 'DockUI-LICENSE.txt')
-foreach ($f in 'rexglue-COPYING.txt', 'rexglue-NOTICE.txt') {
-    $p = Join-Path $SdkDir "bin\$f"
-    if (Test-Path $p) { Copy-Item $p $licenses }
-}
-if (Test-Path (Join-Path $SdkDir 'licenses')) {
-    Copy-Item -Recurse (Join-Path $SdkDir 'licenses') (Join-Path $licenses 'third-party')
+# The SDK's own: rexglue.exe is GPL (THIRD_PARTY.md), the rest of the texts are its parts'.
+foreach ($f in 'rexglue-COPYING.txt', 'rexglue-NOTICE.txt') { Copy-Item (Join-Path $SdkDir "bin\$f") $licenses }
+Copy-Item -Recurse (Join-Path $SdkDir 'licenses') (Join-Path $licenses 'third-party')
+if ($hasLauncher) {
+    # The .NET runtime inside the launcher's exe: the texts of the version just published, and
+    # the .NET Library License that .NET on Windows installs with.
+    $pack = (dotnet msbuild $launcherDir -nologo -t:ProcessFrameworkReferences -getItem:RuntimePack `
+        -p:RuntimeIdentifier=win-x64 -p:SelfContained=true | ConvertFrom-Json).Items.RuntimePack |
+        Where-Object Identity -EQ 'Microsoft.NETCore.App.Runtime.win-x64'
+    $nuget = (dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', ''
+    $packDir = Join-Path $nuget "$($pack.NuGetPackageId.ToLowerInvariant())\$($pack.NuGetPackageVersion)"
+    Copy-Item (Join-Path $packDir 'LICENSE.TXT') (Join-Path $licenses 'dotnet-LICENSE.txt')
+    Copy-Item (Join-Path $packDir 'THIRD-PARTY-NOTICES.TXT') (Join-Path $licenses 'dotnet-ThirdPartyNotices.txt')
+    Copy-Item (Join-Path (Split-Path (Get-Command dotnet).Source) 'LICENSE.txt') (Join-Path $licenses 'dotnet-Library-LICENSE.txt')
 }
 
 # --- guard: nothing from the game, no prebuilt game, no recompiled code, no shaders --------

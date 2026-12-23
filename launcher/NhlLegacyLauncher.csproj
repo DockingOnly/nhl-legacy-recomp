@@ -10,7 +10,7 @@
     <RootNamespace>NhlLegacyLauncher</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>launcher.ico</ApplicationIcon>
-    <Version>0.7.1</Version>
+    <Version>0.9.0</Version>
     <Product>NHL Ultimate Legacy</Product>
     <Description>Builds and starts NHL Ultimate Legacy, the PC version of NHL Legacy Edition, from your own copy of the game</Description>
   </PropertyGroup>
