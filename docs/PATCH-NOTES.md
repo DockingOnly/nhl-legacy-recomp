@@ -7,6 +7,18 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Release 0.7.1 (2026-12-23)
+
+Smoother play while the PC is busy. A launcher on 0.7.0 or earlier offers it as an update and rebuilds the
+game from its kit. Made by `make-release.ps1` from `main`.
+
+### Fixed
+- **Half the frame rate behind another window** (verified). With every core busy and another window in front, a
+  match fell from 120 fps to 42 to 62. The game now runs at above normal priority and holds 118 to 120. The
+  16 December test build has it too.
+- **Uneven frames while every core is busy** (verified). The thread that times the frames waited its turn for up to
+  71 ms; it now comes before other work, and the longest gap is 10 ms. See LOG, 2026-12-22.
+
 ## Release 0.7.0 (2026-12-22)
 
 Hockey Ultimate Team, on by default. A 0.6.1 launcher offers it as an update and rebuilds the game

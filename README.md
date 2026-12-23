@@ -4,7 +4,7 @@ A native PC port of **NHL Legacy** (Xbox 360, EA Sports), built by statically re
 game's PowerPC code to C++ with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). No
 emulator runs while you play.
 
-> **Status: 0.7.0 is out, with Hockey Ultimate Team.** M1-M7 are done. Full games play correctly on
+> **Status: 0.7.1 is out, with Hockey Ultimate Team.** M1-M7 are done. Full games play correctly on
 > D3D12 at 60, 120 or 144 fps with even pacing, up to 3x render resolution, with a PC settings menu
 > (F1), achievements (F7), button prompts that follow the pad, ultrawide, save import from the
 > Xbox 360, a mods folder and 2026-27 rosters. The 1.0 release is next.
@@ -64,7 +64,7 @@ itself: a small server inside it, reachable only from your own PC, and no intern
 
 ## Test me
 
-For testers, on 0.7.0. The first five have never come up in our own matches, so they matter most.
+For testers, on 0.7.1. The first five have never come up in our own matches, so they matter most.
 A few words and a screenshot (F12) are plenty for each.
 
 **Hockey Ultimate Team** (PLAY, then Hockey Ultimate Team)
