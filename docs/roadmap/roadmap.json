@@ -9,8 +9,8 @@
     "surface": "rink",
     "started": "2026-12-04"
   },
-  "updated": "2026-12-22",
-  "commit": "19edea9",
+  "updated": "2026-12-23",
+  "commit": "26ce08a",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -242,20 +242,21 @@
       "name": "Release",
       "goal": "Someone who has never seen the project can install it and play.",
       "effort": [1, 1.5],
-      "status": "planned",
+      "status": "active",
       "done_when": "Someone who hasn't seen the project installs it from the release page and plays a match, in under 10 minutes of their own time besides the one-time build.",
       "effort_note": "After M6 and M7: the repo was to go public here (the user, 2026-12-20); it went public early, on 2026-12-21, for the tester's launcher updates. The one-time build took 90 s on this PC (the kit dry run), a few minutes on a player's, plus the Build Tools download the first time.",
       "items": [
-        {"id": "rel.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "todo", "w": 0.5, "from": "M6", "note": "Moved from M6 by the user on 2026-12-20: after the HUT work"},
-        {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "todo"},
-        {"id": "rel.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "todo", "w": 0.5},
+        {"id": "rel.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "done", "w": 0.5, "from": "M6", "note": "Moved from M6 by the user on 2026-12-20: after the HUT work", "date": "2026-12-23", "ref": "26ce08a"},
+        {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "doing"},
+        {"id": "rel.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "done", "w": 0.5, "date": "2026-12-23", "ref": "26ce08a"},
         {"id": "rel.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5, "from": "M4"},
         {"id": "rel.switchpro", "text": "A Switch Pro pad: the menu and the Switch prompts checked by a tester (ships marked untested without one)", "status": "todo", "w": 0.25, "from": "M4"},
         {"id": "rel.vrrprobe", "text": "The VRR probe on testers' G-Sync and FreeSync displays (it missed once in 5 launches here)", "status": "todo", "w": 0.25, "from": "M4"},
         {"id": "rel.public", "text": "The repo made public (early, so the tester's launcher updates from GitHub Releases; v0.6.1 is the first release)", "status": "done", "w": 0.25, "date": "2026-12-21"},
         {"id": "rel.publish", "text": "The licence settled, 1.0 published from the release script's draft", "status": "todo", "w": 0.25},
         {"id": "rel.test", "text": "The done-when test: a dry run on a second Windows account, then a tester who hasn't seen the project", "status": "todo", "w": 1}
-      ]
+      ],
+      "started": "2026-12-23"
     },
     {
       "id": "M8",
@@ -430,10 +431,10 @@
       "started": "2026-12-13",
       "doc": "docs/POST-1.0-PLAN.md",
       "items": [
-        {"id": "pre.texrace", "text": "Texture load race: a stale texture marked fresh (red pinstripes in 2 of 14 first matches)", "status": "todo"},
-        {"id": "pre.composite", "text": "Equipment composites with fast readback: check Create a Player and Custom Team kits", "status": "todo"},
+        {"id": "pre.texrace", "text": "Texture load race: a stale texture marked fresh (red pinstripes in 2 of 14 first matches)", "status": "done", "date": "2026-12-23", "ref": "26ce08a"},
+        {"id": "pre.composite", "text": "Equipment composites with fast readback: check Create a Player and Custom Team kits", "status": "done", "date": "2026-12-23", "ref": "26ce08a"},
         {"id": "pre.hotplug", "text": "Input race on hot-plug: a plug and unplug test", "status": "todo"},
-        {"id": "pre.exit", "text": "Exit: no hidden cursor left behind, no process left playing music", "status": "todo"},
+        {"id": "pre.exit", "text": "Exit: no hidden cursor left behind, no process left playing music", "status": "done", "date": "2026-12-23", "ref": "26ce08a"},
         {"id": "pre.careers", "text": "Profile settings copied into new careers (could wait for 1.x)", "status": "todo", "w": 0.5}
       ]
     },

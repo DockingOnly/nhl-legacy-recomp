@@ -84,10 +84,9 @@ If you already have Visual Studio with some parts missing, the launcher asks to 
 
 <!-- picture: docs/images/launcher-build-tools.png -->
 
-**Then the game builds**, under the heading **Lacing up**. It takes 2 to 15 minutes, once,
-depending on your processor.
-You can keep using your PC. **Show details** shows what it is doing. If you press **Cancel** and
-**Stop**, the next build picks up where this one stopped.
+**Then the game builds**, under the heading **Lacing up**. It usually takes 5 to 15 minutes, once,
+and about 2 on a very fast PC. You can keep using your PC. **Show details** shows what it is doing.
+If you press **Cancel** and **Stop**, the next build picks up where this one stopped.
 
 <!-- picture: docs/images/launcher-building.png -->
 
@@ -108,7 +107,7 @@ In the game:
 | See your achievements | | F7 |
 | Show the frame rate | | F9 |
 | Take a screenshot (saved in `Pictures\NHL Legacy`) | | F12 |
-| Quit | **EXIT GAME** in the main menu, or **Exit** in the settings menu | |
+| Quit | **EXIT GAME** in the main menu, or **Exit** in the settings menu | Alt+F4 |
 
 To play with the keyboard, turn on **Keyboard as a controller** (launcher: **Settings**). WASD is
 the left stick, the arrows are the right stick, Space is A and Enter is Start.

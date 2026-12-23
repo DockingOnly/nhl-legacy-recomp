@@ -1469,12 +1469,13 @@ only; every switch is off by default.
 After M6 and M7. The repo was to go public here (the user, 2026-12-20). It went public early, on
 2026-12-21, so the tester's launcher can update from GitHub Releases. v0.6.1 is the first release.
 
-- **RecompLauncher** (from M6; moved after the HUT work by the user on 2026-12-20):
+- [x] **RecompLauncher** (from M6; moved after the HUT work by the user on 2026-12-20):
   `recomplauncher.json` (the disc as the input, its hash) with the launcher's `--prepare` and
-  `--play`.
-- **Docs:** install guide (the launcher's steps), FAQ, known issues, build-from-source and
-  contributing guides.
-- **Issue templates** that ask for the problem report, the GPU, driver and render path.
+  `--play`. Done 2026-12-23, not yet tried in RecompLauncher itself.
+- [x] **Docs:** install guide (the launcher's steps), FAQ, known issues, build-from-source and
+  contributing guides. Done 2026-12-23 (`docs/INSTALL.md`, `CONTRIBUTING.md`).
+- [x] **Issue templates** that ask for the problem report, the GPU, driver and render path. Done
+  2026-12-23.
 - **A Switch Pro pad** (from M4): the menu reading it and the Switch prompts (built and walked
   with Switch forced, `docs/BUTTON-PROMPTS.md`), checked by a tester who has one. Without one
   they ship marked untested; doesn't hold up 1.0.
@@ -1488,7 +1489,8 @@ After M6 and M7. The repo was to go public here (the user, 2026-12-20). It went 
   then the importer is tested on packages built from this PC's saves (50 checks).
 - **Public:** the licence settled (it stays MIT, the user, 2026-12-22), the repo made public (done
   2026-12-21, early), 1.0 published from the release script's draft. The checks in the "Checks before 1.0"
-  track run before it.
+  track run before it: the texture race is closed in SDK 0.13, equipment colours in the editors and
+  leaving the game were checked 2026-12-23, and a pad's unplug and replug is left for the dry run.
 - **The test:** a dry run on a second Windows account on this PC, timed from the release page, then
   a tester who hasn't seen the project.
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays

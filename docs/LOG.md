@@ -5196,3 +5196,40 @@ Tag `v0.7.1` at a9442e8: the frame rate fixes for a busy PC and the user's HUT p
 **The first run of the two HUT routes tested nothing.** HUT's daily reward came up, took the first press, and every
 press after it was one step behind, with no error. Their saves need the day's reward collected, or a
 `hut\recipe\store.toml` with it off, as in `tests\reference\hut-saves`.
+
+## 2026-12-23: the three lanes to 1.0, merged
+
+`rel-game`, `rel-kit` and `rel-docs`, as [1.0-PLAN.md](1.0-PLAN.md) has them. No game code changed: both of the game
+lane's checks came out right.
+
+**Equipment with fast readback, in the editors.** The other port saw one composite take the picture of the one
+before it. Ours doesn't, on the same route with `readback_resolve` at `full` and at `fast`
+(`scripts/routes/equipment-editors.txt`, about 10 minutes; `*rel-editors-full`, `*rel-editors-fast`):
+- Create a Player: helmet, gloves, pads and sticks look the same in both, for a skater and a goalie.
+- Create Team opens with a random team, so its kits can't be matched shot for shot. Each team's colours are right.
+- Not checked: Edit Player and Edit Team, saving a change, 120 fps or a higher render resolution in the editors.
+
+**Leaving the game,** from the title screen. Each ended with code 0, no process left and the cursor back:
+
+| How | Time | Capture |
+|---|---|---|
+| Closing the window | 0.45 s | `*rel-exit-close` |
+| Alt+F4 | 0.35 s | `*rel-exit-altf4` |
+| Exit in the F1 menu | 0.38 s | `*rel-exit-f1` |
+
+Not checked: during a match, a video or a save.
+
+**The kit, 0.9.0.**
+- **Notices:** `THIRD_PARTY.md` and every licence text go in `licenses\`, and `make-release.ps1` stops if one is missing.
+- **RecompLauncher:** `recomplauncher.json` passes the live schema. `--prepare` built the game from the disc image in 99 s,
+  a second run says it's already built, and a wrong file gives exit 2. `--play` starts that build and gives back its
+  exit code (`*rel-play`). RecompLauncher itself hasn't been tried.
+- **The Build Tools install, for real:** `--prepare --accept-vs-license` with `NHLLEGACY_LAUNCHER_TOOLS_ROOT` on an
+  empty folder. The install took 70 s and 6 GB, the build 102 s, 2 min 53 s in all, and the game reached the title
+  screen (`*rel-tools-play`). This PC already had the Windows SDK, so a new PC downloads more. The first try
+  stopped at once: a folder deep in a worktree is too long a path for Microsoft's installer. Players get its
+  default folder.
+
+**Dock UI's licence:** at the commit used it is PolyForm Strict, not MIT, and it is built into the launcher and the
+game. `THIRD_PARTY.md` says so. SignPath's free signing takes only open-source licences, so it's out of reach until
+Dock UI has one. The user's to decide.

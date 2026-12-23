@@ -7,6 +7,27 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Release 0.9.0 (not published yet)
+
+The candidate for 1.0. The game plays as in 0.7.1; what's new is around it.
+
+### New
+- **Install guide,** with known issues and an FAQ: [INSTALL.md](INSTALL.md). Also a contributing guide and forms for
+  bugs and ideas.
+- **RecompLauncher** (verified up to its schema and our side of `--prepare` and `--play`): `recomplauncher.json` ships
+  in the release.
+- **Every licence notice** is in `licenses\`, with `THIRD_PARTY.md` as the list.
+
+### Checked for 1.0
+- **Equipment colours in the editors** (verified): the same with fast readback as with full.
+- **Leaving the game** by closing the window, Alt+F4 and F1 (verified, from the title screen): under half a second,
+  nothing left running.
+- **The Build Tools install** (verified from the command line): from no tools to a running game in 3 minutes here.
+
+### Open
+- **tester:** the list under 0.7.1, a pad unplugged and plugged back in during a match, a Switch Pro pad, and
+  RecompLauncher itself.
+
 ## Release 0.7.1 (2026-12-23)
 
 Smoother play while the PC is busy, and HUT without what needs EA's servers. A launcher on 0.7.0 or earlier offers it as an update and rebuilds the
