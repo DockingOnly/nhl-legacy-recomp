@@ -27,7 +27,7 @@ patches, built. Texts under `third-party\` are in the `licenses` folder.
 | Component | License | Text | Where it is |
 |---|---|---|---|
 | ReXGlue SDK, with code derived from Xenia | BSD 3-Clause | `third-party\LICENSE` | `buildkit\sdk` |
-| GNU binutils' PowerPC disassembler | GPL 2.0 or later (see below) | `rexglue-COPYING.txt`, `rexglue-NOTICE.txt` | `rexglue.exe` |
+| GNU binutils' PowerPC disassembler | GPL 2.0 or later (see below) | `third-party\disasm`, `rexglue-COPYING.txt`, `rexglue-NOTICE.txt` | `rexglue.exe` |
 | [FFmpeg](https://ffmpeg.org) (libavcodec, libavutil) | LGPL 2.1 or later (see below) | `third-party\FFmpeg` | `rexkernel.dll` |
 | [libmspack](https://www.cabextract.org.uk/libmspack/) | LGPL 2.1 (see below) | `third-party\libmspack` | `rexfilesystem.dll` |
 | [SDL 3](https://www.libsdl.org) | zlib | `third-party\SDL3` | `SDL3.dll` |
@@ -40,6 +40,7 @@ patches, built. Texts under `third-party\` are in the `licenses` folder.
 | [ExCrypt](https://github.com/emoose/ExCrypt) | BSD 3-Clause | `third-party\excrypt` | the SDK's DLLs |
 | [stb](https://github.com/nothings/stb) | MIT or public domain | `third-party\stb` | the SDK, and `buildkit\source\thirdparty\stb` |
 | AMD's DXBC checksum | MIT | `third-party\dxbc` | `rexgpu-xenos-d3d12.dll` |
+| [DirectX Shader Compiler](https://github.com/microsoft/DirectXShaderCompiler) API headers | University of Illinois/NCSA (LLVM) | `third-party\dxc` | `rexgpu-xenos-d3d12.dll` |
 | [glslang](https://github.com/KhronosGroup/glslang) | BSD and others | `third-party\glslang` | `rexgpu-xenos-vulkan.dll` |
 | [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Apache 2.0 or MIT | `third-party\Vulkan-Headers` | `rexgpu-xenos-vulkan.dll` |
 | [VulkanMemoryAllocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | MIT | `third-party\VulkanMemoryAllocator` | `rexgpu-xenos-vulkan.dll` |
