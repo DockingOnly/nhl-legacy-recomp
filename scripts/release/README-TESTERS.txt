@@ -20,7 +20,7 @@ Before you start:
    test. You need:
    - your NHL Legacy disc image (.iso);
    - free space on C: for Microsoft's C++ Build Tools (their installer shows how much);
-   - 4 GB more where you unpack this folder, while the game builds.
+   - 4 GB more on C: while the game builds, and 200 MB where you unpack this folder.
 
 Unpack and open:
 1. Save the zip from the link the way you'd save any download (don't copy it over from another
