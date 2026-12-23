@@ -1437,8 +1437,8 @@ NBA Jam port's Blaze work. How to get it done, in waves of tasks for subagents (
 
   Met 2026-12-22 (LOG "M7 closed"), on a release kit's own build: a new player on the disc's roster at
   60 fps, and one on the 2026-27 roster at 120 fps.
-  - **Not seen in the game:** a won match or cup, a second cup round, a bid, a listing that sells. Host
-    tests cover those replies.
+  - **Not seen in the game:** a won cup (a won match was, 2026-12-22), a second cup round, a bid, a listing
+    that sells. Host tests cover those replies.
   - **Decided 2026-12-22 (the user):** HUT is on by default from 0.7.0. The prices and payouts stay as
     they are until testers have played with them.
 
@@ -1486,9 +1486,9 @@ After M6 and M7. The repo was to go public here (the user, 2026-12-20). It went 
   profile packaged by an Xbox 360, not built here. Checks the console's signature and whether
   the game accepts saves made under another profile's XUID. From the user or a tester; until
   then the importer is tested on packages built from this PC's saves (50 checks).
-- **Public:** the licence settled (MIT today; PolyForm Strict is ready on
-  `claude/polyform-strict-license`), the repo made public (done 2026-12-21, early), 1.0 published from the release
-  script's draft. The checks in the "Checks before 1.0" track run before it.
+- **Public:** the licence settled (it stays MIT, the user, 2026-12-22), the repo made public (done
+  2026-12-21, early), 1.0 published from the release script's draft. The checks in the "Checks before 1.0"
+  track run before it.
 - **The test:** a dry run on a second Windows account on this PC, timed from the release page, then
   a tester who hasn't seen the project.
 - **Done when:** someone who hasn't seen the project installs it from the release page and plays
