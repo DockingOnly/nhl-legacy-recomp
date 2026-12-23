@@ -10,7 +10,7 @@
     "started": "2026-12-04"
   },
   "updated": "2026-12-23",
-  "commit": "26ce08a",
+  "commit": "a71820d",
   "groups": [
     {"id": "v1", "name": "Road to 1.0", "target": "1.0"},
     {"id": "after", "name": "After 1.0: a modern league", "target": "2026/27 league", "plan": "docs/POST-1.0-PLAN.md"}
@@ -247,7 +247,7 @@
       "effort_note": "After M6 and M7: the repo was to go public here (the user, 2026-12-20); it went public early, on 2026-12-21, for the tester's launcher updates. The one-time build took 90 s on this PC (the kit dry run), a few minutes on a player's, plus the Build Tools download the first time.",
       "items": [
         {"id": "rel.recomplauncher", "text": "RecompLauncher: recomplauncher.json, --prepare and --play", "status": "done", "w": 0.5, "from": "M6", "note": "Moved from M6 by the user on 2026-12-20: after the HUT work", "date": "2026-12-23", "ref": "26ce08a"},
-        {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "doing"},
+        {"id": "rel.docs", "text": "Install guide, FAQ, known issues, build-from-source and contributing guides", "status": "done", "date": "2026-12-23", "ref": "a71820d"},
         {"id": "rel.issues", "text": "Issue templates that ask for the log, GPU, driver and render path", "status": "done", "w": 0.5, "date": "2026-12-23", "ref": "26ce08a"},
         {"id": "rel.realsave", "text": "Save import checked with a real console save and gamer profile", "status": "todo", "w": 0.5, "from": "M4"},
         {"id": "rel.switchpro", "text": "A Switch Pro pad: the menu and the Switch prompts checked by a tester (ships marked untested without one)", "status": "todo", "w": 0.25, "from": "M4"},

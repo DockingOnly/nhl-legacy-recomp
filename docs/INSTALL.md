@@ -46,7 +46,7 @@ newest release, download the file named `nhl-legacy-recomp-<version>-windows-x64
    (signing is a paid certificate that tells Windows who made a program), so Windows doesn't know
    it. Click **More info**, then **Run anyway**.
 
-<!-- picture: docs/images/launcher-setup.png -->
+![The launcher's first screen, with a box to drop your disc image on](images/launcher-setup.png)
 
 ## 3. Pick your disc
 
@@ -63,7 +63,7 @@ tested with. You can still try (**Build anyway**), but it may not work.
 **Keep the disc image where it is.** The game plays straight from it. It isn't copied or changed,
 and nothing is uploaded.
 
-<!-- picture: docs/images/launcher-disc.png -->
+![The disc image chosen, marked as a verified copy](images/launcher-disc.png)
 
 ## 4. Build the game
 
@@ -82,13 +82,13 @@ license terms** on that box opens them. Press **Install and build**.
 If you already have Visual Studio with some parts missing, the launcher asks to add only those
 (**Add and build**).
 
-<!-- picture: docs/images/launcher-build-tools.png -->
+![The launcher asking to install Microsoft C++ Build Tools](images/launcher-build-tools.png)
 
 **Then the game builds**, under the heading **Lacing up**. It usually takes 5 to 15 minutes, once,
 and about 2 on a very fast PC. You can keep using your PC. **Show details** shows what it is doing.
 If you press **Cancel** and **Stop**, the next build picks up where this one stopped.
 
-<!-- picture: docs/images/launcher-building.png -->
+![The build under way, with its steps and a percentage](images/launcher-building.png)
 
 When it is done you see **Game on!** and then the **Ready to play** screen.
 
@@ -97,7 +97,7 @@ When it is done you see **Game on!** and then the **Ready to play** screen.
 Press **Play**. The first start takes longer than later ones, while the game prepares its
 graphics.
 
-<!-- picture: docs/images/launcher-ready.png -->
+![The Ready to play screen with the Play button](images/launcher-ready.png)
 
 In the game:
 
@@ -125,8 +125,6 @@ The launcher looks for a new release by itself from time to time, and **Check fo
 top looks right away. When there is one, press **Update now**. The launcher downloads it, installs
 it in its folder and restarts. Then it asks to rebuild the game (**Rebuild now**), which takes 5
 to 15 minutes. Your disc image, saves, settings and mods stay as they are.
-
-<!-- picture: docs/images/launcher-update.png -->
 
 ## Saves, settings and other files
 
