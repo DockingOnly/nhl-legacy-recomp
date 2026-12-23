@@ -5252,3 +5252,11 @@ nothing else running but a second copy of our own during the HUT match and the m
 - **All 11 modes,** checked by eye (`rc090-modes-a.md`, `-b.md`): nine to play on the ice, Create a Pro and Live the
   Life to the first match's shift simulation, where their routes end. No warnings.
 - **Not checked:** the update downloaded from GitHub, which needs 0.9.0 there, and a pad unplugged during a match.
+
+## 2026-12-23: release 0.9.0
+
+Tag `v0.9.0` at `4d37d29`, the commit the tested zip was made from. The public download is that zip, byte for byte
+(SHA-256 `e4f7d198…`), and `releases/latest` gives 0.9.0. A 0.7.1 install updated from it with the launcher's own check
+and updater: the kit and the launcher are the tested ones, and the player's 179 files didn't change.
+
+Next is gate 4 of [1.0-PLAN.md](1.0-PLAN.md): the user's dry run on a second Windows account.
