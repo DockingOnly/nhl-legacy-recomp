@@ -3,14 +3,15 @@
 # -Prefix mode (default): the routes enter a mode from the PLAY menu and press A through its
 # setup, so a run that ends "done" got through without a crash or hang; whether it reached play
 # is in the shots. -Prefix online: the online and Community items (offline message or hang?).
-# Each route runs on a fresh copy of the saves (out\mode-saves, copied from the per-user folder
-# before every route, passed as --app.user_root), because every mode run saves a new file and the
-# main menu takes longer to appear the more there are: 14 more in a day moved it past the smoke
-# test's main-menu shot (2026-12-13). -KeepSaves runs on the real saves.
+# Each route runs on a fresh copy of the saves (the per-user folder, copied to out\mode-saves\<route>
+# before the route, passed as --app.user_root and removed after it), because every mode run saves a
+# new file and the main menu takes longer to appear the more there are: 14 more in a day moved it past
+# the smoke test's main-menu shot (2026-12-13). -KeepSaves runs on the real saves. Each route has its
+# own copy, so two calls with different -Modes can run at the same time with -Alongside.
 # -SignIn (with -Prefix online): the same items with the network logged. The routes wait -MenuWait
 # seconds at the main menu, where the game signs in to the server inside it, and the summary lists
 # what each item asked that server that we don't serve.
-#   pwsh -NoProfile -Command "& .\scripts\modes.ps1 [-Prefix mode|online] [-Modes nhl94,season] [-Out <file>] [-KeepSaves] [-SignIn] [-Alongside]"
+#   pwsh -NoProfile -Command "& .\scripts\modes.ps1 [-Prefix mode|online] [-Modes nhl94,season] [-Out <file>] [-KeepSaves] [-SignIn] [-GameExe <exe>] [-Alongside]"
 param(
     [string]$Prefix = 'mode',
     [string[]]$Modes = @(),
@@ -18,6 +19,8 @@ param(
     [string[]]$Extra = @(),
     [switch]$KeepSaves,
     [switch]$SignIn,
+    # Run this exe instead of the build (one made from a release's kit, scripts\kit-build.ps1).
+    [string]$GameExe,
     # Start even though another nhllegacy.exe is running.
     [switch]$Alongside,
     [int]$MenuWait = 45
@@ -31,7 +34,6 @@ if (-not $Modes) {
 "| route | result | capture | warnings |$(if ($SignIn) { ' not served |' })`n|---|---|---|---|$(if ($SignIn) { '---|' })" |
     Set-Content $Out
 $saves = Join-Path $env:APPDATA 'NHLLegacyRecomp'
-$scratch = Join-Path $root 'out\mode-saves'
 # The route as it is, or (-SignIn) a copy whose wait after the first "press a", which opens the main
 # menu, is long enough for the sign-in.
 function Get-Route([string]$Name) {
@@ -54,14 +56,17 @@ foreach ($m in $Modes) {
         if ($SignIn) { $routeExtra += '--nhllegacy.net_log=true' }
         if (-not $KeepSaves -and (Test-Path $saves)) {
             # /MIR makes the copy match the real folder, dropping the last route's new saves.
+            $scratch = Join-Path $root "out\mode-saves\$Prefix-$m"
             robocopy $saves $scratch /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
             if ($LASTEXITCODE -ge 8) { throw "copying the saves failed (robocopy $LASTEXITCODE)" }
             $routeExtra += "--app.user_root=$($scratch -replace '\\', '/')"
         }
         $a = @{ Background = $true; Alongside = $Alongside; Label = "$Prefix-$m"; StepsFile = (Get-Route "$Prefix-$m") }
         if ($routeExtra) { $a.Extra = $routeExtra }
+        if ($GameExe) { $a.GameExe = $GameExe }
         & (Join-Path $root 'scripts\autoplay.ps1') @a | Out-Null
     } catch { $result = "FAIL: $($_.Exception.Message -replace '\|', '/')" }
+    if (-not $KeepSaves) { Remove-Item -Recurse -Force (Join-Path $root "out\mode-saves\$Prefix-$m") -ErrorAction SilentlyContinue }
     $cap = Get-ChildItem (Join-Path $root 'captures') -Directory -Filter "*-$Prefix-$m" | Sort-Object Name | Select-Object -Last 1
     $warn = @(Select-String -Path (Join-Path $cap.FullName 'nhllegacy.log') -Pattern 'load poll', 'crash report', 'Call to invalid' -SimpleMatch).Count
     $asked = ''

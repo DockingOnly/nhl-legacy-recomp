@@ -45,6 +45,8 @@ param(
     [string[]]$Extra = @(),
     # Seconds between launches, so the last process and the GPU driver have time to let go.
     [int]$Gap = 5,
+    # Test this exe instead of the build (one made from a release's kit, scripts\kit-build.ps1).
+    [string]$GameExe,
     # Start even though another nhllegacy.exe is running.
     [switch]$Alongside
 )
@@ -60,7 +62,8 @@ $check = Join-Path $PSScriptRoot 'shot-check.py'
 # The build folder's own settings file (3x, 144 fps, ...) would change every shot: the references
 # are at the shipped defaults. Each launch moves it aside and puts it back (2026-12-19: a boot
 # failure on every shot was the developer's nhllegacy.toml, not the build).
-$settingsFile = Join-Path $Root 'out\build\win-amd64\RelWithDebInfo\nhllegacy.toml'
+$exe = if ($GameExe) { (Resolve-Path $GameExe).Path } else { Join-Path $Root 'out\build\win-amd64\RelWithDebInfo\nhllegacy.exe' }
+$settingsFile = Join-Path (Split-Path $exe) 'nhllegacy.toml'
 $settingsAside = "$settingsFile.smoke-aside"
 if (Test-Path -LiteralPath $settingsAside) {
     throw "$settingsAside is left from an earlier run: put it back as nhllegacy.toml (or delete it) first."
@@ -89,7 +92,7 @@ function Invoke-Route($t, [string]$label) {
         # A test's own flags (tests\smoke.json "flags") come after -Extra's.
         $flags = @($Extra) + $saves + @($t.flags | Where-Object { $_ })
         & (Join-Path $PSScriptRoot 'autoplay.ps1') -StepsFile (Join-Path $Root $t.route) -Label $label `
-            -Background -Alongside:$Alongside -Extra $flags | Out-Host
+            -Background -Alongside:$Alongside -GameExe $exe -Extra $flags | Out-Host
     } catch { $err = $_.Exception.Message; Write-Warning "$label failed: $err" }
     finally {
         if ($moved) {
@@ -130,7 +133,7 @@ if ($Reference) {
 }
 
 $flagNote = if ($Extra) { ', flags `' + ($Extra -join ' ') + '`' } else { '' }
-$rows = @("# Smoke tests, $stamp", '', "Build: ``$commit``$dirty$flagNote", '',
+$rows = @("# Smoke tests, $stamp", '', "Build: ``$commit``$dirty, ``$exe``$flagNote", '',
     '| Test | Result | Captures |', '|---|---|---|')
 $failed = 0
 foreach ($t in $tests) {
