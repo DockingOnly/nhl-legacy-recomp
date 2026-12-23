@@ -5141,5 +5141,7 @@ bursts, and noted which window was in front:
 - **The clean runs in between proved nothing.** They compared the two priorities without noting which window was in
   front. A game sent to the back by `autoplay.ps1` stays the active one until something else is clicked (it was in
   front for 99% of the first 5 s of `*vsync-focus1`), and there the priority makes no difference.
+- **It was always there.** The 16 December test build (`*vsync-dec16`), same load: 33, 58, 56 and 57 fps behind another
+  window, 120 in front, and 120 in all four bursts behind another window once its priority was raised from outside.
 - **Smoke passed on this build**: boot, match, match-direct and hut (`20261222-225921-smoke.md`).
 - **The test is `out\vsync-test\focus.ps1`**, read with `focus.py` (not in git).
