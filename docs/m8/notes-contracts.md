@@ -1,14 +1,19 @@
 # M8: contracts (decision `d.contracts`)
 
-Written 2026-12-24, without the game or the `m8` branch at hand. The decision is the user's and still open. Figures for the
-placeholder come from main's `ratings.py` and `build.py` formula on `rosters/2026-27/facts.json`; `m8` rates players by the
-game's own formula, so its numbers will differ.
+**Decided 2026-12-24 (the user): real contracts for the best-known players, a flatter formula for the rest, and 2026-27's real cap.**
+Written that day without the game or the `m8` branch at hand. Figures for the placeholder come from main's `ratings.py` and `build.py`
+formula on `rosters/2026-27/facts.json`; `m8` rates players by the game's own formula, so its numbers will differ.
 
-## Recommended: real contracts for about 150 players, a flatter formula for the rest
+## Where it stands
 
-1. `rosters/2026-27/contracts.json`, filled in by hand: NHL id, name, dollars a year, last season, link to the source.
-2. `build.py` uses it and prices everyone else with the formula, refitted on those 150. The build reports how many of each.
-3. The game's cap, floor and minimum move to 2026-27's, so the dollars on screen are the real ones.
+- **Done:** `rosters/2026-27/contracts.json`, 170 players: the top 150 by our level, 14 big contracts the level misses (Huberdeau, Nurse,
+  Hamilton) and six from the sample below. 8 have an extension that starts in 2027-28, 2 are on entry-level deals.
+- **Left, on `m8`:**
+  1. `build.py` reads the file (`contractdollars`, `contractlength`, the extension fields) and reports how many it used.
+  2. Everyone else gets the formula, refitted on these 170 with `m8`'s levels. On main's levels the best fit is close to a straight
+     line (power 0.9, now 2.6).
+  3. `fit_payrolls` squeezes only the formula's contracts, never the real ones. Dallas alone has $82M in nine players.
+  4. The game's cap, floor and minimum become 2026-27's, so the dollars on screen are the real ones.
 
 | Option | What the player sees | Work |
 |---|---|---|
@@ -19,6 +24,11 @@ game's own formula, so its numbers will differ.
 The top 150 hold about 58% of the placeholder's payroll.
 
 ## How wrong the placeholder is
+
+Against all 170: off by $3.2M a year on average, by more than $4M for 58 of them, and the length is off by two seasons or more for
+103. The formula alone, refitted, still misses by $1.7M (each tenth left out in turn). 26 of the 170 contracts end in 2027.
+
+The first look, before the decision:
 
 16 rostered players drawn at random (seed 20261224): 10 of the top 150 by our level, 6 of the other 540. Placeholder dollars are
 scaled from the disc's $69M cap to $104M. "Left" counts seasons, 2026-27 included.
@@ -45,10 +55,17 @@ scaled from the disc's $69M cap to $104M. "Left" counts seasons, 2026-27 include
 - **Dollars:** off by $2.2M on average. The top 150 come out $2.2M too dear, the others $1.2M too cheap: the curve is too steep.
 - **Years:** right for 2 of 16, off by two seasons or more for 13. Age alone doesn't give a contract's length.
 - **A refit alone doesn't fix it:** the same formula fitted to these 16 still misses by $1.9M (each player left out in turn).
-- **All 16 could be sourced,** one web search each. The TSN, NBC Sports, ESPN and Capitals pages were opened to confirm the
-  figure; the other nine come from search results that quote the linked page. Raddysh's, Wedgewood's, DeAngelo's and Forsling's
-  money is a reporter's figure: no club release with it turned up. One outlet had Robertson at $3.75M and one had Konecny a
-  season longer, so take two sources for each player.
+- **All 16 could be sourced,** one web search each, so the rest were looked up the same way.
+
+## How the 170 were looked up
+
+- **One or more web searches a player,** two outlets that agree on dollars and length, and the last season worked out from the signing
+  date. Every link in the file came up in a search whose summary gives the figure. Most linked pages weren't opened.
+- **Checked again on their own:** Carlsson, Bedard, Gauthier, Makar and Celebrini, and whether O'Reilly, Hofer, Faulk and Kucherov
+  have signed since. They haven't, as far as the news shows.
+- **Weakest figures:** Brady Tkachuk ($57.5M over seven years, entered as the reported "about $8.2M"), Jarvis ("about $7.42M", as part of
+  it is deferred), Schaefer's entry-level $975,000. Several clubs don't publish the money, so a reporter's figure stands there.
+- **Will change:** 18 contracts end in 2027 with nothing signed after them, Quinn Hughes, Kucherov, Crosby and Jason Robertson among them.
 
 ## 2026-27's limits
 

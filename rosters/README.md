@@ -10,6 +10,10 @@ Current NHL rosters for NHL Legacy, built from public facts. M5 in [ROADMAP.md](
   doesn't have. Taken from Wikipedia's list of current captains and alternates, every name matched
   to a player of the same club in `facts.json`. Update it by hand when a club names a captain or
   trades one; `build.py` reads it from beside `facts.json`.
+- `2026-27/contracts.json`: the contracts of 170 of the best-known players (NHL id, name, dollars a year, last season, an
+  extension already signed), which the NHL's API doesn't have either. Looked up by hand in club announcements and the news, two
+  links each; never copy from a contract site (CapWages, PuckPedia, Spotrac). Update it by hand when one of them signs.
+  `build.py` doesn't read it yet: that comes with M8 ([notes](../docs/m8/notes-contracts.md)).
 - The roster itself is built on the player's PC, from their own copy of the game:
   `scripts/roster/build.py` writes a ROSTER save, which the game loads at start.
 

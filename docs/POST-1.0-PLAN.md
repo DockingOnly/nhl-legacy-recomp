@@ -579,6 +579,8 @@ These come from their engine notes and may affect our release now, not later:
    EA-derived assets stay unshareable either way.
 2. **Contracts.** The public sources that list contracts don't allow redistribution. Do we ship cap/floor/min only,
    hand-enter key contracts, or leave contracts to the game's rating-based default?
+   **Decided 2026-12-24 (the user): key contracts by hand,** from club announcements and the news, a formula for everyone
+   else, and 2026-27's cap, floor and minimum ([notes](m8/notes-contracts.md)).
 3. **Logos and team names** are trademarks even when the data is public. Do we ship them in the mod, or always build
    them on the player's PC (kind B)? **Decided 2026-12-20 (the user): names ship, logos are only ever built on the
    player's PC.** A team name is text that identifies a club, so our tools write it (`build.py` names Utah now;
