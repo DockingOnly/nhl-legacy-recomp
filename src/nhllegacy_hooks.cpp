@@ -1819,3 +1819,31 @@ REX_HOOK_RAW(sub_82FEC188) {
     sub_83067720(ctx, base);
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The calendar's events (sub_82BB70F8): a franchise could stay on "Simulating" for good. EA's own
+// fault.
+//
+// The events are 950 places of 56 bytes in a list ordered by date. sub_82BB70F8(r3 = event,
+// r4 = the places) takes one out by joining the two beside it. The events of a day that is over
+// are freed without that, so the first one of a day still points back at the last one of the day
+// before. Every Sunday the game cancels the week's event after it has run. If a new event (a club
+// signs a player) had that freed place by then, it was joined to the start of the day, and the
+// list went round in a circle: the next event to be added looked for its place forever. So join
+// only events that point back at this one.
+// ---------------------------------------------------------------------------------------------
+REX_HOOK_RAW(sub_82BB70F8) {
+  constexpr u32 kEventBytes = 56;
+  constexpr u32 kNext = 52, kPrev = 54;  // s16: the places beside it in the list, -1 for none
+  const u32 event = ctx.r3.u32, events = ctx.r4.u32;
+  const int32_t place = int32_t((event - events) / kEventBytes);
+  const auto drop_stale = [&](u32 link, u32 back) {
+    const int32_t other = int16_t(REX_LOAD_U16(event + link));
+    if (other >= 0 && int16_t(REX_LOAD_U16(events + u32(other) * kEventBytes + back)) != place) {
+      REX_STORE_U16(event + link, 0xFFFF);
+    }
+  };
+  drop_stale(kNext, kPrev);
+  drop_stale(kPrev, kNext);
+  __imp__sub_82BB70F8(ctx, base);
+}

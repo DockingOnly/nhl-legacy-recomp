@@ -5260,3 +5260,33 @@ Tag `v0.9.0` at `4d37d29`, the commit the tested zip was made from. The public d
 and updater: the kit and the launcher are the tested ones, and the player's 179 files didn't change.
 
 Next is gate 4 of [1.0-PLAN.md](1.0-PLAN.md): the user's dry run on a second Windows account.
+
+## 2026-12-25: a franchise that stays on "Simulating"
+
+Found while testing M8: a franchise stopped on a Sunday, on "Simulating" for good, with one game thread at 100%. It is
+EA's own fault and 0.9.0 has it. Fixed on `main` for 1.0.0, not in a release yet.
+
+- **The list:** the calendar's events are 950 places in a list ordered by date (`82BB8608` adds one, `82BB70F8` takes one
+  out). The events of a day that is over are freed without being taken out, so the first event of a day still points back
+  at the last one of the day before.
+- **The fault:** every Sunday the game cancels the week's event after it has run, which joins the two events beside it. When
+  a club signs a player that day and the freed place has just been given out again, the new event is joined to the start of
+  the day. The list is then a circle, and an event added for a later date looks for its place forever. If none is
+  added in time, the circle breaks and most of the season's events drop out without a sign.
+- **When:** the places are given out in turn, so it can happen about once each time round the list. Most signings are in the
+  summer and in a franchise's first weeks.
+- **The fix** (`src/nhllegacy_hooks.cpp`): only events that point back at the one that goes are joined.
+
+**Shown,** in a new franchise at 60 fps on a copy of the saves. With the game idle on the Calendar on Sunday October 11, 2015,
+the week's event was pointed at an event three days on, as if that one had been given the freed place:
+
+| Game | Result | Capture |
+|---|---|---|
+| 0.9.0, built from its release kit | frozen on "Simulating", the list a circle of 15 events | `*hang3-old` |
+| 0.9.0, pointed ten days on | no freeze, but 19 of 673 events left two days later | `*hang-old` |
+| This branch | went on, on three Sundays in a row (three, two and one days on), nothing lost | `*hang3-new` |
+| This branch, pointed ten days on | went on, nothing lost, and simulated to January 15, 2016 without an error | `*hang-new` |
+
+**Smoke:** boot, match, match-direct and hut pass on this branch (`20261225-220759-smoke.md`, `20261225-221352-smoke.md`).
+
+**When M8 merges:** `m8` has the same hook in `src/nhllegacy_franchise.cpp`. Keep one of the two, or the game won't link.

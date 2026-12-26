@@ -7,6 +7,12 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
+## Next release
+
+### Fixed
+- **A franchise could stay on "Simulating" for good** (verified). EA's own fault: the calendar's list of events could turn
+  into a circle when a club signed a player on a Sunday. See LOG, 2026-12-25.
+
 ## Release 0.9.0 (2026-12-23)
 
 The candidate for 1.0. The game plays as in 0.7.1; what's new is around it.
