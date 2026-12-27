@@ -5294,7 +5294,7 @@ the week's event was pointed at an event three days on, as if that one had been 
 ## 2026-12-27: 0.9.1, the candidate again, tested
 
 0.9.0 plus the franchise fix of 2026-12-25; no other game code changed. The zip was made from `a47f65d` in a clean worktree
-(branch `rel-0.9.1`) and the game built from the unpacked zip by `kit-build.ps1` (101 s). Not published yet.
+(branch `rel-0.9.1`) and the game built from the unpacked zip by `kit-build.ps1` (101 s).
 
 - **Smoke:** boot, match, match-direct and hut pass (`20261227-071040-smoke.md`).
 - **A franchise through a year** (`*rc091-season-60`): a new one with Los Angeles on a copy of the saves, at 60 fps, simulated
@@ -5307,8 +5307,16 @@ the week's event was pointed at an event three days on, as if that one had been 
   (0.7.1, then 0.9.0), the player's 180 files (saves, HUT team, changed settings, a mod) are the same after the update and
   after the rebuild, and HUT opens with the same team, 1,521 coins and cards (`*rc091-updated-hut2`). A new 0.9.0 install with a
   copy of the user's saves kept its 176 too; those saves have no HUT team, so HUT starts a new one there (`*rc091-updated-hut`).
-- **Not checked:** the update downloaded from GitHub, a franchise that had already frozen on 0.9.0, a season at 120 fps, a HUT
+- **Not checked:** a franchise that had already frozen on 0.9.0, a season at 120 fps, a HUT
   match to its end, and a pad unplugged during a match.
 
 **Faster:** the modes ran as three calls of `modes.ps1` with different `-Modes`, beside the season: about 25 minutes instead of
 an hour, at about 27% CPU with three copies running.
+
+## 2026-12-27: release 0.9.1
+
+Tag `v0.9.1` at `a47f65d`, the commit the tested zip was made from. The public download is that zip, byte for byte (SHA-256
+`827a3748…`), and `releases/latest` gives 0.9.1. 0.9.0's updater found it on GitHub and installed it over a copy of an installed
+0.9.0: the launcher and the kit are the tested ones, and the player's 180 files didn't change.
+
+Next is still gate 4 of [1.0-PLAN.md](1.0-PLAN.md), now on 0.9.1: the user's dry run on a second Windows account.
