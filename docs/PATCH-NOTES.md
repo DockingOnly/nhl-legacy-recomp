@@ -16,6 +16,14 @@ from its kit.
 - **A franchise could stay on "Simulating" for good** (verified). EA's own fault: the calendar's list of events could turn
   into a circle when a club signed a player on a Sunday. See LOG, 2026-12-25.
 
+### Checked
+- **The game built from the release zip** (verified): the smoke tests, all 11 modes, and a franchise simulated from
+  September 2015 through the draft and free agency to September 2016.
+- **Updating from 0.9.0** (verified, with the zip served from this PC): saves, HUT team, settings and mods stay as they were.
+
+### Open
+- **tester:** the list under 0.9.0.
+
 ## Release 0.9.0 (2026-12-23)
 
 The candidate for 1.0. The game plays as in 0.7.1; what's new is around it.

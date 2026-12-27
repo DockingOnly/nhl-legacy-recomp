@@ -5290,3 +5290,25 @@ the week's event was pointed at an event three days on, as if that one had been 
 **Smoke:** boot, match, match-direct and hut pass on this branch (`20261225-220759-smoke.md`, `20261225-221352-smoke.md`).
 
 **When M8 merges:** `m8` has the same hook in `src/nhllegacy_franchise.cpp`. Keep one of the two, or the game won't link.
+
+## 2026-12-27: 0.9.1, the candidate again, tested
+
+0.9.0 plus the franchise fix of 2026-12-25; no other game code changed. The zip was made from `a47f65d` in a clean worktree
+(branch `rel-0.9.1`) and the game built from the unpacked zip by `kit-build.ps1` (101 s). Not published yet.
+
+- **Smoke:** boot, match, match-direct and hut pass (`20261227-071040-smoke.md`).
+- **A franchise through a year** (`*rc091-season-60`): a new one with Los Angeles on a copy of the saves, at 60 fps, simulated
+  from September 20, 2015 to September 20, 2016. The draft gave 210 different players, then re-signing, free agency and the next
+  season's schedule. No freeze, and the calendar's list was whole at each of the 8 stops where it was read.
+- **All 11 modes,** checked by eye (`rc091-modes-a.md`, `-b.md`, `-c.md`): nine to play on the ice, Create a Pro and Live the
+  Life to the first match's shift simulation, where their routes end.
+- **The logs** have the same few error lines at the start as 0.9.0's (`no mount covers 'cache:'`, an XGI message) and no others.
+- **An update from 0.9.0,** with that version's updater and the zip served from this PC. On the install the 0.9.0 test left
+  (0.7.1, then 0.9.0), the player's 180 files (saves, HUT team, changed settings, a mod) are the same after the update and
+  after the rebuild, and HUT opens with the same team, 1,521 coins and cards (`*rc091-updated-hut2`). A new 0.9.0 install with a
+  copy of the user's saves kept its 176 too; those saves have no HUT team, so HUT starts a new one there (`*rc091-updated-hut`).
+- **Not checked:** the update downloaded from GitHub, a franchise that had already frozen on 0.9.0, a season at 120 fps, a HUT
+  match to its end, and a pad unplugged during a match.
+
+**Faster:** the modes ran as three calls of `modes.ps1` with different `-Modes`, beside the season: about 25 minutes instead of
+an hour, at about 27% CPU with three copies running.
