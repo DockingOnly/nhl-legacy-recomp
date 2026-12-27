@@ -4,7 +4,7 @@ A native PC port of **NHL Legacy** (Xbox 360, EA Sports), built by statically re
 game's PowerPC code to C++ with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). No
 emulator runs while you play.
 
-> **Status: 0.9.0, the release candidate for 1.0.** M1-M7 are done. Full games play correctly on
+> **Status: 0.9.1, the release candidate for 1.0.** M1-M7 are done. Full games play correctly on
 > D3D12 at 60, 120 or 144 fps with even pacing, up to 3x render resolution, with a PC settings menu
 > (F1), achievements (F7), button prompts that follow the pad, ultrawide, a mods folder, save
 > import from the Xbox 360 (not yet tried with a real console's save) and 2026-27 rosters (built
@@ -69,7 +69,7 @@ itself: a small server inside it, reachable only from your own PC, and no intern
 
 ## Test me
 
-For testers, on 0.9.0. The first four have never come up in our own matches, so they matter most.
+For testers, on 0.9.1. The first four have never come up in our own matches, so they matter most.
 A few words and a screenshot (F12) are plenty for each.
 
 **Hockey Ultimate Team** (PLAY, then Hockey Ultimate Team)
@@ -88,7 +88,7 @@ A few words and a screenshot (F12) are plenty for each.
 - [ ] **The update.** After Check for updates and the rebuild, are your saves and settings still there?
 - [ ] **Windows Firewall.** It shouldn't ask about the game. Tell us if it does.
 - [ ] **Training.** Practice Mode, Free Skate: the player list should come up in a few seconds.
-- [ ] **Your usual modes.** Anything slower, choppier or odd since 0.7.1?
+- [ ] **Your usual modes.** Anything slower, choppier or odd since the version you had?
 
 **When something goes wrong,** press **Report a problem** in the launcher. It packs the logs and crash
 reports in one zip and offers to open a GitHub issue to attach it to. Say what you were doing and roughly

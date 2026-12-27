@@ -7,7 +7,10 @@ version of this file is `scripts/package/PATCH-NOTES.txt`, which ships in each p
 Status words: **verified** = measured or seen working on the RTX 4080 PC; **tester** = can't be
 reproduced here, needs a tester to confirm.
 
-## Next release
+## Release 0.9.1 (2026-12-27)
+
+The candidate for 1.0 again, with one fix. A launcher on an older version offers it as an update and rebuilds the game
+from its kit.
 
 ### Fixed
 - **A franchise could stay on "Simulating" for good** (verified). EA's own fault: the calendar's list of events could turn
